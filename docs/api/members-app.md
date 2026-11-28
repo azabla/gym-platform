@@ -282,6 +282,15 @@ The staff app registers its push token like the members app, with `"app": "staff
   - `POST cash-counts/{id}/check` `{"note"}` marks one checked, for owners and managers.
 
   Amounts are Money objects (`amount_minor`, `currency`, `formatted`); `difference` is negative when short.
+- **Expenses** in the staff app (ADR 0047), for owners and accountants (every one) and managers (their branches'); others get `403`:
+  - `GET expense-categories` lists the categories to choose from, named in the staff member's language;
+  - `GET expenses` lists expenses newest first with `totals.spent` (voided ones left out); filters `?from=`, `?to=`, `?branch_id=` (or `gym` for the whole gym's), `?expense_category_id=`, `?method=`, `?voided=0|1`;
+  - `POST expenses` (multipart when a receipt is sent) `{"expense_category_id", "amount": "4,000", "method", "paid_on", "branch_id", "payee", "reference", "note", "receipt"}` records one; no `branch_id` means the whole gym (owners and accountants only), and `paid_on` is today unless given and never later. Refusals are a `422` on their field;
+  - `GET expenses/{id}`; its `receipt_url` works for 10 minutes;
+  - `POST expenses/{id}/receipt` (multipart `receipt`, a photo or PDF up to 5 MB) attaches or replaces the receipt;
+  - `POST expenses/{id}/void` `{"reason"}` voids one recorded by mistake;
+  - `GET repeating-expenses` (`?stopped=0|1`), `POST repeating-expenses` `{"expense_category_id", "amount", "method", "branch_id", "day_of_month": 1-28, "starts_on", "ends_on", "payee", "note"}` and `POST repeating-expenses/{id}/stop`; each gives `next_on`, the next day it records itself;
+  - `GET insights/profit?months=3|6|12` gives taken, spent and profit each month with `by_category`, and `whole_gym_expenses` saying whether the whole gym's expenses are in; `GET reports/insights/profit` is the same as CSV.
 - **The platform's bill** isn't a topic staff choose: its messages always reach owners by inbox, push and SMS, waiting for 07:00 when sent at night, and they come even while the gym is paused.
 
 ### Reason codes

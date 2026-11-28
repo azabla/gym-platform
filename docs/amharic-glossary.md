@@ -137,6 +137,19 @@ Ethiopian date first, with the Gregorian date beside it.
 | sign out (a phone) | | አስወጣ | "signed out" is ወጥቷል |
 | staff app / members app | የሰራተኞች መተግበሪያ / የአባላት መተግበሪያ | | |
 
+### Expenses and profit
+
+| English | Amharic | Button | Notes |
+|---|---|---|---|
+| expense | ወጪ (ወጪዎች) | ወጪ መዝግብ | |
+| category (of an expense) | ዓይነት | | "expense categories" is የወጪ ዓይነቶች |
+| repeating expense | የሚደጋገም ወጪ (የሚደጋገሙ ወጪዎች) | | |
+| spent | የወጣ | | |
+| profit | ትርፍ | | |
+| whole gym (no branch) | መላው ጂም | | |
+| receipt (of an expense) | ደረሰኝ | | |
+| who was paid (payee) | የተከፈለው ለ | | |
+
 ### The platform's bill to the gym
 
 | English | Amharic | Button | Notes |
