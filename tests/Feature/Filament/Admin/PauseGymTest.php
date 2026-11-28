@@ -3,11 +3,15 @@
 declare(strict_types=1);
 
 use App\Domains\Identity\Models\User;
+use App\Domains\Members\Models\Member;
+use App\Domains\Memberships\Models\Membership;
+use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\GymSuspension;
 use App\Domains\Organizations\Models\Organization;
 use App\Filament\Admin\AdminUser;
 use App\Filament\Admin\Resources\Gyms\Pages\ListGyms;
 use App\Filament\Admin\Resources\Gyms\Pages\ViewGym;
+use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
 
@@ -61,4 +65,17 @@ it('shows and filters paused gyms in the list', function () {
         ->filterTable('status', 'active')
         ->assertCanSeeTableRecords([$this->gym])
         ->assertCanNotSeeTableRecords([$paused]);
+});
+
+it('says before resuming how long the gym was shut and how many memberships get the days back', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-10 10:00', 'Africa/Addis_Ababa'));
+    $this->gym->update(['timezone' => 'Africa/Addis_Ababa']);
+    $this->gym->suspend($this->admin, 'Renovation.');
+    actingAsOrganization($this->gym);
+    Membership::factory()->for(Member::factory()->for(Branch::factory()->for($this->gym), 'homeBranch'))->create(['starts_on' => '2026-11-01', 'ends_on' => '2026-11-30']);
+    $this->travelTo(CarbonImmutable::parse('2026-11-20 10:00', 'Africa/Addis_Ababa'));
+
+    Livewire::test(ViewGym::class, ['record' => $this->gym->getRouteKey()])
+        ->mountAction('resume')
+        ->assertMountedActionModalSee('It was shut for 10 days, so 1 membership will be extended');
 });

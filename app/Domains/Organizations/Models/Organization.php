@@ -9,6 +9,7 @@ use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Enums\SuspensionCause;
 use App\Domains\Organizations\Events\GymOpened;
+use App\Domains\Organizations\Events\GymResumed;
 use App\Domains\Organizations\Exceptions\GymSuspensionRefused;
 use App\Domains\Organizations\Onboarding\NewGym;
 use App\Domains\Organizations\Policies\OrganizationPolicy;
@@ -123,7 +124,8 @@ class Organization extends Model
     }
 
     /**
-     * Resume a paused gym: everything works again as it was.
+     * Resume a paused gym: everything works again as it was, and memberships
+     * get back the days it was shut (ADR 0048).
      *
      * @throws GymSuspensionRefused when it isn't paused
      */
@@ -142,6 +144,7 @@ class Organization extends Model
                 ->update(['resumed_at' => CarbonImmutable::now(), 'resumed_by_user_id' => $by->getKey(), 'resume_note' => blank($note) ? null : trim((string) $note)]);
 
             $this->forceFill(['suspended_at' => null])->save();
+            $this->announceResumed($gym->suspended_at);
         });
     }
 
@@ -197,10 +200,32 @@ class Organization extends Model
                 return false;
             }
 
+            $pausedAt = self::query()->whereKey($this->getKey())->value('suspended_at');
             $this->forceFill(['suspended_at' => null])->save();
+            $this->announceResumed($pausedAt === null ? null : CarbonImmutable::parse((string) $pausedAt));
 
             return true;
         });
+    }
+
+    /**
+     * Announce the days the gym was shut, from the day it was paused through
+     * yesterday, where it is: none when it is resumed the day it was paused.
+     */
+    private function announceResumed(?CarbonImmutable $pausedAt): void
+    {
+        if ($pausedAt === null) {
+            return;
+        }
+
+        $firstPausedDay = CarbonImmutable::parse($pausedAt->setTimezone($this->timezone)->toDateString());
+        $lastPausedDay = $this->today()->subDay();
+
+        if ($lastPausedDay->lessThan($firstPausedDay)) {
+            return;
+        }
+
+        GymResumed::dispatch($this, $firstPausedDay, $lastPausedDay);
     }
 
     public function isSuspended(): bool

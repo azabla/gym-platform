@@ -6,10 +6,12 @@ namespace App\Filament\Admin\Resources\Gyms\Pages;
 
 use App\Domains\Identity\Models\PasswordLink;
 use App\Domains\Identity\Models\User;
+use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Organization;
 use App\Filament\Admin\Resources\GymInvoices\GymInvoiceResource;
 use App\Filament\Admin\Resources\Gyms\GymBilling;
 use App\Filament\Admin\Resources\Gyms\GymResource;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
@@ -53,7 +55,7 @@ class ViewGym extends ViewRecord
                 ->visible(fn (): bool => $this->gym()->isSuspended())
                 ->modalIcon(Heroicon::OutlinedPlayCircle)
                 ->modalHeading(fn (): string => 'Resume '.$this->gym()->name.'?')
-                ->modalDescription('Its staff, members\' app, door and messages work again as before.')
+                ->modalDescription(fn (): string => 'Its staff, members\' app, door and messages work again as before. '.$this->extensionSummary())
                 ->modalSubmitActionLabel('Resume gym')
                 ->schema([
                     Textarea::make('note')
@@ -109,6 +111,41 @@ class ViewGym extends ViewRecord
         abort_unless($admin instanceof User, 403);
 
         return $admin;
+    }
+
+    /**
+     * What resuming gives back to members (ADR 0048): the days the gym was
+     * shut and how many memberships get them.
+     */
+    private function extensionSummary(): string
+    {
+        $gym = $this->gym();
+
+        if ($gym->suspended_at === null) {
+            return '';
+        }
+
+        $firstPausedDay = CarbonImmutable::parse($gym->suspended_at->setTimezone($gym->timezone)->toDateString());
+        $lastPausedDay = $gym->today()->subDay();
+
+        if ($lastPausedDay->lessThan($firstPausedDay)) {
+            return 'It was paused today, so no membership is extended.';
+        }
+
+        $days = (int) $firstPausedDay->diffInDays($lastPausedDay) + 1;
+        $memberships = Membership::query()->acrossOrganizations()
+            ->where('organization_id', $gym->getKey())
+            ->notCancelled()
+            ->overlapping($firstPausedDay, $lastPausedDay)
+            ->count();
+
+        return sprintf(
+            'It was shut for %d %s, so %d %s will be extended by the paused days each had, and their members told the new end date.',
+            $days,
+            $days === 1 ? 'day' : 'days',
+            $memberships,
+            $memberships === 1 ? 'membership' : 'memberships',
+        );
     }
 
     private function ownerNeedsAnInvite(): bool

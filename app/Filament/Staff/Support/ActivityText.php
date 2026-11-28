@@ -40,6 +40,7 @@ final class ActivityText
                 .(($details['discounted'] ?? false) === true ? ' '.__('(plan price :plan_price; :reason)', ['plan_price' => $text('plan_price'), 'reason' => $text('discount_reason') === '' ? __('no reason given') : $text('discount_reason')]) : ''),
             ActivityAction::MembershipCancelled => __(':plan at :price cancelled: :reason', ['plan' => $text('plan'), 'price' => $text('price'), 'reason' => $text('reason')]),
             ActivityAction::MembershipFrozen => trans_choice('Frozen :count day from :starts_on: :reason|Frozen :count days from :starts_on: :reason', (int) $text('days'), ['starts_on' => $date('starts_on'), 'reason' => $text('reason')]),
+            ActivityAction::MembershipExtendedForPause => trans_choice('Extended by :count day because the gym was paused from :from to :until|Extended by :count days because the gym was paused from :from to :until', (int) $text('days'), ['from' => $date('paused_from'), 'until' => $date('paused_until')]),
             ActivityAction::DiscountGiven => __('Put in the :group discount group (:discount)', ['group' => $text('group'), 'discount' => $text('discount')]),
             ActivityAction::DiscountRemoved => __('Taken out of the :group discount group', ['group' => $text('group')]),
             ActivityAction::PaymentLinkCancelled => __('Payment link for :amount cancelled', ['amount' => $text('amount')]),

@@ -399,6 +399,48 @@ class Membership extends Model
     }
 
     /**
+     * Give back the days the gym was paused (ADR 0048): the end date moves
+     * later by the paused days that fell within the membership, and so does
+     * every membership of the member queued after it, which then no longer
+     * falls within the pause. Nobody did it by hand, so no staff member is
+     * named in the money log.
+     *
+     * @return int the days it was extended by, 0 when the pause didn't touch it
+     */
+    public function extendForPause(CarbonImmutable $firstPausedDay, CarbonImmutable $lastPausedDay): int
+    {
+        if ($this->cancelled_at !== null) {
+            return 0;
+        }
+
+        $from = $this->starts_on->max($firstPausedDay);
+        $until = $this->ends_on->min($lastPausedDay);
+
+        if ($until->lessThan($from)) {
+            return 0;
+        }
+
+        $days = (int) $from->diffInDays($until) + 1;
+
+        DB::transaction(function () use ($days, $firstPausedDay, $lastPausedDay): void {
+            $this->moveQueuedMemberships($days);
+            $was = $this->ends_on;
+            $this->ends_on = $this->ends_on->addDays($days);
+            $this->save();
+
+            Activity::record(ActivityAction::MembershipExtendedForPause, $this, null, $this->homeBranchIdOfTheMember(), [
+                'days' => $days,
+                'paused_from' => $firstPausedDay,
+                'paused_until' => $lastPausedDay,
+                'from' => $was,
+                'membership_ends_on' => $this->ends_on,
+            ]);
+        });
+
+        return $days;
+    }
+
+    /**
      * How many days the membership has been frozen in total.
      */
     public function freezeDaysUsed(): int
