@@ -6,14 +6,17 @@ namespace App\Filament\Staff\Widgets;
 
 use App\Dashboards\StaffDashboard;
 use App\Domains\Billing\Enums\PaymentLinkStatus;
+use App\Domains\Billing\Models\Expense;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
+use App\Filament\Staff\Resources\Expenses\ExpenseResource;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Resources\PaymentLinks\PaymentLinkResource;
 use App\Filament\Staff\Widgets\Concerns\ReadsDashboardFilters;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Money taken and owed, for the roles that see the gym's money.
@@ -66,6 +69,26 @@ class MoneyOverview extends StatsOverviewWidget
                 ->color($openLinks['count'] > 0 ? 'info' : 'gray')
                 ->url(PaymentLinkResource::getUrl('index', ['filters' => ['status' => ['value' => PaymentLinkStatus::Pending->value]]])),
         ];
+
+        // What the gym spent in the period and the profit, for those who see expenses (ADR 0047).
+        if (Gate::allows('export', Expense::class)) {
+            $wholeGym = Expense::figuresTakeInTheWholeGym($this->staff(), $this->branchIds());
+            $spent = Expense::totalsOf(Expense::query()
+                ->where('paid_on', '>=', $this->from()->toDateString())
+                ->where('paid_on', '<=', $this->to()->toDateString())
+                ->atBranches($this->branchIds(), $wholeGym))['spent'];
+            $profit = $net->subtract($spent);
+
+            $stats[] = Stat::make(__('Spent'), $spent->format())
+                ->description($wholeGym ? __('Expenses in the period') : __('At the branch, without whole-gym expenses'))
+                ->descriptionIcon(Heroicon::OutlinedReceiptRefund)
+                ->color('gray')
+                ->url(ExpenseResource::getUrl('index'));
+            $stats[] = Stat::make(__('Profit'), $profit->format())
+                ->description(__('Taken less spent'))
+                ->descriptionIcon($profit->isNegative() ? Heroicon::OutlinedArrowTrendingDown : Heroicon::OutlinedArrowTrendingUp)
+                ->color($profit->isNegative() ? 'danger' : 'success');
+        }
 
         // Money Chapa took when nothing was due, still to give back (ADR 0031).
         if ($refundsNeeded['count'] > 0) {

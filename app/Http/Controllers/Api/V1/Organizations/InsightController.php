@@ -24,7 +24,7 @@ class InsightController extends Controller
         return response()->json(['data' => [
             'insight' => $request->insight()->value,
             'months' => $request->months(),
-            ...$figures->of($request->insight(), $currentOrganization->get(), $request->months(), $request->branchIds()),
+            ...$figures->of($request->insight(), $currentOrganization->get(), $request->months(), $request->branchIds(), $request->andTheWholeGym()),
         ]]);
     }
 
@@ -33,6 +33,6 @@ class InsightController extends Controller
      */
     public function download(InsightRequest $request, CurrentOrganization $currentOrganization): StreamedResponse
     {
-        return Csv::download(new InsightReport($request->insight(), $currentOrganization->get(), $request->months(), $request->branchIds()));
+        return Csv::download(new InsightReport($request->insight(), $currentOrganization->get(), $request->months(), $request->branchIds(), $request->andTheWholeGym()));
     }
 }

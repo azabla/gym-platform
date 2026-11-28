@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Widgets\Insights;
 
+use App\Domains\Billing\Models\Expense;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
@@ -58,6 +59,15 @@ trait ReadsInsightFilters
         $branch = is_numeric($branchId) ? Branch::query()->find((int) $branchId) : null;
 
         return $branch !== null && $staff->worksAt($branch) ? [$branch->id] : $staff->limitedToBranchIds();
+    }
+
+    /**
+     * Whether profit takes in the whole gym's expenses: for owners and
+     * accountants looking at all their branches (ADR 0047).
+     */
+    protected function andTheWholeGym(): bool
+    {
+        return Expense::figuresTakeInTheWholeGym(app(CurrentStaff::class)->get(), $this->branchIds());
     }
 
     /**

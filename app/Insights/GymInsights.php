@@ -9,6 +9,8 @@ use App\Domains\Attendance\Enums\CheckInResult;
 use App\Domains\Attendance\Models\CheckIn;
 use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Enums\PaymentType;
+use App\Domains\Billing\Models\Expense;
+use App\Domains\Billing\Models\ExpenseCategory;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Membership;
@@ -107,6 +109,56 @@ final class GymInsights
                 'by_method' => $methods,
             ];
         }, $covered);
+    }
+
+    /**
+     * Money taken, money spent and profit each month (ADR 0047): taken as in
+     * revenue, spent from expenses not voided at the branches, and the whole
+     * gym's too when asked, both by the day they were paid; spending also by
+     * category, under each category's name in the reader's language.
+     *
+     * @param  list<int>|null  $branchIds
+     * @return list<array{month: string, taken: Money, spent: Money, profit: Money, by_category: array<string, Money>}>
+     */
+    public function profit(Organization $gym, int $months, ?array $branchIds, bool $andTheWholeGym): array
+    {
+        $covered = $this->months($gym, $months);
+        $categories = ExpenseCategory::query()->acrossOrganizations()->withTrashed()->where('organization_id', $gym->getKey())->get()->keyBy('id');
+
+        $sums = Expense::query()
+            ->acrossOrganizations()
+            ->where('organization_id', $gym->getKey())
+            ->counted()
+            ->atBranches($branchIds, $andTheWholeGym)
+            ->where('paid_on', '>=', $covered[0]->toDateString())
+            ->where('paid_on', '<=', $gym->today()->toDateString())
+            ->selectRaw("to_char(paid_on, 'YYYY-MM') AS month, expense_category_id, SUM(amount_minor) AS total_minor")
+            ->groupByRaw('1, 2')
+            ->toBase()
+            ->get();
+
+        /** @var array<string, array<string, Money>> $byCategory */
+        $byCategory = [];
+
+        foreach ($sums as $sum) {
+            $category = $categories->get((int) $sum->expense_category_id);
+            $name = $category instanceof ExpenseCategory ? $category->displayName() : '';
+            $month = (string) $sum->month;
+            $byCategory[$month][$name] = (isset($byCategory[$month][$name]) ? $byCategory[$month][$name] : Money::zero())->add(Money::ofMinor((int) $sum->total_minor));
+        }
+
+        return array_map(function (array $revenue) use ($byCategory): array {
+            $spending = $byCategory[$revenue['month']] ?? [];
+            $spent = array_reduce($spending, fn (Money $total, Money $amount): Money => $total->add($amount), Money::zero());
+
+            return [
+                'month' => $revenue['month'],
+                'taken' => $revenue['net'],
+                'spent' => $spent,
+                'profit' => $revenue['net']->subtract($spent),
+                'by_category' => $spending,
+            ];
+        }, $this->revenue($gym, $months, $branchIds));
     }
 
     /**

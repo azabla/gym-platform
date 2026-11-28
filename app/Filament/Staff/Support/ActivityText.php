@@ -9,12 +9,14 @@ use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Billing\Enums\PaymentMethod;
 use App\Filament\Staff\Resources\CashCounts\CashCountResource;
 use App\Filament\Staff\Resources\DiscountGroups\DiscountGroupResource;
+use App\Filament\Staff\Resources\Expenses\ExpenseResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Resources\PaymentLinks\PaymentLinkResource;
 use App\Filament\Staff\Resources\Payments\PaymentResource;
 use App\Filament\Staff\Resources\Plans\PlanResource;
 use App\Filament\Staff\Resources\PromoCodes\PromoCodeResource;
+use App\Filament\Staff\Resources\RepeatingExpenses\RepeatingExpenseResource;
 
 /**
  * A money log record as a line in the staff member's language, and the page
@@ -51,6 +53,12 @@ final class ActivityText
                 .($text('note') === '' ? '' : ': '.$text('note')),
             ActivityAction::CashCountChecked => __('Checked a count of :counted', ['counted' => $text('counted')])
                 .($text('note') === '' ? '' : ': '.$text('note')),
+            ActivityAction::ExpenseRecorded => __(':category: :amount by :method, paid on :paid_on', ['category' => $text('category'), 'amount' => $text('amount'), 'method' => $method(), 'paid_on' => $date('paid_on')])
+                .($text('payee') === '' ? '' : ' · '.$text('payee')),
+            ActivityAction::ExpenseVoided => __(':category expense of :amount voided: :reason', ['category' => $text('category'), 'amount' => $text('amount'), 'reason' => $text('reason')]),
+            ActivityAction::RepeatingExpenseStarted => __(':category: :amount every month on day :day, from :starts_on', ['category' => $text('category'), 'amount' => $text('amount'), 'day' => $text('day'), 'starts_on' => $date('starts_on')]),
+            ActivityAction::RepeatingExpenseChanged => __(':category every month changed from :from to :to', ['category' => $text('category'), 'from' => $text('from'), 'to' => $text('to')]),
+            ActivityAction::RepeatingExpenseStopped => __(':category of :amount every month stopped', ['category' => $text('category'), 'amount' => $text('amount')]),
         };
 
         return ($details['backdated'] ?? false) === true ? $line.' · '.__('backdated') : $line;
@@ -70,6 +78,8 @@ final class ActivityText
             'promo_code' => PromoCodeResource::getUrl('edit', ['record' => $record->subject_id]),
             'discount_group' => DiscountGroupResource::getUrl('edit', ['record' => $record->subject_id]),
             'cash_count' => CashCountResource::getUrl('index'),
+            'expense' => ExpenseResource::getUrl('view', ['record' => $record->subject_id]),
+            'repeating_expense' => RepeatingExpenseResource::getUrl('index'),
             default => null,
         };
     }

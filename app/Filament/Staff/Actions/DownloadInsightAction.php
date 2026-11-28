@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Actions;
 
+use App\Domains\Billing\Models\Expense;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Insights\GymInsights;
@@ -78,12 +79,12 @@ class DownloadInsightAction extends Action
                     ->default(fn (): ?int => $this->chosen['branch_id'] ?? null)
                     ->options(fn (): array => app(CurrentStaff::class)->get()->branchesWorkedAt()->pluck('name', 'id')->all()),
             ])
-            ->action(fn (array $data): StreamedResponse => Csv::download(new InsightReport(
-                $this->insight,
-                app(CurrentOrganization::class)->get(),
-                (int) $data['months'],
-                filled($data['branch_id'] ?? null) ? [(int) $data['branch_id']] : app(CurrentStaff::class)->get()->limitedToBranchIds(),
-            )));
+            ->action(function (array $data): StreamedResponse {
+                $staff = app(CurrentStaff::class)->get();
+                $branchIds = filled($data['branch_id'] ?? null) ? [(int) $data['branch_id']] : $staff->limitedToBranchIds();
+
+                return Csv::download(new InsightReport($this->insight, app(CurrentOrganization::class)->get(), (int) $data['months'], $branchIds, Expense::figuresTakeInTheWholeGym($staff, $branchIds)));
+            });
     }
 
     /**

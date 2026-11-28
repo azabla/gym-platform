@@ -15,7 +15,7 @@ app/Domains/Identity/      Users: identities that can log in, independent of any
 app/Domains/Organizations/ Gyms, branches and staff (who manages whom, archiving); Tenancy/ keeps each gym's data separate
 app/Domains/Members/       Gym customers: registering, finding, editing and archiving members
 app/Domains/Memberships/   Plans a gym sells, and the memberships staff sell from them
-app/Domains/Billing/       Payments and refunds against memberships, receipts and balances; Chapa/ talks to each gym's Chapa account
+app/Domains/Billing/       Payments and refunds against memberships, receipts and balances; what the gym spends (expenses, categories, repeating expenses); Chapa/ talks to each gym's Chapa account
 app/Domains/Notifications/ Sending messages: SMS through AfroMessage, or to the log in development
 app/Domains/Announcements/ Announcements from a gym to its members, now or scheduled
 app/Domains/Imports/       Bringing in the members a gym had before joining, from a CSV file, with their memberships and what they paid
@@ -26,7 +26,7 @@ app/Filament/Staff/        The staff panel at /staff (Filament): its user, tenan
 app/Filament/Admin/        The admin panel at /admin, for platform admins: every gym, its figures, opening and pausing gyms (English)
 app/Filament/Concerns/     What both panels share, such as signing in with a phone
 app/Dashboards/            Figures drawn from several domains, shared by the API and the staff panel
-app/Reports/               CSV reports of payments, memberships, check-ins and members, shared by the API and the staff panel
+app/Reports/               CSV reports of payments, expenses, memberships, check-ins and members, shared by the API and the staff panel
 app/Providers/Filament/    The staff and admin panels' configuration
 app/Console/Commands/      Artisan commands, such as gyms:create, platform:admins and the check of open payment links
 resources/views/staff-password/ The pages where staff set or reset their password from an SMS link
@@ -75,6 +75,9 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Platform plan | What the platform charges a gym each month: a price for the first branch, one for each extra branch and discounts for paying 3, 6 or 12 months at once, VAT included (ADR 0045). |
 | Money log | Who did what with a gym's money: payments, refunds and voids, sales and cancellations, discounts, payment links, plan prices, promo codes and cash counts, each with what changed. Flagged entries are the ones an owner checks first. Owners and managers read it on the Activity page and in each record's History (ADR 0046). |
 | Cash count | A staff member's count, at the end of a shift, of the cash they took at a branch since their last count: what they should have, what they counted, and a note when it is off. Owners and managers mark it checked (ADR 0046). |
+| Expense | What a gym spent: a category, the amount, the day it was paid, how, who was paid and an optional receipt, at one branch or for the whole gym. Owners and accountants record every one, managers their branches'; a mistake is voided, never deleted (ADR 0047). |
+| Repeating expense | An expense such as rent or salaries that records itself every month on its day (1 to 28), until stopped or its end (ADR 0047). |
+| Profit | Money taken less what was spent, each by the day it was paid. A branch's profit leaves out the whole gym's expenses (ADR 0047). |
 | Sign-in (device) | One phone signed in to the staff app or the members app, with its own token. Unused for 30 days (staff) or 90 (members), it expires; it can be signed out from My devices or `/me/devices` (ADR 0046). |
 | Platform invoice | The platform's bill to a gym for 1, 3, 6 or 12 months (`INV-000123`), issued a week before its period, due on its first day, and pausing the gym if still unpaid after its grace. Admins record what the gym paid; owners see it on their Platform bill page (ADR 0045). |
 | Password link | A one-time link sent by SMS to set a staff member's first password (an invite, valid 7 days) or reset a forgotten one (valid 60 minutes). See ADR 0019. |
@@ -161,6 +164,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0044](adr/0044-importing-members.md) | Importing members and money brought in |
 | [0045](adr/0045-billing-gyms.md) | Billing gyms for the platform |
 | [0046](adr/0046-money-safety.md) | Money safety: who did what, cash counts and lost phones |
+| [0047](adr/0047-expenses-and-profit.md) | Expenses and profit |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 
