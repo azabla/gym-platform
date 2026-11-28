@@ -26,6 +26,9 @@ enum ActivityAction: string
     case CashCountChecked = 'cash_count_checked';
     case ExpenseRecorded = 'expense_recorded';
     case ExpenseVoided = 'expense_voided';
+    case RepeatingExpenseStarted = 'repeating_expense_started';
+    case RepeatingExpenseChanged = 'repeating_expense_changed';
+    case RepeatingExpenseStopped = 'repeating_expense_stopped';
 
     public function label(): string
     {
@@ -47,6 +50,9 @@ enum ActivityAction: string
             self::CashCountChecked => 'Cash count checked',
             self::ExpenseRecorded => 'Expense recorded',
             self::ExpenseVoided => 'Expense voided',
+            self::RepeatingExpenseStarted => 'Repeating expense started',
+            self::RepeatingExpenseChanged => 'Repeating expense changed',
+            self::RepeatingExpenseStopped => 'Repeating expense stopped',
         };
     }
 

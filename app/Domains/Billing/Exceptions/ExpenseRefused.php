@@ -47,6 +47,16 @@ final class ExpenseRefused extends DomainException
         return new self(__('Choose cash, Telebirr, CBE Birr or a bank transfer.'), 'method');
     }
 
+    public static function dayOfMonth(): self
+    {
+        return new self(__('Choose a day from 1 to 28, so it comes every month.'), 'day_of_month');
+    }
+
+    public static function endsBeforeItStarts(): self
+    {
+        return new self(__('It can\'t end before it starts.'), 'ends_on');
+    }
+
     public static function receiptTooLarge(): self
     {
         return new self(__('The receipt is too large: up to 5 MB.'), 'receipt');

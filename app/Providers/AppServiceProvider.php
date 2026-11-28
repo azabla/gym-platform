@@ -7,6 +7,7 @@ use App\Domains\Billing\Models\CashCount;
 use App\Domains\Billing\Models\Expense;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\PaymentLink;
+use App\Domains\Billing\Models\RepeatingExpense;
 use App\Domains\Identity\Models\User;
 use App\Domains\Identity\SignIns;
 use App\Domains\Members\Models\Member;
@@ -185,6 +186,7 @@ class AppServiceProvider extends ServiceProvider
             'discount_group' => DiscountGroup::class,
             'cash_count' => CashCount::class,
             'expense' => Expense::class,
+            'repeating_expense' => RepeatingExpense::class,
         ]);
     }
 

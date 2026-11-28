@@ -43,6 +43,7 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $note
  * @property string|null $receipt_path
  * @property int|null $recorded_by_staff_id
+ * @property int|null $repeating_expense_id
  * @property CarbonImmutable|null $voided_at
  * @property string|null $void_reason
  * @property-read ExpenseCategory $category
@@ -79,44 +80,70 @@ class Expense extends Model
         ?string $note = null,
     ): self {
         $today = Organization::query()->findOrFail($by->organization_id)->today();
+        $refusal = self::refusalToRecord($by, $category, $amount, $method, $branch) ?? ($paidOn->greaterThan($today) ? ExpenseRefused::paidInTheFuture() : null);
 
-        match (true) {
-            ! $amount->isPositive() => throw ExpenseRefused::nothingSpent(),
-            $paidOn->greaterThan($today) => throw ExpenseRefused::paidInTheFuture(),
-            $category->trashed() => throw ExpenseRefused::categoryArchived(),
-            ! in_array($method, PaymentMethod::forTheDesk(), true) => throw ExpenseRefused::methodNotForExpenses(),
-            $branch === null && ! in_array($by->role, self::ROLES_FOR_THE_WHOLE_GYM, true) => throw ExpenseRefused::wholeGymNotTheirs(),
-            $branch !== null && ! $by->worksAt($branch) => throw ExpenseRefused::notTheirBranch(),
+        if ($refusal !== null) {
+            throw $refusal;
+        }
+
+        return DB::transaction(fn (): self => self::store($by, null, $category, $amount, $paidOn, $method, $branch?->getKey(), $payee, $reference, $note, $paidOn->lessThan($today)));
+    }
+
+    /**
+     * Record one month of a repeating expense, on its day: nobody recorded
+     * it by hand, so no staff member is named (ADR 0047).
+     */
+    public static function recordRepeating(RepeatingExpense $repeating, CarbonImmutable $paidOn): self
+    {
+        return self::store(null, $repeating, $repeating->category, $repeating->amount, $paidOn, $repeating->method, $repeating->branch_id, $repeating->payee, null, $repeating->note, false);
+    }
+
+    /**
+     * Why the staff member can't record this, or null when they can.
+     */
+    public static function refusalToRecord(Staff $by, ExpenseCategory $category, Money $amount, PaymentMethod $method, ?Branch $branch): ?ExpenseRefused
+    {
+        return match (true) {
+            ! $amount->isPositive() => ExpenseRefused::nothingSpent(),
+            $category->trashed() => ExpenseRefused::categoryArchived(),
+            ! in_array($method, PaymentMethod::forTheDesk(), true) => ExpenseRefused::methodNotForExpenses(),
+            $branch === null && ! in_array($by->role, self::ROLES_FOR_THE_WHOLE_GYM, true) => ExpenseRefused::wholeGymNotTheirs(),
+            $branch !== null && ! $by->worksAt($branch) => ExpenseRefused::notTheirBranch(),
             default => null,
         };
+    }
 
-        return DB::transaction(function () use ($by, $category, $amount, $paidOn, $method, $branch, $payee, $reference, $note, $today): self {
-            $expense = new self;
-            $expense->forceFill([
-                'organization_id' => $by->organization_id,
-                'branch_id' => $branch?->getKey(),
-                'expense_category_id' => $category->getKey(),
-                'amount' => $amount,
-                'paid_on' => $paidOn,
-                'method' => $method,
-                'payee' => self::tidy($payee),
-                'reference' => self::tidy($reference),
-                'note' => self::tidy($note),
-                'recorded_by_staff_id' => $by->getKey(),
-            ])->save();
+    /**
+     * Save the expense and its money log record, in the caller's transaction.
+     */
+    private static function store(?Staff $by, ?RepeatingExpense $repeating, ExpenseCategory $category, Money $amount, CarbonImmutable $paidOn, PaymentMethod $method, ?int $branchId, ?string $payee, ?string $reference, ?string $note, bool $backdated): self
+    {
+        $expense = new self;
+        $expense->forceFill([
+            'organization_id' => $category->organization_id,
+            'branch_id' => $branchId,
+            'expense_category_id' => $category->getKey(),
+            'amount' => $amount,
+            'paid_on' => $paidOn,
+            'method' => $method,
+            'payee' => self::tidy($payee),
+            'reference' => self::tidy($reference),
+            'note' => self::tidy($note),
+            'recorded_by_staff_id' => $by?->getKey(),
+            'repeating_expense_id' => $repeating?->getKey(),
+        ])->save();
 
-            $backdated = $paidOn->lessThan($today);
-            Activity::record(ActivityAction::ExpenseRecorded, $expense, $by, $branch?->getKey(), [
-                'category' => $category->displayName(),
-                'amount' => $amount,
-                'method' => $method->value,
-                'payee' => $expense->payee,
-                'paid_on' => $paidOn,
-                'backdated' => $backdated,
-            ], flagged: $backdated);
+        Activity::record(ActivityAction::ExpenseRecorded, $expense, $by, $branchId, [
+            'category' => $category->displayName(),
+            'amount' => $amount,
+            'method' => $method->value,
+            'payee' => $expense->payee,
+            'paid_on' => $paidOn,
+            'backdated' => $backdated,
+            'repeating' => $repeating !== null,
+        ], flagged: $backdated);
 
-            return $expense;
-        });
+        return $expense;
     }
 
     /**
@@ -255,6 +282,7 @@ class Expense extends Model
             'paid_on' => 'immutable_date',
             'method' => PaymentMethod::class,
             'recorded_by_staff_id' => 'integer',
+            'repeating_expense_id' => 'integer',
             'voided_at' => 'immutable_datetime',
         ];
     }
