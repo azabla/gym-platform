@@ -150,6 +150,17 @@ Ethiopian date first, with the Gregorian date beside it.
 | receipt (of an expense) | ደረሰኝ | | |
 | who was paid (payee) | የተከፈለው ለ | | |
 
+### Admin safety and closing a gym
+
+| English | Amharic | Button | Notes |
+|---|---|---|---|
+| platform support (the admins helping) | የሲስተሙ አስተዳዳሪዎች ድጋፍ | | the platform is የሲስተሙ አስተዳዳሪዎች |
+| support visit | የድጋፍ ጉብኝት (የድጋፍ ጉብኝቶች) | የድጋፍ መዳረሻውን ጨርስ | "end support access" |
+| read-only, look but not change | ለማየት ብቻ | | |
+| closed (a gym, for good) | ከሲስተሙ ተዘግቷል | | never the branch-closure words for hours |
+| erased (data) | ይሰረዛል / ተሰርዟል | | |
+| extended (a membership, after a pause) | ተራዝሟል | | the pause is ለጊዜው ተቋርጦ, never the freeze words |
+
 ### The platform's bill to the gym
 
 | English | Amharic | Button | Notes |
