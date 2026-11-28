@@ -6,6 +6,7 @@ namespace App\Domains\Members\Photos;
 
 use App\Domains\Members\Exceptions\MemberPhotoRefused;
 use App\Domains\Members\Models\Member;
+use App\Domains\Organizations\Models\Organization;
 use GdImage;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Storage;
@@ -135,6 +136,28 @@ final class MemberPhoto
         $rotated = imagerotate($image, $degrees, 0);
 
         return $rotated instanceof GdImage ? $rotated : $image;
+    }
+
+    /**
+     * Delete the photos of every member of the gym, archived ones too, when
+     * the gym is erased (ADR 0048).
+     *
+     * @return int how many were deleted
+     */
+    public function removeAllOf(Organization $gym): int
+    {
+        $paths = Member::query()->acrossOrganizations()->withTrashed()
+            ->where('organization_id', $gym->getKey())
+            ->whereNotNull('photo_path')
+            ->pluck('photo_path')
+            ->map(fn (mixed $path): string => (string) $path)
+            ->all();
+
+        if ($paths !== []) {
+            self::disk()->delete($paths);
+        }
+
+        return count($paths);
     }
 
     private static function disk(): Filesystem

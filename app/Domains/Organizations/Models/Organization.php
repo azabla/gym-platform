@@ -232,6 +232,23 @@ class Organization extends Model
         });
     }
 
+    /**
+     * Mark a closed gym erased, first thing in its erasure, so its money log
+     * may then be deleted (ADR 0048). It can't be reopened after this.
+     */
+    public function markErased(): void
+    {
+        $this->forceFill(['erased_at' => CarbonImmutable::now()])->save();
+    }
+
+    /**
+     * Note that the owners were told their data is erased in a week.
+     */
+    public function markEraseReminderSent(): void
+    {
+        $this->forceFill(['erase_reminder_sent_at' => CarbonImmutable::now()])->save();
+    }
+
     public function isClosed(): bool
     {
         return $this->closed_at !== null;
@@ -428,6 +445,7 @@ class Organization extends Model
             'closed_at' => 'immutable_datetime',
             'erase_on' => 'immutable_date',
             'erased_at' => 'immutable_datetime',
+            'erase_reminder_sent_at' => 'immutable_datetime',
         ];
     }
 }
