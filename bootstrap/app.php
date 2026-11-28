@@ -4,6 +4,7 @@ use App\Domains\Announcements\Exceptions\AnnouncementRefused;
 use App\Domains\Attendance\DoorList\Exceptions\DoorListNotSetUp;
 use App\Domains\Billing\Chapa\Exceptions\ChapaRequestFailed;
 use App\Domains\Billing\Exceptions\CashCountRefused;
+use App\Domains\Billing\Exceptions\ExpenseRefused;
 use App\Domains\Billing\Exceptions\PaymentRefused;
 use App\Domains\Members\Exceptions\MemberPhotoRefused;
 use App\Domains\Memberships\Exceptions\MembershipRefused;
@@ -69,6 +70,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // A cash count that can't be closed or checked (ADR 0046).
         $exceptions->map(fn (CashCountRefused $exception) => ValidationException::withMessages([
+            $exception->field => $exception->getMessage(),
+        ]));
+
+        // An expense the staff member may not record, or a receipt refused (ADR 0047).
+        $exceptions->map(fn (ExpenseRefused $exception) => ValidationException::withMessages([
             $exception->field => $exception->getMessage(),
         ]));
 

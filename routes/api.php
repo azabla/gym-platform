@@ -33,6 +33,8 @@ use App\Http\Controllers\Api\V1\Organizations\CheckInController;
 use App\Http\Controllers\Api\V1\Organizations\DashboardController;
 use App\Http\Controllers\Api\V1\Organizations\DiscountGroupController;
 use App\Http\Controllers\Api\V1\Organizations\DoorListController;
+use App\Http\Controllers\Api\V1\Organizations\ExpenseCategoryController;
+use App\Http\Controllers\Api\V1\Organizations\ExpenseController;
 use App\Http\Controllers\Api\V1\Organizations\InsightController;
 use App\Http\Controllers\Api\V1\Organizations\MemberController;
 use App\Http\Controllers\Api\V1\Organizations\MemberDiscountGroupController;
@@ -47,6 +49,7 @@ use App\Http\Controllers\Api\V1\Organizations\PaymentLinkController;
 use App\Http\Controllers\Api\V1\Organizations\PlanController;
 use App\Http\Controllers\Api\V1\Organizations\PromoCodeController;
 use App\Http\Controllers\Api\V1\Organizations\RefundController;
+use App\Http\Controllers\Api\V1\Organizations\RepeatingExpenseController;
 use App\Http\Controllers\Api\V1\Organizations\ReportController;
 use App\Http\Controllers\Api\V1\Organizations\StaffController;
 use App\Http\Controllers\Api\V1\Organizations\StaffNotificationController;
@@ -229,6 +232,16 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::get('cash-counts/expected', [CashCountController::class, 'expected'])->name('cash-counts.expected');
                 Route::apiResource('cash-counts', CashCountController::class)->only(['index', 'store']);
                 Route::post('cash-counts/{cash_count}/check', [CashCountController::class, 'check'])->name('cash-counts.check');
+                // What the gym spends (ADR 0047).
+                Route::get('expense-categories', [ExpenseCategoryController::class, 'index'])->name('expense-categories.index');
+                Route::apiResource('expenses', ExpenseController::class)->only(['index', 'store', 'show']);
+                Route::post('expenses/{expense}/receipt', [ExpenseController::class, 'receipt'])
+                    ->middleware('throttle:30,1')
+                    ->name('expenses.receipt');
+                Route::post('expenses/{expense}/void', [ExpenseController::class, 'void'])->name('expenses.void');
+                Route::apiResource('repeating-expenses', RepeatingExpenseController::class)->only(['index', 'store']);
+                Route::post('repeating-expenses/{repeating_expense}/stop', [RepeatingExpenseController::class, 'stop'])
+                    ->name('repeating-expenses.stop');
                 Route::apiSingleton('chapa-account', ChapaAccountController::class)->destroyable();
                 Route::apiSingleton('settings', OrganizationSettingsController::class);
                 Route::post('memberships/{membership}/payment-links', [PaymentLinkController::class, 'store'])
