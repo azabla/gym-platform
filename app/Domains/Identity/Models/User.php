@@ -25,7 +25,7 @@ use Laravel\Sanctum\PersonalAccessToken;
  * their phone (ADR 0010). Every user has an email or a phone number.
  */
 #[Fillable(['name', 'email', 'phone', 'password', 'message_language'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes'])]
 #[UseFactory(UserFactory::class)]
 class User extends Authenticatable
 {

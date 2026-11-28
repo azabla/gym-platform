@@ -20,7 +20,7 @@ use Livewire\Livewire;
 beforeEach(function () {
     Notification::fake();
 
-    $admin = User::factory()->create(['phone' => '+251911000000']);
+    $admin = User::factory()->withAuthenticatorApp()->create(['phone' => '+251911000000']);
     $admin->makePlatformAdmin();
     $this->actingAs(AdminUser::query()->findOrFail($admin->id), 'admin_panel');
     Filament::setCurrentPanel('admin');

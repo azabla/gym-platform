@@ -12,7 +12,7 @@ use Filament\Facades\Filament;
 use Livewire\Livewire;
 
 beforeEach(function () {
-    $this->admin = User::factory()->create(['name' => 'Selam Tadesse', 'phone' => '+251911000000']);
+    $this->admin = User::factory()->withAuthenticatorApp()->create(['name' => 'Selam Tadesse', 'phone' => '+251911000000']);
     $this->admin->makePlatformAdmin();
     $this->actingAs(AdminUser::query()->findOrFail($this->admin->id), 'admin_panel');
     Filament::setCurrentPanel('admin');
