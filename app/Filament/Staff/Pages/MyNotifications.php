@@ -140,6 +140,7 @@ class MyNotifications extends Page
             StaffNotificationTopic::AppFreezes => __('Freezes in the app'),
             StaffNotificationTopic::MembersToCall => __('Members to call'),
             StaffNotificationTopic::PlatformBill => __('Platform bill'),
+            StaffNotificationTopic::PlatformSupport => __('Platform support'),
         };
     }
 
@@ -151,6 +152,7 @@ class MyNotifications extends Page
             StaffNotificationTopic::AppFreezes => __('A member froze their membership in the app, or came back early.'),
             StaffNotificationTopic::MembersToCall => __('Each morning from 08:00: memberships ending within 7 days.'),
             StaffNotificationTopic::PlatformBill => __('The platform\'s invoices to the gym, for owners: always by push and SMS.'),
+            StaffNotificationTopic::PlatformSupport => __('The platform\'s admins opening the gym\'s panel to help, for owners: always by push and SMS.'),
         };
     }
 

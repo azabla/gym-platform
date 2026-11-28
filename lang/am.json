@@ -1040,5 +1040,7 @@
     "{1} Import 1 member|[2,*] Import :count members": "{1} 1 አባል አስገባ|[2,*] :count አባላት አስገባ",
     "{1} This membership can be frozen for 1 more day.|[2,*] This membership can be frozen for :count more days.": "{1} ይህ አባልነት ለተጨማሪ 1 ቀን ብቻ ሊቆም ይችላል።|[2,*] ይህ አባልነት ለተጨማሪ :count ቀን ብቻ ሊቆም ይችላል።",
     "Membership extended for a pause": "አገልግሎቱ በመቋረጡ አባልነቱ ተራዝሟል",
-    "Extended by :count day because the gym was paused from :from to :until|Extended by :count days because the gym was paused from :from to :until": "የጂሙ አገልግሎት ከ:from እስከ :until ለጊዜው ተቋርጦ ስለነበር በ:count ቀን ተራዝሟል|የጂሙ አገልግሎት ከ:from እስከ :until ለጊዜው ተቋርጦ ስለነበር በ:count ቀናት ተራዝሟል"
+    "Extended by :count day because the gym was paused from :from to :until|Extended by :count days because the gym was paused from :from to :until": "የጂሙ አገልግሎት ከ:from እስከ :until ለጊዜው ተቋርጦ ስለነበር በ:count ቀን ተራዝሟል|የጂሙ አገልግሎት ከ:from እስከ :until ለጊዜው ተቋርጦ ስለነበር በ:count ቀናት ተራዝሟል",
+    "Platform support": "የሲስተሙ አስተዳዳሪዎች ድጋፍ",
+    "The platform's admins opening the gym's panel to help, for owners: always by push and SMS.": "የሲስተሙ አስተዳዳሪዎች ለመርዳት የጂሙን ፓነል ሲከፍቱ፣ ለባለቤቶች፦ ሁልጊዜ በፑሽ ማሳወቂያና በኤስኤምኤስ።"
 }

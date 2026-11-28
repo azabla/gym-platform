@@ -2,6 +2,8 @@
 
 namespace App\Listeners;
 
+use App\Domains\Organizations\Events\SupportVisitStarted as SupportVisitWasStarted;
+use App\Domains\Organizations\Models\Organization;
 use App\Domains\PlatformBilling\Enums\GymBillReminder;
 use App\Domains\PlatformBilling\Events\GymBillReminderDue;
 use App\Domains\PlatformBilling\Events\GymInvoiceIssued;
@@ -13,10 +15,12 @@ use App\Notifications\GymBillOverdue;
 use App\Notifications\GymBillPaid;
 use App\Notifications\GymPausedForUnpaidBill as GymPausedMessage;
 use App\Notifications\GymPausesTomorrow;
+use App\Notifications\SupportVisitStarted;
 
 /**
  * Tells a gym's owners about the platform's bill (ADR 0045): an invoice
- * issued, its reminders, the gym paused for it, and it paid. The domain only
+ * issued, its reminders, the gym paused for it, and it paid; and about the
+ * platform's support opening their panel (ADR 0048). The domain only
  * announces events; this is where they become messages. Laravel finds the
  * handle methods by the event each takes.
  */
@@ -46,5 +50,15 @@ final class TellTheOwners
     public function handleGymInvoicePaid(GymInvoicePaid $event): void
     {
         GymBillPaid::for($event->invoice, $event->reopenedTheGym)->toOwnersOf($event->invoice);
+    }
+
+    /**
+     * A platform admin opened the gym's panel to help (ADR 0048).
+     */
+    public function handleSupportVisitStarted(SupportVisitWasStarted $event): void
+    {
+        $visit = $event->visit;
+
+        SupportVisitStarted::for($visit, Organization::query()->findOrFail($visit->organization_id))->toOwnersOf($visit);
     }
 }

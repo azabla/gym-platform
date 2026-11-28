@@ -83,4 +83,10 @@ return [
         'sms' => ':gym: thank you, platform invoice :invoice is paid. The gym is open again.',
     ],
 
+    'staff_support_visit' => [
+        'title' => 'Platform support opened your panel',
+        'body' => ':admin from the platform opened your gym\'s staff panel to help, read-only, until :until. Why: :reason',
+        'sms' => ':gym: platform support (:admin) opened your staff panel read-only until :until. Why: :reason',
+    ],
+
 ];
