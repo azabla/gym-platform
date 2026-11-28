@@ -18,6 +18,7 @@ use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
@@ -55,7 +56,7 @@ class ViewGym extends ViewRecord
                 ->label('Resume gym')
                 ->icon(Heroicon::OutlinedPlayCircle)
                 ->color('success')
-                ->visible(fn (): bool => $this->gym()->isSuspended())
+                ->visible(fn (): bool => $this->gym()->isSuspended() && ! $this->gym()->isClosed())
                 ->modalIcon(Heroicon::OutlinedPlayCircle)
                 ->modalHeading(fn (): string => 'Resume '.$this->gym()->name.'?')
                 ->modalDescription(fn (): string => 'Its staff, members\' app, door and messages work again as before. '.$this->extensionSummary())
@@ -71,10 +72,56 @@ class ViewGym extends ViewRecord
                     $this->gym()->resume($this->admin(), isset($data['note']) ? (string) $data['note'] : null);
                     Notification::make()->success()->title('Gym resumed.')->send();
                 }),
+            Action::make('close')
+                ->label('Close gym')
+                ->icon(Heroicon::OutlinedLockClosed)
+                ->color('danger')
+                ->visible(fn (): bool => ! $this->gym()->isClosed())
+                ->modalIcon(Heroicon::OutlinedLockClosed)
+                ->modalHeading(fn (): string => 'Close '.$this->gym()->name.' for good?')
+                ->modalDescription(fn (): string => sprintf(
+                    'It stops as a pause does and is no longer billed. Its owners are told by SMS and can download its members, memberships, payments and expenses until %s, when its members\' and staff\'s personal details, photos and receipts are erased. Until then you can reopen it.',
+                    $this->gym()->today()->addDays(Organization::DAYS_UNTIL_ERASED)->format('j M Y'),
+                ))
+                ->modalSubmitActionLabel('Close gym')
+                ->schema([
+                    Textarea::make('reason')
+                        ->label('Why')
+                        ->placeholder('Owner sold the gym; asked to leave the platform…')
+                        ->required()
+                        ->maxLength(1000),
+                    TextInput::make('confirm')
+                        ->label('Type the gym\'s address to confirm')
+                        ->placeholder(fn (): string => $this->gym()->slug)
+                        ->required()
+                        ->in(fn (): array => [$this->gym()->slug])
+                        ->validationMessages(['in' => 'Type the address exactly as shown.']),
+                ])
+                ->action(function (array $data): void {
+                    $this->gym()->close($this->admin(), (string) $data['reason']);
+                    Notification::make()->success()->title('Gym closed. Its owners were told.')->send();
+                }),
+            Action::make('reopen')
+                ->label('Reopen gym')
+                ->icon(Heroicon::OutlinedLockOpen)
+                ->color('success')
+                ->visible(fn (): bool => $this->gym()->isClosed() && ! $this->gym()->isErased())
+                ->modalIcon(Heroicon::OutlinedLockOpen)
+                ->modalHeading(fn (): string => 'Reopen '.$this->gym()->name.'?')
+                ->modalDescription(fn (): string => 'Nothing is erased, and its staff, members\' app, door and messages work again as before. Set up its billing again if it should be billed. '.$this->extensionSummary())
+                ->modalSubmitActionLabel('Reopen gym')
+                ->schema([
+                    Textarea::make('note')->label('Note')->placeholder('Owner changed their mind')->helperText('Optional.')->maxLength(1000),
+                ])
+                ->action(function (array $data): void {
+                    $this->gym()->reopen($this->admin(), isset($data['note']) ? (string) $data['note'] : null);
+                    Notification::make()->success()->title('Gym reopened.')->send();
+                }),
             Action::make('support')
                 ->label('Open support access')
                 ->icon(Heroicon::OutlinedLifebuoy)
                 ->color('info')
+                ->visible(fn (): bool => ! $this->gym()->isErased())
                 ->modalIcon(Heroicon::OutlinedLifebuoy)
                 ->modalHeading(fn (): string => 'Open '.$this->gym()->name.'\'s staff panel?')
                 ->modalDescription('You see it as an owner would for an hour, read-only: nothing can be changed. Its owners are told at once, by SMS too, with your name and reason, and see every visit.')

@@ -112,7 +112,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->dontReport(GymSuspended::class);
         $exceptions->render(function (GymSuspended $exception, Request $request) {
             if ($request->is('api/*')) {
-                return response()->json(['message' => $exception->getMessage(), 'code' => GymSuspended::CODE], 403);
+                return response()->json(['message' => $exception->getMessage(), 'code' => $exception->apiCode], 403);
             }
         });
 

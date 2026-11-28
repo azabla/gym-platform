@@ -76,10 +76,18 @@ class GymResource extends Resource
                     ->searchable(['name', 'slug'])
                     ->sortable(),
                 TextColumn::make('status')
-                    ->state(fn (Organization $record): string => $record->isSuspended() ? 'Paused' : 'Active')
+                    ->state(fn (Organization $record): string => self::statusOf($record))
                     ->badge()
-                    ->color(fn (string $state): string => $state === 'Paused' ? 'danger' : 'success')
-                    ->icon(fn (string $state): Heroicon => $state === 'Paused' ? Heroicon::OutlinedPauseCircle : Heroicon::OutlinedCheckCircle),
+                    ->color(fn (string $state): string => match ($state) {
+                        'Active' => 'success',
+                        'Paused' => 'danger',
+                        default => 'gray',
+                    })
+                    ->icon(fn (string $state): Heroicon => match ($state) {
+                        'Active' => Heroicon::OutlinedCheckCircle,
+                        'Paused' => Heroicon::OutlinedPauseCircle,
+                        default => Heroicon::OutlinedLockClosed,
+                    }),
                 TextColumn::make('bill')
                     ->state(fn (Organization $record, HasTable $livewire): string => self::billStatusesOf($livewire)[(int) $record->getKey()]->label())
                     ->badge()
@@ -106,10 +114,12 @@ class GymResource extends Resource
             ->filters([
                 SelectFilter::make('status')
                     ->native(false)
-                    ->options(['active' => 'Active', 'paused' => 'Paused'])
+                    ->options(['active' => 'Active', 'paused' => 'Paused', 'closed' => 'Closed', 'erased' => 'Erased'])
                     ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
                         'active' => $query->whereNull('suspended_at'),
-                        'paused' => $query->whereNotNull('suspended_at'),
+                        'paused' => $query->whereNotNull('suspended_at')->whereNull('closed_at'),
+                        'closed' => $query->whereNotNull('closed_at')->whereNull('erased_at'),
+                        'erased' => $query->whereNotNull('erased_at'),
                         default => $query,
                     }),
                 SelectFilter::make('bill')
@@ -261,11 +271,19 @@ class GymResource extends Resource
                     TextEntry::make('message_language')->label('Members\' message language')->formatStateUsing(fn (Organization $record): string => $record->messageLanguage()->label()),
                     TextEntry::make('created_at')->label('Opened')->date('j M Y'),
                 ]),
+            Section::make('Closed')
+                ->description(fn (Organization $record): string => $record->isErased()
+                    ? 'Its members\' and staff\'s personal details were erased on '.$record->erased_at?->format('j M Y').'. It can\'t be reopened.'
+                    : 'Stopped for good and no longer billed. Its owners can download its data until '.$record->erase_on?->format('j M Y').', when its people\'s personal details are erased. Until then it can be reopened.')
+                ->icon(Heroicon::OutlinedLockClosed)
+                ->iconColor('gray')
+                ->visible(fn (Organization $record): bool => $record->isClosed())
+                ->schema([]),
             Section::make('Paused')
                 ->description('Its staff, members\' app, door and messages are stopped until it is resumed.')
                 ->icon(Heroicon::OutlinedPauseCircle)
                 ->iconColor('danger')
-                ->visible(fn (Organization $record): bool => $record->isSuspended())
+                ->visible(fn (Organization $record): bool => $record->isSuspended() && ! $record->isClosed())
                 ->columns(['default' => 1, 'md' => 3])
                 ->schema([
                     TextEntry::make('paused_since')
@@ -322,6 +340,16 @@ class GymResource extends Resource
                         ->placeholder('No support visits'),
                 ]),
         ]);
+    }
+
+    private static function statusOf(Organization $gym): string
+    {
+        return match (true) {
+            $gym->isErased() => 'Erased',
+            $gym->isClosed() => 'Closed',
+            $gym->isSuspended() => 'Paused',
+            default => 'Active',
+        };
     }
 
     /**

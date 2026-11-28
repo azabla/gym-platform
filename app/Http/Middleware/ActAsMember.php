@@ -44,9 +44,9 @@ class ActAsMember
 
         abort_if($member === null, Response::HTTP_NOT_FOUND);
 
-        // Only the gym's own members learn that it is paused; everyone else got the 404 above (ADR 0043).
+        // Only the gym's own members learn that it is paused or closed; everyone else got the 404 above (ADR 0043, ADR 0048).
         if ($member->organization->isSuspended()) {
-            throw GymSuspended::forMembers();
+            throw $member->organization->isClosed() ? GymSuspended::closedForMembers() : GymSuspended::forMembers();
         }
 
         $this->currentOrganization->set($member->organization);

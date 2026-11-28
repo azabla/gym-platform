@@ -79,3 +79,28 @@ it('says before resuming how long the gym was shut and how many memberships get 
         ->mountAction('resume')
         ->assertMountedActionModalSee('It was shut for 10 days, so 1 membership will be extended');
 });
+
+it('closes a gym once its address is typed, shows it closed, and reopens it', function () {
+    Livewire::test(ViewGym::class, ['record' => $this->gym->getRouteKey()])
+        ->callAction('close', ['reason' => 'Owner sold the gym.', 'confirm' => 'wrong'])
+        ->assertHasActionErrors(['confirm']);
+
+    expect($this->gym->refresh()->isClosed())->toBeFalse();
+
+    Livewire::test(ViewGym::class, ['record' => $this->gym->getRouteKey()])
+        ->callAction('close', ['reason' => 'Owner sold the gym.', 'confirm' => $this->gym->slug])
+        ->assertNotified('Gym closed. Its owners were told.');
+
+    expect($this->gym->refresh()->isClosed())->toBeTrue();
+
+    Livewire::test(ViewGym::class, ['record' => $this->gym->getRouteKey()])
+        ->assertActionHidden('resume')
+        ->assertActionHidden('close')
+        ->assertSee('Stopped for good and no longer billed')
+        ->callAction('reopen', ['note' => 'Changed their mind.'])
+        ->assertNotified('Gym reopened.');
+
+    expect($this->gym->refresh()->isClosed())->toBeFalse();
+
+    Livewire::test(ListGyms::class)->filterTable('status', 'closed')->assertCanNotSeeTableRecords([$this->gym]);
+});

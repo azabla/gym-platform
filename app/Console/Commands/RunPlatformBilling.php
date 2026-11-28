@@ -26,7 +26,8 @@ class RunPlatformBilling extends Command
     protected $description = 'Issue the platform\'s invoices to gyms as they come due, and pause gyms that haven\'t paid';
 
     /**
-     * Run every hour, over every billed gym, paused ones included: this is
+     * Run every hour, over every billed gym, paused ones included (closed ones
+     * are no longer billed, ADR 0048): this is
      * the one scheduled job that must still see them. In each gym's own
      * today it issues each invoice 7 days before its period starts, reminds
      * the owners of an unpaid one, and pauses a gym whose invoice is still
@@ -39,7 +40,7 @@ class RunPlatformBilling extends Command
         $paused = 0;
         $billedGymIds = GymSubscription::query()->acrossOrganizations()->pluck('organization_id')->map(fn (mixed $id): int => (int) $id)->all();
 
-        foreach (Organization::query()->whereKey($billedGymIds)->orderBy('id')->get() as $gym) {
+        foreach (Organization::query()->whereKey($billedGymIds)->notClosed()->orderBy('id')->get() as $gym) {
             $issued += (int) $currentOrganization->run($gym, fn (): int => count(GymInvoice::issueDue($gym)));
             $currentOrganization->run($gym, fn (): int => GymInvoice::remindOwnersOf($gym));
             $paused += (int) $currentOrganization->run($gym, fn (): bool => GymInvoice::pauseGymIfUnpaid($gym) !== null);

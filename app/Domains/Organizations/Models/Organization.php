@@ -8,6 +8,7 @@ use App\Domains\Identity\Models\PasswordLink;
 use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Enums\SuspensionCause;
+use App\Domains\Organizations\Events\GymClosed;
 use App\Domains\Organizations\Events\GymOpened;
 use App\Domains\Organizations\Events\GymResumed;
 use App\Domains\Organizations\Exceptions\GymSuspensionRefused;
@@ -39,6 +40,9 @@ class Organization extends Model
      * Slugs the panels use for their own pages, so no gym can take them.
      */
     public const RESERVED_SLUGS = ['login', 'logout', 'register', 'password-reset', 'email-verification', 'profile', 'tenant', 'new', 'admin'];
+
+    /** How long after closing a gym its people's personal data is erased (ADR 0048). */
+    public const DAYS_UNTIL_ERASED = 90;
 
     /**
      * Open a gym: the gym, its first branch and its owner, in one go. The
@@ -138,6 +142,10 @@ class Organization extends Model
                 throw GymSuspensionRefused::notPaused();
             }
 
+            if ($gym->closed_at !== null) {
+                throw GymSuspensionRefused::closed();
+            }
+
             GymSuspension::query()->acrossOrganizations()
                 ->where('organization_id', $this->getKey())
                 ->whereNull('resumed_at')
@@ -146,6 +154,92 @@ class Organization extends Model
             $this->forceFill(['suspended_at' => null])->save();
             $this->announceResumed($gym->suspended_at);
         });
+    }
+
+    /**
+     * Close the gym for good (ADR 0048): it stops as a pause does, its owners
+     * can still download their data, and its people's personal data is
+     * erased after 90 days unless an admin reopens it first. A paused gym's
+     * pause becomes the closing, from the day it was paused.
+     *
+     * @throws GymSuspensionRefused when it is already closed or no reason is given
+     */
+    public function close(User $by, string $reason): void
+    {
+        if (trim($reason) === '') {
+            throw GymSuspensionRefused::noReason();
+        }
+
+        DB::transaction(function () use ($by, $reason): void {
+            $gym = self::query()->lockForUpdate()->findOrFail($this->getKey());
+
+            if ($gym->closed_at !== null) {
+                throw GymSuspensionRefused::alreadyClosed();
+            }
+
+            $now = CarbonImmutable::now();
+
+            GymSuspension::query()->acrossOrganizations()
+                ->where('organization_id', $this->getKey())
+                ->whereNull('resumed_at')
+                ->update(['resumed_at' => $now, 'resumed_by_user_id' => $by->getKey(), 'resume_note' => 'Closed for good.']);
+
+            $closing = new GymSuspension;
+            $closing->forceFill([
+                'organization_id' => $this->getKey(),
+                'suspended_at' => $now,
+                'suspended_by_user_id' => $by->getKey(),
+                'cause' => SuspensionCause::Closed,
+                'reason' => trim($reason),
+            ])->save();
+
+            $this->forceFill([
+                'suspended_at' => $gym->suspended_at ?? $now,
+                'closed_at' => $now,
+                'erase_on' => $this->today()->addDays(self::DAYS_UNTIL_ERASED),
+            ])->save();
+
+            GymClosed::dispatch($this);
+        });
+    }
+
+    /**
+     * Reopen a closed gym before its data is erased: it works again as
+     * before, and memberships get back the days it was shut.
+     *
+     * @throws GymSuspensionRefused when it isn't closed, or was erased
+     */
+    public function reopen(User $by, ?string $note = null): void
+    {
+        DB::transaction(function () use ($by, $note): void {
+            $gym = self::query()->lockForUpdate()->findOrFail($this->getKey());
+
+            if ($gym->closed_at === null) {
+                throw GymSuspensionRefused::notClosed();
+            }
+
+            if ($gym->erased_at !== null) {
+                throw GymSuspensionRefused::erased();
+            }
+
+            GymSuspension::query()->acrossOrganizations()
+                ->where('organization_id', $this->getKey())
+                ->whereNull('resumed_at')
+                ->update(['resumed_at' => CarbonImmutable::now(), 'resumed_by_user_id' => $by->getKey(), 'resume_note' => blank($note) ? 'Reopened.' : trim((string) $note)]);
+
+            $this->forceFill(['suspended_at' => null, 'closed_at' => null, 'erase_on' => null])->save();
+            $this->announceResumed($gym->suspended_at);
+        });
+    }
+
+    public function isClosed(): bool
+    {
+        return $this->closed_at !== null;
+    }
+
+    public function isErased(): bool
+    {
+        return $this->erased_at !== null;
     }
 
     /**
@@ -267,6 +361,17 @@ class Organization extends Model
     }
 
     /**
+     * Gyms not closed for good, paused or not: the ones the platform bills.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function notClosed(Builder $query): void
+    {
+        $query->whereNull('closed_at');
+    }
+
+    /**
      * The owner the platform added when it opened the gym: the first owner,
      * if one is still there.
      */
@@ -320,6 +425,9 @@ class Organization extends Model
         return [
             'message_language' => Language::class,
             'suspended_at' => 'immutable_datetime',
+            'closed_at' => 'immutable_datetime',
+            'erase_on' => 'immutable_date',
+            'erased_at' => 'immutable_datetime',
         ];
     }
 }

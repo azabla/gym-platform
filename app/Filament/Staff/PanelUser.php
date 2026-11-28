@@ -52,7 +52,8 @@ class PanelUser extends User implements FilamentUser, HasTenants
     /**
      * Whether every gym the user works at is paused, so there is nowhere to
      * sign in to (ADR 0043). An owner of a gym the platform paused for an
-     * unpaid bill still signs in, to see what to pay (ADR 0045).
+     * unpaid bill still signs in, to see what to pay (ADR 0045), and so does
+     * an owner of a closed gym not yet erased, to download its data (ADR 0048).
      */
     public function worksOnlyAtPausedGyms(): bool
     {
@@ -61,7 +62,16 @@ class PanelUser extends User implements FilamentUser, HasTenants
             ->whereIn('id', $this->staffRecords()->select('organization_id'))
             ->exists();
 
-        return ! $worksAtAnActiveGym && ! $this->ownsAGymPausedForAnUnpaidBill();
+        return ! $worksAtAnActiveGym && ! $this->ownsAGymPausedForAnUnpaidBill() && ! $this->ownsAClosedGymNotYetErased();
+    }
+
+    private function ownsAClosedGymNotYetErased(): bool
+    {
+        return Organization::query()
+            ->whereNotNull('closed_at')
+            ->whereNull('erased_at')
+            ->whereIn('id', $this->staffRecords()->where('role', StaffRole::Owner)->select('organization_id'))
+            ->exists();
     }
 
     private function ownsAGymPausedForAnUnpaidBill(): bool

@@ -16,7 +16,9 @@ use App\Domains\Organizations\Tenancy\CurrentSupportVisit;
 use App\Domains\PlatformBilling\Models\GymInvoice;
 use App\Filament\Admin\Resources\Gyms\GymResource;
 use App\Filament\Staff\Pages\PlatformBill;
+use App\Filament\Staff\Support\Dates;
 use App\Filament\Staff\Support\SupportAccess;
+use App\Http\Controllers\ClosedGymData;
 use Closure;
 use Filament\Facades\Filament;
 use Illuminate\Http\Request;
@@ -69,7 +71,12 @@ class ActAsTenant
 
             return response()->view('staff-panel.paused', [
                 'gym' => $organization,
-                'message' => GymSuspended::make()->getMessage(),
+                'message' => GymSuspended::forStaffOf($organization->isClosed())->getMessage(),
+                // An owner of a closed gym downloads its data until it is erased (ADR 0048).
+                'downloads' => $staff->role === StaffRole::Owner && $organization->isClosed() && ! $organization->isErased()
+                    ? ClosedGymData::linksFor($organization)
+                    : [],
+                'eraseOn' => $organization->erase_on === null ? null : Dates::long($organization->erase_on),
                 'unpaid' => $unpaid,
                 'payTo' => PlatformBill::payTo(),
                 'otherGyms' => Organization::query()

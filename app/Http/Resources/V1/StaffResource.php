@@ -24,6 +24,8 @@ class StaffResource extends JsonResource
                 'name' => $this->organization->name,
                 // A paused gym answers 403 GYM_PAUSED everywhere else (ADR 0043).
                 'paused' => $this->organization->isSuspended(),
+                // A closed gym (also paused) answers 403 GYM_CLOSED (ADR 0048).
+                'closed' => $this->organization->isClosed(),
             ],
             'role' => $this->role,
             'works_at_all_branches' => $this->works_at_all_branches,
