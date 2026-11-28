@@ -11,6 +11,7 @@ use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Resources\PaymentLinks\PaymentLinkResource;
 use App\Filament\Staff\Resources\Payments\PaymentResource;
+use App\Filament\Staff\Resources\SupportVisits\SupportVisitResource;
 use App\Filament\Staff\Support\TranslatesItsTitle;
 use App\Notifications\MessageText;
 use BackedEnum;
@@ -125,7 +126,8 @@ class Inbox extends Page implements HasTable
 
     /**
      * What the message is about: a payment, a payment link, a membership, a
-     * member or the platform's bill, or else the dashboard and its members to call.
+     * member, the platform's bill or a support visit, or else the dashboard
+     * and its members to call.
      */
     private static function urlOf(DatabaseNotification $notification): string
     {
@@ -138,6 +140,7 @@ class Inbox extends Page implements HasTable
             isset($data['membership_id']) => MembershipResource::getUrl('view', ['record' => $data['membership_id']]),
             isset($data['member_id']) => MemberResource::getUrl('view', ['record' => $data['member_id']]),
             isset($data['gym_invoice_id']) => PlatformBill::getUrl(),
+            isset($data['support_visit_id']) => SupportVisitResource::getUrl(),
             default => Dashboard::getUrl(),
         };
     }

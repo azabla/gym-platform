@@ -11,6 +11,7 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\GymSuspension;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Models\SupportVisit;
 use App\Domains\Organizations\Onboarding\NewGym;
 use App\Domains\PlatformBilling\Enums\GymBillStatus;
 use App\Domains\PlatformBilling\GymBills;
@@ -307,7 +308,44 @@ class GymResource extends Resource
                         ->bulleted()
                         ->placeholder('Never paused'),
                 ]),
+            Section::make('Support visits')
+                ->description('Each time an admin opened the gym\'s staff panel to help, read-only. The owners see these too.')
+                ->icon(Heroicon::OutlinedLifebuoy)
+                ->collapsible()
+                ->collapsed()
+                ->schema([
+                    TextEntry::make('support_visits')
+                        ->hiddenLabel()
+                        ->state(fn (Organization $record): array => self::supportVisits($record))
+                        ->listWithLineBreaks()
+                        ->bulleted()
+                        ->placeholder('No support visits'),
+                ]),
         ]);
+    }
+
+    /**
+     * The last 20 support visits, newest first: "28 Nov 2026, 10:05–11:05 by Selam: owner called"
+     *
+     * @return list<string>
+     */
+    private static function supportVisits(Organization $gym): array
+    {
+        return array_values(SupportVisit::query()->acrossOrganizations()
+            ->where('organization_id', $gym->getKey())
+            ->with('admin')
+            ->latest('started_at')
+            ->limit(20)
+            ->get()
+            ->map(fn (SupportVisit $visit): string => sprintf(
+                '%s–%s by %s: %s%s',
+                $visit->started_at->setTimezone($gym->timezone)->format('j M Y, H:i'),
+                $visit->endedOrEndsAt()->setTimezone($gym->timezone)->format('H:i'),
+                $visit->admin->name,
+                $visit->reason,
+                $visit->isOpen() ? ' · open now' : '',
+            ))
+            ->all());
     }
 
     public static function getPages(): array

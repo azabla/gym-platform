@@ -7,9 +7,11 @@ namespace App\Domains\Organizations\Models;
 use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Events\SupportVisitStarted;
 use App\Domains\Organizations\Exceptions\SupportVisitRefused;
+use App\Domains\Organizations\Policies\SupportVisitPolicy;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -29,6 +31,7 @@ use Illuminate\Support\Facades\DB;
  * @property CarbonImmutable|null $ended_at
  * @property-read User $admin
  */
+#[UsePolicy(SupportVisitPolicy::class)]
 class SupportVisit extends Model
 {
     use BelongsToOrganization;

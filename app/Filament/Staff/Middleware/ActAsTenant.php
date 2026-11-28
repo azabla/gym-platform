@@ -4,17 +4,23 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Middleware;
 
+use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Exceptions\GymSuspended;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Models\SupportVisit;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Organizations\Tenancy\CurrentSupportVisit;
 use App\Domains\PlatformBilling\Models\GymInvoice;
+use App\Filament\Admin\Resources\Gyms\GymResource;
 use App\Filament\Staff\Pages\PlatformBill;
+use App\Filament\Staff\Support\SupportAccess;
 use Closure;
 use Filament\Facades\Filament;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -28,6 +34,7 @@ class ActAsTenant
     public function __construct(
         private CurrentOrganization $currentOrganization,
         private CurrentStaff $currentStaff,
+        private CurrentSupportVisit $currentSupportVisit,
     ) {}
 
     /**
@@ -47,7 +54,10 @@ class ActAsTenant
             ->whereBelongsTo($organization)
             ->first();
 
-        abort_if($staff === null, Response::HTTP_NOT_FOUND);
+        // A platform admin on a support visit sees the gym as an owner would, read-only, paused or not (ADR 0048).
+        if ($staff === null) {
+            return $this->asSupport($request, $organization, $next);
+        }
 
         // A paused gym says so, in the staff member's language, with their other gyms (ADR 0043).
         if ($organization->isSuspended()) {
@@ -73,6 +83,36 @@ class ActAsTenant
         $staff->setRelation('organization', $organization);
         $this->currentOrganization->set($organization);
         $this->currentStaff->set($staff);
+
+        return $next($request);
+    }
+
+    /**
+     * A platform admin with an open support visit to the gym acts as an
+     * owner who can change nothing. One whose visit ended is signed out of
+     * the staff panel and sent back to the gym in the admin panel.
+     *
+     * @param  Closure(Request): (Response)  $next
+     */
+    private function asSupport(Request $request, Organization $organization, Closure $next): Response
+    {
+        $user = $request->user();
+
+        abort_unless($user instanceof User, Response::HTTP_NOT_FOUND);
+
+        $visit = SupportVisit::openFor($user, $organization);
+
+        if ($visit === null) {
+            abort_unless(SupportAccess::visitedLately($user, $organization), Response::HTTP_NOT_FOUND);
+
+            Auth::guard('staff_panel')->logout();
+
+            return redirect()->to(GymResource::getUrl('view', ['record' => $organization], panel: 'admin'));
+        }
+
+        $this->currentOrganization->set($organization);
+        $this->currentStaff->set(SupportAccess::staffFor($user, $organization));
+        $this->currentSupportVisit->set($visit);
 
         return $next($request);
     }

@@ -23,8 +23,10 @@ use App\Domains\Notifications\Sms\LogSmsSender;
 use App\Domains\Notifications\Sms\SmsSender;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Organizations\Tenancy\CurrentSupportVisit;
 use App\Domains\Shared\PhoneNumber\Exceptions\InvalidPhoneNumber;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
+use App\Filament\Staff\Support\SupportAccess;
 use App\Http\ApiDocs\DocumentTheGymInThePath;
 use App\Insights\Insight;
 use Carbon\Translator as CarbonTranslator;
@@ -75,6 +77,7 @@ class AppServiceProvider extends ServiceProvider
         $this->limitSmsSignIn();
         $this->describeApiCallsAsTakingBearerTokens();
         $this->letRolesSeeTheirInsights();
+        $this->letSupportVisitsOnlySee();
         $this->spellAmharicDatesInFull();
         $this->letUnusedSignInsExpire();
     }
@@ -123,6 +126,21 @@ class AppServiceProvider extends ServiceProvider
             $staff = app(CurrentStaff::class)->get();
 
             return $staff->user()->is($user) && $insight->isSeenBy($staff->role);
+        });
+    }
+
+    /**
+     * During a platform admin's support visit, every ability but seeing is
+     * refused, whatever the policies would say (ADR 0048).
+     */
+    private function letSupportVisitsOnlySee(): void
+    {
+        Gate::before(function (mixed $user, string $ability): ?bool {
+            if (! app(CurrentSupportVisit::class)->has()) {
+                return null;
+            }
+
+            return in_array($ability, SupportAccess::ABILITIES_TO_SEE, true) ? null : false;
         });
     }
 

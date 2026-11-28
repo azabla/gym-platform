@@ -8,9 +8,11 @@ use App\Domains\Identity\Models\PasswordLink;
 use App\Domains\Identity\Models\User;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Models\SupportVisit;
 use App\Filament\Admin\Resources\GymInvoices\GymInvoiceResource;
 use App\Filament\Admin\Resources\Gyms\GymBilling;
 use App\Filament\Admin\Resources\Gyms\GymResource;
+use App\Filament\Staff\PanelUser;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -19,6 +21,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Auth;
 
 class ViewGym extends ViewRecord
 {
@@ -67,6 +70,28 @@ class ViewGym extends ViewRecord
                 ->action(function (array $data): void {
                     $this->gym()->resume($this->admin(), isset($data['note']) ? (string) $data['note'] : null);
                     Notification::make()->success()->title('Gym resumed.')->send();
+                }),
+            Action::make('support')
+                ->label('Open support access')
+                ->icon(Heroicon::OutlinedLifebuoy)
+                ->color('info')
+                ->modalIcon(Heroicon::OutlinedLifebuoy)
+                ->modalHeading(fn (): string => 'Open '.$this->gym()->name.'\'s staff panel?')
+                ->modalDescription('You see it as an owner would for an hour, read-only: nothing can be changed. Its owners are told at once, by SMS too, with your name and reason, and see every visit.')
+                ->modalSubmitActionLabel('Open the staff panel')
+                ->schema([
+                    Textarea::make('reason')
+                        ->label('Why')
+                        ->placeholder('Owner called: the members list shows the wrong branch…')
+                        ->helperText('The owners read this.')
+                        ->required()
+                        ->maxLength(1000),
+                ])
+                ->action(function (array $data): void {
+                    SupportVisit::start($this->admin(), $this->gym(), (string) $data['reason']);
+                    Auth::guard('staff_panel')->login(PanelUser::query()->findOrFail($this->admin()->getKey()));
+
+                    $this->redirect(route('filament.staff.pages.dashboard', ['tenant' => $this->gym()->slug]));
                 }),
             EditAction::make(),
             GymBilling::setUpAction($this->gym()),

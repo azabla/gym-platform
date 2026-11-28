@@ -1042,5 +1042,13 @@
     "Membership extended for a pause": "አገልግሎቱ በመቋረጡ አባልነቱ ተራዝሟል",
     "Extended by :count day because the gym was paused from :from to :until|Extended by :count days because the gym was paused from :from to :until": "የጂሙ አገልግሎት ከ:from እስከ :until ለጊዜው ተቋርጦ ስለነበር በ:count ቀን ተራዝሟል|የጂሙ አገልግሎት ከ:from እስከ :until ለጊዜው ተቋርጦ ስለነበር በ:count ቀናት ተራዝሟል",
     "Platform support": "የሲስተሙ አስተዳዳሪዎች ድጋፍ",
-    "The platform's admins opening the gym's panel to help, for owners: always by push and SMS.": "የሲስተሙ አስተዳዳሪዎች ለመርዳት የጂሙን ፓነል ሲከፍቱ፣ ለባለቤቶች፦ ሁልጊዜ በፑሽ ማሳወቂያና በኤስኤምኤስ።"
+    "The platform's admins opening the gym's panel to help, for owners: always by push and SMS.": "የሲስተሙ አስተዳዳሪዎች ለመርዳት የጂሙን ፓነል ሲከፍቱ፣ ለባለቤቶች፦ ሁልጊዜ በፑሽ ማሳወቂያና በኤስኤምኤስ።",
+    "support visit": "የድጋፍ ጉብኝት",
+    "Support visits": "የድጋፍ ጉብኝቶች",
+    "No support visits": "የድጋፍ ጉብኝት የለም",
+    "When the platform's admins open your panel to help, read-only, each visit shows here and you are told by SMS.": "የሲስተሙ አስተዳዳሪዎች ለመርዳት ፓነልዎን ለማየት ብቻ ሲከፍቱ እያንዳንዱ ጉብኝት እዚህ ይታያል፣ በኤስኤምኤስም ይነገርዎታል።",
+    "Opened": "የተከፈተው",
+    "Open now": "አሁን ክፍት",
+    "Support access to :gym: you can look but not change anything, until :until.": "የ:gym የድጋፍ መዳረሻ፦ ማየት እንጂ ምንም መቀየር አይችሉም፣ እስከ :until።",
+    "End support access": "የድጋፍ መዳረሻውን ጨርስ"
 }

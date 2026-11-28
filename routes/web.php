@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\EndSupportVisitController;
 use App\Http\Controllers\PlatformBillController;
 use App\Http\Controllers\Staff\ForgotStaffPasswordController;
 use App\Http\Controllers\Staff\StaffPasswordController;
@@ -16,6 +17,9 @@ Route::view('payments/returned', 'payments.returned')->name('payments.returned')
 Route::get('platform-bill/invoices/{invoice}', [PlatformBillController::class, 'show'])
     ->whereNumber('invoice')
     ->name('platform-bill.invoice');
+
+// A platform admin ends their support visit to a gym's staff panel (ADR 0048).
+Route::post('support-access/end', EndSupportVisitController::class)->name('support-access.end');
 
 // Staff set their password from a link sent by SMS, and ask for one when they forget it (ADR 0019).
 Route::prefix('password')->name('staff.password.')->group(function (): void {
