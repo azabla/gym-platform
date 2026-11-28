@@ -9,6 +9,7 @@ use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Billing\Enums\PaymentMethod;
 use App\Filament\Staff\Resources\CashCounts\CashCountResource;
 use App\Filament\Staff\Resources\DiscountGroups\DiscountGroupResource;
+use App\Filament\Staff\Resources\Expenses\ExpenseResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Resources\PaymentLinks\PaymentLinkResource;
@@ -73,6 +74,7 @@ final class ActivityText
             'promo_code' => PromoCodeResource::getUrl('edit', ['record' => $record->subject_id]),
             'discount_group' => DiscountGroupResource::getUrl('edit', ['record' => $record->subject_id]),
             'cash_count' => CashCountResource::getUrl('index'),
+            'expense' => ExpenseResource::getUrl('view', ['record' => $record->subject_id]),
             default => null,
         };
     }
