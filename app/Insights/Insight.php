@@ -16,11 +16,13 @@ enum Insight: string
     case Renewals = 'renewals';
     case BusyHours = 'busy-hours';
     case Members = 'members';
+    case Profit = 'profit';
 
     public function label(): string
     {
         return match ($this) {
             self::Revenue => 'Revenue by month',
+            self::Profit => 'Profit by month',
             self::Renewals => 'Renewals and churn',
             self::BusyHours => 'Busiest hours',
             self::Members => 'Members and visit packs',
@@ -34,6 +36,7 @@ enum Insight: string
             self::Renewals => 'Memberships that ended each month: renewed within 14 days, lapsed, or still waiting.',
             self::BusyHours => 'Members let in by weekday and hour, where the gym is.',
             self::Members => 'Members with a valid membership, new members, and how fully visit packs were used.',
+            self::Profit => 'Money taken less money spent each month, with spending by category.',
         };
     }
 
@@ -41,6 +44,8 @@ enum Insight: string
     {
         return match ($this) {
             self::Revenue => $role->seesMoney(),
+            // Profit is for those who see expenses (ADR 0047).
+            self::Profit => in_array($role, [StaffRole::Owner, StaffRole::Accountant, StaffRole::Manager], true),
             default => in_array($role, [StaffRole::Owner, StaffRole::Manager], true),
         };
     }

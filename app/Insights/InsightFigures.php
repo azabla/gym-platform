@@ -16,11 +16,13 @@ final class InsightFigures
 
     /**
      * @param  list<int>|null  $branchIds
+     * @param  bool  $andTheWholeGym  whether profit takes in the whole gym's expenses (ADR 0047)
      * @return array<string, mixed>
      */
-    public function of(Insight $insight, Organization $gym, int $months, ?array $branchIds): array
+    public function of(Insight $insight, Organization $gym, int $months, ?array $branchIds, bool $andTheWholeGym = false): array
     {
         return match ($insight) {
+            Insight::Profit => ['months' => $this->insights->profit($gym, $months, $branchIds, $andTheWholeGym), 'whole_gym_expenses' => $andTheWholeGym],
             Insight::Revenue => ['months' => $this->insights->revenue($gym, $months, $branchIds)],
             Insight::Renewals => ['months' => $this->insights->renewals($gym, $months, $branchIds)],
             Insight::BusyHours => $this->insights->busyHours($gym, $months, $branchIds),

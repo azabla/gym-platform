@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Filament\Staff\Pages;
 
 use App\Domains\Attendance\Models\CheckIn;
+use App\Domains\Billing\Models\Expense;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Membership;
+use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Filament\Staff\Actions\DownloadInsightAction;
 use App\Filament\Staff\Actions\DownloadReportAction;
 use App\Filament\Staff\NavigationGroup;
@@ -15,6 +17,7 @@ use App\Filament\Staff\Support\TranslatesItsTitle;
 use App\Insights\Insight;
 use App\Reports\CheckInsReport;
 use App\Reports\DiscountsReport;
+use App\Reports\ExpensesReport;
 use App\Reports\MembershipsReport;
 use App\Reports\MembersReport;
 use App\Reports\PaymentsReport;
@@ -49,7 +52,7 @@ class Reports extends Page
 
     public static function canAccess(): bool
     {
-        return collect([Payment::class, Membership::class, CheckIn::class, Member::class])
+        return collect([Payment::class, Expense::class, Membership::class, CheckIn::class, Member::class])
             ->contains(fn (string $model): bool => Gate::allows('export', $model))
             || collect(Insight::cases())->contains(fn (Insight $insight): bool => Gate::allows('see-insight', $insight));
     }
@@ -65,6 +68,14 @@ class Reports extends Page
                     DownloadReportAction::make('downloadPayments')
                         ->report(Payment::class, fn (ReportPeriod $period): PaymentsReport => new PaymentsReport($period)),
                     Payment::class,
+                ),
+                self::card(
+                    __('Expenses'),
+                    __('Every expense paid in the period, with category, branch, who was paid and who recorded it; voided ones marked.'),
+                    Heroicon::OutlinedReceiptRefund,
+                    DownloadReportAction::make('downloadExpenses')
+                        ->report(Expense::class, fn (ReportPeriod $period): ExpensesReport => new ExpensesReport($period, Expense::figuresTakeInTheWholeGym(app(CurrentStaff::class)->get(), $period->branchIds))),
+                    Expense::class,
                 ),
                 self::card(
                     __('Memberships sold'),

@@ -38,6 +38,14 @@ final class ExpensePolicy
         return $this->spends($this->staffFor($user));
     }
 
+    /**
+     * Download the expenses report and see profit.
+     */
+    public function export(User $user): bool
+    {
+        return $this->spends($this->staffFor($user));
+    }
+
     public function void(User $user, Expense $expense): bool
     {
         return $this->view($user, $expense);

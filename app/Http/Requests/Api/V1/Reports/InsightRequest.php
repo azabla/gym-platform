@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Api\V1\Reports;
 
+use App\Domains\Billing\Models\Expense;
+use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Http\Requests\Api\V1\Concerns\AtTheStaffMembersBranches;
 use App\Insights\GymInsights;
 use App\Insights\Insight;
@@ -52,5 +54,14 @@ class InsightRequest extends FormRequest
     public function months(): int
     {
         return $this->filled('months') ? $this->integer('months') : 12;
+    }
+
+    /**
+     * Whether profit takes in the whole gym's expenses: for owners and
+     * accountants looking at all their branches (ADR 0047).
+     */
+    public function andTheWholeGym(): bool
+    {
+        return Expense::figuresTakeInTheWholeGym(app(CurrentStaff::class)->get(), $this->branchIds());
     }
 }

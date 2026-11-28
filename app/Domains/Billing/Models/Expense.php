@@ -215,6 +215,42 @@ class Expense extends Model
     }
 
     /**
+     * Expenses at the branches (every branch when null), and the whole gym's
+     * too when asked, for figures such as profit.
+     *
+     * @param  Builder<self>  $query
+     * @param  list<int>|null  $branchIds
+     */
+    #[Scope]
+    protected function atBranches(Builder $query, ?array $branchIds, bool $andTheWholeGym): void
+    {
+        $query->where(function (Builder $query) use ($branchIds, $andTheWholeGym): void {
+            if ($branchIds === null) {
+                $query->whereNotNull('branch_id');
+            } else {
+                $query->whereIn('branch_id', $branchIds);
+            }
+
+            if ($andTheWholeGym) {
+                $query->orWhereNull('branch_id');
+            }
+        });
+    }
+
+    /**
+     * Whether figures for these branches take in the whole gym's expenses:
+     * only for owners and accountants, and only when they look at all their
+     * branches rather than choosing one (a branch's profit leaves out what
+     * the whole gym spent).
+     *
+     * @param  list<int>|null  $branchIds
+     */
+    public static function figuresTakeInTheWholeGym(Staff $staff, ?array $branchIds): bool
+    {
+        return in_array($staff->role, self::ROLES_FOR_THE_WHOLE_GYM, true) && $branchIds === $staff->limitedToBranchIds();
+    }
+
+    /**
      * The expenses a staff member sees: their branches', and the whole gym's
      * for owners and accountants (ADR 0047).
      *

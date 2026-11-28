@@ -27,6 +27,7 @@ final class InsightReport extends Report
         private readonly Organization $organization,
         private readonly int $months,
         private readonly ?array $branchIds,
+        private readonly bool $andTheWholeGym = false,
     ) {}
 
     public function name(): string
@@ -41,6 +42,7 @@ final class InsightReport extends Report
             Insight::Renewals => ['Month', 'Ended', 'Renewed', 'Lapsed', 'Waiting', 'Renewal rate'],
             Insight::BusyHours => ['Weekday', ...array_map(fn (int $hour): string => sprintf('%02d:00', $hour), range(0, 23))],
             Insight::Members => ['Month', 'Active members', 'New members', 'Visit packs ended', 'Visits bought', 'Visits used', 'Packs with visits left'],
+            Insight::Profit => ['Month', 'Taken', 'Spent', 'Profit', ...$this->categories()],
         };
     }
 
@@ -65,6 +67,22 @@ final class InsightReport extends Report
                     $month['net']->toDecimal(),
                     ...array_map(fn (Money $amount): string => $amount->toDecimal(), array_values($month['by_method'])),
                     ...array_map(fn (string $plan): string => isset($month['by_plan'][$plan]) ? $month['by_plan'][$plan]->toDecimal() : '0.00', $plans),
+                ];
+            }
+
+            return;
+        }
+
+        if ($this->insight === Insight::Profit) {
+            $categories = $this->categories();
+
+            foreach ($insights->profit($this->organization, $this->months, $this->branchIds, $this->andTheWholeGym) as $month) {
+                yield [
+                    $month['month'],
+                    $month['taken']->toDecimal(),
+                    $month['spent']->toDecimal(),
+                    $month['profit']->toDecimal(),
+                    ...array_map(fn (string $category): string => isset($month['by_category'][$category]) ? $month['by_category'][$category]->toDecimal() : '0.00', $categories),
                 ];
             }
 
@@ -107,6 +125,29 @@ final class InsightReport extends Report
     protected function describeDays(): string
     {
         return "last-{$this->months}-months";
+    }
+
+    /**
+     * The expense categories spent on in the months covered, for profit's columns.
+     *
+     * @return list<string>
+     */
+    private function categories(): array
+    {
+        if ($this->insight !== Insight::Profit) {
+            return [];
+        }
+
+        $categories = [];
+
+        foreach (app(GymInsights::class)->profit($this->organization, $this->months, $this->branchIds, $this->andTheWholeGym) as $month) {
+            $categories = [...$categories, ...array_keys($month['by_category'])];
+        }
+
+        $categories = array_values(array_unique($categories));
+        sort($categories);
+
+        return $categories;
     }
 
     /**

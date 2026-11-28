@@ -12,6 +12,8 @@ use App\Filament\Staff\Widgets\Insights\BusyHoursByWeekdayChart;
 use App\Filament\Staff\Widgets\Insights\BusyHoursGrid;
 use App\Filament\Staff\Widgets\Insights\MembersChart;
 use App\Filament\Staff\Widgets\Insights\MembersTable;
+use App\Filament\Staff\Widgets\Insights\ProfitChart;
+use App\Filament\Staff\Widgets\Insights\ProfitTable;
 use App\Filament\Staff\Widgets\Insights\RenewalsChart;
 use App\Filament\Staff\Widgets\Insights\RenewalsTable;
 use App\Filament\Staff\Widgets\Insights\RevenueChart;
@@ -85,6 +87,8 @@ class Insights extends BaseDashboard
             BusyHoursGrid::class,
             MembersChart::class,
             MembersTable::class,
+            ProfitChart::class,
+            ProfitTable::class,
         ];
     }
 
