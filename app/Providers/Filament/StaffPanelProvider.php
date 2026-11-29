@@ -52,8 +52,8 @@ class StaffPanelProvider extends PanelProvider
                     e(route('staff.password.forgot')),
                 )),
             )
-            // Owners see the platform's unpaid invoice on every page (ADR 0045).
-            ->renderHook(PanelsRenderHook::CONTENT_START, fn (): ?HtmlString => PlatformBillBanner::html())
+            // Owners see the platform's unpaid invoice on every page, between its title and its content (ADR 0045).
+            ->renderHook(PanelsRenderHook::PAGE_HEADER_WIDGETS_BEFORE, fn (): ?HtmlString => PlatformBillBanner::html())
             // A platform admin's support visit says so on every page, with a way to end it (ADR 0048).
             ->renderHook(PanelsRenderHook::BODY_START, fn (): ?HtmlString => SupportAccess::bannerHtml())
             ->authGuard('staff_panel')
