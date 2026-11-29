@@ -20,6 +20,7 @@ use App\Domains\Shared\Money\Money;
 use App\Domains\Shared\PhoneNumber\Exceptions\InvalidPhoneNumber;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
 use App\Filament\Staff\Actions\CheckInAction;
+use App\Filament\Staff\Actions\RenewMembershipAction;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Resources\Concerns\LimitsToTheStaffMembersBranches;
 use App\Filament\Staff\Resources\Concerns\ShowsGymTime;
@@ -335,6 +336,7 @@ class MemberResource extends Resource
             ->recordActions([
                 CheckInAction::make()->button()->size('sm'),
                 ActionGroup::make([
+                    RenewMembershipAction::make(),
                     ViewAction::make(),
                     EditAction::make(),
                 ]),

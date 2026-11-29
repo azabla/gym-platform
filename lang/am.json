@@ -1080,5 +1080,13 @@
     "The member will be erased. They were told by SMS.": "የአባሉ መረጃ ይጠፋል። በኤስኤምኤስ ተነግሯቸዋል።",
     "Undo erasure": "መጥፋቱን መልስ",
     "The member is back on the list with their details. Memberships cancelled when it was asked stay cancelled; sell a new one at the desk.": "አባሉ ከዝርዝሮቻቸው ጋር ወደ ዝርዝሩ ተመልሰዋል። ሲጠየቅ የተሰረዙ አባልነቶች እንደተሰረዙ ይቀራሉ፤ በመስተንግዶ አዲስ ይሽጡ።",
-    "The member won't be erased.": "የአባሉ መረጃ አይጠፋም።"
+    "The member won't be erased.": "የአባሉ መረጃ አይጠፋም።",
+    "Renew": "አድስ",
+    "Renew :name": ":name አድስ",
+    "Amount paid now": "አሁን የተከፈለው መጠን",
+    "Leave it empty to take the payment later.": "ክፍያውን በኋላ ለመቀበል ባዶ ይተዉት።",
+    ":plan renewed, from :date.": ":plan ታድሷል፣ ከ:date ጀምሮ።",
+    ":amount received, receipt :receipt.": ":amount ደርሷል፣ ደረሰኝ :receipt።",
+    ":plan again, from :from to :to, for :price.": "እንደገና :plan፣ ከ:from እስከ :to፣ በ:price።",
+    "The member's last plan isn't on sale at their home branch any more. Sell another plan instead.": "የአባሉ የመጨረሻ ጥቅል በተመዘገቡበት ቅርንጫፍ ከአሁን በኋላ አይሸጥም። በምትኩ ሌላ ጥቅል ይሽጡ።"
 }
