@@ -1123,5 +1123,8 @@
     "What each staff member took in the period, by method: payments, refunds, voids and the net to account for.": "እያንዳንዱ ሰራተኛ በጊዜው የሰበሰበው ገንዘብ፣ በክፍያ ዘዴ፦ ክፍያዎች፣ ተመላሽ ገንዘቦች፣ ውድቅ የተደረጉና ሊያስረዱት የሚገባው የተጣራ ገንዘብ።",
     "Members who owe": "ዕዳ ያለባቸው አባላት",
     "Every member who still owes money, the most owed first, with the oldest unpaid membership and when they last paid.": "አሁንም ዕዳ ያለበት እያንዳንዱ አባል፣ ብዙ ያለበት ቀድሞ፣ ከቀደመው ያልተከፈለ አባልነትና ለመጨረሻ ጊዜ ከከፈሉበት ቀን ጋር።",
-    "Owes money": "ዕዳ ያለባቸው"
+    "Owes money": "ዕዳ ያለባቸው",
+    "Members to win back": "ያልታደሱ አባላት፣ መልሶ ለመሳብ",
+    "Members whose last membership ended 30 to 90 days ago with nothing since, with their last plan, phone and how often they came, to call.": "የመጨረሻ አባልነታቸው ከ30 እስከ 90 ቀን በፊት ያበቃ፣ ከዚያ ወዲህ ያልታደሰ አባላት፣ ከመጨረሻ ጥቅላቸው፣ ስልካቸውና ምን ያህል ጊዜ እንደመጡ ጋር፣ ለመደወል።",
+    "To win back": "ያልታደሱ"
 }

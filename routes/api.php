@@ -175,6 +175,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::get('reports/check-ins', [ReportController::class, 'checkIns'])->name('reports.check-ins');
                 Route::get('reports/members', [ReportController::class, 'members'])->name('reports.members');
                 Route::get('reports/members-who-owe', [ReportController::class, 'membersWhoOwe'])->name('reports.members-who-owe');
+                Route::get('reports/lapsed-members', [ReportController::class, 'lapsedMembers'])->name('reports.lapsed-members');
                 Route::get('insights/{insight}', [InsightController::class, 'show'])->name('insights.show');
                 Route::get('reports/insights/{insight}', [InsightController::class, 'download'])->name('reports.insights');
                 Route::get('notifications', [StaffNotificationController::class, 'index'])->name('notifications.index');

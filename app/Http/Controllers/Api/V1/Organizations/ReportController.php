@@ -6,6 +6,7 @@ use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Reports\CheckInsReportRequest;
 use App\Http\Requests\Api\V1\Reports\DiscountsReportRequest;
+use App\Http\Requests\Api\V1\Reports\LapsedMembersReportRequest;
 use App\Http\Requests\Api\V1\Reports\MembershipsReportRequest;
 use App\Http\Requests\Api\V1\Reports\MembersReportRequest;
 use App\Http\Requests\Api\V1\Reports\MembersWhoOweReportRequest;
@@ -14,6 +15,7 @@ use App\Http\Requests\Api\V1\Reports\TakingsByStaffReportRequest;
 use App\Reports\CheckInsReport;
 use App\Reports\Csv;
 use App\Reports\DiscountsReport;
+use App\Reports\LapsedMembersReport;
 use App\Reports\MembershipsReport;
 use App\Reports\MembersReport;
 use App\Reports\MembersWhoOweReport;
@@ -78,6 +80,15 @@ class ReportController extends Controller
     public function members(MembersReportRequest $request, CurrentOrganization $currentOrganization): StreamedResponse
     {
         return Csv::download(new MembersReport($currentOrganization->get(), $request->branchIds(), $request->search()));
+    }
+
+    /**
+     * Members whose last membership ended 30 to 90 days ago with nothing
+     * since, to win back, as a CSV file (ADR 0050).
+     */
+    public function lapsedMembers(LapsedMembersReportRequest $request, CurrentOrganization $currentOrganization): StreamedResponse
+    {
+        return Csv::download(new LapsedMembersReport($currentOrganization->get(), $request->branchIds()));
     }
 
     /**

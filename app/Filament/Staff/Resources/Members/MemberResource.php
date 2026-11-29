@@ -35,6 +35,7 @@ use App\Filament\Staff\Support\Languages;
 use App\Filament\Staff\Support\Photos;
 use App\Filament\Staff\Support\Tables;
 use App\Filament\Staff\Support\TranslatesItsLabels;
+use App\Reports\LapsedMembersReport;
 use App\Reports\MembersWhoOweReport;
 use App\Rules\ValidPhoneNumber;
 use BackedEnum;
@@ -334,6 +335,10 @@ class MemberResource extends Resource
                     ->toggle()
                     ->visible(fn (): bool => app(CurrentStaff::class)->get()->role->seesMoney())
                     ->query(fn (Builder $query): Builder => $query->whereKey(array_keys(MembersWhoOweReport::owing(null)))),
+                Filter::make('lapsed')
+                    ->label(__('To win back'))
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => $query->whereKey(array_keys(LapsedMembersReport::lapsed(null, app(CurrentOrganization::class)->get()->today())))),
                 Filter::make('being_erased')
                     ->label(__('Being erased'))
                     ->toggle()

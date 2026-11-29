@@ -18,6 +18,7 @@ use App\Insights\Insight;
 use App\Reports\CheckInsReport;
 use App\Reports\DiscountsReport;
 use App\Reports\ExpensesReport;
+use App\Reports\LapsedMembersReport;
 use App\Reports\MembershipsReport;
 use App\Reports\MembersReport;
 use App\Reports\MembersWhoOweReport;
@@ -128,6 +129,15 @@ class Reports extends Page
                         ->withoutAPeriod()
                         ->report(Payment::class, fn (ReportPeriod $period): MembersWhoOweReport => new MembersWhoOweReport($period->gym, $period->branchIds)),
                     Payment::class,
+                ),
+                self::card(
+                    __('Members to win back'),
+                    __('Members whose last membership ended 30 to 90 days ago with nothing since, with their last plan, phone and how often they came, to call.'),
+                    Heroicon::OutlinedArrowUturnLeft,
+                    DownloadReportAction::make('downloadLapsedMembers')
+                        ->withoutAPeriod()
+                        ->report(Member::class, fn (ReportPeriod $period): LapsedMembersReport => new LapsedMembersReport($period->gym, $period->branchIds)),
+                    Member::class,
                 ),
                 ...array_map(fn (Insight $insight): Section => Section::make(__($insight->label()))
                     ->key("insight-{$insight->value}")
