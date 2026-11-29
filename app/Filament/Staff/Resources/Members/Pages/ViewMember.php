@@ -6,6 +6,8 @@ namespace App\Filament\Staff\Resources\Members\Pages;
 
 use App\Domains\Members\Models\Member;
 use App\Domains\Members\Photos\MemberPhoto;
+use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Filament\Staff\Actions\CheckInAction;
 use App\Filament\Staff\Actions\DiscountGroupAction;
 use App\Filament\Staff\Actions\MemberPhotoAction;
@@ -14,6 +16,7 @@ use App\Filament\Staff\Resources\CheckIns\CheckInResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Resources\Payments\PaymentResource;
+use App\Reports\MemberData;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -21,6 +24,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * A member, with links to their memberships, payments and check-ins: the
@@ -69,6 +73,23 @@ class ViewMember extends ViewRecord
                 ->color('gray')
                 ->url(CheckInResource::getUrl('index', $filteredToMember))
                 ->visible(CheckInResource::canViewAny()),
+            Action::make('downloadData')
+                ->label(__('Download member\'s data'))
+                ->icon(Heroicon::OutlinedArrowDownTray)
+                ->color('gray')
+                ->visible(fn (Member $record): bool => Gate::allows('downloadData', $record))
+                ->requiresConfirmation()
+                ->modalIcon(Heroicon::OutlinedArrowDownTray)
+                ->modalHeading(__('Download the member\'s data?'))
+                ->modalDescription(__('A ZIP with everything the gym holds about them: details, memberships, payments, visits, messages and photo, for the member to keep. The download is noted in the money log.'))
+                ->modalSubmitActionLabel(__('Download ZIP'))
+                ->action(function (Member $record): BinaryFileResponse {
+                    $export = new MemberData($record, app(CurrentOrganization::class)->get());
+                    $path = $export->write();
+                    $record->logDataCopy(app(CurrentStaff::class)->get());
+
+                    return response()->download($path, $export->filename(), ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
+                }),
             EditAction::make(),
             DeleteAction::make()->label(__('Archive'))->modalHeading(__('Archive this member?')),
         ];

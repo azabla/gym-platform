@@ -1057,5 +1057,9 @@
     "Member's data downloaded": "የአባሉ መረጃ ወርዷል",
     "The member downloaded a copy of their data in the app": "አባሉ የመረጃቸውን ቅጂ በመተግበሪያው አውርደዋል",
     "A copy of the member's data was downloaded": "የአባሉ መረጃ ቅጂ ወርዷል",
-    "This is everything :gym holds about you, as of :date. Each CSV file opens in Excel or Google Sheets.": "ይህ :gym ስለእርስዎ የያዘው መረጃ በሙሉ ነው፣ እስከ :date ድረስ። እያንዳንዱ የCSV ፋይል በExcel ወይም በGoogle Sheets ይከፈታል።"
+    "This is everything :gym holds about you, as of :date. Each CSV file opens in Excel or Google Sheets.": "ይህ :gym ስለእርስዎ የያዘው መረጃ በሙሉ ነው፣ እስከ :date ድረስ። እያንዳንዱ የCSV ፋይል በExcel ወይም በGoogle Sheets ይከፈታል።",
+    "Download member's data": "የአባሉን መረጃ አውርድ",
+    "Download the member's data?": "የአባሉን መረጃ ይውረድ?",
+    "A ZIP with everything the gym holds about them: details, memberships, payments, visits, messages and photo, for the member to keep. The download is noted in the money log.": "ጂሙ ስለአባሉ የያዘው መረጃ በሙሉ ያለበት ZIP፦ ዝርዝሮች፣ አባልነቶች፣ ክፍያዎች፣ ጉብኝቶች፣ መልዕክቶችና ፎቶ፣ አባሉ እንዲይዙት። ማውረዱ በእንቅስቃሴ መዝገቡ ውስጥ ይመዘገባል።",
+    "Download ZIP": "ZIP አውርድ"
 }
