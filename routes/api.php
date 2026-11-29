@@ -169,6 +169,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             ->group(function (): void {
                 Route::get('dashboard', DashboardController::class)->name('dashboard');
                 Route::get('reports/payments', [ReportController::class, 'payments'])->name('reports.payments');
+                Route::get('reports/takings-by-staff', [ReportController::class, 'takingsByStaff'])->name('reports.takings-by-staff');
                 Route::get('reports/memberships', [ReportController::class, 'memberships'])->name('reports.memberships');
                 Route::get('reports/discounts', [ReportController::class, 'discounts'])->name('reports.discounts');
                 Route::get('reports/check-ins', [ReportController::class, 'checkIns'])->name('reports.check-ins');

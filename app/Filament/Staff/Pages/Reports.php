@@ -22,6 +22,7 @@ use App\Reports\MembershipsReport;
 use App\Reports\MembersReport;
 use App\Reports\PaymentsReport;
 use App\Reports\ReportPeriod;
+use App\Reports\TakingsByStaffReport;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Grid;
@@ -67,6 +68,14 @@ class Reports extends Page
                     Heroicon::OutlinedBanknotes,
                     DownloadReportAction::make('downloadPayments')
                         ->report(Payment::class, fn (ReportPeriod $period): PaymentsReport => new PaymentsReport($period)),
+                    Payment::class,
+                ),
+                self::card(
+                    __('Takings by staff'),
+                    __('What each staff member took in the period, by method: payments, refunds, voids and the net to account for.'),
+                    Heroicon::OutlinedUserCircle,
+                    DownloadReportAction::make('downloadTakingsByStaff')
+                        ->report(Payment::class, fn (ReportPeriod $period): TakingsByStaffReport => new TakingsByStaffReport($period)),
                     Payment::class,
                 ),
                 self::card(

@@ -1118,5 +1118,7 @@
     "Unknown code": "ያልታወቀ ኮድ",
     "turned away": "የተከለከሉ",
     "Turned away at the door": "በበሩ መግባት የተከለከሉ",
-    "A member is turned away at the door of your branch, at most once an hour for the same member.": "በቅርንጫፍዎ በር አንድ አባል መግባት ሲከለከል፣ ለአንድ አባል በሰዓት ቢበዛ አንድ ጊዜ።"
+    "A member is turned away at the door of your branch, at most once an hour for the same member.": "በቅርንጫፍዎ በር አንድ አባል መግባት ሲከለከል፣ ለአንድ አባል በሰዓት ቢበዛ አንድ ጊዜ።",
+    "Takings by staff": "በሰራተኛ የተሰበሰበ ገንዘብ",
+    "What each staff member took in the period, by method: payments, refunds, voids and the net to account for.": "እያንዳንዱ ሰራተኛ በጊዜው የሰበሰበው ገንዘብ፣ በክፍያ ዘዴ፦ ክፍያዎች፣ ተመላሽ ገንዘቦች፣ ውድቅ የተደረጉና ሊያስረዱት የሚገባው የተጣራ ገንዘብ።"
 }

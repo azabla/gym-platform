@@ -9,12 +9,14 @@ use App\Http\Requests\Api\V1\Reports\DiscountsReportRequest;
 use App\Http\Requests\Api\V1\Reports\MembershipsReportRequest;
 use App\Http\Requests\Api\V1\Reports\MembersReportRequest;
 use App\Http\Requests\Api\V1\Reports\PaymentsReportRequest;
+use App\Http\Requests\Api\V1\Reports\TakingsByStaffReportRequest;
 use App\Reports\CheckInsReport;
 use App\Reports\Csv;
 use App\Reports\DiscountsReport;
 use App\Reports\MembershipsReport;
 use App\Reports\MembersReport;
 use App\Reports\PaymentsReport;
+use App\Reports\TakingsByStaffReport;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -30,6 +32,15 @@ class ReportController extends Controller
     public function payments(PaymentsReportRequest $request): StreamedResponse
     {
         return Csv::download(new PaymentsReport($request->period(), $request->paymentMethod(), $request->memberId()));
+    }
+
+    /**
+     * What each staff member took in the period, by method: payments,
+     * refunds, voids and the net, as a CSV file (ADR 0050).
+     */
+    public function takingsByStaff(TakingsByStaffReportRequest $request): StreamedResponse
+    {
+        return Csv::download(new TakingsByStaffReport($request->period()));
     }
 
     /**
