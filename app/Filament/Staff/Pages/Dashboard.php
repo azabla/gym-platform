@@ -6,6 +6,7 @@ namespace App\Filament\Staff\Pages;
 
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Filament\Staff\Actions\WalkInAction;
 use App\Filament\Staff\Support\Dates;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -34,6 +35,16 @@ class Dashboard extends BaseDashboard
             parent::getWidgets(),
             fn (string|WidgetConfiguration $widget): bool => ! str_starts_with(is_string($widget) ? $widget : $widget->widget, 'App\\Filament\\Staff\\Widgets\\Insights\\'),
         ));
+    }
+
+    /**
+     * The desk's quick sale for a visitor who walks in (ADR 0050).
+     */
+    protected function getHeaderActions(): array
+    {
+        return [
+            WalkInAction::make(),
+        ];
     }
 
     public function filtersForm(Schema $schema): Schema

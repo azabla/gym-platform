@@ -1088,5 +1088,15 @@
     ":plan renewed, from :date.": ":plan ታድሷል፣ ከ:date ጀምሮ።",
     ":amount received, receipt :receipt.": ":amount ደርሷል፣ ደረሰኝ :receipt።",
     ":plan again, from :from to :to, for :price.": "እንደገና :plan፣ ከ:from እስከ :to፣ በ:price።",
-    "The member's last plan isn't on sale at their home branch any more. Sell another plan instead.": "የአባሉ የመጨረሻ ጥቅል በተመዘገቡበት ቅርንጫፍ ከአሁን በኋላ አይሸጥም። በምትኩ ሌላ ጥቅል ይሽጡ።"
+    "The member's last plan isn't on sale at their home branch any more. Sell another plan instead.": "የአባሉ የመጨረሻ ጥቅል በተመዘገቡበት ቅርንጫፍ ከአሁን በኋላ አይሸጥም። በምትኩ ሌላ ጥቅል ይሽጡ።",
+    "Sold to walk-ins": "ለድንገተኛ ጎብኚዎች ይሸጣል",
+    "The desk sells it with just a name and phone, and lets the visitor in at once. For a day pass.": "መስተንግዶው በስምና በስልክ ብቻ ይሸጠዋል፣ ጎብኚውንም ወዲያው ያስገባል። ለየቀን ማለፊያ።",
+    "Walk-in": "ድንገተኛ ጎብኚ",
+    "Sell a walk-in pass": "ለድንገተኛ ጎብኚ ማለፊያ ሽጥ",
+    "Registers the visitor, or finds them by phone, sells the pass for today, takes the payment and lets them in.": "ጎብኚውን ይመዘግባል ወይም በስልክ ያገኛል፣ የዛሬውን ማለፊያ ይሸጣል፣ ክፍያውን ይቀበላል፣ ያስገባቸዋልም።",
+    "Sell and let in": "ሽጥና አስገባ",
+    "A member with this phone is used as they are.": "በዚህ ስልክ የተመዘገበ አባል ካለ እሳቸው ይመረጣሉ።",
+    "Pass": "ማለፊያ",
+    ":name has a :plan and is let in.": ":name :plan ገዝተው ገብተዋል።",
+    ":name has a :plan, but is turned away.": ":name :plan ገዝተዋል፣ ግን መግባት ተከልክለዋል።"
 }
