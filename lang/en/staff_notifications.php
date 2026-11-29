@@ -95,6 +95,12 @@ return [
         'sms' => ':gym: its data is erased on :erase_on. Owners: download it from the staff panel before then.',
     ],
 
+    'staff_turned_away' => [
+        'title' => 'Turned away at the door',
+        'body' => ':member was turned away at :branch: :reason.',
+        'sms' => ':gym: :member was turned away at :branch: :reason.',
+    ],
+
     'staff_support_visit' => [
         'title' => 'Platform support opened your panel',
         'body' => ':admin from the platform opened your gym\'s staff panel to help, read-only, until :until. Why: :reason',

@@ -1116,5 +1116,7 @@
     "in now, about": "አሁን ውስጥ ያሉ፣ በግምት",
     "No check-ins yet. Scans at the door show here as they happen.": "እስካሁን የገባ የለም። በበሩ የሚደረጉ ቅኝቶች ሲደረጉ እዚህ ይታያሉ።",
     "Unknown code": "ያልታወቀ ኮድ",
-    "turned away": "የተከለከሉ"
+    "turned away": "የተከለከሉ",
+    "Turned away at the door": "በበሩ መግባት የተከለከሉ",
+    "A member is turned away at the door of your branch, at most once an hour for the same member.": "በቅርንጫፍዎ በር አንድ አባል መግባት ሲከለከል፣ ለአንድ አባል በሰዓት ቢበዛ አንድ ጊዜ።"
 }

@@ -96,6 +96,12 @@ return [
         'sms' => ':gym፦ መረጃው በ:erase_on ይጠፋል። ባለቤቶች፦ ከዚያ በፊት ከሰራተኞች ፓነል ያውርዱ።',
     ],
 
+    'staff_turned_away' => [
+        'title' => 'በበሩ መግባት ተከልክሏል',
+        'body' => ':member በ:branch መግባት ተከልክለዋል፦ :reason።',
+        'sms' => ':gym፦ :member በ:branch መግባት ተከልክለዋል፦ :reason።',
+    ],
+
     'staff_support_visit' => [
         'title' => 'የሲስተሙ አስተዳዳሪዎች ፓነልዎን ከፍተዋል',
         'body' => 'ከሲስተሙ አስተዳዳሪዎች :admin ለመርዳት የጂምዎን የሰራተኞች ፓነል ለማየት ብቻ እስከ :until ከፍተዋል። ምክንያት፦ :reason',
