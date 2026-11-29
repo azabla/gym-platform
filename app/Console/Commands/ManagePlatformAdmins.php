@@ -19,7 +19,7 @@ class ManagePlatformAdmins extends Command
      * @var string
      */
     protected $signature = 'platform:admins
-        {action : add, remove or list}
+        {action : add, remove, list or reset-2fa}
         {--phone= : The person\'s phone, which they sign in with}
         {--name= : Their name, for someone who has no account yet}';
 
@@ -28,7 +28,7 @@ class ManagePlatformAdmins extends Command
      *
      * @var string
      */
-    protected $description = 'Add, remove or list the platform admins, who open the admin panel at /admin';
+    protected $description = 'Add, remove or list the platform admins, who open the admin panel at /admin, or reset the authenticator app of one who lost their phone';
 
     /**
      * Execute the console command. The only way anyone becomes a platform
@@ -40,7 +40,8 @@ class ManagePlatformAdmins extends Command
             'add' => $this->add(),
             'remove' => $this->remove(),
             'list' => $this->listAdmins(),
-            default => $this->refuse('Choose add, remove or list.'),
+            'reset-2fa' => $this->resetTwoFactor(),
+            default => $this->refuse('Choose add, remove, list or reset-2fa.'),
         };
     }
 
@@ -95,6 +96,30 @@ class ManagePlatformAdmins extends Command
 
         $user->makePlatformAdmin(false);
         $this->info("{$user->name} is no longer a platform admin.");
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * Forget an admin's authenticator app and recovery codes, for a lost
+     * phone: they set up a new app on their next sign-in (ADR 0048).
+     */
+    private function resetTwoFactor(): int
+    {
+        $phone = $this->phone();
+
+        if ($phone === null) {
+            return self::FAILURE;
+        }
+
+        $user = User::query()->where('phone', $phone->e164)->where('is_platform_admin', true)->first();
+
+        if ($user === null) {
+            return $this->refuse('No platform admin has this phone.');
+        }
+
+        $user->forceFill(['app_authentication_secret' => null, 'app_authentication_recovery_codes' => null])->save();
+        $this->info("{$user->name} sets up a new authenticator app the next time they sign in at /admin.");
 
         return self::SUCCESS;
     }

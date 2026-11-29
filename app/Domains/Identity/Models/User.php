@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Identity\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Domains\Identity\SignIns;
 use App\Domains\Shared\Language\Language;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
 use Database\Factories\UserFactory;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -25,7 +27,7 @@ use Laravel\Sanctum\PersonalAccessToken;
  * their phone (ADR 0010). Every user has an email or a phone number.
  */
 #[Fillable(['name', 'email', 'phone', 'password', 'message_language'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes'])]
 #[UseFactory(UserFactory::class)]
 class User extends Authenticatable
 {
@@ -53,6 +55,31 @@ class User extends Authenticatable
     public function makePlatformAdmin(bool $isAdmin = true): void
     {
         $this->forceFill(['is_platform_admin' => $isAdmin])->save();
+    }
+
+    /**
+     * Forget who the user is, when the gym they belonged to is erased and
+     * they belong nowhere else (ADR 0048): every sign-in ends, and their name,
+     * phone, email and password are gone. The row stays, as records point at it.
+     */
+    public function erase(): void
+    {
+        DB::transaction(function (): void {
+            foreach (SignIns::of($this) as $token) {
+                SignIns::end($token);
+            }
+
+            $this->forceFill([
+                'name' => 'Erased',
+                'email' => "erased-{$this->getKey()}@erased.invalid",
+                'email_verified_at' => null,
+                'phone' => null,
+                'password' => null,
+                'remember_token' => null,
+                'app_authentication_secret' => null,
+                'app_authentication_recovery_codes' => null,
+            ])->save();
+        });
     }
 
     /**

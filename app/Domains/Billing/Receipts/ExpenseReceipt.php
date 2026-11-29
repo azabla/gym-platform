@@ -6,6 +6,7 @@ namespace App\Domains\Billing\Receipts;
 
 use App\Domains\Billing\Exceptions\ExpenseRefused;
 use App\Domains\Billing\Models\Expense;
+use App\Domains\Organizations\Models\Organization;
 use finfo;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Storage;
@@ -71,6 +72,14 @@ final class ExpenseReceipt
     public function isPdf(Expense $expense): bool
     {
         return str_ends_with((string) $expense->receipt_path, '.pdf');
+    }
+
+    /**
+     * Delete every receipt the gym kept, when the gym is erased (ADR 0048).
+     */
+    public function removeAllOf(Organization $gym): void
+    {
+        self::disk()->deleteDirectory('receipts/'.$gym->getKey());
     }
 
     private static function disk(): Filesystem

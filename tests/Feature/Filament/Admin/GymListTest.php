@@ -50,7 +50,7 @@ beforeEach(function () {
     CheckIn::factory()->for($hana)->for($main)->denied(CheckInDenial::OutsideHours)->create(['checked_in_at' => CarbonImmutable::parse('2026-11-26 23:00', 'Africa/Addis_Ababa')->utc()]);
     CheckIn::factory()->for($hana)->for($main)->create(['checked_in_at' => CarbonImmutable::parse('2026-11-15 07:00', 'Africa/Addis_Ababa')->utc()]);
 
-    $admin = User::factory()->create(['phone' => '+251911000000']);
+    $admin = User::factory()->withAuthenticatorApp()->create(['phone' => '+251911000000']);
     $admin->makePlatformAdmin();
     $this->actingAs(AdminUser::query()->findOrFail($admin->id), 'admin_panel');
     Filament::setCurrentPanel('admin');

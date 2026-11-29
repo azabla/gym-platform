@@ -30,6 +30,8 @@ class MyGymResource extends JsonResource
             'name' => $this->organization->name,
             // A paused gym's routes answer 403 GYM_PAUSED; show "ask at the gym" instead (ADR 0043).
             'paused' => $this->organization->isSuspended(),
+            // A closed gym (also paused) answers 403 GYM_CLOSED (ADR 0048).
+            'closed' => $this->organization->isClosed(),
             'member' => [
                 'id' => $this->id,
                 'full_name' => $this->full_name,

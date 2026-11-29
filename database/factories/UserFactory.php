@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Domains\Identity\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -46,6 +47,18 @@ class UserFactory extends Factory
             'email_verified_at' => null,
             'password' => null,
             'phone' => $phone,
+        ]);
+    }
+
+    /**
+     * Indicate that the user has set up an authenticator app with this
+     * secret, as platform admins must (ADR 0048). Stored encrypted, as the
+     * admin panel's user keeps it.
+     */
+    public function withAuthenticatorApp(string $secret = 'JBSWY3DPEHPK3PXP'): static
+    {
+        return $this->state([
+            'app_authentication_secret' => Crypt::encryptString($secret),
         ]);
     }
 

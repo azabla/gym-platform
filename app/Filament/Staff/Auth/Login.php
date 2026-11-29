@@ -22,11 +22,12 @@ class Login extends BaseLogin
 
     protected function isUserAllowedToAccessPanel(Authenticatable $user): bool
     {
-        if (! parent::isUserAllowedToAccessPanel($user)) {
+        // Only the gym's own staff sign in here: an admin's support visit opens from the admin panel, after its code (ADR 0048).
+        if (! $user instanceof PanelUser || ! parent::isUserAllowedToAccessPanel($user) || ! $user->worksAtAGym()) {
             return false;
         }
 
-        if ($user instanceof PanelUser && $user->worksOnlyAtPausedGyms()) {
+        if ($user->worksOnlyAtPausedGyms()) {
             throw ValidationException::withMessages(['data.phone' => GymSuspended::make()->getMessage()]);
         }
 

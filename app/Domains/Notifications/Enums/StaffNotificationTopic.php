@@ -9,7 +9,8 @@ namespace App\Domains\Notifications\Enums;
  * each gym, whether each topic also comes by push (on until turned off) and
  * by SMS (off until turned on); the inbox gets every message. See ADR 0035.
  * The platform's bill to the gym goes to its owners by every way, and isn't
- * theirs to choose (ADR 0045).
+ * theirs to choose (ADR 0045), and so does the platform's support opening
+ * the gym's panel (ADR 0048).
  */
 enum StaffNotificationTopic: string
 {
@@ -18,6 +19,7 @@ enum StaffNotificationTopic: string
     case AppFreezes = 'app_freezes';
     case MembersToCall = 'members_to_call';
     case PlatformBill = 'platform_bill';
+    case PlatformSupport = 'platform_support';
 
     /**
      * The topics staff choose push and SMS for.

@@ -32,6 +32,11 @@ return [
         'body' => 'Your :plan membership at :gym is frozen from :starts_on to :ends_on. It now ends on :membership_ends_on.',
     ],
 
+    'membership_extended_for_pause' => [
+        'title' => 'Membership extended',
+        'body' => ':gym was paused, so your :plan membership gets those :days days back. It now ends on :membership_ends_on.',
+    ],
+
     'payment_succeeded' => [
         'title' => 'Payment received',
         'body' => 'Your payment of :amount for :plan at :gym was recorded.',

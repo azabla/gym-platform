@@ -5,12 +5,14 @@ namespace App\Providers\Filament;
 use App\Domains\Organizations\Models\Organization;
 use App\Filament\Staff\Auth\Login;
 use App\Filament\Staff\Middleware\ActAsTenant;
+use App\Filament\Staff\Middleware\ReadOnlyDuringSupport;
 use App\Filament\Staff\Middleware\UseStaffLanguage;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Pages\Dashboard;
 use App\Filament\Staff\Pages\MyDevices;
 use App\Filament\Staff\Pages\MyNotifications;
 use App\Filament\Staff\Support\PlatformBillBanner;
+use App\Filament\Staff\Support\SupportAccess;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Http\Middleware\Authenticate;
@@ -52,12 +54,15 @@ class StaffPanelProvider extends PanelProvider
             )
             // Owners see the platform's unpaid invoice on every page (ADR 0045).
             ->renderHook(PanelsRenderHook::CONTENT_START, fn (): ?HtmlString => PlatformBillBanner::html())
+            // A platform admin's support visit says so on every page, with a way to end it (ADR 0048).
+            ->renderHook(PanelsRenderHook::BODY_START, fn (): ?HtmlString => SupportAccess::bannerHtml())
             ->authGuard('staff_panel')
             ->tenant(Organization::class, slugAttribute: 'slug', ownershipRelationship: 'organization')
             // The language first, so a paused gym's page is in the staff member's language (ADR 0043).
             ->tenantMiddleware([
                 UseStaffLanguage::class,
                 ActAsTenant::class,
+                ReadOnlyDuringSupport::class,
             ], isPersistent: true)
             // The look of the panel (ADR 0033): the gym's name as the brand, an energetic
             // orange on slate, Inter, light or dark as the device is, and grouped navigation.

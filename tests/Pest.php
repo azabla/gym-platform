@@ -80,7 +80,7 @@ function actingAsStaffInPanel(Organization $organization, StaffRole $role, Branc
  */
 function actingAsPlatformAdminInPanel(): User
 {
-    $admin = User::factory()->create(['name' => 'Selam Tadesse']);
+    $admin = User::factory()->withAuthenticatorApp()->create(['name' => 'Selam Tadesse']);
     $admin->makePlatformAdmin();
     test()->actingAs(AdminUser::query()->findOrFail($admin->id), 'admin_panel');
     Filament::setCurrentPanel('admin');

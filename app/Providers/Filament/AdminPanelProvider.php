@@ -2,7 +2,9 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Admin\Auth\EditProfile;
 use App\Filament\Admin\Auth\Login;
+use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -23,7 +25,8 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 /**
  * The admin panel at /admin, for the platform's own admins: open and pause
  * gyms and see how each is doing, across every gym. No tenant, its own
- * sign-in, and in English. See ADR 0042.
+ * sign-in with an authenticator app's code, and in English. See ADR 0042
+ * and ADR 0048.
  */
 class AdminPanelProvider extends PanelProvider
 {
@@ -41,6 +44,13 @@ class AdminPanelProvider extends PanelProvider
                 )),
             )
             ->authGuard('admin_panel')
+            // A code from an authenticator app as well as the password, set up on the first sign-in (ADR 0048).
+            ->profile(EditProfile::class, isSimple: false)
+            ->multiFactorAuthentication([
+                AppAuthentication::make()
+                    ->brandName('Gym Platform admin')
+                    ->recoverable(),
+            ], isRequired: true)
             // Slate and indigo, apart from the gyms' orange, so nobody mistakes one panel for the other.
             ->brandName('Gym Platform admin')
             ->favicon(asset('favicon.ico'))

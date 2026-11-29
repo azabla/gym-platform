@@ -83,4 +83,22 @@ return [
         'sms' => ':gym: thank you, platform invoice :invoice is paid. The gym is open again.',
     ],
 
+    'staff_gym_closed' => [
+        'title' => 'The gym is closed on the platform',
+        'body' => 'The gym is closed on the platform. Sign in to the staff panel to download its members, memberships, payments and expenses before :erase_on, when they are erased.',
+        'sms' => ':gym is closed on the platform. Owners: download your data from the staff panel before :erase_on, when it is erased.',
+    ],
+
+    'staff_gym_erased_soon' => [
+        'title' => 'The gym\'s data is erased in a week',
+        'body' => 'On :erase_on the closed gym\'s members, staff and their details are erased. Sign in to the staff panel to download its data before then.',
+        'sms' => ':gym: its data is erased on :erase_on. Owners: download it from the staff panel before then.',
+    ],
+
+    'staff_support_visit' => [
+        'title' => 'Platform support opened your panel',
+        'body' => ':admin from the platform opened your gym\'s staff panel to help, read-only, until :until. Why: :reason',
+        'sms' => ':gym: platform support (:admin) opened your staff panel read-only until :until. Why: :reason',
+    ],
+
 ];

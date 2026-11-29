@@ -32,6 +32,11 @@ return [
         'body' => 'በ:gym ያለዎት የ:plan አባልነት ከ:starts_on እስከ :ends_on ለጊዜው ቆሟል። አባልነትዎ አሁን :membership_ends_on ያበቃል።',
     ],
 
+    'membership_extended_for_pause' => [
+        'title' => 'አባልነትዎ ተራዝሟል',
+        'body' => 'የ:gym አገልግሎት ለጊዜው ተቋርጦ ስለነበር የ:plan አባልነትዎ በእነዚያ :days ቀናት ተራዝሟል። አባልነትዎ አሁን :membership_ends_on ያበቃል።',
+    ],
+
     'payment_succeeded' => [
         'title' => 'ክፍያዎ ደርሷል',
         'body' => 'በ:gym ለ:plan የከፈሉት :amount ተመዝግቧል።',

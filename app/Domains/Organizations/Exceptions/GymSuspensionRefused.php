@@ -25,6 +25,26 @@ final class GymSuspensionRefused extends DomainException
 
     public static function noReason(): self
     {
-        return new self('Say why the gym is paused, so the next admin knows.');
+        return new self('Say why, so the next admin knows.');
+    }
+
+    public static function closed(): self
+    {
+        return new self('This gym is closed: reopen it instead.');
+    }
+
+    public static function alreadyClosed(): self
+    {
+        return new self('This gym is already closed.');
+    }
+
+    public static function notClosed(): self
+    {
+        return new self('This gym isn\'t closed.');
+    }
+
+    public static function erased(): self
+    {
+        return new self('This gym\'s data was erased, so it can\'t be reopened.');
     }
 }

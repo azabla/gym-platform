@@ -7,6 +7,16 @@
     <h1>{{ $gym->name }}</h1>
     <p>{{ $message }}</p>
 
+    {{-- An owner of a closed gym downloads its data until it is erased (ADR 0048). --}}
+    @if (($downloads ?? []) !== [])
+        <p style="color: var(--text); font-weight: 600; margin-bottom: 8px">{{ __('Download your data before :date, when it is erased:', ['date' => $eraseOn]) }}</p>
+        <ul style="margin: 0 0 12px; padding-left: 20px">
+            @foreach ($downloads as $download)
+                <li><a href="{{ $download['url'] }}">{{ $download['label'] }}</a></li>
+            @endforeach
+        </ul>
+    @endif
+
     {{-- An owner of a gym paused for an unpaid bill sees what to pay (ADR 0045). --}}
     @if (($unpaid ?? collect())->isNotEmpty())
         <p style="color: var(--text); font-weight: 600; margin-bottom: 8px">{{ __('To reopen the gym, pay') }}</p>

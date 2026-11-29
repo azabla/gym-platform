@@ -24,6 +24,9 @@ Schedule::command('expenses:record-repeating')->hourly()->withoutOverlapping();
 // Phones' sign-ins unused for 30 days (staff app) or 90 (members app) are ended (ADR 0046).
 Schedule::command('sign-ins:end-unused')->dailyAt('01:30')->withoutOverlapping();
 
+// Closed gyms' owners are reminded a week before their data is erased, and it is erased on the day (ADR 0048).
+Schedule::command('gyms:erase-closed')->dailyAt('02:30')->withoutOverlapping();
+
 // Members hear before their membership ends, and the day after; each gym's go out from 09:00 its time (ADR 0012).
 Schedule::command('notifications:send-membership-reminders')->hourly()->withoutOverlapping();
 
