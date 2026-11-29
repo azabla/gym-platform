@@ -56,10 +56,12 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Arr;
 use UnitEnum;
 
@@ -176,6 +178,14 @@ class MemberResource extends Resource
     {
         return $schema
             ->components([
+                Section::make(__('Being erased'))
+                    ->description(fn (Member $record): string => __('Archived, and their details are erased on :date unless an owner undoes it.', ['date' => $record->erase_on === null ? '' : Dates::long($record->erase_on)]))
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->iconColor('danger')
+                    ->visible(fn (Member $record): bool => $record->isBeingErased())
+                    ->schema([
+                        TextEntry::make('erase_reason')->label(__('Why'))->placeholder(__('None')),
+                    ]),
                 Section::make(__('At a glance'))
                     ->icon(Heroicon::OutlinedSparkles)
                     ->schema([
@@ -258,7 +268,9 @@ class MemberResource extends Resource
                 TextColumn::make('full_name')
                     ->label(__('Name'))
                     ->weight(FontWeight::SemiBold)
-                    ->description(fn (Member $record): string => (string) $record->phone)
+                    ->description(fn (Member $record): string => $record->isBeingErased() && $record->erase_on !== null
+                        ? $record->phone.' · '.__('Erasing on :date', ['date' => Dates::short($record->erase_on)])
+                        : (string) $record->phone)
                     ->sortable()
                     ->searchable(query: self::searchMembers(...)),
                 TextColumn::make('phone')->label(__('Phone'))
@@ -315,6 +327,10 @@ class MemberResource extends Resource
                         : $query),
                 SelectFilter::make('gender')->label(__('Gender'))->native(false)->options(Badges::options(Gender::class)),
                 Tables::dateRange('registered', 'created_at', __('Registered'), isMoment: true),
+                Filter::make('being_erased')
+                    ->label(__('Being erased'))
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => $query->withoutGlobalScopes([SoftDeletingScope::class])->whereNotNull('erase_requested_at')->whereNull('erased_at')),
             ])
             ->recordActions([
                 CheckInAction::make()->button()->size('sm'),
@@ -323,6 +339,19 @@ class MemberResource extends Resource
                     EditAction::make(),
                 ]),
             ]);
+    }
+
+    /**
+     * A member's page opens while they are being erased too, archived as
+     * they are, so an owner can undo it (ADR 0049).
+     *
+     * @return Builder<Member>
+     */
+    public static function getRecordRouteBindingEloquentQuery(): Builder
+    {
+        return Member::query()
+            ->withoutGlobalScopes([SoftDeletingScope::class])
+            ->where(fn (Builder $query) => $query->whereNull('deleted_at')->orWhere(fn (Builder $query) => $query->whereNotNull('erase_requested_at')->whereNull('erased_at')));
     }
 
     public static function getPages(): array

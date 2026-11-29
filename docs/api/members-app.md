@@ -141,6 +141,8 @@ payload = "GQ1:" + credential_id + ":" + step + ":" + code
 
 ## Visits
 
+`GET /me/gyms/{gym}/my-data` gives a ZIP of everything the gym holds about the member (details, memberships, payments, visits, messages and photo), at most 3 an hour, for them to save or share; the gym's money log notes each one (ADR 0049).
+
 `GET /me/gyms/{gym}/check-ins` lists the member's visits, newest first: `id`, `decision` (`allow` or `deny`), `reason_code` (below, or `null` when let in), `method` (`qr` or `desk`), `checked_in_at` and `branch`.
 
 ## Notifications
@@ -174,6 +176,8 @@ A push has a `title` and `body`, safe for a lock screen, and `data`, every value
 | `membership_expiring` | 5, 3 and 1 days before a membership ends | `membership_id` | that membership |
 | `membership_expired` | the day after it ends | `membership_id` | that membership |
 | `membership_frozen` | the gym freezes it (not when the member freezes it in the app) | `membership_id` | that membership |
+| `membership_extended_for_pause` | the gym was paused, and the membership got the paused days back (ADR 0048) | `membership_id` | that membership |
+| `member_erasure_scheduled` | an owner asked for the member's data to be erased, on `erase_on`; also by SMS (ADR 0049) | none | the inbox |
 | `payment_succeeded` | a payment is recorded | `payment_id`, `membership_id` | that receipt |
 | `visit_denied` | a check-in is turned away | `check_in_id`, `reason_code` | visits |
 | `visits_running_low` | a visit pack has one visit left | `membership_id` | that membership |
@@ -210,6 +214,7 @@ The scanner is the staff app, signed in as staff (ADR 0004), under `/organizatio
 |---|---|
 | `POST check-ins/scan` `{"payload": "GQ1:…", "branch_id": 1}` | Always `200` when the request is valid: `id`, `decision`, `reason_code`, `method`, `checked_in_at`, `branch`, `member` (`id`, `full_name`, `phone`, `photo_url`) or `null`, `membership` (`id`, `plan`, `starts_on`, `ends_on`, `balance_due`) or `null`, `checked_in_by` (`id`, `name`) |
 | `POST members/{id}/check-ins` `{"branch_id": 1}` | A desk check-in, for a member without their phone. The same answer and rules. |
+| `GET members/{id}/data` | A ZIP of everything the gym holds about the member, to hand them, for owners and managers at the member's branch; noted in the money log (ADR 0049). |
 | `GET check-ins` | The gym's check-ins, newest first, each also with `offline`, `server_disagrees` and `server_reason_code`. Filters: `?on=YYYY-MM-DD`, `?branch_id=`, `?result=allowed` or `denied`, `?member_id=`, `?offline=1`, `?needs_review=1` |
 
 - `branch_id` can be left out by staff who work at only one branch.

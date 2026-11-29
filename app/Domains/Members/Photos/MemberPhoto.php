@@ -139,6 +139,17 @@ final class MemberPhoto
     }
 
     /**
+     * The photo itself, for a copy of the member's data (ADR 0049), or null
+     * when they have none.
+     */
+    public function contentsOf(Member $member): ?string
+    {
+        $path = $member->photo_path;
+
+        return $path === null ? null : self::disk()->get($path);
+    }
+
+    /**
      * Delete the photos of every member of the gym, archived ones too, when
      * the gym is erased (ADR 0048).
      *

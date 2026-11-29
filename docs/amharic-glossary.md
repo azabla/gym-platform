@@ -158,8 +158,16 @@ Ethiopian date first, with the Gregorian date beside it.
 | support visit | የድጋፍ ጉብኝት (የድጋፍ ጉብኝቶች) | የድጋፍ መዳረሻውን ጨርስ | "end support access" |
 | read-only, look but not change | ለማየት ብቻ | | |
 | closed (a gym, for good) | ከሲስተሙ ተዘግቷል | | never the branch-closure words for hours |
-| erased (data) | ይሰረዛል / ተሰርዟል | | |
+| erase (data) | ማጥፋት: ይጠፋል / ጠፍቷል | አጥፋ | never ሰርዝ, which is cancelling a membership; for a member, "erase the member's data" (የአባሉን መረጃ አጥፋ), never "erase the member" |
 | extended (a membership, after a pause) | ተራዝሟል | | the pause is ለጊዜው ተቋርጦ, never the freeze words |
+
+### A member's data
+
+| English | Amharic | Button | Notes |
+|---|---|---|---|
+| a copy of the member's data | የአባሉ መረጃ ቅጂ | የአባሉን መረጃ አውርድ | |
+| erase a member's data | የአባሉን መረጃ ማጥፋት | የአባሉን መረጃ አጥፋ | see "erase" above; never ሰርዝ |
+| being erased / erasing on | መረጃው በመጥፋት ላይ / መረጃው የሚጠፋው | መጥፋቱን መልስ | "undo erasure" |
 
 ### The platform's bill to the gym
 

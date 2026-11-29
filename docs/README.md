@@ -75,6 +75,8 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Support visit | A platform admin's hour in a gym's staff panel to help it, read-only, opened with a reason from the admin panel. The gym's owners are told by SMS and see every visit under Gym setup (ADR 0048). |
 | Closed gym | A gym closed for good by an admin: stopped like a pause (`403 GYM_CLOSED`) and no longer billed. For 90 days its owners can download its data and an admin can reopen it; then it is erased (ADR 0048). |
 | Erased gym | A closed gym whose people were forgotten 90 days after closing: members' and staff's details, photos, receipts and the money log are gone, and memberships, payments and expenses stay with no one named (ADR 0048). |
+| Member's data copy | A ZIP of everything a gym holds about one member (details, memberships, payments, visits, messages and photo), for them to keep: downloaded by owners and managers from the member's page, or by the member in the app (ADR 0049). |
+| Member erasure | An owner's request to forget a member: they are archived at once, their memberships cancelled and they are told by SMS; their details go 30 days later unless an owner undoes it, and their payments and visits stay with no name (ADR 0049). |
 | Platform plan | What the platform charges a gym each month: a price for the first branch, one for each extra branch and discounts for paying 3, 6 or 12 months at once, VAT included (ADR 0045). |
 | Money log | Who did what with a gym's money: payments, refunds and voids, sales and cancellations, discounts, payment links, plan prices, promo codes and cash counts, each with what changed. Flagged entries are the ones an owner checks first. Owners and managers read it on the Activity page and in each record's History (ADR 0046). |
 | Cash count | A staff member's count, at the end of a shift, of the cash they took at a branch since their last count: what they should have, what they counted, and a note when it is off. Owners and managers mark it checked (ADR 0046). |
@@ -169,6 +171,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0046](adr/0046-money-safety.md) | Money safety: who did what, cash counts and lost phones |
 | [0047](adr/0047-expenses-and-profit.md) | Expenses and profit |
 | [0048](adr/0048-admin-safety-and-fair-pauses.md) | Admin safety and fair pauses: two-factor sign-in, support access, closing and erasing a gym, memberships extended after a pause |
+| [0049](adr/0049-member-data-and-cleanup.md) | Member data and cleanup: a member's data on request, erasing one member, clearing old inbox messages |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 

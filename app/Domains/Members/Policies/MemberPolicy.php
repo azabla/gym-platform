@@ -38,6 +38,31 @@ final class MemberPolicy
         return in_array($this->staffFor($user)?->role, [StaffRole::Owner, StaffRole::Manager], true);
     }
 
+    /**
+     * Download a copy of everything the gym holds about the member, for them
+     * (ADR 0049): owners, and managers for members at their branches.
+     */
+    public function downloadData(User $user, Member $member): bool
+    {
+        $staff = $this->staffFor($user, $member);
+
+        if ($staff === null || ! in_array($staff->role, [StaffRole::Owner, StaffRole::Manager], true)) {
+            return false;
+        }
+
+        $branchIds = $staff->limitedToBranchIds();
+
+        return $branchIds === null || in_array($member->home_branch_id, $branchIds, true);
+    }
+
+    /**
+     * Ask for the member to be erased, or undo it: owners only (ADR 0049).
+     */
+    public function erase(User $user, Member $member): bool
+    {
+        return $this->staffFor($user, $member)?->role === StaffRole::Owner;
+    }
+
     public function view(User $user, Member $member): bool
     {
         return $this->staffFor($user, $member) !== null;

@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\Me\MyAnnouncementController;
 use App\Http\Controllers\Api\V1\Me\MyBranchController;
 use App\Http\Controllers\Api\V1\Me\MyCheckInController;
 use App\Http\Controllers\Api\V1\Me\MyDashboardController;
+use App\Http\Controllers\Api\V1\Me\MyDataController;
 use App\Http\Controllers\Api\V1\Me\MyDeviceController;
 use App\Http\Controllers\Api\V1\Me\MyFreezeController;
 use App\Http\Controllers\Api\V1\Me\MyGymController;
@@ -37,6 +38,7 @@ use App\Http\Controllers\Api\V1\Organizations\ExpenseCategoryController;
 use App\Http\Controllers\Api\V1\Organizations\ExpenseController;
 use App\Http\Controllers\Api\V1\Organizations\InsightController;
 use App\Http\Controllers\Api\V1\Organizations\MemberController;
+use App\Http\Controllers\Api\V1\Organizations\MemberDataController;
 use App\Http\Controllers\Api\V1\Organizations\MemberDiscountGroupController;
 use App\Http\Controllers\Api\V1\Organizations\MemberPhotoController;
 use App\Http\Controllers\Api\V1\Organizations\MembershipCancellationController;
@@ -119,6 +121,10 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                     ->name('memberships.show');
                 Route::get('payments', [MyPaymentController::class, 'index'])->name('payments.index');
                 Route::get('check-ins', [MyCheckInController::class, 'index'])->name('check-ins.index');
+                // A copy of everything this gym holds about me (ADR 0049).
+                Route::get('my-data', MyDataController::class)
+                    ->middleware('throttle:3,60')
+                    ->name('my-data');
                 Route::get('notifications', [MyNotificationController::class, 'index'])->name('notifications.index');
                 Route::post('notifications/read-all', [MyNotificationController::class, 'readAll'])->name('notifications.read-all');
                 Route::post('notifications/{notification}/read', [MyNotificationController::class, 'read'])
@@ -203,6 +209,10 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                     ->name('members.photo.update');
                 Route::delete('members/{member}/photo', [MemberPhotoController::class, 'destroy'])
                     ->name('members.photo.destroy');
+                // A copy of a member's data, for them to keep (ADR 0049).
+                Route::get('members/{member}/data', MemberDataController::class)
+                    ->middleware('throttle:10,1')
+                    ->name('members.data');
                 Route::apiResource('promo-codes', PromoCodeController::class)
                     ->only(['index', 'store', 'show', 'update'])
                     ->withTrashed(['show']);

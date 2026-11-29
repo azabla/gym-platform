@@ -21,6 +21,12 @@ return [
         'sms' => ':gym፦ ለ:plan :amount እዚህ ይክፈሉ፦ :url',
     ],
 
+    'member_erasure_scheduled' => [
+        'title' => 'መረጃዎ ይጠፋል',
+        'body' => 'በጠየቁት መሰረት :gym መረጃዎን በ:erase_on ያጠፋል። ስህተት ከሆነ ከዚያ በፊት ለጂሙ ይንገሩ።',
+        'sms' => ':gym፦ በጠየቁት መሰረት መረጃዎ በ:erase_on ይጠፋል። ስህተት ከሆነ ከዚያ በፊት ለጂሙ ይንገሩ።',
+    ],
+
     'membership_expired' => [
         'title' => 'አባልነትዎ አብቅቷል',
         'body' => 'በ:gym ያለዎት የ:plan አባልነት :ends_on አብቅቷል። ስፖርትዎን ለመቀጠል ያድሱት።',

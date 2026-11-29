@@ -4,16 +4,23 @@ declare(strict_types=1);
 
 namespace App\Domains\Members\Models;
 
+use App\Domains\Activity\Activity;
+use App\Domains\Activity\Enums\ActivityAction;
+use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Identity\Models\User;
 use App\Domains\Members\Enums\Gender;
+use App\Domains\Members\Events\MemberErasureRequested;
+use App\Domains\Members\Exceptions\MemberErasureRefused;
 use App\Domains\Members\Policies\MemberPolicy;
 use App\Domains\Notifications\Enums\NotificationTopic;
 use App\Domains\Notifications\Enums\PushApp;
 use App\Domains\Notifications\Models\PushToken;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shared\Language\Language;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
+use Carbon\CarbonImmutable;
 use Database\Factories\MemberFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -27,6 +34,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A gym customer. Registered at a home branch, but welcome at every branch of
@@ -43,6 +51,9 @@ class Member extends Model
 {
     /** @use HasFactory<MemberFactory> */
     use BelongsToOrganization, HasFactory, Notifiable, SoftDeletes;
+
+    /** How long after an owner asks the member's details are erased (ADR 0049). */
+    public const DAYS_UNTIL_ERASED = 30;
 
     /** @return BelongsTo<Branch, $this> */
     public function homeBranch(): BelongsTo
@@ -84,6 +95,77 @@ class Member extends Model
         }
 
         return $preferences;
+    }
+
+    /**
+     * Archive the member and erase their details after 30 days, unless an
+     * owner undoes it first (ADR 0049). Their memberships are cancelled and
+     * they are told, once this commits.
+     *
+     * @throws MemberErasureRefused when no reason is given, or it was asked already
+     */
+    public function requestErasure(Staff $by, string $reason): void
+    {
+        if (trim($reason) === '') {
+            throw MemberErasureRefused::noReason();
+        }
+
+        if ($this->erase_requested_at !== null) {
+            throw MemberErasureRefused::alreadyRequested();
+        }
+
+        DB::transaction(function () use ($by, $reason): void {
+            $this->forceFill([
+                'erase_requested_at' => CarbonImmutable::now(),
+                'erase_requested_by_staff_id' => $by->getKey(),
+                'erase_reason' => trim($reason),
+                'erase_on' => $this->organization->today()->addDays(self::DAYS_UNTIL_ERASED),
+            ])->save();
+
+            if (! $this->trashed()) {
+                $this->delete();
+            }
+
+            MemberErasureRequested::dispatch($this, $by);
+        });
+    }
+
+    /**
+     * Keep the member after all: they are back on the list, details intact.
+     * Memberships cancelled when it was asked stay cancelled.
+     *
+     * @throws MemberErasureRefused when it wasn't asked, or is done
+     */
+    public function undoErasure(): void
+    {
+        if ($this->erased_at !== null) {
+            throw MemberErasureRefused::alreadyErased();
+        }
+
+        if ($this->erase_requested_at === null) {
+            throw MemberErasureRefused::notRequested();
+        }
+
+        DB::transaction(function (): void {
+            $this->forceFill(['erase_requested_at' => null, 'erase_requested_by_staff_id' => null, 'erase_reason' => null, 'erase_on' => null])->save();
+            $this->restore();
+        });
+    }
+
+    public function isBeingErased(): bool
+    {
+        return $this->erase_requested_at !== null && $this->erased_at === null;
+    }
+
+    /**
+     * Note in the money log that a copy of the member's data was taken, by a
+     * staff member or, with none, by the member in the app (ADR 0049).
+     */
+    public function logDataCopy(?Staff $by): void
+    {
+        DB::transaction(fn (): ActivityRecord => Activity::record(ActivityAction::MemberDataCopied, $this, $by, $this->home_branch_id, [
+            'by_member' => $by === null,
+        ]));
     }
 
     /**
@@ -188,6 +270,9 @@ class Member extends Model
             'date_of_birth' => 'date',
             'notification_preferences' => 'array',
             'message_language' => Language::class,
+            'erase_requested_at' => 'immutable_datetime',
+            'erase_on' => 'immutable_date',
+            'erased_at' => 'immutable_datetime',
         ];
     }
 }
