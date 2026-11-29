@@ -3,6 +3,7 @@
 use App\Domains\Identity\Models\PasswordLink;
 use App\Domains\Identity\Models\SignInCode;
 use App\Domains\Imports\Models\MemberImportRow;
+use App\Domains\Notifications\Models\InboxMessage;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -15,8 +16,9 @@ Artisan::command('inspire', function () {
 Schedule::command('billing:check-payment-links')->everyTenMinutes()->withoutOverlapping();
 
 // Sign-in codes and password links are deleted a day after they expire (ADRs 0010 and 0019),
-// and the rows of member imports, with their names and phones, 30 days after they finish (ADR 0044).
-Schedule::command('model:prune', ['--model' => [SignInCode::class, PasswordLink::class, MemberImportRow::class]])->daily();
+// the rows of member imports, with their names and phones, 30 days after they finish (ADR 0044),
+// and inbox messages 90 days after they were sent (ADR 0049).
+Schedule::command('model:prune', ['--model' => [SignInCode::class, PasswordLink::class, MemberImportRow::class, InboxMessage::class]])->daily();
 
 // Monthly expenses such as rent and salaries are recorded on their day, from 06:00 where each gym is (ADR 0047).
 Schedule::command('expenses:record-repeating')->hourly()->withoutOverlapping();
