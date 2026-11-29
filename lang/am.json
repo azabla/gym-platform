@@ -1061,5 +1061,11 @@
     "Download member's data": "የአባሉን መረጃ አውርድ",
     "Download the member's data?": "የአባሉን መረጃ ይውረድ?",
     "A ZIP with everything the gym holds about them: details, memberships, payments, visits, messages and photo, for the member to keep. The download is noted in the money log.": "ጂሙ ስለአባሉ የያዘው መረጃ በሙሉ ያለበት ZIP፦ ዝርዝሮች፣ አባልነቶች፣ ክፍያዎች፣ ጉብኝቶች፣ መልዕክቶችና ፎቶ፣ አባሉ እንዲይዙት። ማውረዱ በእንቅስቃሴ መዝገቡ ውስጥ ይመዘገባል።",
-    "Download ZIP": "ZIP አውርድ"
+    "Download ZIP": "ZIP አውርድ",
+    "Say why the member is erased.": "አባሉ ለምን እንደሚሰረዝ ይጻፉ።",
+    "This member is already being erased.": "ይህ አባል ቀድሞውኑ በመሰረዝ ላይ ነው።",
+    "The member still owes :amount. Settle it first.": "አባሉ አሁንም :amount ዕዳ አለባቸው። መጀመሪያ ያስተካክሉት።",
+    "This member isn't being erased.": "ይህ አባል በመሰረዝ ላይ አይደለም።",
+    "This member's details were already erased.": "የዚህ አባል ዝርዝሮች ቀድሞውኑ ተሰርዘዋል።",
+    "The member asked to be erased.": "አባሉ መረጃቸው እንዲሰረዝ ጠይቀዋል።"
 }

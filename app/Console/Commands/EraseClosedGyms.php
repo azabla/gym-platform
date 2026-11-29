@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\ErasesPeople;
 use App\Domains\Billing\Receipts\ExpenseReceipt;
-use App\Domains\Identity\Models\User;
 use App\Domains\Members\Photos\MemberPhoto;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
@@ -15,6 +15,8 @@ use Illuminate\Support\Str;
 
 class EraseClosedGyms extends Command
 {
+    use ErasesPeople;
+
     /**
      * The name and signature of the console command.
      *
@@ -72,7 +74,7 @@ class EraseClosedGyms extends Command
         $memberPhones = DB::table('members')->where('organization_id', $gymId)->pluck('phone')->map(fn (mixed $phone): string => (string) $phone)->all();
         $staffIds = DB::table('staff')->where('organization_id', $gymId)->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
         $staffUserIds = DB::table('staff')->where('organization_id', $gymId)->pluck('user_id')->map(fn (mixed $id): int => (int) $id)->all();
-        $usersToErase = $this->usersBelongingNowhereElse($gymId, $staffUserIds, $memberPhones);
+        $usersToErase = $this->usersBelongingNowhereElse($gymId, $staffUserIds, $memberPhones, wholeGym: true);
 
         $photos->removeAllOf($gym);
 
@@ -83,24 +85,9 @@ class EraseClosedGyms extends Command
             // The money log names people, so it goes; the trigger allows it only now the gym is marked erased.
             DB::table('activity_records')->where('organization_id', $gymId)->delete();
 
-            DB::table('members')->where('organization_id', $gymId)->update([
-                'full_name' => 'Erased member',
-                'phone' => DB::raw("'erased:' || id"),
-                'email' => null,
-                'gender' => null,
-                'date_of_birth' => null,
-                'emergency_contact_name' => null,
-                'emergency_contact_phone' => null,
-                'photo_path' => null,
-                'notification_preferences' => null,
-                'deleted_at' => DB::raw('COALESCE(deleted_at, NOW())'),
-            ]);
+            $this->eraseMembers($memberIds);
             DB::table('member_import_rows')->where('organization_id', $gymId)->delete();
-            DB::table('access_credentials')->where('organization_id', $gymId)->whereNull('revoked_at')->update(['revoked_at' => $now, 'revoked_reason' => 'signed_out']);
-            DB::table('notifications')->where(fn ($query) => $query
-                ->where(fn ($query) => $query->where('notifiable_type', 'member')->whereIn('notifiable_id', $memberIds))
-                ->orWhere(fn ($query) => $query->where('notifiable_type', 'staff')->whereIn('notifiable_id', $staffIds)))
-                ->delete();
+            DB::table('notifications')->where('notifiable_type', 'staff')->whereIn('notifiable_id', $staffIds)->delete();
 
             // What staff wrote, which may name people; the amounts and dates stay.
             DB::table('expenses')->where('organization_id', $gymId)->update(['payee' => null, 'reference' => null, 'note' => null, 'receipt_path' => null]);
@@ -109,39 +96,11 @@ class EraseClosedGyms extends Command
 
             DB::table('staff')->where('organization_id', $gymId)->whereNull('deleted_at')->update(['deleted_at' => $now]);
 
-            foreach (User::query()->whereKey($usersToErase)->get() as $user) {
-                $user->erase();
-            }
+            $this->eraseUsers($usersToErase);
         });
 
         $receipts->removeAllOf($gym);
 
         return true;
-    }
-
-    /**
-     * The gym's staff and members' users who aren't staff or members at any
-     * other gym, nor platform admins: theirs is the gym's data alone.
-     *
-     * @param  list<int>  $staffUserIds
-     * @param  list<string>  $memberPhones
-     * @return list<int>
-     */
-    private function usersBelongingNowhereElse(int $gymId, array $staffUserIds, array $memberPhones): array
-    {
-        return User::query()
-            ->where(fn ($query) => $query->whereKey($staffUserIds)->orWhereIn('phone', $memberPhones))
-            ->where('is_platform_admin', false)
-            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('staff')
-                ->whereColumn('staff.user_id', 'users.id')
-                ->where('staff.organization_id', '<>', $gymId)
-                ->whereNull('staff.deleted_at'))
-            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('members')
-                ->whereColumn('members.phone', 'users.phone')
-                ->where('members.organization_id', '<>', $gymId)
-                ->whereNull('members.deleted_at'))
-            ->pluck('id')
-            ->map(fn (mixed $id): int => (int) $id)
-            ->all();
     }
 }
