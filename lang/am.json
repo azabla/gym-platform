@@ -1053,5 +1053,9 @@
     "End support access": "የድጋፍ መዳረሻውን ጨርስ",
     "This gym is closed on the platform. Its owners can still download its data for a while.": "ይህ ጂም ከሲስተሙ ተዘግቷል። ባለቤቶቹ ለተወሰነ ጊዜ መረጃውን ማውረድ ይችላሉ።",
     "This gym is no longer in the app.": "ይህ ጂም ከአሁን በኋላ በመተግበሪያው ውስጥ የለም።",
-    "Download your data before :date, when it is erased:": "መረጃዎን ከ:date በፊት ያውርዱ፤ በዚያ ቀን ይሰረዛል፦"
+    "Download your data before :date, when it is erased:": "መረጃዎን ከ:date በፊት ያውርዱ፤ በዚያ ቀን ይሰረዛል፦",
+    "Member's data downloaded": "የአባሉ መረጃ ወርዷል",
+    "The member downloaded a copy of their data in the app": "አባሉ የመረጃቸውን ቅጂ በመተግበሪያው አውርደዋል",
+    "A copy of the member's data was downloaded": "የአባሉ መረጃ ቅጂ ወርዷል",
+    "This is everything :gym holds about you, as of :date. Each CSV file opens in Excel or Google Sheets.": "ይህ :gym ስለእርስዎ የያዘው መረጃ በሙሉ ነው፣ እስከ :date ድረስ። እያንዳንዱ የCSV ፋይል በExcel ወይም በGoogle Sheets ይከፈታል።"
 }

@@ -16,6 +16,7 @@ enum ActivityAction: string
     case MembershipCancelled = 'membership_cancelled';
     case MembershipFrozen = 'membership_frozen';
     case MembershipExtendedForPause = 'membership_extended_for_pause';
+    case MemberDataCopied = 'member_data_copied';
     case DiscountGiven = 'discount_given';
     case DiscountRemoved = 'discount_removed';
     case PaymentLinkCancelled = 'payment_link_cancelled';
@@ -41,6 +42,7 @@ enum ActivityAction: string
             self::MembershipCancelled => 'Membership cancelled',
             self::MembershipFrozen => 'Membership frozen',
             self::MembershipExtendedForPause => 'Membership extended for a pause',
+            self::MemberDataCopied => 'Member\'s data downloaded',
             self::DiscountGiven => 'Discount given',
             self::DiscountRemoved => 'Discount removed',
             self::PaymentLinkCancelled => 'Payment link cancelled',

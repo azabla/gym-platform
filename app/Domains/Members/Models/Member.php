@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Domains\Members\Models;
 
+use App\Domains\Activity\Activity;
+use App\Domains\Activity\Enums\ActivityAction;
+use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Identity\Models\User;
 use App\Domains\Members\Enums\Gender;
 use App\Domains\Members\Policies\MemberPolicy;
@@ -11,6 +14,7 @@ use App\Domains\Notifications\Enums\NotificationTopic;
 use App\Domains\Notifications\Enums\PushApp;
 use App\Domains\Notifications\Models\PushToken;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shared\Language\Language;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
@@ -27,6 +31,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A gym customer. Registered at a home branch, but welcome at every branch of
@@ -84,6 +89,17 @@ class Member extends Model
         }
 
         return $preferences;
+    }
+
+    /**
+     * Note in the money log that a copy of the member's data was taken, by a
+     * staff member or, with none, by the member in the app (ADR 0049).
+     */
+    public function logDataCopy(?Staff $by): void
+    {
+        DB::transaction(fn (): ActivityRecord => Activity::record(ActivityAction::MemberDataCopied, $this, $by, $this->home_branch_id, [
+            'by_member' => $by === null,
+        ]));
     }
 
     /**

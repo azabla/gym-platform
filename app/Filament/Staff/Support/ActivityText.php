@@ -41,6 +41,9 @@ final class ActivityText
             ActivityAction::MembershipCancelled => __(':plan at :price cancelled: :reason', ['plan' => $text('plan'), 'price' => $text('price'), 'reason' => $text('reason')]),
             ActivityAction::MembershipFrozen => trans_choice('Frozen :count day from :starts_on: :reason|Frozen :count days from :starts_on: :reason', (int) $text('days'), ['starts_on' => $date('starts_on'), 'reason' => $text('reason')]),
             ActivityAction::MembershipExtendedForPause => trans_choice('Extended by :count day because the gym was paused from :from to :until|Extended by :count days because the gym was paused from :from to :until', (int) $text('days'), ['from' => $date('paused_from'), 'until' => $date('paused_until')]),
+            ActivityAction::MemberDataCopied => ($details['by_member'] ?? false) === true
+                ? __('The member downloaded a copy of their data in the app')
+                : __('A copy of the member\'s data was downloaded'),
             ActivityAction::DiscountGiven => __('Put in the :group discount group (:discount)', ['group' => $text('group'), 'discount' => $text('discount')]),
             ActivityAction::DiscountRemoved => __('Taken out of the :group discount group', ['group' => $text('group')]),
             ActivityAction::PaymentLinkCancelled => __('Payment link for :amount cancelled', ['amount' => $text('amount')]),

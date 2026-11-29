@@ -34,6 +34,34 @@ final class Csv
     }
 
     /**
+     * The whole file as text, the same way, for a file put in a ZIP (ADR 0049).
+     *
+     * @param  list<string>  $headings
+     * @param  iterable<int, list<string>>  $rows
+     */
+    public static function text(array $headings, iterable $rows): string
+    {
+        $file = fopen('php://temp', 'w+');
+
+        if ($file === false) {
+            return '';
+        }
+
+        fwrite($file, "\xEF\xBB\xBF");
+        fputcsv($file, $headings, escape: '');
+
+        foreach ($rows as $row) {
+            fputcsv($file, array_map(self::asText(...), $row), escape: '');
+        }
+
+        rewind($file);
+        $text = (string) stream_get_contents($file);
+        fclose($file);
+
+        return $text;
+    }
+
+    /**
      * A cell starting with =, @ or a tab, or with + or - not followed by a
      * digit, could run as a formula, so it is written as text. Phone numbers
      * and amounts are left as they are.
