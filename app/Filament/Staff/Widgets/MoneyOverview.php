@@ -10,7 +10,7 @@ use App\Domains\Billing\Models\Expense;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
 use App\Filament\Staff\Resources\Expenses\ExpenseResource;
-use App\Filament\Staff\Resources\Memberships\MembershipResource;
+use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\PaymentLinks\PaymentLinkResource;
 use App\Filament\Staff\Widgets\Concerns\ReadsDashboardFilters;
 use Filament\Support\Icons\Heroicon;
@@ -62,7 +62,7 @@ class MoneyOverview extends StatsOverviewWidget
                 ->description(trans_choice('{0} No member owes|{1} By 1 member|[2,*] By :count members', $owed['members']))
                 ->descriptionIcon(Heroicon::OutlinedExclamationCircle)
                 ->color($owed['members'] > 0 ? 'warning' : 'gray')
-                ->url(MembershipResource::getUrl('index')),
+                ->url(MemberResource::getUrl('index', ['filters' => ['owes' => ['isActive' => true]]])),
             Stat::make(__('Open payment links'), $openLinks['amount']->format())
                 ->description(trans_choice('{0} None waiting|{1} 1 waiting to be paid|[2,*] :count waiting to be paid', $openLinks['count']))
                 ->descriptionIcon(Heroicon::OutlinedLink)

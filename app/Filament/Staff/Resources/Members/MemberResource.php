@@ -35,6 +35,7 @@ use App\Filament\Staff\Support\Languages;
 use App\Filament\Staff\Support\Photos;
 use App\Filament\Staff\Support\Tables;
 use App\Filament\Staff\Support\TranslatesItsLabels;
+use App\Reports\MembersWhoOweReport;
 use App\Rules\ValidPhoneNumber;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -328,6 +329,11 @@ class MemberResource extends Resource
                         : $query),
                 SelectFilter::make('gender')->label(__('Gender'))->native(false)->options(Badges::options(Gender::class)),
                 Tables::dateRange('registered', 'created_at', __('Registered'), isMoment: true),
+                Filter::make('owes')
+                    ->label(__('Owes money'))
+                    ->toggle()
+                    ->visible(fn (): bool => app(CurrentStaff::class)->get()->role->seesMoney())
+                    ->query(fn (Builder $query): Builder => $query->whereKey(array_keys(MembersWhoOweReport::owing(null)))),
                 Filter::make('being_erased')
                     ->label(__('Being erased'))
                     ->toggle()

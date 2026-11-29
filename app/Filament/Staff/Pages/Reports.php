@@ -20,6 +20,7 @@ use App\Reports\DiscountsReport;
 use App\Reports\ExpensesReport;
 use App\Reports\MembershipsReport;
 use App\Reports\MembersReport;
+use App\Reports\MembersWhoOweReport;
 use App\Reports\PaymentsReport;
 use App\Reports\ReportPeriod;
 use App\Reports\TakingsByStaffReport;
@@ -118,6 +119,15 @@ class Reports extends Page
                         ->withoutAPeriod()
                         ->report(Member::class, fn (ReportPeriod $period): MembersReport => new MembersReport($period->gym, $period->branchIds)),
                     Member::class,
+                ),
+                self::card(
+                    __('Members who owe'),
+                    __('Every member who still owes money, the most owed first, with the oldest unpaid membership and when they last paid.'),
+                    Heroicon::OutlinedExclamationCircle,
+                    DownloadReportAction::make('downloadMembersWhoOwe')
+                        ->withoutAPeriod()
+                        ->report(Payment::class, fn (ReportPeriod $period): MembersWhoOweReport => new MembersWhoOweReport($period->gym, $period->branchIds)),
+                    Payment::class,
                 ),
                 ...array_map(fn (Insight $insight): Section => Section::make(__($insight->label()))
                     ->key("insight-{$insight->value}")

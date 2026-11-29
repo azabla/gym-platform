@@ -8,6 +8,7 @@ use App\Http\Requests\Api\V1\Reports\CheckInsReportRequest;
 use App\Http\Requests\Api\V1\Reports\DiscountsReportRequest;
 use App\Http\Requests\Api\V1\Reports\MembershipsReportRequest;
 use App\Http\Requests\Api\V1\Reports\MembersReportRequest;
+use App\Http\Requests\Api\V1\Reports\MembersWhoOweReportRequest;
 use App\Http\Requests\Api\V1\Reports\PaymentsReportRequest;
 use App\Http\Requests\Api\V1\Reports\TakingsByStaffReportRequest;
 use App\Reports\CheckInsReport;
@@ -15,6 +16,7 @@ use App\Reports\Csv;
 use App\Reports\DiscountsReport;
 use App\Reports\MembershipsReport;
 use App\Reports\MembersReport;
+use App\Reports\MembersWhoOweReport;
 use App\Reports\PaymentsReport;
 use App\Reports\TakingsByStaffReport;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -76,5 +78,14 @@ class ReportController extends Controller
     public function members(MembersReportRequest $request, CurrentOrganization $currentOrganization): StreamedResponse
     {
         return Csv::download(new MembersReport($currentOrganization->get(), $request->branchIds(), $request->search()));
+    }
+
+    /**
+     * Every member who still owes money, the most owed first, with the
+     * oldest unpaid membership and when they last paid, as a CSV file (ADR 0050).
+     */
+    public function membersWhoOwe(MembersWhoOweReportRequest $request, CurrentOrganization $currentOrganization): StreamedResponse
+    {
+        return Csv::download(new MembersWhoOweReport($currentOrganization->get(), $request->branchIds()));
     }
 }
