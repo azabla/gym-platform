@@ -1108,5 +1108,7 @@
     "Receipt :receipt for :amount, with what is still owed, goes by SMS to :phone.": "የ:amount ደረሰኝ :receipt፣ ከቀረው ዕዳ ጋር፣ በኤስኤምኤስ ወደ :phone ይላካል።",
     "The receipt was just texted. Try again in a minute.": "ደረሰኙ አሁን ተልኳል። ከአንድ ደቂቃ በኋላ እንደገና ይሞክሩ።",
     "Receipt sent by SMS.": "ደረሰኙ በኤስኤምኤስ ተልኳል።",
-    "Text the receipt to the member": "ደረሰኙን ለአባሉ በኤስኤምኤስ ላክ"
+    "Text the receipt to the member": "ደረሰኙን ለአባሉ በኤስኤምኤስ ላክ",
+    "In now, about": "አሁን ውስጥ ያሉ፣ በግምት",
+    "Let in during the last :minutes minutes": "ባለፉት :minutes ደቂቃዎች የገቡ"
 }

@@ -13,6 +13,7 @@ use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Membership;
+use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Shared\Money\Money;
 use Carbon\CarbonImmutable;
@@ -47,6 +48,7 @@ final class StaffDashboard
             'money' => $seesMoney ? $this->money($from, $to, $branchIds) : null,
             'owed' => $seesMoney ? $this->owed($branchIds) : null,
             'check_ins' => $this->checkIns($gym, $from, $to, $branchIds),
+            'inside_now' => $this->insideNow($branchIds),
             'members' => $this->members($gym, $from, $to, $branchIds),
             'expiring' => $this->expiring($gym, $branchIds, $seesMoney),
             'trends' => $this->trends($gym, $from, $to, $branchIds, $seesMoney),
@@ -127,6 +129,28 @@ final class StaffDashboard
         return [
             'total' => array_reduce($owing, fn (Money $total, Money $balanceDue): Money => $total->add($balanceDue), Money::zero()),
             'members' => count($owing),
+        ];
+    }
+
+    /**
+     * About how many members are in now, in all and at each branch: those let
+     * in during the last 90 minutes (ADR 0050). Every branch asked for appears.
+     *
+     * @param  list<int>|null  $branchIds
+     * @return array{total: int, branches: list<array{branch_id: int, name: string, inside: int}>}
+     */
+    public function insideNow(?array $branchIds): array
+    {
+        $inside = CheckIn::insideNow($branchIds);
+        $branches = Branch::query()->when($branchIds !== null, fn ($query) => $query->whereKey($branchIds))->orderBy('name')->get(['id', 'name']);
+
+        return [
+            'total' => array_sum($inside),
+            'branches' => array_values($branches->map(fn (Branch $branch): array => [
+                'branch_id' => (int) $branch->id,
+                'name' => (string) $branch->name,
+                'inside' => $inside[(int) $branch->id] ?? 0,
+            ])->all()),
         ];
     }
 
