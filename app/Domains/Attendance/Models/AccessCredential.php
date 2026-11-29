@@ -93,6 +93,27 @@ class AccessCredential extends Model
     /**
      * The code the member's phone shows at the step.
      */
+    /**
+     * The member a scanned code belongs to, if it is a current, good code
+     * for a credential not revoked: for the desk to open the member (ADR
+     * 0050). Unlike a door scan, it lets nobody in and doesn't use the code up.
+     */
+    public static function memberForCode(string $payload): ?Member
+    {
+        $scanned = Gq1::parse(trim($payload));
+        $credential = $scanned === null ? null : self::query()->find(strtolower($scanned->credentialId));
+
+        if ($scanned === null || $credential === null || $credential->revoked_at !== null) {
+            return null;
+        }
+
+        if (abs($scanned->step - Gq1::stepAt(CarbonImmutable::now()->getTimestamp())) > 1 || ! hash_equals($credential->codeAt($scanned->step), $scanned->code)) {
+            return null;
+        }
+
+        return $credential->member;
+    }
+
     public function codeAt(int $step): string
     {
         return Gq1::code($this->rawSecret(), $this->publicId(), $step);

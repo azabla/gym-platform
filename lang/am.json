@@ -1098,5 +1098,10 @@
     "A member with this phone is used as they are.": "በዚህ ስልክ የተመዘገበ አባል ካለ እሳቸው ይመረጣሉ።",
     "Pass": "ማለፊያ",
     ":name has a :plan and is let in.": ":name :plan ገዝተው ገብተዋል።",
-    ":name has a :plan, but is turned away.": ":name :plan ገዝተዋል፣ ግን መግባት ተከልክለዋል።"
+    ":name has a :plan, but is turned away.": ":name :plan ገዝተዋል፣ ግን መግባት ተከልክለዋል።",
+    "Find a member": "አባል ፈልግ",
+    "Type a name or phone, or scan their QR code, then press Enter.": "ስም ወይም ስልክ ይጻፉ፣ ወይም የQR ኮዳቸውን ይቃኙ፣ ከዚያ የማስገቢያ ቁልፉን ይጫኑ።",
+    "Name, phone or QR code": "ስም፣ ስልክ ወይም የQR ኮድ",
+    "No member found.": "አባል አልተገኘም።",
+    "This code isn't a member's current QR code. Ask them to open it again in the app.": "ይህ ኮድ የአባል የአሁኑ የQR ኮድ አይደለም። በመተግበሪያው እንደገና እንዲከፍቱት ይጠይቋቸው።"
 }
