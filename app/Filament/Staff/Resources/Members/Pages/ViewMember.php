@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Resources\Members\Pages;
 
+use App\Domains\Billing\Models\Payment;
+use App\Domains\Members\Exceptions\MemberErasureRefused;
 use App\Domains\Members\Models\Member;
 use App\Domains\Members\Photos\MemberPhoto;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Shared\Money\Money;
 use App\Filament\Staff\Actions\CheckInAction;
 use App\Filament\Staff\Actions\DiscountGroupAction;
 use App\Filament\Staff\Actions\MemberPhotoAction;
@@ -16,10 +19,13 @@ use App\Filament\Staff\Resources\CheckIns\CheckInResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Resources\Payments\PaymentResource;
+use App\Filament\Staff\Support\Dates;
 use App\Reports\MemberData;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
@@ -90,7 +96,59 @@ class ViewMember extends ViewRecord
 
                     return response()->download($path, $export->filename(), ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
                 }),
-            EditAction::make(),
+            Action::make('erase')
+                ->label(__('Erase member'))
+                ->icon(Heroicon::OutlinedTrash)
+                ->color('danger')
+                ->visible(fn (Member $record): bool => ! $record->isBeingErased() && Gate::allows('erase', $record))
+                ->modalIcon(Heroicon::OutlinedTrash)
+                ->modalHeading(__('Erase this member?'))
+                ->modalDescription(fn (): string => __('They are archived now, their running memberships are cancelled and their QR code stops working. Their details, photo and messages are erased on :date unless an owner undoes it; payments and visits stay, with no name. They are told by SMS.', [
+                    'date' => Dates::long(app(CurrentOrganization::class)->get()->today()->addDays(Member::DAYS_UNTIL_ERASED)),
+                ]))
+                ->modalSubmitActionLabel(__('Erase member'))
+                ->schema([
+                    Textarea::make('reason')
+                        ->label(__('Why'))
+                        ->placeholder(__('Asked at the desk on 29 November'))
+                        ->required()
+                        ->maxLength(1000),
+                    TextInput::make('confirm')
+                        ->label(__('Type the member\'s full name to confirm'))
+                        ->placeholder(fn (Member $record): string => $record->full_name)
+                        ->required()
+                        ->in(fn (Member $record): array => [$record->full_name])
+                        ->validationMessages(['in' => __('Type the name exactly as shown.')]),
+                ])
+                ->action(function (Member $record, array $data, Action $action): void {
+                    $owed = Payment::balancesDueOf([(int) $record->getKey()])[(int) $record->getKey()] ?? Money::zero();
+
+                    try {
+                        if ($owed->isPositive()) {
+                            throw MemberErasureRefused::owesMoney($owed->format());
+                        }
+
+                        $record->requestErasure(app(CurrentStaff::class)->get(), (string) $data['reason']);
+                    } catch (MemberErasureRefused $refused) {
+                        Notification::make()->danger()->title($refused->getMessage())->send();
+                        $action->halt();
+                    }
+
+                    Notification::make()->success()->title(__('The member will be erased. They were told by SMS.'))->send();
+                }),
+            Action::make('undoErasure')
+                ->label(__('Undo erasure'))
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('success')
+                ->visible(fn (Member $record): bool => $record->isBeingErased() && Gate::allows('erase', $record))
+                ->requiresConfirmation()
+                ->modalIcon(Heroicon::OutlinedArrowUturnLeft)
+                ->modalDescription(__('The member is back on the list with their details. Memberships cancelled when it was asked stay cancelled; sell a new one at the desk.'))
+                ->action(function (Member $record): void {
+                    $record->undoErasure();
+                    Notification::make()->success()->title(__('The member won\'t be erased.'))->send();
+                }),
+            EditAction::make()->visible(fn (Member $record): bool => ! $record->isBeingErased()),
             DeleteAction::make()->label(__('Archive'))->modalHeading(__('Archive this member?')),
         ];
     }

@@ -27,6 +27,9 @@ Schedule::command('sign-ins:end-unused')->dailyAt('01:30')->withoutOverlapping()
 // Closed gyms' owners are reminded a week before their data is erased, and it is erased on the day (ADR 0048).
 Schedule::command('gyms:erase-closed')->dailyAt('02:30')->withoutOverlapping();
 
+// Members whose erasure an owner asked for 30 days ago are erased (ADR 0049).
+Schedule::command('members:erase-due')->dailyAt('02:45')->withoutOverlapping();
+
 // Members hear before their membership ends, and the day after; each gym's go out from 09:00 its time (ADR 0012).
 Schedule::command('notifications:send-membership-reminders')->hourly()->withoutOverlapping();
 

@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Domains\Billing\Enums\PaymentMethod;
+use App\Domains\Billing\Models\Payment;
+use App\Domains\Identity\Models\User;
+use App\Domains\Members\Models\Member;
+use App\Domains\Memberships\Models\Membership;
+use App\Domains\Memberships\Models\Plan;
+use App\Domains\Organizations\Enums\StaffRole;
+use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Models\Staff;
+use App\Domains\Shared\Money\Money;
+use App\Filament\Staff\Resources\Members\Pages\ListMembers;
+use App\Filament\Staff\Resources\Members\Pages\ViewMember;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Livewire\Livewire;
+
+beforeEach(function () {
+    Notification::fake();
+    $this->travelTo(CarbonImmutable::parse('2026-11-29 10:00', 'Africa/Addis_Ababa'));
+    $this->gym = Organization::factory()->create(['timezone' => 'Africa/Addis_Ababa']);
+    actingAsOrganization($this->gym);
+    $this->branch = Branch::factory()->for($this->gym)->create();
+    $this->member = Member::factory()->for($this->branch, 'homeBranch')->create(['full_name' => 'Hana Girma', 'phone' => '0911 22 33 44']);
+});
+
+it('lets an owner erase a member once the name is typed, find them while it waits, and undo it', function () {
+    actingAsStaffInPanel($this->gym, StaffRole::Owner);
+
+    Livewire::test(ViewMember::class, ['record' => $this->member->getRouteKey()])
+        ->callAction('erase', ['reason' => 'Asked at the desk.', 'confirm' => 'Hana'])
+        ->assertHasActionErrors(['confirm']);
+
+    Livewire::test(ViewMember::class, ['record' => $this->member->getRouteKey()])
+        ->callAction('erase', ['reason' => 'Asked at the desk.', 'confirm' => 'Hana Girma'])
+        ->assertNotified('The member will be erased. They were told by SMS.');
+
+    $member = Member::query()->withTrashed()->findOrFail($this->member->id);
+    expect($member->isBeingErased())->toBeTrue();
+
+    Livewire::test(ListMembers::class)
+        ->assertCanNotSeeTableRecords([$member])
+        ->filterTable('being_erased', true)
+        ->assertCanSeeTableRecords([$member])
+        ->assertSee('Erasing on');
+
+    Livewire::test(ViewMember::class, ['record' => $member->getRouteKey()])
+        ->assertSee('Asked at the desk.')
+        ->assertActionHidden('erase')
+        ->callAction('undoErasure')
+        ->assertNotified('The member won\'t be erased.');
+
+    expect($member->refresh()->trashed())->toBeFalse();
+});
+
+it('refuses while the member owes money, and keeps the action from everyone but owners', function () {
+    $owner = actingAsStaffInPanel($this->gym, StaffRole::Owner);
+    $membership = Membership::sell($this->member, Plan::factory()->for($this->gym)->create(['price' => Money::of('3,000')]), CarbonImmutable::parse('2026-11-01'), $owner);
+    Payment::receive($membership, Money::of('1,000'), PaymentMethod::Cash, null, $this->branch, CarbonImmutable::parse('2026-11-01'), $owner);
+
+    Livewire::test(ViewMember::class, ['record' => $this->member->getRouteKey()])
+        ->callAction('erase', ['reason' => 'Asked.', 'confirm' => 'Hana Girma'])
+        ->assertNotified('The member still owes 2,000.00 ETB. Settle it first.');
+
+    expect($this->member->refresh()->isBeingErased())->toBeFalse();
+
+    actingAsStaffInPanel($this->gym, StaffRole::Manager);
+    Livewire::test(ViewMember::class, ['record' => $this->member->getRouteKey()])->assertActionHidden('erase');
+});
+
+it('erases the member on the day, keeping their money with no name, and their account if they belong nowhere else', function () {
+    $owner = Staff::factory()->for($this->gym)->owner()->create();
+    $user = User::factory()->withPhone('+251911223344')->create(['name' => 'Hana Girma']);
+    $membership = Membership::sell($this->member, Plan::factory()->for($this->gym)->create(['price' => Money::of('1,000')]), CarbonImmutable::parse('2026-11-01'), $owner);
+    Payment::receive($membership, Money::of('1,000'), PaymentMethod::Cash, null, $this->branch, CarbonImmutable::parse('2026-11-01'), $owner);
+    $this->member->requestErasure($owner, 'Asked.');
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-28 10:00', 'Africa/Addis_Ababa'));
+    $this->artisan('members:erase-due')->assertSuccessful();
+    expect(DB::table('members')->where('id', $this->member->id)->value('full_name'))->toBe('Hana Girma');
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-29 03:00', 'Africa/Addis_Ababa'));
+    $this->artisan('members:erase-due')->assertSuccessful();
+
+    $row = DB::table('members')->where('id', $this->member->id)->first();
+    expect($row->full_name)->toBe('Erased member')
+        ->and($row->erased_at)->not->toBeNull()
+        ->and(DB::table('payments')->where('membership_id', $membership->id)->value('amount_minor'))->toBe(100000)
+        ->and($user->refresh()->name)->toBe('Erased');
+});
