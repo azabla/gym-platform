@@ -51,6 +51,11 @@ class TakePaymentAction extends MoneyAction
         return Payment::balanceOf($membership)->balanceDue;
     }
 
+    protected function offersReceiptText(): bool
+    {
+        return true;
+    }
+
     protected function doneMessage(Payment $payment): string
     {
         return "{$payment->amount->format()} received, receipt {$payment->receipt_number}.";

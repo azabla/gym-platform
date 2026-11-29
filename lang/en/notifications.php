@@ -43,6 +43,12 @@ return [
         'body' => ':gym was paused, so your :plan membership gets those :days days back. It now ends on :membership_ends_on.',
     ],
 
+    'payment_receipt' => [
+        'title' => 'Receipt :receipt',
+        'body' => 'Receipt :receipt: :amount for :plan at :gym. Still owed: :owed.',
+        'sms' => ':gym receipt :receipt: :amount for :plan. Still owed: :owed. Thank you.',
+    ],
+
     'payment_succeeded' => [
         'title' => 'Payment received',
         'body' => 'Your payment of :amount for :plan at :gym was recorded.',

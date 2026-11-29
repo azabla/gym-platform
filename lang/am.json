@@ -1103,5 +1103,10 @@
     "Type a name or phone, or scan their QR code, then press Enter.": "ስም ወይም ስልክ ይጻፉ፣ ወይም የQR ኮዳቸውን ይቃኙ፣ ከዚያ የማስገቢያ ቁልፉን ይጫኑ።",
     "Name, phone or QR code": "ስም፣ ስልክ ወይም የQR ኮድ",
     "No member found.": "አባል አልተገኘም።",
-    "This code isn't a member's current QR code. Ask them to open it again in the app.": "ይህ ኮድ የአባል የአሁኑ የQR ኮድ አይደለም። በመተግበሪያው እንደገና እንዲከፍቱት ይጠይቋቸው።"
+    "This code isn't a member's current QR code. Ask them to open it again in the app.": "ይህ ኮድ የአባል የአሁኑ የQR ኮድ አይደለም። በመተግበሪያው እንደገና እንዲከፍቱት ይጠይቋቸው።",
+    "Send receipt by SMS": "ደረሰኙን በኤስኤምኤስ ላክ",
+    "Receipt :receipt for :amount, with what is still owed, goes by SMS to :phone.": "የ:amount ደረሰኝ :receipt፣ ከቀረው ዕዳ ጋር፣ በኤስኤምኤስ ወደ :phone ይላካል።",
+    "The receipt was just texted. Try again in a minute.": "ደረሰኙ አሁን ተልኳል። ከአንድ ደቂቃ በኋላ እንደገና ይሞክሩ።",
+    "Receipt sent by SMS.": "ደረሰኙ በኤስኤምኤስ ተልኳል።",
+    "Text the receipt to the member": "ደረሰኙን ለአባሉ በኤስኤምኤስ ላክ"
 }
