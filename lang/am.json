@@ -1110,5 +1110,11 @@
     "Receipt sent by SMS.": "ደረሰኙ በኤስኤምኤስ ተልኳል።",
     "Text the receipt to the member": "ደረሰኙን ለአባሉ በኤስኤምኤስ ላክ",
     "In now, about": "አሁን ውስጥ ያሉ፣ በግምት",
-    "Let in during the last :minutes minutes": "ባለፉት :minutes ደቂቃዎች የገቡ"
+    "Let in during the last :minutes minutes": "ባለፉት :minutes ደቂቃዎች የገቡ",
+    "Door screen": "የበር ማሳያ",
+    "let in today": "ዛሬ የገቡ",
+    "in now, about": "አሁን ውስጥ ያሉ፣ በግምት",
+    "No check-ins yet. Scans at the door show here as they happen.": "እስካሁን የገባ የለም። በበሩ የሚደረጉ ቅኝቶች ሲደረጉ እዚህ ይታያሉ።",
+    "Unknown code": "ያልታወቀ ኮድ",
+    "turned away": "የተከለከሉ"
 }
