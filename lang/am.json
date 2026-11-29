@@ -1126,5 +1126,12 @@
     "Owes money": "ዕዳ ያለባቸው",
     "Members to win back": "ያልታደሱ አባላት፣ መልሶ ለመሳብ",
     "Members whose last membership ended 30 to 90 days ago with nothing since, with their last plan, phone and how often they came, to call.": "የመጨረሻ አባልነታቸው ከ30 እስከ 90 ቀን በፊት ያበቃ፣ ከዚያ ወዲህ ያልታደሰ አባላት፣ ከመጨረሻ ጥቅላቸው፣ ስልካቸውና ምን ያህል ጊዜ እንደመጡ ጋር፣ ለመደወል።",
-    "To win back": "ያልታደሱ"
+    "To win back": "ያልታደሱ",
+    "Daily closing": "የዕለቱ መዝጊያ",
+    "Money taken": "የተሰበሰበ ገንዘብ",
+    "Cash taken, net": "የተሰበሰበ ጥሬ ገንዘብ፣ የተጣራ",
+    "Expenses paid": "የተከፈሉ ወጪዎች",
+    "counted :counted of :expected": "ከ:expected :counted ተቆጥሯል",
+    "No cash counted that day.": "በዚያ ቀን የተቆጠረ ጥሬ ገንዘብ የለም።",
+    "Door and desk": "በርና መስተንግዶ"
 }

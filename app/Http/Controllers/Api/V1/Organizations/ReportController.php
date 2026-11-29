@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Organizations;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Reports\CheckInsReportRequest;
+use App\Http\Requests\Api\V1\Reports\DailyClosingReportRequest;
 use App\Http\Requests\Api\V1\Reports\DiscountsReportRequest;
 use App\Http\Requests\Api\V1\Reports\LapsedMembersReportRequest;
 use App\Http\Requests\Api\V1\Reports\MembershipsReportRequest;
@@ -14,6 +15,8 @@ use App\Http\Requests\Api\V1\Reports\PaymentsReportRequest;
 use App\Http\Requests\Api\V1\Reports\TakingsByStaffReportRequest;
 use App\Reports\CheckInsReport;
 use App\Reports\Csv;
+use App\Reports\DailyClosing;
+use App\Reports\DailyClosingReport;
 use App\Reports\DiscountsReport;
 use App\Reports\LapsedMembersReport;
 use App\Reports\MembershipsReport;
@@ -80,6 +83,15 @@ class ReportController extends Controller
     public function members(MembersReportRequest $request, CurrentOrganization $currentOrganization): StreamedResponse
     {
         return Csv::download(new MembersReport($currentOrganization->get(), $request->branchIds(), $request->search()));
+    }
+
+    /**
+     * One branch's day for closing up, one figure a row, as a CSV file:
+     * ?branch_id= (required) and ?date= (today unless given) (ADR 0050).
+     */
+    public function dailyClosing(DailyClosingReportRequest $request, CurrentOrganization $currentOrganization): StreamedResponse
+    {
+        return Csv::download(new DailyClosingReport(new DailyClosing($currentOrganization->get(), $request->branch(), $request->day())));
     }
 
     /**
