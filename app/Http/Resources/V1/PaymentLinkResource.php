@@ -15,7 +15,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * A payment link: what it asks for, from which member, for which membership
- * or for which plan they are buying (ADR 0013), and where it stands. The checkout URL is shown only while the link is open, so a paid
+ * or training, or for which plan or training they are buying (ADR 0013,
+ * ADR 0053), and where it stands. The checkout URL is shown only while the link is open, so a paid
  * or cancelled link isn't shared again.
  *
  * @mixin PaymentLink
@@ -26,7 +27,7 @@ class PaymentLinkResource extends JsonResource
      * The relations a payment link response shows. The membership's freezes
      * give its status without a query per link.
      */
-    private const RELATIONS = ['branch', 'member', 'plan', 'membership.plan', 'membership.freezes', 'createdBy.user', 'cancelledBy.user', 'refundedBy.user', 'payment'];
+    private const RELATIONS = ['branch', 'member', 'plan', 'membership.plan', 'membership.freezes', 'trainingPack.package', 'trainingPackage', 'trainer.user', 'createdBy.user', 'cancelledBy.user', 'refundedBy.user', 'payment'];
 
     /**
      * Load everything a payment link response shows: the relations above and
@@ -64,7 +65,10 @@ class PaymentLinkResource extends JsonResource
                 'id' => $plan->id,
                 'name' => $plan->name,
             ]),
-            'membership' => new MembershipResource($this->whenLoaded('membership')),
+            'membership' => $this->membership_id === null ? null : new MembershipResource($this->whenLoaded('membership')),
+            'training_pack' => $this->training_pack_id === null ? null : ['id' => $this->training_pack_id, 'package' => (string) $this->trainingPack?->package?->name],
+            'training_package' => $this->training_package_id === null ? null : ['id' => $this->training_package_id, 'name' => (string) $this->trainingPackage?->name],
+            'trainer' => $this->trainer_staff_id === null ? null : ['id' => $this->trainer_staff_id, 'name' => (string) $this->trainer?->user?->name],
             'created_by' => $this->whenLoaded('createdBy', fn (Staff $staff) => $this->staffMember($staff)),
             'created_at' => $this->created_at?->toIso8601String(),
             'cancellation' => $this->cancelled_at === null ? null : [

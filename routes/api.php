@@ -283,6 +283,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::post('training-packs/{training_pack}/cancel', [TrainingController::class, 'cancel'])->name('training-packs.cancel');
                 Route::post('training-packs/{training_pack}/payments', [PaymentController::class, 'storeForTraining'])->name('training-packs.payments.store');
                 Route::post('training-packs/{training_pack}/refunds', [RefundController::class, 'storeForTraining'])->name('training-packs.refunds.store');
+                Route::post('training-packs/{training_pack}/payment-link', [PaymentLinkController::class, 'storeForTraining'])->name('training-packs.payment-link.store');
                 Route::post('training-packs/{training_pack}/sessions', [TrainingSessionController::class, 'store'])->name('training-packs.sessions.store');
                 Route::get('training-sessions', [TrainingSessionController::class, 'index'])->name('training-sessions.index');
                 foreach (['done' => 'done', 'no-show' => 'noShow', 'confirm' => 'confirm', 'decline' => 'decline', 'cancel' => 'cancel'] as $path => $method) {

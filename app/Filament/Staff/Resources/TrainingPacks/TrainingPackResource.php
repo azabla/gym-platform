@@ -42,6 +42,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
@@ -140,7 +141,7 @@ class TrainingPackResource extends Resource
                         TextEntry::make('branch.name')->label(__('Branch'))->badge()->color('gray'),
                         TextEntry::make('sold')
                             ->label(__('Sold'))
-                            ->state(fn (TrainingPack $record): string => __('By :name', ['name' => (string) $record->soldBy?->user?->name])
+                            ->state(fn (TrainingPack $record): string => ($record->sold_in_app ? __('In the app') : __('By :name', ['name' => (string) $record->soldBy?->user?->name]))
                                 .($record->created_at === null ? '' : ', '.Dates::short($record->created_at->setTimezone(self::gymTimezone())))),
                         TextEntry::make('cancel_reason')
                             ->label(__('Why it was cancelled'))
@@ -205,6 +206,12 @@ class TrainingPackResource extends Resource
                 SelectFilter::make('branch')->label(__('Branch'))
                     ->native(false)
                     ->relationship('branch', 'name', fn (Builder $query): Builder => self::onlyTheirBranches($query)),
+                TernaryFilter::make('sold_in_app')
+                    ->label(__('Where sold'))
+                    ->native(false)
+                    ->placeholder(__('Anywhere'))
+                    ->trueLabel(__('In the app'))
+                    ->falseLabel(__('At the desk')),
                 Tables::dateRange('starts', 'starts_on', __('Starts')),
                 Tables::dateRange('sold', 'created_at', __('Sold'), isMoment: true),
             ])

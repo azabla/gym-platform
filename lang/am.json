@@ -1308,5 +1308,9 @@
     "Of what was taken, for personal training": "ከተሰበሰበው ገንዘብ ለግል ስልጠና የተከፈለ",
     "This training already has an open payment link. Cancel it to create a new one.": "ይህ ስልጠና አስቀድሞ ክፍት የክፍያ ሊንክ አለው። አዲስ ለመፍጠር ያለውን ይሰርዙ።",
     "Nothing is due on this training.": "በዚህ ስልጠና ላይ የሚከፈል ነገር የለም።",
-    "For trainers: a member buys training with you, asks for a session in the app, or cancels one.": "ለአሰልጣኞች፦ አባል ከእርስዎ ጋር ስልጠና ሲገዛ፣ በመተግበሪያው ክፍለ ጊዜ ሲጠይቅ ወይም ሲሰርዝ።"
+    "For trainers: a member buys training with you, asks for a session in the app, or cancels one.": "ለአሰልጣኞች፦ አባል ከእርስዎ ጋር ስልጠና ሲገዛ፣ በመተግበሪያው ክፍለ ጊዜ ሲጠይቅ ወይም ሲሰርዝ።",
+    "Paying training": "የስልጠና ክፍያ",
+    "Buying training in the app": "በመተግበሪያው ስልጠና መግዛት",
+    "Buying :package with :trainer": ":package ከ:trainer ጋር መግዛት",
+    ":package training": ":package ስልጠና"
 }

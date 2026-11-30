@@ -13,7 +13,7 @@ use Closure;
 /**
  * The amount and branch rules shared by every request that takes money for
  * the membership or training pack in the URL: a payment, a refund and a
- * payment link (memberships only), so they all say the same things.
+ * payment link, so they all say the same things.
  */
 trait TakesMoneyForAMembership
 {
