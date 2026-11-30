@@ -16,12 +16,12 @@ use App\Filament\Staff\Resources\Concerns\LimitsToTheStaffMembersBranches;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Support\Badges;
 use App\Filament\Staff\Support\Dates;
+use App\Filament\Staff\Support\Forms\DatePicker;
 use App\Filament\Staff\Support\Photos;
 use App\Filament\Staff\Support\Tables;
 use App\Filament\Staff\Support\TranslatesItsLabels;
 use BackedEnum;
 use Carbon\CarbonImmutable;
-use Filament\Forms\Components\DatePicker;
 use Filament\Resources\Resource;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
@@ -103,7 +103,7 @@ class CheckInResource extends Resource
                 Filter::make('on')
                     ->label(__('Day'))
                     ->schema([
-                        DatePicker::make('on')->hint(Dates::ethiopianHint())->live()->label(__('Day'))->native(false)->displayFormat('j M Y'),
+                        DatePicker::make('on')->hint(Dates::otherCalendarHint())->live()->label(__('Day'))->native(false)->displayFormat('j M Y'),
                     ])
                     ->query(fn (Builder $query, array $data): Builder => $query->when(
                         $data['on'] ?? null,

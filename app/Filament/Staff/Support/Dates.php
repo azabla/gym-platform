@@ -65,15 +65,16 @@ final class Dates
     }
 
     /**
-     * For a date picker's hint(): the Ethiopian date of the day chosen, for
-     * staff reading Amharic, as the picker itself is Gregorian.
+     * For a date picker's hint(): for staff reading Amharic, whose picker is
+     * Ethiopian, the Gregorian date of the day chosen, such as "30 Nov 2026"
+     * (ADR 0051). Nothing in English, where the picker is Gregorian.
      *
      * @return Closure(mixed): ?string
      */
-    public static function ethiopianHint(): Closure
+    public static function otherCalendarHint(): Closure
     {
         return fn (mixed $state): ?string => app()->getLocale() === 'am' && is_string($state) && $state !== ''
-            ? ReadableDate::ethiopian(CarbonImmutable::parse($state), 'am')
+            ? CarbonImmutable::parse($state)->locale('en')->translatedFormat('j M Y')
             : null;
     }
 

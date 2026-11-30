@@ -301,6 +301,7 @@ The staff app registers its push token like the members app, with `"app": "staff
 - **Desk, door and reports** in the staff app (ADR 0050):
   - `GET dashboard` also gives `inside_now`: `total` and `branches` (`branch_id`, `name`, `inside`), about how many members are in now (let in during the last 90 minutes);
   - CSV reports, for a branch (`?branch_id=`) or all of the staff member's branches: `reports/takings-by-staff?from=&to=` (owners, managers, accountants), `reports/members-who-owe` (the same), `reports/lapsed-members` (owners and managers) and `reports/daily-closing?branch_id=&date=` (owners, managers, accountants; the branch is required, the day is today unless given).
+- **Holidays** (ADR 0051): `GET holidays?from=&to=` (both `YYYY-MM-DD`, today to a year on unless given, a year at most) lists Ethiopia's public holidays by date: `holiday` (such as `timket`), `name` in the staff member's language, `date` and `ethiopian_date`.
 - **The platform's bill** isn't a topic staff choose: its messages always reach owners by inbox, push and SMS, waiting for 07:00 when sent at night, and they come even while the gym is paused.
 
 ### Reason codes

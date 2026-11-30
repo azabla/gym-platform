@@ -19,6 +19,12 @@
             </div>
         </div>
 
+        @if ($holiday = $this->tomorrowsHoliday())
+            <div role="status" style="padding: .75rem 1rem; border-radius: .75rem; font-weight: 600; background: var(--info-50); color: var(--info-700); border: 1px solid var(--info-200);">
+                {{ __('Tomorrow: :holiday', ['holiday' => $holiday]) }}
+            </div>
+        @endif
+
         @php($latest = $this->latest())
 
         @if ($latest->isEmpty())

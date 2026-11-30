@@ -169,7 +169,7 @@ This is how the project has been built so far; keep to it so any session, local 
 - Domains announce events (dispatched after commit); messages to members live in `App\Notifications`, and listeners in `App\Listeners`, never inside `app/Domains`.
 - Store times in UTC (convert before saving an offset time). "Today" is the gym's date, `Organization::today()`, never the server's.
 - Message text lives in `lang/en` and `lang/am` under the same keys and placeholders, never in code; `AmharicMessagesTest` checks they match (ADR 0034).
-- Staff panel text is English inside `__()`/`trans_choice()` with placeholders, its Amharic in `lang/am.json`; `AmharicPanelTextTest` fails CI on a missing one and `AmharicPagesTest` on English left on a page. All Amharic, panel and messages, uses the words in `docs/amharic-glossary.md`. Dates go through `Dates` (panel) or `ReadableDate`: Ethiopian with the Gregorian beside it in Amharic (ADR 0041).
+- Staff panel text is English inside `__()`/`trans_choice()` with placeholders, its Amharic in `lang/am.json`; `AmharicPanelTextTest` fails CI on a missing one and `AmharicPagesTest` on English left on a page. All Amharic, panel and messages, uses the words in `docs/amharic-glossary.md`. Dates go through `Dates` (panel) or `ReadableDate`: Ethiopian with the Gregorian beside it in Amharic (ADR 0041). Date fields use `App\Filament\Staff\Support\Forms\DatePicker`, never Filament's: in Amharic it is the Ethiopian picker, its value still Gregorian `Y-m-d` (ADR 0051).
 - Money is a `Money` value object, stored as minor units; phone numbers are `PhoneNumber`, stored as E.164.
 - Money-taken figures (takings, revenue, reports) use `Payment::moneyTaken()` or `PaymentMethod::moneyTaken()`: brought-in payments, recorded only by a member import, count towards balances but never as money taken; the desk offers `PaymentMethod::forTheDesk()` (ADR 0044).
 - There are two panels: staff at `/staff` (the default, tenant = gym) and admin at `/admin` (platform admins, English, no tenant; every gym-owned query there uses `acrossOrganizations()`). Inside a gym Filament also scopes resource models to it, so cross-gym lookups there use `withoutGlobalScopes()` (ADR 0042).
@@ -198,7 +198,7 @@ This is how the project has been built so far; keep to it so any session, local 
 ### Where to look
 
 - `docs/README.md`: where things live, conventions and the glossary.
-- `docs/adr/`: why things are the way they are (0001 to 0050 so far).
+- `docs/adr/`: why things are the way they are (0001 to 0051 so far).
 - `docs/api/members-app.md`: the contract with the members app.
 - `/docs/api`: the API docs Scramble generates from the code, for staff signed in to the panel (ADR 0021).
-- Not built yet, and candidates for the next piece (agreed 2026-11-28): the Ethiopian date picker and holidays. Trainers come later as one whole piece. The real server (always on, separate worker and scheduler, Redis, a domain; ADR 0028) waits until a server is bought; until then everything runs on staging.
+- Not built yet, and candidates for the next piece (agreed 2026-11-28): Trainers, as one whole piece. The real server (always on, separate worker and scheduler, Redis, a domain; ADR 0028) waits until a server is bought; until then everything runs on staging.

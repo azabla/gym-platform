@@ -10,9 +10,9 @@ use App\Domains\Memberships\Models\MemberDiscount;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Filament\Staff\Support\Dates;
+use App\Filament\Staff\Support\Forms\DatePicker;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
-use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
@@ -55,7 +55,7 @@ class DiscountGroupAction extends Action
                         ->all())
                     ->required(fn (Get $get): bool => ! $get('remove'))
                     ->hidden(fn (Get $get): bool => (bool) $get('remove')),
-                DatePicker::make('until')->hint(Dates::ethiopianHint())->live()
+                DatePicker::make('until')->hint(Dates::otherCalendarHint())->live()
                     ->label(__('Until'))
                     ->helperText(__('Optional, such as when a student card expires. Leave empty for no end.'))
                     ->minDate(fn (): string => app(CurrentOrganization::class)->get()->today()->toDateString())

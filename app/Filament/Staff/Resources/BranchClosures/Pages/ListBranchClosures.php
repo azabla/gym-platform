@@ -6,18 +6,21 @@ namespace App\Filament\Staff\Resources\BranchClosures\Pages;
 
 use App\Domains\Members\Models\Member;
 use App\Domains\Organizations\Exceptions\BranchClosureRefused;
+use App\Domains\Organizations\Models\AnnouncedHoliday;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\BranchClosure;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\EthiopianCalendar\EthiopianDate;
+use App\Domains\Shared\EthiopianCalendar\Holiday;
+use App\Domains\Shared\EthiopianCalendar\PublicHoliday;
 use App\Filament\Staff\Actions\Refusals;
 use App\Filament\Staff\Resources\BranchClosures\BranchClosureResource;
 use App\Filament\Staff\Support\Dates;
+use App\Filament\Staff\Support\Forms\DatePicker;
 use App\Listeners\TellTheMember;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
-use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\Toggle;
@@ -33,9 +36,106 @@ class ListBranchClosures extends ListRecords
 {
     protected static string $resource = BranchClosureResource::class;
 
+    /**
+     * The next few public holidays, so the staff member sees what is coming (ADR 0051).
+     */
+    public function getSubheading(): ?string
+    {
+        $coming = array_slice(self::comingHolidays(), 0, 3);
+
+        return $coming === [] ? null : __('Coming holidays: :holidays', [
+            'holidays' => implode(', ', array_map(fn (Holiday $holiday): string => __($holiday->holiday->label()).' ('.Dates::short($holiday->date).')', $coming)),
+        ]);
+    }
+
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('addHolidays')
+                ->label(__('Add holidays'))
+                ->icon(Heroicon::OutlinedSparkles)
+                ->color('gray')
+                ->modalIcon(Heroicon::OutlinedSparkles)
+                ->modalWidth(Width::TwoExtraLarge)
+                ->modalDescription(__('Ethiopia\'s public holidays in the next 12 months. Tick the ones your branches close for; each becomes a closure members hear about, as any other.'))
+                ->modalSubmitActionLabel(__('Add closures'))
+                ->visible(fn (): bool => BranchClosureResource::branchesTheyMayClose() !== [])
+                ->schema([
+                    Section::make(__('Holidays'))
+                        ->icon(Heroicon::OutlinedCalendarDays)
+                        ->schema([
+                            CheckboxList::make('holidays')
+                                ->hiddenLabel()
+                                ->options(fn (): array => self::holidayOptions())
+                                ->bulkToggleable()
+                                ->columns(2)
+                                ->required(),
+                        ]),
+                    Section::make(__('Where and how'))
+                        ->icon(Heroicon::OutlinedBuildingStorefront)
+                        ->columns(2)
+                        ->schema([
+                            CheckboxList::make('branch_ids')
+                                ->label(__('Branches'))
+                                ->options(fn (): array => BranchClosureResource::branchesTheyMayClose())
+                                ->default(fn (): array => array_keys(BranchClosureResource::branchesTheyMayClose()))
+                                ->bulkToggleable()
+                                ->columns(2)
+                                ->columnSpanFull()
+                                ->required(),
+                            Toggle::make('special_hours')
+                                ->label(__('Open other hours instead of closed all day'))
+                                ->columnSpanFull()
+                                ->live(),
+                            TimePicker::make('opens_at')
+                                ->label(__('Opens'))
+                                ->seconds(false)
+                                ->prefixIcon(Heroicon::OutlinedSun)
+                                ->visible(fn (Get $get): bool => (bool) $get('special_hours'))
+                                ->required(fn (Get $get): bool => (bool) $get('special_hours')),
+                            TimePicker::make('closes_at')
+                                ->label(__('Closes'))
+                                ->seconds(false)
+                                ->prefixIcon(Heroicon::OutlinedMoon)
+                                ->different('opens_at')
+                                ->visible(fn (Get $get): bool => (bool) $get('special_hours'))
+                                ->required(fn (Get $get): bool => (bool) $get('special_hours')),
+                        ]),
+                ])
+                ->action(function (array $data, Action $action): void {
+                    $staff = app(CurrentStaff::class)->get();
+                    $branches = Branch::query()->whereKey(array_map('intval', (array) $data['branch_ids']))->orderBy('name')->get();
+                    $specialHours = (bool) ($data['special_hours'] ?? false);
+                    $language = $staff->organization->messageLanguage()->value;
+                    $added = 0;
+                    $skipped = 0;
+
+                    foreach ((array) $data['holidays'] as $chosen) {
+                        [$date, $key] = explode('|', (string) $chosen, 2);
+                        $holiday = PublicHoliday::from($key);
+                        $day = CarbonImmutable::parse($date);
+
+                        foreach ($branches as $branch) {
+                            if (BranchClosure::query()->where('branch_id', $branch->getKey())->overlapping($day, $day)->exists()) {
+                                $skipped++;
+
+                                continue;
+                            }
+
+                            try {
+                                BranchClosure::schedule($staff, [$branch], $day, $day, __($holiday->label(), [], $language), $specialHours ? (string) $data['opens_at'] : null, $specialHours ? (string) $data['closes_at'] : null);
+                                $added++;
+                            } catch (BranchClosureRefused $refusal) {
+                                Refusals::halt($action, $refusal);
+                            }
+                        }
+                    }
+
+                    Notification::make()->success()
+                        ->title(trans_choice('{0} No closure added.|{1} Closure added.|[2,*] :count closures added.', $added))
+                        ->body($skipped === 0 ? null : trans_choice('{1} 1 was skipped: the branch already has a closure that day.|[2,*] :count were skipped: the branch already has a closure that day.', $skipped))
+                        ->send();
+                }),
             Action::make('addClosure')
                 ->label(__('Add closure'))
                 ->icon(Heroicon::OutlinedPlus)
@@ -57,14 +157,14 @@ class ListBranchClosures extends ListRecords
                                 ->columnSpanFull()
                                 ->required()
                                 ->live(),
-                            DatePicker::make('starts_on')->hint(Dates::ethiopianHint())->live()
+                            DatePicker::make('starts_on')->hint(Dates::otherCalendarHint())->live()
                                 ->label(__('From'))
                                 ->native(false)
                                 ->displayFormat('D j M Y')
                                 ->minDate(fn (): string => self::today()->toDateString())
                                 ->required()
                                 ->live(),
-                            DatePicker::make('ends_on')->hint(Dates::ethiopianHint())->live()
+                            DatePicker::make('ends_on')->hint(Dates::otherCalendarHint())->live()
                                 ->label(__('To'))
                                 ->native(false)
                                 ->displayFormat('D j M Y')
@@ -142,6 +242,33 @@ class ListBranchClosures extends ListRecords
     /**
      * A line saying what the closure will do, and who will be told.
      */
+    /**
+     * The public holidays from tomorrow to a year on.
+     *
+     * @return list<Holiday>
+     */
+    private static function comingHolidays(): array
+    {
+        return AnnouncedHoliday::holidaysBetween(self::today()->addDay(), self::today()->addYear());
+    }
+
+    /**
+     * Each coming holiday as "Timket · Tue 19 Jan 2027 (Tir 11)", keyed by its date and name.
+     *
+     * @return array<string, string>
+     */
+    private static function holidayOptions(): array
+    {
+        $language = app()->getLocale();
+        $options = [];
+
+        foreach (self::comingHolidays() as $holiday) {
+            $options["{$holiday->date}|{$holiday->holiday->value}"] = __($holiday->holiday->label()).' · '.Dates::short($holiday->date).' ('.$holiday->ethiopianDate()->dayAndMonthIn($language).')';
+        }
+
+        return $options;
+    }
+
     private static function previewOf(Get $get): string
     {
         $branchIds = array_map('intval', (array) $get('branch_ids'));

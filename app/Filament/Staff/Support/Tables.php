@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Filament\Staff\Support;
 
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Filament\Staff\Support\Forms\DatePicker;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Closure;
-use Filament\Forms\Components\DatePicker;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -98,8 +98,8 @@ final class Tables
         return Filter::make($name)
             ->label($label)
             ->schema([
-                DatePicker::make('from')->hint(Dates::ethiopianHint())->live()->label(__(':label from', ['label' => $label]))->native(false)->displayFormat('j M Y'),
-                DatePicker::make('to')->hint(Dates::ethiopianHint())->live()->label(__(':label to', ['label' => $label]))->native(false)->displayFormat('j M Y')->afterOrEqual('from'),
+                DatePicker::make('from')->hint(Dates::otherCalendarHint())->live()->label(__(':label from', ['label' => $label]))->native(false)->displayFormat('j M Y'),
+                DatePicker::make('to')->hint(Dates::otherCalendarHint())->live()->label(__(':label to', ['label' => $label]))->native(false)->displayFormat('j M Y')->afterOrEqual('from'),
             ])
             ->columns(2)
             ->columnSpan(2)

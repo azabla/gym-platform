@@ -22,13 +22,13 @@ use App\Filament\Staff\Resources\Expenses\Pages\ViewExpense;
 use App\Filament\Staff\Support\ActivityHistory;
 use App\Filament\Staff\Support\Badges;
 use App\Filament\Staff\Support\Dates;
+use App\Filament\Staff\Support\Forms\DatePicker;
 use App\Filament\Staff\Support\Tables;
 use App\Rules\ValidMoneyAmount;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
-use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -207,7 +207,7 @@ class ExpenseResource extends Resource
                     Select::make('expense_category_id')->label(__('Category'))->options(fn (): array => self::categoryOptions(withArchived: false))->native(false)->searchable()->required()->live(),
                     TextInput::make('amount')->label(__('Amount'))->prefix('ETB')->placeholder('15,000')->required()->live(onBlur: true)->rules([new ValidMoneyAmount]),
                     Select::make('branch')->label(__('Branch'))->options(fn (): array => self::branchOptions())->native(false)->required()->live(),
-                    DatePicker::make('paid_on')->label(__('Paid on'))->hint(Dates::ethiopianHint())->native(false)->displayFormat('j M Y')->required()
+                    DatePicker::make('paid_on')->label(__('Paid on'))->hint(Dates::otherCalendarHint())->native(false)->displayFormat('j M Y')->required()
                         ->maxDate(fn (): string => app(CurrentOrganization::class)->get()->today()->toDateString()),
                     Select::make('method')->label(__('Paid by'))->options(fn (): array => collect(PaymentMethod::forTheDesk())->mapWithKeys(fn (PaymentMethod $method): array => [$method->value => Badges::label($method)])->all())->native(false)->required(),
                     TextInput::make('payee')->label(__('Paid to'))->placeholder(__('Ethiopian Electric Utility'))->maxLength(255),

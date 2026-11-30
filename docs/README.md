@@ -79,6 +79,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Member erasure | An owner's request to forget a member: they are archived at once, their memberships cancelled and they are told by SMS; their details go 30 days later unless an owner undoes it, and their payments and visits stay with no name (ADR 0049). |
 | Walk-in | A visitor sold a day pass with just a name and phone, from a plan marked Sold to walk-ins; registered, paid and let in in one step (ADR 0050). |
 | Door screen | A page for a tablet at the door: the latest check-ins with photo and let in or turned away, today's counts and about how many are in now, refreshing every 5 seconds (ADR 0050). |
+| Public holiday | One of Ethiopia's public holidays: worked out for the fixed and Orthodox ones, announced for the Eids and Mawlid (which platform admins correct). Owners close branches for them with Add holidays on Closures (ADR 0051). |
 | Daily closing | One branch's day on one page to print: money taken by method, refunds, voids, expenses, cash counts, check-ins and sales (ADR 0050). |
 | Platform plan | What the platform charges a gym each month: a price for the first branch, one for each extra branch and discounts for paying 3, 6 or 12 months at once, VAT included (ADR 0045). |
 | Money log | Who did what with a gym's money: payments, refunds and voids, sales and cancellations, discounts, payment links, plan prices, promo codes and cash counts, each with what changed. Flagged entries are the ones an owner checks first. Owners and managers read it on the Activity page and in each record's History (ADR 0046). |
@@ -176,6 +177,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0048](adr/0048-admin-safety-and-fair-pauses.md) | Admin safety and fair pauses: two-factor sign-in, support access, closing and erasing a gym, memberships extended after a pause |
 | [0049](adr/0049-member-data-and-cleanup.md) | Member data and cleanup: a member's data on request, erasing one member, clearing old inbox messages |
 | [0050](adr/0050-desk-door-and-reports.md) | Desk, door and reports: renew, walk-ins, desk search, SMS receipts, the door screen, turned-away alerts and four reports |
+| [0051](adr/0051-ethiopian-calendar-and-holidays.md) | The Ethiopian calendar and holidays: the Ethiopian date picker, public holidays, Add holidays on Closures |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 
