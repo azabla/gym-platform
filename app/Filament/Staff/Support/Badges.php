@@ -16,6 +16,7 @@ use App\Domains\Imports\Enums\MemberImportStatus;
 use App\Domains\Memberships\Enums\MembershipStatus;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Training\Enums\TrainingPackStatus;
+use App\Domains\Training\Enums\TrainingSessionStatus;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Str;
@@ -50,6 +51,9 @@ final class Badges
             $value instanceof PaymentMethod => $value->label(),
             $value instanceof CheckInMethod => $value->label(),
             $value instanceof StaffRole => Str::headline($value->value),
+            $value instanceof TrainingSessionStatus && $value === TrainingSessionStatus::NoShow => 'No-show',
+            $value instanceof TrainingSessionStatus && $value === TrainingSessionStatus::Done => 'Completed',
+            $value instanceof TrainingSessionStatus && $value === TrainingSessionStatus::Requested => 'Asked for',
             default => Str::ucfirst(str_replace('_', ' ', (string) $value->value)),
         };
     }
@@ -60,6 +64,13 @@ final class Badges
     public static function color(?BackedEnum $value): string
     {
         return match (true) {
+            $value instanceof TrainingSessionStatus => match ($value) {
+                TrainingSessionStatus::Requested => 'warning',
+                TrainingSessionStatus::Booked => 'info',
+                TrainingSessionStatus::Done => 'success',
+                TrainingSessionStatus::NoShow => 'danger',
+                TrainingSessionStatus::Cancelled, TrainingSessionStatus::Declined => 'gray',
+            },
             $value instanceof TrainingPackStatus => match ($value) {
                 TrainingPackStatus::Active => 'success',
                 TrainingPackStatus::Upcoming => 'warning',
@@ -122,6 +133,13 @@ final class Badges
     public static function icon(?BackedEnum $value): ?Heroicon
     {
         return match (true) {
+            $value instanceof TrainingSessionStatus => match ($value) {
+                TrainingSessionStatus::Requested => Heroicon::OutlinedQuestionMarkCircle,
+                TrainingSessionStatus::Booked => Heroicon::OutlinedCalendarDays,
+                TrainingSessionStatus::Done => Heroicon::OutlinedCheckCircle,
+                TrainingSessionStatus::NoShow => Heroicon::OutlinedNoSymbol,
+                TrainingSessionStatus::Cancelled, TrainingSessionStatus::Declined => Heroicon::OutlinedXCircle,
+            },
             $value instanceof TrainingPackStatus => match ($value) {
                 TrainingPackStatus::Active => Heroicon::OutlinedCheckCircle,
                 TrainingPackStatus::Upcoming => Heroicon::OutlinedClock,

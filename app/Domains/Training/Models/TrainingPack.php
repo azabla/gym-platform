@@ -15,6 +15,7 @@ use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Enums\TrainingPackStatus;
+use App\Domains\Training\Enums\TrainingSessionStatus;
 use App\Domains\Training\Exceptions\TrainingRefused;
 use App\Domains\Training\Policies\TrainingPackPolicy;
 use Carbon\CarbonImmutable;
@@ -26,6 +27,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -39,6 +41,8 @@ use Illuminate\Support\Facades\DB;
  * @property CarbonImmutable $starts_on
  * @property CarbonImmutable $ends_on
  * @property CarbonImmutable|null $cancelled_at
+ * @property int|null $sessions_used Counted by withSessionCounts().
+ * @property int|null $sessions_held Counted by withSessionCounts().
  */
 #[UseFactory(TrainingPackFactory::class)]
 #[UsePolicy(TrainingPackPolicy::class)]
@@ -141,12 +145,101 @@ class TrainingPack extends Model
     }
 
     /**
+     * Book a session with the pack's trainer, at a moment (UTC) for so many
+     * minutes: by staff, or asked for by the member (by nobody), when it waits
+     * for the trainer to confirm. See refusalToBook().
+     *
+     * @throws TrainingRefused
+     */
+    public function book(CarbonImmutable $startsAt, int $minutes, ?Staff $bookedBy, CarbonImmutable $now, ?string $note = null): TrainingSession
+    {
+        return DB::transaction(function () use ($startsAt, $minutes, $bookedBy, $now, $note): TrainingSession {
+            $pack = static::query()->whereKey($this->id)->lockForUpdate()->firstOrFail();
+            $refusal = $pack->refusalToBook($startsAt, $minutes, $bookedBy === null, $now);
+
+            if ($refusal !== null) {
+                throw $refusal;
+            }
+
+            $session = new TrainingSession;
+            $session->organization()->associate($this->organization_id);
+            $session->pack()->associate($this);
+            $session->member_id = $this->member_id;
+            $session->trainer_staff_id = $this->trainer_staff_id;
+            $session->starts_at = $startsAt->utc();
+            $session->minutes = $minutes;
+            $session->status = $bookedBy === null ? TrainingSessionStatus::Requested : TrainingSessionStatus::Booked;
+            $session->requested_by_member = $bookedBy === null;
+            $session->booked_by_staff_id = $bookedBy?->id;
+            $session->note = $note;
+            $session->save();
+
+            return $session;
+        });
+    }
+
+    /**
+     * Why a session can't be booked so, or null when it can: the pack must
+     * still take bookings, have a session not used or held, and run on the
+     * session's day (in the gym's time); the length must be one offered, the
+     * trainer free then, and a member can't ask for a time already passed.
+     */
+    public function refusalToBook(CarbonImmutable $startsAt, int $minutes, bool $byTheMember, CarbonImmutable $now): ?TrainingRefused
+    {
+        $gym = Organization::query()->findOrFail($this->organization_id);
+        $day = CarbonImmutable::parse($startsAt->setTimezone($gym->timezone)->toDateString());
+
+        return match (true) {
+            $this->cancelled_at !== null || ! $this->statusOn($gym->today())->canBook() => TrainingRefused::cannotBook(),
+            $this->sessionsLeftToBook() < 1 => TrainingRefused::noSessionsLeft(),
+            ! in_array($minutes, TrainingSession::LENGTHS, true) => TrainingRefused::unknownLength(),
+            $day->lessThan($this->starts_on) || $day->greaterThan($this->ends_on) => TrainingRefused::outsideTheTrainingDays($this->starts_on->toDateString(), $this->ends_on->toDateString()),
+            $byTheMember && $startsAt->lessThanOrEqualTo($now) => TrainingRefused::inThePast(),
+            TrainingSession::query()->where('trainer_staff_id', $this->trainer_staff_id)->overlapping($startsAt, $startsAt->addMinutes($minutes))->exists() => TrainingRefused::trainerBusy(),
+            default => null,
+        };
+    }
+
+    /**
+     * How many of its sessions were used: done or missed.
+     */
+    public function sessionsUsed(): int
+    {
+        return $this->sessions_used ?? $this->sessions()->whereIn('status', TrainingSessionStatus::using())->count();
+    }
+
+    /**
+     * How many of its sessions are asked for or booked, still to happen.
+     */
+    public function sessionsHeld(): int
+    {
+        return $this->sessions_held ?? $this->sessions()->whereIn('status', TrainingSessionStatus::holding())->count();
+    }
+
+    /**
+     * How many sessions are neither used nor held: what can still be booked.
+     */
+    public function sessionsLeftToBook(): int
+    {
+        return max(0, $this->sessions_count - $this->sessionsUsed() - $this->sessionsHeld());
+    }
+
+    /**
+     * How many sessions are not yet used.
+     */
+    public function sessionsLeft(): int
+    {
+        return max(0, $this->sessions_count - $this->sessionsUsed());
+    }
+
+    /**
      * Where the pack stands on the day.
      */
     public function statusOn(CarbonImmutable $day): TrainingPackStatus
     {
         return match (true) {
             $this->cancelled_at !== null => TrainingPackStatus::Cancelled,
+            $this->sessionsUsed() >= $this->sessions_count => TrainingPackStatus::UsedUp,
             $day->lessThan($this->starts_on) => TrainingPackStatus::Upcoming,
             $day->greaterThan($this->ends_on) => TrainingPackStatus::Expired,
             default => TrainingPackStatus::Active,
@@ -159,6 +252,20 @@ class TrainingPack extends Model
     public function packageName(): string
     {
         return (string) TrainingPackage::query()->acrossOrganizations()->withTrashed()->whereKey($this->training_package_id)->value('name');
+    }
+
+    /**
+     * With the sessions used and held counted, so lists don't count per pack.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function withSessionCounts(Builder $query): void
+    {
+        $query->withCount([
+            'sessions as sessions_used' => fn (Builder $sessions) => $sessions->whereIn('status', TrainingSessionStatus::using()),
+            'sessions as sessions_held' => fn (Builder $sessions) => $sessions->whereIn('status', TrainingSessionStatus::holding()),
+        ]);
     }
 
     /**
@@ -181,6 +288,12 @@ class TrainingPack extends Model
     protected function trainedBy(Builder $query, Staff $trainer): void
     {
         $query->where('trainer_staff_id', $trainer->id);
+    }
+
+    /** @return HasMany<TrainingSession, $this> */
+    public function sessions(): HasMany
+    {
+        return $this->hasMany(TrainingSession::class);
     }
 
     /**

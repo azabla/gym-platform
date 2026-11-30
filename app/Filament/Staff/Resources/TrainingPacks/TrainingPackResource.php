@@ -12,6 +12,7 @@ use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Training\Enums\TrainingPackStatus;
+use App\Domains\Training\Enums\TrainingSessionStatus;
 use App\Domains\Training\Exceptions\TrainingRefused;
 use App\Domains\Training\Models\TrainingPack;
 use App\Filament\Staff\Actions\Refusals;
@@ -19,6 +20,7 @@ use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\TrainingPacks\Pages\ListTrainingPacks;
 use App\Filament\Staff\Resources\TrainingPacks\Pages\ViewTrainingPack;
+use App\Filament\Staff\Resources\TrainingPacks\RelationManagers\SessionsRelationManager;
 use App\Filament\Staff\Support\ActivityHistory;
 use App\Filament\Staff\Support\Badges;
 use App\Filament\Staff\Support\Dates;
@@ -82,7 +84,7 @@ class TrainingPackResource extends Resource
 
     public static function getNavigationLabel(): string
     {
-        return __('Members\' training');
+        return self::isTrainer() ? __('My clients') : __('Members\' training');
     }
 
     public static function infolist(Schema $schema): Schema
@@ -99,6 +101,10 @@ class TrainingPackResource extends Resource
                                 ->formatStateUsing(fn (TrainingPackStatus $state): string => Badges::label($state))
                                 ->color(fn (TrainingPackStatus $state): string => Badges::color($state))
                                 ->icon(fn (TrainingPackStatus $state): ?Heroicon => Badges::icon($state)),
+                            TextEntry::make('sessions_left')->label(__('Sessions left'))
+                                ->state(fn (TrainingPack $record): string => __(':left of :count', ['left' => $record->sessionsLeft(), 'count' => $record->sessions_count]))
+                                ->weight(FontWeight::Bold)
+                                ->color('info'),
                             TextEntry::make('price')->label(__('Price'))
                                 ->state(fn (TrainingPack $record): string => $record->price->format())
                                 ->weight(FontWeight::Bold)
@@ -160,6 +166,10 @@ class TrainingPackResource extends Resource
                 TextColumn::make('trainer.user.name')->label(__('Trainer'))->icon(Heroicon::OutlinedUser),
                 Tables::badge('status')
                     ->state(fn (TrainingPack $record): TrainingPackStatus => self::statusOf($record)),
+                TextColumn::make('sessions_left')->label(__('Sessions left'))
+                    ->state(fn (TrainingPack $record): string => __(':left of :count', ['left' => $record->sessionsLeft(), 'count' => $record->sessions_count]))
+                    ->badge()
+                    ->color(fn (TrainingPack $record): string => $record->sessionsLeft() === 0 ? 'gray' : 'info'),
                 TextColumn::make('starts_on')->label(__('Starts'))->formatStateUsing(Dates::asDate())->sortable(),
                 TextColumn::make('ends_on')->label(__('Use by'))->formatStateUsing(Dates::asDate())->sortable(),
                 Tables::money('price', fn (TrainingPack $record) => $record->price)
@@ -215,8 +225,16 @@ class TrainingPackResource extends Resource
         $branchIds = $staff->limitedToBranchIds();
 
         return TrainingPack::query()
+            ->withSessionCounts()
             ->when($branchIds !== null, fn (Builder $query) => $query->whereIn('branch_id', $branchIds))
             ->when($staff->role === StaffRole::Trainer, fn (Builder $query) => $query->where('trainer_staff_id', $staff->id));
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            SessionsRelationManager::class,
+        ];
     }
 
     public static function getPages(): array
@@ -260,7 +278,9 @@ class TrainingPackResource extends Resource
 
     private static function isTrainer(): bool
     {
-        return app(CurrentStaff::class)->get()->role === StaffRole::Trainer;
+        $currentStaff = app(CurrentStaff::class);
+
+        return $currentStaff->has() && $currentStaff->get()->role === StaffRole::Trainer;
     }
 
     /**
@@ -306,14 +326,16 @@ class TrainingPackResource extends Resource
     private static function withStatus(Builder $query, ?string $status): Builder
     {
         $today = self::today()->toDateString();
+        $used = '(SELECT COUNT(*) FROM training_sessions WHERE training_sessions.training_pack_id = training_packs.id AND training_sessions.status IN (?, ?))';
+        $open = fn (Builder $query): Builder => $query->whereNull('cancelled_at')->whereRaw("{$used} < training_packs.sessions_count", TrainingSessionStatus::using());
 
         return match (TrainingPackStatus::tryFrom((string) $status)) {
             null => $query,
             TrainingPackStatus::Cancelled => $query->whereNotNull('cancelled_at'),
-            TrainingPackStatus::Upcoming => $query->whereNull('cancelled_at')->where('starts_on', '>', $today),
-            TrainingPackStatus::Expired => $query->whereNull('cancelled_at')->where('ends_on', '<', $today),
-            TrainingPackStatus::Active => $query->whereNull('cancelled_at')->where('starts_on', '<=', $today)->where('ends_on', '>=', $today),
-            TrainingPackStatus::UsedUp => $query->whereRaw('false'),
+            TrainingPackStatus::UsedUp => $query->whereNull('cancelled_at')->whereRaw("{$used} >= training_packs.sessions_count", TrainingSessionStatus::using()),
+            TrainingPackStatus::Upcoming => $open($query)->where('starts_on', '>', $today),
+            TrainingPackStatus::Expired => $open($query)->where('ends_on', '<', $today),
+            TrainingPackStatus::Active => $open($query)->where('starts_on', '<=', $today)->where('ends_on', '>=', $today),
         };
     }
 

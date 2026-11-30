@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Resources\TrainingPacks\Pages;
 
+use App\Filament\Staff\Actions\BookSessionAction;
 use App\Filament\Staff\Actions\RefundAction;
 use App\Filament\Staff\Actions\TakePaymentAction;
 use App\Filament\Staff\Resources\TrainingPacks\TrainingPackResource;
@@ -16,6 +17,7 @@ class ViewTrainingPack extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            BookSessionAction::make(),
             TakePaymentAction::make(),
             RefundAction::make(),
             TrainingPackResource::cancelAction(),

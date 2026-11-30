@@ -44,6 +44,51 @@ final class TrainingRefused extends DomainException
         return new self(__('This member is archived.'), 'member_id');
     }
 
+    public static function cannotBook(): self
+    {
+        return new self(__('No more sessions can be booked on this training: it is cancelled, ended or used up.'), 'training_pack');
+    }
+
+    public static function noSessionsLeft(): self
+    {
+        return new self(__('Every session of this training is used or already booked.'), 'training_pack');
+    }
+
+    public static function outsideTheTrainingDays(string $from, string $to): self
+    {
+        return new self(__('Book a session between :from and :to, while the training runs.', ['from' => $from, 'to' => $to]), 'starts_at');
+    }
+
+    public static function inThePast(): self
+    {
+        return new self(__('Choose a time that hasn\'t passed.'), 'starts_at');
+    }
+
+    public static function trainerBusy(): self
+    {
+        return new self(__('The trainer already has a session then.'), 'starts_at');
+    }
+
+    public static function unknownLength(): self
+    {
+        return new self(__('Choose a session length from the list.'), 'minutes');
+    }
+
+    public static function sessionNotBooked(): self
+    {
+        return new self(__('This session isn\'t booked.'), 'training_session');
+    }
+
+    public static function sessionNotStarted(): self
+    {
+        return new self(__('A session can be marked once it has started.'), 'training_session');
+    }
+
+    public static function tooLateToCancel(int $hours): self
+    {
+        return new self(__('A session can be cancelled in the app up to :hours hours before. Call the gym.', ['hours' => $hours]), 'training_session');
+    }
+
     public static function packAlreadyCancelled(): self
     {
         return new self(__('This training is already cancelled.'), 'training_pack');

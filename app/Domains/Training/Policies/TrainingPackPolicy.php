@@ -13,7 +13,8 @@ use App\Domains\Training\Models\TrainingPack;
 /**
  * Who may do what with members' training packs (ADR 0052). Every staff member
  * sees them, but a trainer only the packs they train. Those who sell
- * memberships sell training; owners and managers cancel it.
+ * memberships sell training and book its sessions, as does its trainer;
+ * owners and managers cancel it.
  */
 final class TrainingPackPolicy
 {
@@ -45,6 +46,17 @@ final class TrainingPackPolicy
     public function create(User $user): bool
     {
         return $this->hasRole($this->staffFor($user), self::ROLES_THAT_SELL);
+    }
+
+    /**
+     * Book a session on the pack: those at the desk, and its own trainer.
+     */
+    public function book(User $user, TrainingPack $pack): bool
+    {
+        $staff = $this->staffFor($user, $pack);
+
+        return $this->hasRole($staff, self::ROLES_THAT_SELL)
+            || ($staff?->role === StaffRole::Trainer && $staff->id === $pack->trainer_staff_id);
     }
 
     public function cancel(User $user, TrainingPack $pack): bool
