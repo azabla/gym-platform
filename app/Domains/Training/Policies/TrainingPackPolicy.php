@@ -66,7 +66,7 @@ final class TrainingPackPolicy
 
     /**
      * The user's staff record in the current gym, if they are acting there
-     * (and the pack, when given, belongs to that gym).
+     * (and the pack, when given, was sold at a branch of theirs in that gym).
      */
     private function staffFor(User $user, ?TrainingPack $pack = null): ?Staff
     {
@@ -76,7 +76,7 @@ final class TrainingPackPolicy
             return null;
         }
 
-        if ($pack !== null && $pack->organization_id !== $staff->organization_id) {
+        if ($pack !== null && ($pack->organization_id !== $staff->organization_id || ! $staff->worksAtEach([$pack->branch_id]))) {
             return null;
         }
 

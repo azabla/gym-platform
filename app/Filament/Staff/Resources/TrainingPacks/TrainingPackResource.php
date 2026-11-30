@@ -221,13 +221,7 @@ class TrainingPackResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        $staff = app(CurrentStaff::class)->get();
-        $branchIds = $staff->limitedToBranchIds();
-
-        return TrainingPack::query()
-            ->withSessionCounts()
-            ->when($branchIds !== null, fn (Builder $query) => $query->whereIn('branch_id', $branchIds))
-            ->when($staff->role === StaffRole::Trainer, fn (Builder $query) => $query->where('trainer_staff_id', $staff->id));
+        return TrainingPack::query()->withSessionCounts()->seenBy(app(CurrentStaff::class)->get());
     }
 
     public static function getRelations(): array

@@ -166,12 +166,7 @@ class TrainingSessionResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        $staff = app(CurrentStaff::class)->get();
-        $branchIds = $staff->limitedToBranchIds();
-
-        return TrainingSession::query()
-            ->when($branchIds !== null, fn (Builder $query) => $query->whereHas('pack', fn (Builder $packs) => $packs->whereIn('branch_id', $branchIds)))
-            ->when($staff->role === StaffRole::Trainer, fn (Builder $query) => $query->where('trainer_staff_id', $staff->id));
+        return TrainingSession::query()->seenBy(app(CurrentStaff::class)->get());
     }
 
     public static function getPages(): array

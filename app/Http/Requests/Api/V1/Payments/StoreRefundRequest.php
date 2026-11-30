@@ -25,6 +25,6 @@ class StoreRefundRequest extends StorePaymentRequest
      */
     protected function refusal(): ?PaymentRefused
     {
-        return Payment::refusalToRefund($this->membership(), $this->amount());
+        return Payment::refusalToRefund($this->paidFor(), $this->amount());
     }
 }

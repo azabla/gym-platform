@@ -33,7 +33,7 @@ final class TrainingSessionPolicy
 
     public function view(User $user, TrainingSession $session): bool
     {
-        $staff = $this->staffFor($user, $session->organization_id);
+        $staff = $this->staffFor($user, $session);
 
         return $staff !== null && ($staff->role !== StaffRole::Trainer || $session->trainer_staff_id === $staff->id);
     }
@@ -53,7 +53,16 @@ final class TrainingSessionPolicy
      */
     public function update(User $user, TrainingSession $session): bool
     {
-        return $this->runs($this->staffFor($user, $session->organization_id), $session->trainer_staff_id);
+        return $this->runs($this->staffFor($user, $session), $session->trainer_staff_id);
+    }
+
+    /**
+     * The branch the session's training was sold at, from the pack when the
+     * list loaded it.
+     */
+    private static function branchIdOf(TrainingSession $session): int
+    {
+        return $session->relationLoaded('pack') ? $session->pack->branch_id : (int) $session->pack()->value('branch_id');
     }
 
     private function runs(?Staff $staff, int $trainerStaffId): bool
@@ -64,9 +73,10 @@ final class TrainingSessionPolicy
 
     /**
      * The user's staff record in the current gym, if they are acting there
-     * (and the record, when given, belongs to that gym).
+     * (and the session, when given, is of training sold at a branch of theirs
+     * in that gym).
      */
-    private function staffFor(User $user, ?int $organizationId = null): ?Staff
+    private function staffFor(User $user, ?TrainingSession $session = null): ?Staff
     {
         $staff = $this->currentStaff->get();
 
@@ -74,7 +84,7 @@ final class TrainingSessionPolicy
             return null;
         }
 
-        if ($organizationId !== null && $organizationId !== $staff->organization_id) {
+        if ($session !== null && ($session->organization_id !== $staff->organization_id || ! $staff->worksAtEach([self::branchIdOf($session)]))) {
             return null;
         }
 

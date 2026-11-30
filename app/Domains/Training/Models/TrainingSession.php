@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Training\Models;
 
 use App\Domains\Members\Models\Member;
+use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shared\Money\Currency;
@@ -273,6 +274,21 @@ class TrainingSession extends Model
         $query->whereIn('status', TrainingSessionStatus::holding())
             ->where('starts_at', '<', $endsAt->utc())
             ->whereRaw('starts_at + make_interval(mins => minutes) > ?', [$startsAt->utc()]);
+    }
+
+    /**
+     * The sessions the staff member may see: of training sold at their
+     * branches, and only their own for a trainer.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function seenBy(Builder $query, Staff $staff): void
+    {
+        $branchIds = $staff->limitedToBranchIds();
+
+        $query->when($branchIds !== null, fn (Builder $query) => $query->whereHas('pack', fn (Builder $packs) => $packs->whereIn('branch_id', $branchIds)))
+            ->when($staff->role === StaffRole::Trainer, fn (Builder $query) => $query->where('trainer_staff_id', $staff->id));
     }
 
     /**

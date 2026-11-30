@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Organizations;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Training\Models\TrainingPack;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Payments\ListPaymentsRequest;
 use App\Http\Requests\Api\V1\Payments\StorePaymentRequest;
@@ -52,6 +53,27 @@ class PaymentController extends Controller
     {
         $payment = Payment::receive(
             paidFor: $membership,
+            amount: $request->amount(),
+            method: $request->paymentMethod(),
+            reference: $request->reference(),
+            branch: $request->branch(),
+            paidOn: $request->paidOn(),
+            receivedBy: $currentStaff->get(),
+        );
+        PaymentResource::loadDetails($payment);
+
+        return (new PaymentResource($payment))->response()->setStatusCode(Response::HTTP_CREATED);
+    }
+
+    /**
+     * Record a payment towards a member's training (ADR 0052). Responds with its receipt.
+     */
+    public function storeForTraining(StorePaymentRequest $request, TrainingPack $trainingPack, CurrentStaff $currentStaff): JsonResponse
+    {
+        Gate::authorize('view', $trainingPack);
+
+        $payment = Payment::receive(
+            paidFor: $trainingPack,
             amount: $request->amount(),
             method: $request->paymentMethod(),
             reference: $request->reference(),

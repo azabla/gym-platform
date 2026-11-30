@@ -284,6 +284,21 @@ class TrainingPack extends Model
     }
 
     /**
+     * The packs the staff member may see: sold at their branches, and only
+     * those they train for a trainer.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function seenBy(Builder $query, Staff $staff): void
+    {
+        $branchIds = $staff->limitedToBranchIds();
+
+        $query->when($branchIds !== null, fn (Builder $query) => $query->whereIn('branch_id', $branchIds))
+            ->when($staff->role === StaffRole::Trainer, fn (Builder $query) => $query->where('trainer_staff_id', $staff->id));
+    }
+
+    /**
      * Packs the trainer trains.
      *
      * @param  Builder<self>  $query

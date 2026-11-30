@@ -58,6 +58,9 @@ use App\Http\Controllers\Api\V1\Organizations\ReportController;
 use App\Http\Controllers\Api\V1\Organizations\StaffController;
 use App\Http\Controllers\Api\V1\Organizations\StaffNotificationController;
 use App\Http\Controllers\Api\V1\Organizations\StaffNotificationPreferenceController;
+use App\Http\Controllers\Api\V1\Organizations\TrainerPayController;
+use App\Http\Controllers\Api\V1\Organizations\TrainingController;
+use App\Http\Controllers\Api\V1\Organizations\TrainingSessionController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function (): void {
@@ -263,6 +266,21 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::apiResource('cash-counts', CashCountController::class)->only(['index', 'store']);
                 Route::post('cash-counts/{cash_count}/check', [CashCountController::class, 'check'])->name('cash-counts.check');
                 // What the gym spends (ADR 0047).
+                // Personal training (ADR 0052).
+                Route::get('training-packages', [TrainingController::class, 'packages'])->name('training-packages.index');
+                Route::get('training-packs', [TrainingController::class, 'index'])->name('training-packs.index');
+                Route::post('training-packs', [TrainingController::class, 'store'])->name('training-packs.store');
+                Route::get('training-packs/{training_pack}', [TrainingController::class, 'show'])->name('training-packs.show');
+                Route::post('training-packs/{training_pack}/cancel', [TrainingController::class, 'cancel'])->name('training-packs.cancel');
+                Route::post('training-packs/{training_pack}/payments', [PaymentController::class, 'storeForTraining'])->name('training-packs.payments.store');
+                Route::post('training-packs/{training_pack}/refunds', [RefundController::class, 'storeForTraining'])->name('training-packs.refunds.store');
+                Route::post('training-packs/{training_pack}/sessions', [TrainingSessionController::class, 'store'])->name('training-packs.sessions.store');
+                Route::get('training-sessions', [TrainingSessionController::class, 'index'])->name('training-sessions.index');
+                foreach (['done' => 'done', 'no-show' => 'noShow', 'confirm' => 'confirm', 'decline' => 'decline', 'cancel' => 'cancel'] as $path => $method) {
+                    Route::post("training-sessions/{training_session}/{$path}", [TrainingSessionController::class, $method])->name("training-sessions.{$path}");
+                }
+                Route::get('trainer-pay', [TrainerPayController::class, 'index'])->name('trainer-pay.index');
+                Route::get('trainer-pay/mine', [TrainerPayController::class, 'mine'])->name('trainer-pay.mine');
                 Route::get('expense-categories', [ExpenseCategoryController::class, 'index'])->name('expense-categories.index');
                 Route::apiResource('expenses', ExpenseController::class)->only(['index', 'store', 'show']);
                 Route::post('expenses/{expense}/receipt', [ExpenseController::class, 'receipt'])

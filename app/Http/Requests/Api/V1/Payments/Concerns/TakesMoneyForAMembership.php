@@ -5,14 +5,15 @@ namespace App\Http\Requests\Api\V1\Payments\Concerns;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shared\Money\Money;
+use App\Domains\Training\Models\TrainingPack;
 use App\Http\Requests\Api\V1\Concerns\AtABranchTheStaffMemberWorksAt;
 use Carbon\CarbonImmutable;
 use Closure;
 
 /**
  * The amount and branch rules shared by every request that takes money for
- * the membership in the URL: a payment, a refund and a payment link, so they
- * all say the same things.
+ * the membership or training pack in the URL: a payment, a refund and a
+ * payment link (memberships only), so they all say the same things.
  */
 trait TakesMoneyForAMembership
 {
@@ -21,6 +22,15 @@ trait TakesMoneyForAMembership
     protected function membership(): Membership
     {
         return $this->route('membership');
+    }
+
+    /**
+     * What the money is for: the membership in the URL, or the training pack
+     * (ADR 0052).
+     */
+    protected function paidFor(): Membership|TrainingPack
+    {
+        return $this->route('membership') ?? $this->route('training_pack');
     }
 
     protected function today(): CarbonImmutable
