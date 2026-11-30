@@ -26,7 +26,7 @@ app/Filament/Staff/        The staff panel at /staff (Filament): its user, tenan
 app/Filament/Admin/        The admin panel at /admin, for platform admins: every gym, its figures, opening, pausing and closing gyms, support visits; signed in with an authenticator app (English)
 app/Filament/Concerns/     What both panels share, such as signing in with a phone
 app/Dashboards/            Figures drawn from several domains, shared by the API and the staff panel
-app/Reports/               CSV reports of payments, expenses, memberships, check-ins and members, shared by the API and the staff panel
+app/Reports/               CSV reports of payments, expenses, memberships, check-ins, members, takings by staff, members who owe, lapsed members and the daily closing, shared by the API and the staff panel
 app/Providers/Filament/    The staff and admin panels' configuration
 app/Console/Commands/      Artisan commands, such as gyms:create, platform:admins and the check of open payment links
 resources/views/staff-password/ The pages where staff set or reset their password from an SMS link
@@ -77,6 +77,9 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Erased gym | A closed gym whose people were forgotten 90 days after closing: members' and staff's details, photos, receipts and the money log are gone, and memberships, payments and expenses stay with no one named (ADR 0048). |
 | Member's data copy | A ZIP of everything a gym holds about one member (details, memberships, payments, visits, messages and photo), for them to keep: downloaded by owners and managers from the member's page, or by the member in the app (ADR 0049). |
 | Member erasure | An owner's request to forget a member: they are archived at once, their memberships cancelled and they are told by SMS; their details go 30 days later unless an owner undoes it, and their payments and visits stay with no name (ADR 0049). |
+| Walk-in | A visitor sold a day pass with just a name and phone, from a plan marked Sold to walk-ins; registered, paid and let in in one step (ADR 0050). |
+| Door screen | A page for a tablet at the door: the latest check-ins with photo and let in or turned away, today's counts and about how many are in now, refreshing every 5 seconds (ADR 0050). |
+| Daily closing | One branch's day on one page to print: money taken by method, refunds, voids, expenses, cash counts, check-ins and sales (ADR 0050). |
 | Platform plan | What the platform charges a gym each month: a price for the first branch, one for each extra branch and discounts for paying 3, 6 or 12 months at once, VAT included (ADR 0045). |
 | Money log | Who did what with a gym's money: payments, refunds and voids, sales and cancellations, discounts, payment links, plan prices, promo codes and cash counts, each with what changed. Flagged entries are the ones an owner checks first. Owners and managers read it on the Activity page and in each record's History (ADR 0046). |
 | Cash count | A staff member's count, at the end of a shift, of the cash they took at a branch since their last count: what they should have, what they counted, and a note when it is off. Owners and managers mark it checked (ADR 0046). |
@@ -172,6 +175,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0047](adr/0047-expenses-and-profit.md) | Expenses and profit |
 | [0048](adr/0048-admin-safety-and-fair-pauses.md) | Admin safety and fair pauses: two-factor sign-in, support access, closing and erasing a gym, memberships extended after a pause |
 | [0049](adr/0049-member-data-and-cleanup.md) | Member data and cleanup: a member's data on request, erasing one member, clearing old inbox messages |
+| [0050](adr/0050-desk-door-and-reports.md) | Desk, door and reports: renew, walk-ins, desk search, SMS receipts, the door screen, turned-away alerts and four reports |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 
