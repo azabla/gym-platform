@@ -180,6 +180,7 @@ it('pushes every topic and texts none until the staff member chooses', function 
         'refunds' => ['push' => true, 'sms' => false],
         'app_freezes' => ['push' => true, 'sms' => false],
         'members_to_call' => ['push' => true, 'sms' => false],
+        'turned_away' => ['push' => true, 'sms' => false],
     ]);
 
     $staff->chooseNotifications(['refunds' => ['sms' => true], 'members_to_call' => ['push' => false]]);
