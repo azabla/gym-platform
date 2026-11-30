@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\Me\MyAccessCredentialController;
 use App\Http\Controllers\Api\V1\Me\MyAnnouncementController;
 use App\Http\Controllers\Api\V1\Me\MyBranchController;
 use App\Http\Controllers\Api\V1\Me\MyCheckInController;
+use App\Http\Controllers\Api\V1\Me\MyClassesController;
 use App\Http\Controllers\Api\V1\Me\MyDashboardController;
 use App\Http\Controllers\Api\V1\Me\MyDataController;
 use App\Http\Controllers\Api\V1\Me\MyDeviceController;
@@ -163,6 +164,16 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                     ->whereNumber('payment_link')
                     ->middleware('throttle:10,1')
                     ->name('payment-links.check');
+                // Group classes (ADR 0055).
+                Route::get('classes', [MyClassesController::class, 'index'])->name('classes.index');
+                Route::post('classes/{group_class}/book', [MyClassesController::class, 'book'])
+                    ->whereNumber('group_class')
+                    ->middleware('throttle:20,1')
+                    ->name('classes.book');
+                Route::get('class-bookings', [MyClassesController::class, 'bookings'])->name('class-bookings.index');
+                Route::post('class-bookings/{class_booking}/cancel', [MyClassesController::class, 'cancel'])
+                    ->whereNumber('class_booking')
+                    ->name('class-bookings.cancel');
                 // Personal training (ADR 0052).
                 Route::get('training', [MyTrainingController::class, 'index'])->name('training.index');
                 Route::get('training/{training_pack}', [MyTrainingController::class, 'show'])

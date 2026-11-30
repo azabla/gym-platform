@@ -104,6 +104,26 @@ return [
         'body' => 'በ:gym ከ:trainer ጋር ያለዎት ክፍለ ጊዜ ዛሬ በ:at ይጀምራል።',
     ],
 
+    'class_place_given' => [
+        'title' => 'በ:class ቦታ አግኝተዋል',
+        'body' => 'በ:gym፣ :branch የሚካሄደው :class :session_on በ:at ቦታ ተለቋል፤ ቦታው የእርስዎ ነው።',
+    ],
+
+    'class_cancelled' => [
+        'title' => ':class ተሰርዟል',
+        'body' => 'በ:gym፣ :branch :session_on በ:at ሊካሄድ የነበረው :class ተሰርዟል፦ :reason',
+    ],
+
+    'class_changed' => [
+        'title' => ':class ተቀይሯል',
+        'body' => 'በ:gym፣ :branch የሚካሄደው :class አሁን :session_on በ:at ነው። ካልተመቸዎ ቦታዎን በመተግበሪያው ይሰርዙ።',
+    ],
+
+    'class_reminder' => [
+        'title' => ':class በ:at',
+        'body' => 'በ:gym፣ :branch ቦታ የያዙበት :class ዛሬ በ:at ይጀምራል።',
+    ],
+
     'reasons' => [
         'CREDENTIAL_INVALID' => 'QR ኮዱ አልታወቀም።',
         'CREDENTIAL_REVOKED' => 'የዚህ ስልክ QR ኮድ ተተክቷል። አዲስ ለማግኘት መተግበሪያውን ይክፈቱ።',

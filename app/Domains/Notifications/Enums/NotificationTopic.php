@@ -16,4 +16,5 @@ enum NotificationTopic: string
     case Visits = 'visits';
     case Announcements = 'announcements';
     case Training = 'training';
+    case Classes = 'classes';
 }

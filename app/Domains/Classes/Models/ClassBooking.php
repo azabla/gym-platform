@@ -135,6 +135,7 @@ class ClassBooking extends Model
             'status' => ClassBookingStatus::class,
             'cancelled_at' => 'immutable_datetime',
             'marked_at' => 'immutable_datetime',
+            'reminded_at' => 'immutable_datetime',
         ];
     }
 }
