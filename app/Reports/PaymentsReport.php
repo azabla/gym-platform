@@ -32,7 +32,7 @@ final class PaymentsReport extends Report
     public function headings(): array
     {
         return [
-            'Receipt', 'Paid on', 'Type', 'Member', 'Phone', 'Plan', 'Amount', 'Currency',
+            'Receipt', 'Paid on', 'Type', 'Member', 'Phone', 'Plan or training', 'Amount', 'Currency',
             'Method', 'Reference', 'Branch', 'Received by', 'Voided at', 'Void reason',
         ];
     }

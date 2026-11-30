@@ -1303,5 +1303,8 @@
     "Decline": "ውድቅ አድርግ",
     "The member is told the trainer can't take the session on :when, and asks for another time.": "አሰልጣኙ የ:when ክፍለ ጊዜ መውሰድ እንደማይችል ለአባሉ ይነገራል፤ አባሉም ሌላ ሰዓት ይጠይቃል።",
     "Session declined. The member is told.": "ክፍለ ጊዜው ውድቅ ተደርጓል። ለአባሉ ተነግሯል።",
-    "This session isn't waiting for an answer.": "ይህ ክፍለ ጊዜ መልስ እየጠበቀ አይደለም።"
+    "This session isn't waiting for an answer.": "ይህ ክፍለ ጊዜ መልስ እየጠበቀ አይደለም።",
+    "{0} No sessions given|{1} 1 session given|[2,*] :count sessions given": "{0} ምንም ክፍለ ጊዜ አልተሰጠም|{1} 1 ክፍለ ጊዜ ተሰጥቷል|[2,*] :count ክፍለ ጊዜ ተሰጥቷል",
+    "Taken for training": "ለስልጠና የተሰበሰበ",
+    "Of what was taken, for personal training": "ከተሰበሰበው ገንዘብ ለግል ስልጠና የተከፈለ"
 }

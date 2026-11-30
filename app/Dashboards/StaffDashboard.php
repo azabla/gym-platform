@@ -16,6 +16,9 @@ use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Shared\Money\Money;
+use App\Domains\Training\Enums\TrainingSessionStatus;
+use App\Domains\Training\Models\TrainingPack;
+use App\Domains\Training\Models\TrainingSession;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -104,6 +107,8 @@ final class StaffDashboard
 
         return [
             ...Payment::totalsOf($payments),
+            // Of the net, what was taken for personal training (ADR 0052).
+            'training_net' => Payment::totalsOf((clone $payments)->whereNotNull('training_pack_id'))['net'],
             'open_payment_links' => [
                 'count' => (clone $openLinks)->count(),
                 'amount' => Money::ofMinor((int) (clone $openLinks)->sum('amount_minor')),
@@ -194,10 +199,11 @@ final class StaffDashboard
 
     /**
      * Members with a membership valid today, members registered in the
-     * period, and memberships sold in the period, at the desk and in the app.
+     * period, memberships sold in the period, at the desk and in the app, and
+     * personal training sold at the branches and sessions given (ADR 0052).
      *
      * @param  list<int>|null  $branchIds
-     * @return array{active: int, new: int, memberships_sold: array{at_the_desk: int, in_the_app: int}}
+     * @return array{active: int, new: int, memberships_sold: array{at_the_desk: int, in_the_app: int}, training_sold: int, sessions_given: int}
      */
     public function members(Organization $gym, CarbonImmutable $from, CarbonImmutable $to, ?array $branchIds): array
     {
@@ -223,6 +229,16 @@ final class StaffDashboard
                 'at_the_desk' => (clone $sold)->where('sold_in_app', false)->count(),
                 'in_the_app' => (clone $sold)->where('sold_in_app', true)->count(),
             ],
+            'training_sold' => TrainingPack::query()
+                ->where('created_at', '>=', $since)
+                ->where('created_at', '<', $until)
+                ->when($branchIds !== null, fn (Builder $query) => $query->whereIn('branch_id', $branchIds))
+                ->count(),
+            'sessions_given' => TrainingSession::query()
+                ->startingBetween($since, $until)
+                ->where('status', TrainingSessionStatus::Done)
+                ->when($branchIds !== null, fn (Builder $query) => $query->whereHas('pack', fn (Builder $packs) => $packs->whereIn('branch_id', $branchIds)))
+                ->count(),
         ];
     }
 
