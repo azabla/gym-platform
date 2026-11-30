@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Me;
 
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Members\CurrentMember;
+use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Training\Models\TrainingPack;
 use App\Domains\Training\Models\TrainingSession;
 use App\Http\Controllers\Controller;
@@ -15,8 +16,10 @@ use App\Http\Resources\V1\Me\MyTrainingSessionResource;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
 
 /**
  * The signed-in member's personal training in the members app (ADR 0052):
@@ -78,6 +81,27 @@ class MyTrainingController extends Controller
         }
 
         return (new MyPaymentLinkResource($paymentLink->load(MyPaymentLinkResource::RELATIONS)))->response()->setStatusCode(Response::HTTP_CREATED);
+    }
+
+    /**
+     * The trainer's free start times on a day (ADR 0054), for the member to
+     * tap one and ask for it: ?date=YYYY-MM-DD and ?minutes= from the
+     * training's session_lengths. Each with the gym's offset.
+     */
+    public function freeTimes(Request $request, CurrentMember $currentMember, CurrentOrganization $currentOrganization, int $trainingPack): JsonResponse
+    {
+        $request->validate([
+            'date' => ['required', 'date_format:Y-m-d'],
+            'minutes' => ['required', 'integer', Rule::in(TrainingSession::LENGTHS)],
+        ]);
+
+        $pack = TrainingPack::query()->where('member_id', $currentMember->get()->id)->findOrFail($trainingPack);
+        $timezone = $currentOrganization->get()->timezone;
+
+        return response()->json(['data' => array_map(
+            fn (CarbonImmutable $startsAt): string => $startsAt->setTimezone($timezone)->toIso8601String(),
+            $pack->freeTimes(CarbonImmutable::parse($request->string('date')->toString()), $request->integer('minutes'), CarbonImmutable::now()),
+        )]);
     }
 
     /**
