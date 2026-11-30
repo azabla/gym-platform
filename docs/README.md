@@ -118,6 +118,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Training package | Personal training a gym sells: a number of sessions, the days they must be used in and a price, such as 10 sessions in 60 days for 6,000 ETB (ADR 0052). |
 | Training (pack) | A training package sold to a member with a trainer at a branch. It keeps its sessions and price as sold; sessions not used by its last day are lost (ADR 0052). |
 | Session | An hour or so of a member's training with their trainer, at a time in the gym's time zone: asked for in the app or booked by staff, then done, no-show (both use one up), cancelled or declined (ADR 0052). |
+| Trainer hours | When a trainer works: windows of a weekday at a branch, and time off (a day or days). Sessions are booked only then, at the free times offered; a trainer without hours whenever the branch is open (ADR 0054). |
 | Trainer pay | What a trainer earns for each session they give: a share of the training's price shared over its sessions, or a fixed amount, fixed on each session when it is marked. Recorded as a Salaries expense when paid (ADR 0052). |
 | Chapa account | A gym's own account with Chapa, the payment gateway. The owner connects it with its secret key, and members' online payments go straight to it (ADR 0009). |
 | Payment link | A link to Chapa's payment page for an amount owed on a membership or training, or for a plan or training a member is buying in the app (ADR 0013, ADR 0053). Staff copy it or text it to the member, and the payment is recorded once Chapa confirms it. Marked refund needed if paid when nothing was due any more, then refunded once the gym gives the money back (ADR 0031). |
@@ -185,6 +186,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0051](adr/0051-ethiopian-calendar-and-holidays.md) | The Ethiopian calendar and holidays: the Ethiopian date picker, public holidays, Add holidays on Closures |
 | [0052](adr/0052-trainers-and-personal-training.md) | Trainers and personal training: packages, members' training paid like memberships, sessions, trainer pay, the members app |
 | [0053](adr/0053-buying-training-in-the-app.md) | Buying training in the app: a package with a chosen trainer and branch through Chapa, and paying what is owed on training |
+| [0054](adr/0054-trainer-hours.md) | Trainers' working hours: weekly windows by branch, time off that cancels sessions, free times to book |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 

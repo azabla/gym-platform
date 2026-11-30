@@ -210,6 +210,9 @@ Ethiopian date first, with the Gregorian date beside it.
 | used up | | | ያለቀ | |
 | my clients | የእኔ ሰልጣኞች | | | a trainer's view of their members |
 | new client (a trainer's message) | አዲስ ሰልጣኝ | | | |
+| working hours (a trainer's) | የስራ ሰዓት | የስራ ሰዓት ወስን | | My hours is የእኔ የስራ ሰዓት |
+| time off | እረፍት | እረፍት አክል, እረፍቱን አስወግድ | | |
+| free time (to book) | ነፃ ሰዓት | | | |
 | buying training in the app | በመተግበሪያው ስልጠና መግዛት | | | |
 | trainer pay, pay a session | የአሰልጣኞች ክፍያ, የአንድ ክፍለ ጊዜ ክፍያ | ክፍያ ወስን, ክፍያ መዝግብ | | |
 | earnings, earned | ገቢ | | | My earnings is የእኔ ገቢ |

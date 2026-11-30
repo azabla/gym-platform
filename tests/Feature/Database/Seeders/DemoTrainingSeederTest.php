@@ -5,7 +5,9 @@ declare(strict_types=1);
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Training\Enums\TrainingSessionStatus;
+use App\Domains\Training\Models\TrainerHour;
 use App\Domains\Training\Models\TrainerRate;
+use App\Domains\Training\Models\TrainerTimeOff;
 use App\Domains\Training\Models\TrainingPack;
 use App\Domains\Training\Models\TrainingPackage;
 use App\Domains\Training\Models\TrainingSession;
@@ -27,6 +29,8 @@ it('sells Demo Gym personal training with sessions done, missed, booked and aske
 
     expect(TrainingPackage::query()->count())->toBe(2)
         ->and(TrainerRate::query()->count())->toBe(2)
+        ->and(TrainerHour::query()->count())->toBe(12)
+        ->and(TrainerTimeOff::query()->count())->toBe(1)
         ->and(TrainingPack::query()->count())->toBe(4)
         ->and(TrainingPack::query()->where('sold_in_app', true)->count())->toBe(1)
         ->and(Payment::query()->whereNotNull('training_pack_id')->count())->toBe(4)
