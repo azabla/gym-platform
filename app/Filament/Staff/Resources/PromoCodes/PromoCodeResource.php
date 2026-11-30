@@ -17,6 +17,7 @@ use App\Filament\Staff\Resources\PromoCodes\Pages\ListPromoCodes;
 use App\Filament\Staff\Support\ActivityHistory;
 use App\Filament\Staff\Support\Badges;
 use App\Filament\Staff\Support\Dates;
+use App\Filament\Staff\Support\Forms\DatePicker;
 use App\Filament\Staff\Support\Tables;
 use App\Filament\Staff\Support\TranslatesItsLabels;
 use App\Http\Requests\Api\V1\PromoCodes\StorePromoCodeRequest;
@@ -24,7 +25,6 @@ use BackedEnum;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -98,8 +98,8 @@ class PromoCodeResource extends Resource
                     ->icon(Heroicon::OutlinedAdjustmentsHorizontal)
                     ->columns(['default' => 1, 'md' => 2])
                     ->schema([
-                        DatePicker::make('starts_on')->hint(Dates::ethiopianHint())->live()->label(__('First day'))->native(false)->displayFormat('j M Y')->placeholder(__('Starts now')),
-                        DatePicker::make('ends_on')->hint(Dates::ethiopianHint())->live()->label(__('Last day'))->native(false)->displayFormat('j M Y')->afterOrEqual('starts_on')->placeholder(__('No end')),
+                        DatePicker::make('starts_on')->hint(Dates::otherCalendarHint())->live()->label(__('First day'))->native(false)->displayFormat('j M Y')->placeholder(__('Starts now')),
+                        DatePicker::make('ends_on')->hint(Dates::otherCalendarHint())->live()->label(__('Last day'))->native(false)->displayFormat('j M Y')->afterOrEqual('starts_on')->placeholder(__('No end')),
                         TextInput::make('max_uses')
                             ->label(__('Total uses'))
                             ->integer()

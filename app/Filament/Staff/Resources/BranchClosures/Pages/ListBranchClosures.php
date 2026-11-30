@@ -16,11 +16,11 @@ use App\Domains\Shared\EthiopianCalendar\PublicHoliday;
 use App\Filament\Staff\Actions\Refusals;
 use App\Filament\Staff\Resources\BranchClosures\BranchClosureResource;
 use App\Filament\Staff\Support\Dates;
+use App\Filament\Staff\Support\Forms\DatePicker;
 use App\Listeners\TellTheMember;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
-use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\Toggle;
@@ -157,14 +157,14 @@ class ListBranchClosures extends ListRecords
                                 ->columnSpanFull()
                                 ->required()
                                 ->live(),
-                            DatePicker::make('starts_on')->hint(Dates::ethiopianHint())->live()
+                            DatePicker::make('starts_on')->hint(Dates::otherCalendarHint())->live()
                                 ->label(__('From'))
                                 ->native(false)
                                 ->displayFormat('D j M Y')
                                 ->minDate(fn (): string => self::today()->toDateString())
                                 ->required()
                                 ->live(),
-                            DatePicker::make('ends_on')->hint(Dates::ethiopianHint())->live()
+                            DatePicker::make('ends_on')->hint(Dates::otherCalendarHint())->live()
                                 ->label(__('To'))
                                 ->native(false)
                                 ->displayFormat('D j M Y')

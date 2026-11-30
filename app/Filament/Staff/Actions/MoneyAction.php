@@ -15,12 +15,12 @@ use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Support\Dates;
+use App\Filament\Staff\Support\Forms\DatePicker;
 use App\Filament\Staff\Support\ReceiptText;
 use App\Rules\ValidMoneyAmount;
 use Carbon\CarbonImmutable;
 use Closure;
 use Filament\Actions\Action;
-use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -104,7 +104,7 @@ abstract class MoneyAction extends Action
                         ->native(false)
                         ->options(fn (): array => app(CurrentStaff::class)->get()->branchesWorkedAt()->pluck('name', 'id')->all())
                         ->default(MemberResource::onlyBranchWorkedAt()),
-                    DatePicker::make('paid_on')->hint(Dates::ethiopianHint())->live()
+                    DatePicker::make('paid_on')->hint(Dates::otherCalendarHint())->live()
                         ->label(__('Paid on'))
                         ->required()
                         ->native(false)

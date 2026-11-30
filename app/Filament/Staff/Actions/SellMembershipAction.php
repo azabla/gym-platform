@@ -18,10 +18,10 @@ use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Support\Dates;
+use App\Filament\Staff\Support\Forms\DatePicker;
 use Carbon\CarbonImmutable;
 use Closure;
 use Filament\Actions\Action;
-use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -59,7 +59,7 @@ class SellMembershipAction extends Action
                     ->helperText(__('The plans on sale at the member\'s home branch.'))
                     ->required()
                     ->live(),
-                DatePicker::make('starts_on')->hint(Dates::ethiopianHint())->live()->label(__('Starts on'))
+                DatePicker::make('starts_on')->hint(Dates::otherCalendarHint())->live()->label(__('Starts on'))
                     ->required()
                     ->default(Membership::firstFreeDayFor($record, self::today())->toDateString())
                     ->rules(fn (): array => [self::notInThePastUnlessAllowed()]),

@@ -31,6 +31,7 @@ use App\Filament\Staff\Resources\Members\Pages\ViewMember;
 use App\Filament\Staff\Support\ActivityHistory;
 use App\Filament\Staff\Support\Badges;
 use App\Filament\Staff\Support\Dates;
+use App\Filament\Staff\Support\Forms\DatePicker;
 use App\Filament\Staff\Support\Languages;
 use App\Filament\Staff\Support\Photos;
 use App\Filament\Staff\Support\Tables;
@@ -44,7 +45,6 @@ use Closure;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
-use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\ImageEntry;
@@ -141,7 +141,7 @@ class MemberResource extends Resource
                             ->native(false)
                             ->placeholder(__('Not given'))
                             ->options(Badges::options(Gender::class)),
-                        DatePicker::make('date_of_birth')->hint(Dates::ethiopianHint())->live()
+                        DatePicker::make('date_of_birth')->hint(Dates::otherCalendarHint())->live()
                             ->label(__('Date of birth'))
                             ->native(false)
                             ->displayFormat('j M Y')
