@@ -36,7 +36,7 @@ function receiveForMembership(Membership $membership, string $amount, PaymentMet
     actingAsOrganization($membership->organization);
 
     return Payment::receive(
-        membership: $membership,
+        paidFor: $membership,
         amount: Money::of($amount),
         method: $method,
         reference: $reference,
@@ -54,7 +54,7 @@ function refundForMembership(Membership $membership, string $amount): Payment
     actingAsOrganization($membership->organization);
 
     return Payment::refund(
-        membership: $membership,
+        paidFor: $membership,
         amount: Money::of($amount),
         method: PaymentMethod::Cash,
         reference: null,

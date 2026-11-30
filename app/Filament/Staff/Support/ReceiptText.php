@@ -22,8 +22,7 @@ final class ReceiptText
             return false;
         }
 
-        $member = $payment->membership->member;
-        $member->notify(PaymentReceiptBySms::for($payment));
+        $payment->member()->firstOrFail()->notify(PaymentReceiptBySms::for($payment));
         $payment->markReceiptTexted();
 
         return true;

@@ -17,7 +17,7 @@ class MyPaymentController extends Controller
     public function index(CurrentMember $currentMember): AnonymousResourceCollection
     {
         $payments = Payment::query()
-            ->whereRelation('membership', 'member_id', $currentMember->get()->id)
+            ->where('member_id', $currentMember->get()->id)
             ->with(MyPaymentResource::RELATIONS)
             ->orderByDesc('paid_on')
             ->orderByDesc('receipt_number')
@@ -32,7 +32,7 @@ class MyPaymentController extends Controller
     public function show(CurrentMember $currentMember, int $payment): MyPaymentResource
     {
         $receipt = Payment::query()
-            ->whereRelation('membership', 'member_id', $currentMember->get()->id)
+            ->where('member_id', $currentMember->get()->id)
             ->with(MyPaymentResource::RELATIONS)
             ->findOrFail($payment);
 

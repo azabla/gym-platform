@@ -336,7 +336,7 @@ class PaymentLink extends Model
 
             try {
                 $payment = Payment::receive(
-                    membership: $membership,
+                    paidFor: $membership,
                     amount: $paymentLink->amount,
                     method: PaymentMethod::Chapa,
                     reference: $transaction->reference,

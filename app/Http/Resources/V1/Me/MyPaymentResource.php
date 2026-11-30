@@ -4,6 +4,7 @@ namespace App\Http\Resources\V1\Me;
 
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Memberships\Models\Membership;
+use App\Domains\Training\Models\TrainingPack;
 use App\Http\Resources\V1\BranchResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -20,7 +21,7 @@ class MyPaymentResource extends JsonResource
     /**
      * The relations the response shows.
      */
-    public const RELATIONS = ['branch', 'membership.plan'];
+    public const RELATIONS = ['branch', 'membership.plan', 'trainingPack.package'];
 
     /**
      * Transform the resource into an array, with the relations above loaded.
@@ -38,12 +39,16 @@ class MyPaymentResource extends JsonResource
             'reference' => $this->reference,
             'paid_on' => $this->paid_on->toDateString(),
             'branch' => new BranchResource($this->whenLoaded('branch')),
-            'membership' => $this->whenLoaded('membership', fn (Membership $membership) => [
+            'membership' => $this->membership_id === null ? null : $this->whenLoaded('membership', fn (Membership $membership) => [
                 'id' => $membership->id,
                 'plan' => [
                     'id' => $membership->plan->id,
                     'name' => $membership->plan->name,
                 ],
+            ]),
+            'training_pack' => $this->training_pack_id === null ? null : $this->whenLoaded('trainingPack', fn (TrainingPack $pack) => [
+                'id' => $pack->id,
+                'package' => ['id' => $pack->training_package_id, 'name' => (string) $pack->package?->name],
             ]),
             'voided' => $this->voided_at !== null,
         ];

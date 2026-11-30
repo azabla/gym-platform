@@ -130,8 +130,8 @@ final class MemberData
     {
         $rows = [];
         $payments = Payment::query()
-            ->whereRelation('membership', 'member_id', $this->member->getKey())
-            ->with(['membership.plan', 'branch'])
+            ->where('member_id', $this->member->getKey())
+            ->with(['membership.plan', 'trainingPack.package', 'branch'])
             ->orderBy('paid_on')
             ->orderBy('receipt_number')
             ->get();
@@ -142,7 +142,7 @@ final class MemberData
                 (string) $payment->receipt_number,
                 $payment->paid_on->format('Y-m-d'),
                 $payment->type === PaymentType::Refund ? 'Refund' : 'Payment',
-                (string) $payment->membership?->plan?->name,
+                $payment->paidForName(),
                 $amount->toDecimal(),
                 $amount->currency->value,
                 $payment->method->label(),

@@ -30,7 +30,7 @@ class PaymentController extends Controller
             ->when($request->filled('to'), fn ($query) => $query->where('paid_on', '<=', $request->string('to')->toString()))
             ->takenAtAnyOf($request->branchIds())
             ->when($request->filled('method'), fn ($query) => $query->where('method', $request->string('method')->toString()))
-            ->when($request->filled('member_id'), fn ($query) => $query->whereRelation('membership', 'member_id', $request->integer('member_id')));
+            ->when($request->filled('member_id'), fn ($query) => $query->where('member_id', $request->integer('member_id')));
 
         $page = (clone $payments)
             ->orderByDesc('paid_on')
@@ -51,7 +51,7 @@ class PaymentController extends Controller
     public function store(StorePaymentRequest $request, Membership $membership, CurrentStaff $currentStaff): JsonResponse
     {
         $payment = Payment::receive(
-            membership: $membership,
+            paidFor: $membership,
             amount: $request->amount(),
             method: $request->paymentMethod(),
             reference: $request->reference(),

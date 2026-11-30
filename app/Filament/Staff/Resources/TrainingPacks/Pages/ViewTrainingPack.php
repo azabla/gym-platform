@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Staff\Resources\TrainingPacks\Pages;
+
+use App\Filament\Staff\Actions\RefundAction;
+use App\Filament\Staff\Actions\TakePaymentAction;
+use App\Filament\Staff\Resources\TrainingPacks\TrainingPackResource;
+use Filament\Resources\Pages\ViewRecord;
+
+class ViewTrainingPack extends ViewRecord
+{
+    protected static string $resource = TrainingPackResource::class;
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            TakePaymentAction::make(),
+            RefundAction::make(),
+            TrainingPackResource::cancelAction(),
+        ];
+    }
+}

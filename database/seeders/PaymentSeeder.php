@@ -46,7 +46,7 @@ class PaymentSeeder extends Seeder
                     }
 
                     Payment::receive(
-                        membership: $membership,
+                        paidFor: $membership,
                         amount: $amount ?? $membership->price,
                         method: $method,
                         reference: $reference,

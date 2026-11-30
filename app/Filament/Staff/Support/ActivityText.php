@@ -18,6 +18,7 @@ use App\Filament\Staff\Resources\Plans\PlanResource;
 use App\Filament\Staff\Resources\PromoCodes\PromoCodeResource;
 use App\Filament\Staff\Resources\RepeatingExpenses\RepeatingExpenseResource;
 use App\Filament\Staff\Resources\TrainingPackages\TrainingPackageResource;
+use App\Filament\Staff\Resources\TrainingPacks\TrainingPackResource;
 
 /**
  * A money log record as a line in the staff member's language, and the page
@@ -55,6 +56,8 @@ final class ActivityText
             ActivityAction::TrainingPackagePriced => ($details['created'] ?? false) === true
                 ? __(':package added at :to', ['package' => $text('package'), 'to' => $text('to')])
                 : __(':package price changed from :from to :to', ['package' => $text('package'), 'from' => $text('from'), 'to' => $text('to')]),
+            ActivityAction::TrainingPackSold => __(':package with :trainer, :sessions sessions at :price, from :starts_on to :ends_on', ['package' => $text('package'), 'trainer' => $text('trainer'), 'sessions' => $text('sessions'), 'price' => $text('price'), 'starts_on' => $date('starts_on'), 'ends_on' => $date('ends_on')]),
+            ActivityAction::TrainingPackCancelled => __(':package at :price cancelled: :reason', ['package' => $text('package'), 'price' => $text('price'), 'reason' => $text('reason')]),
             ActivityAction::PromoCodeSaved => self::changed($details, __('Promo code :code', ['code' => $text('code')]), $text('discount'), $text('was_discount')),
             ActivityAction::DiscountGroupSaved => self::changed($details, __('Discount group :group', ['group' => $text('group')]), $text('discount'), $text('was_discount')),
             ActivityAction::CashCounted => __('Counted :counted, should have had :expected', ['counted' => $text('counted'), 'expected' => $text('expected')])
@@ -88,6 +91,7 @@ final class ActivityText
             'cash_count' => CashCountResource::getUrl('index'),
             'expense' => ExpenseResource::getUrl('view', ['record' => $record->subject_id]),
             'repeating_expense' => RepeatingExpenseResource::getUrl('index'),
+            'training_pack' => TrainingPackResource::getUrl('view', ['record' => $record->subject_id]),
             'training_package' => TrainingPackageResource::getUrl('edit', ['record' => $record->subject_id]),
             default => null,
         };

@@ -6,25 +6,26 @@ use App\Domains\Billing\Models\Payment;
 use App\Domains\Notifications\Enums\NotificationTopic;
 
 /**
- * A payment towards the member's membership was recorded, at the desk or
- * through Chapa. It names the amount, the plan and the gym, never the
- * payment's reference.
+ * A payment towards the member's membership or training was recorded, at the
+ * desk or through Chapa. It names the amount, the plan or training package
+ * and the gym, never the payment's reference.
  */
 final class PaymentSucceeded extends MemberNotification
 {
     public static function for(Payment $payment): self
     {
-        $membership = $payment->membership;
 
         return new self(
             details: [
                 'amount' => (string) $payment->amount,
-                'plan' => $membership->plan->name,
-                'gym' => $membership->organization->name,
+                'plan' => $payment->paidForName(),
+                'gym' => $payment->organization->name,
             ],
             data: [
                 'payment_id' => (string) $payment->id,
-                'membership_id' => (string) $membership->id,
+                ...($payment->training_pack_id === null
+                    ? ['membership_id' => (string) $payment->membership_id]
+                    : ['training_pack_id' => (string) $payment->training_pack_id]),
             ],
         );
     }

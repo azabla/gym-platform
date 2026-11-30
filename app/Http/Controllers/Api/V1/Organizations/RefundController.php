@@ -20,7 +20,7 @@ class RefundController extends Controller
     public function store(StoreRefundRequest $request, Membership $membership, CurrentStaff $currentStaff): JsonResponse
     {
         $refund = Payment::refund(
-            membership: $membership,
+            paidFor: $membership,
             amount: $request->amount(),
             method: $request->paymentMethod(),
             reference: $request->reference(),

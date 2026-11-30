@@ -16,6 +16,7 @@ use App\Filament\Staff\Actions\DiscountGroupAction;
 use App\Filament\Staff\Actions\MemberPhotoAction;
 use App\Filament\Staff\Actions\RenewMembershipAction;
 use App\Filament\Staff\Actions\SellMembershipAction;
+use App\Filament\Staff\Actions\SellTrainingAction;
 use App\Filament\Staff\Resources\CheckIns\CheckInResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
@@ -50,6 +51,7 @@ class ViewMember extends ViewRecord
             CheckInAction::make(),
             RenewMembershipAction::make(),
             SellMembershipAction::make(),
+            SellTrainingAction::make(),
             DiscountGroupAction::make(),
             MemberPhotoAction::make(),
             Action::make('removePhoto')

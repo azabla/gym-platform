@@ -15,6 +15,7 @@ use App\Domains\Imports\Enums\MemberImportRowOutcome;
 use App\Domains\Imports\Enums\MemberImportStatus;
 use App\Domains\Memberships\Enums\MembershipStatus;
 use App\Domains\Organizations\Enums\StaffRole;
+use App\Domains\Training\Enums\TrainingPackStatus;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Str;
@@ -59,6 +60,13 @@ final class Badges
     public static function color(?BackedEnum $value): string
     {
         return match (true) {
+            $value instanceof TrainingPackStatus => match ($value) {
+                TrainingPackStatus::Active => 'success',
+                TrainingPackStatus::Upcoming => 'warning',
+                TrainingPackStatus::UsedUp => 'info',
+                TrainingPackStatus::Expired => 'gray',
+                TrainingPackStatus::Cancelled => 'danger',
+            },
             $value instanceof MembershipStatus => match ($value) {
                 MembershipStatus::Active => 'success',
                 MembershipStatus::Frozen => 'info',
@@ -114,6 +122,13 @@ final class Badges
     public static function icon(?BackedEnum $value): ?Heroicon
     {
         return match (true) {
+            $value instanceof TrainingPackStatus => match ($value) {
+                TrainingPackStatus::Active => Heroicon::OutlinedCheckCircle,
+                TrainingPackStatus::Upcoming => Heroicon::OutlinedClock,
+                TrainingPackStatus::UsedUp => Heroicon::OutlinedCheckBadge,
+                TrainingPackStatus::Expired => Heroicon::OutlinedMinusCircle,
+                TrainingPackStatus::Cancelled => Heroicon::OutlinedXCircle,
+            },
             $value instanceof MembershipStatus => match ($value) {
                 MembershipStatus::Active => Heroicon::OutlinedCheckCircle,
                 MembershipStatus::Frozen => Heroicon::OutlinedPauseCircle,

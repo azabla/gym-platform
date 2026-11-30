@@ -3,8 +3,10 @@
 namespace App\Http\Resources\V1;
 
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Training\Models\TrainingPack;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -18,10 +20,11 @@ class PaymentResource extends JsonResource
 {
     /**
      * The relations a receipt shows. Without them, it leaves out the branch,
-     * the member, the membership and who received or voided the money. The
-     * membership's freezes give its status without a query per receipt.
+     * the member, the membership or training paid for, and who received or
+     * voided the money. The membership's freezes give its status without a
+     * query per receipt.
      */
-    private const RELATIONS = ['branch', 'membership.plan', 'membership.member', 'membership.freezes', 'receivedBy.user', 'voidedBy.user'];
+    private const RELATIONS = ['branch', 'member', 'membership.plan', 'membership.member', 'membership.freezes', 'trainingPack.package', 'receivedBy.user', 'voidedBy.user'];
 
     /**
      * Load everything a receipt shows: the relations above and the balance of
@@ -32,7 +35,7 @@ class PaymentResource extends JsonResource
         (new Collection($payments))->load(self::RELATIONS);
 
         MembershipResource::attachBalances(
-            ...array_map(fn (Payment $payment): Membership => $payment->membership, $payments),
+            ...array_values(array_filter(array_map(fn (Payment $payment): ?Membership => $payment->membership, $payments))),
         );
     }
 
@@ -52,12 +55,16 @@ class PaymentResource extends JsonResource
             'reference' => $this->reference,
             'paid_on' => $this->paid_on->toDateString(),
             'branch' => new BranchResource($this->whenLoaded('branch')),
-            'member' => $this->whenLoaded('membership', fn (Membership $membership) => [
-                'id' => $membership->member->id,
-                'full_name' => $membership->member->full_name,
-                'phone' => $membership->member->phone,
+            'member' => $this->whenLoaded('member', fn (Member $member) => [
+                'id' => $member->id,
+                'full_name' => $member->full_name,
+                'phone' => $member->phone,
             ]),
-            'membership' => new MembershipResource($this->whenLoaded('membership')),
+            'membership' => $this->membership_id === null ? null : new MembershipResource($this->whenLoaded('membership')),
+            'training_pack' => $this->training_pack_id === null ? null : $this->whenLoaded('trainingPack', fn (TrainingPack $pack) => [
+                'id' => $pack->id,
+                'package' => ['id' => $pack->training_package_id, 'name' => (string) $pack->package?->name],
+            ]),
             'received_by' => $this->whenLoaded('receivedBy', fn (Staff $staff) => $this->staffMember($staff)),
             'recorded_at' => $this->created_at?->toIso8601String(),
             'void' => $this->voided_at === null ? null : [

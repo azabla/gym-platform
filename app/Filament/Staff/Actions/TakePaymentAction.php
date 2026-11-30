@@ -11,6 +11,7 @@ use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Shared\Money\Money;
+use App\Domains\Training\Models\TrainingPack;
 use Carbon\CarbonImmutable;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Gate;
@@ -33,22 +34,22 @@ class TakePaymentAction extends MoneyAction
             ->icon(Heroicon::OutlinedBanknotes)
             ->modalIcon(Heroicon::OutlinedBanknotes)
             ->color('success')
-            ->visible(fn (Membership $record): bool => Gate::allows('create', Payment::class) && $record->cancelled_at === null);
+            ->visible(fn (Membership|TrainingPack $record): bool => Gate::allows('create', Payment::class) && $record->cancelled_at === null);
     }
 
-    protected function refusal(Membership $membership, Money $amount): ?PaymentRefused
+    protected function refusal(Membership|TrainingPack $paidFor, Money $amount): ?PaymentRefused
     {
-        return Payment::refusalToReceive($membership, $amount);
+        return Payment::refusalToReceive($paidFor, $amount);
     }
 
-    protected function recordMoney(Membership $membership, Money $amount, PaymentMethod $method, ?string $reference, Branch $branch, CarbonImmutable $paidOn, Staff $staff): Payment
+    protected function recordMoney(Membership|TrainingPack $paidFor, Money $amount, PaymentMethod $method, ?string $reference, Branch $branch, CarbonImmutable $paidOn, Staff $staff): Payment
     {
-        return Payment::receive($membership, $amount, $method, $reference, $branch, $paidOn, $staff);
+        return Payment::receive($paidFor, $amount, $method, $reference, $branch, $paidOn, $staff);
     }
 
-    protected function suggestedAmount(Membership $membership): Money
+    protected function suggestedAmount(Membership|TrainingPack $paidFor): Money
     {
-        return Payment::balanceOf($membership)->balanceDue;
+        return Payment::balanceOf($paidFor)->balanceDue;
     }
 
     protected function offersReceiptText(): bool

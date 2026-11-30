@@ -51,7 +51,7 @@ final class TellTheMember
             return;
         }
 
-        $this->atTheGym($payment->organization_id, fn () => $payment->membership->member->notify(PaymentSucceeded::for($payment)));
+        $this->atTheGym($payment->organization_id, fn () => $payment->member()->firstOrFail()->notify(PaymentSucceeded::for($payment)));
     }
 
     public function handleMembershipFrozen(MembershipWasFrozen $event): void

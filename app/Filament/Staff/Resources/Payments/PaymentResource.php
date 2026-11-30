@@ -16,6 +16,7 @@ use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Resources\Payments\Pages\ListPayments;
 use App\Filament\Staff\Resources\Payments\Pages\ViewPayment;
+use App\Filament\Staff\Resources\TrainingPacks\TrainingPackResource;
 use App\Filament\Staff\Support\ActivityHistory;
 use App\Filament\Staff\Support\Badges;
 use App\Filament\Staff\Support\Dates;
@@ -89,15 +90,18 @@ class PaymentResource extends Resource
                     ->icon(Heroicon::OutlinedBanknotes)
                     ->columns(['default' => 1, 'md' => 3])
                     ->schema([
-                        TextEntry::make('membership.member.full_name')
+                        TextEntry::make('member.full_name')
                             ->label(__('Member'))
                             ->weight(FontWeight::SemiBold)
-                            ->url(fn (Payment $record): ?string => $record->membership?->member_id === null ? null : MemberResource::getUrl('view', ['record' => $record->membership->member_id])),
-                        TextEntry::make('membership.plan.name')
-                            ->label(__('Membership'))
+                            ->url(fn (Payment $record): string => MemberResource::getUrl('view', ['record' => $record->member_id])),
+                        TextEntry::make('paid_for')
+                            ->label(fn (Payment $record): string => $record->training_pack_id === null ? __('Membership') : __('Personal training'))
+                            ->state(fn (Payment $record): string => $record->paidForName())
                             ->badge()
                             ->color('primary')
-                            ->url(fn (Payment $record): string => MembershipResource::getUrl('view', ['record' => $record->membership_id])),
+                            ->url(fn (Payment $record): string => $record->training_pack_id === null
+                                ? MembershipResource::getUrl('view', ['record' => $record->membership_id])
+                                : TrainingPackResource::getUrl('view', ['record' => $record->training_pack_id])),
                         TextEntry::make('method')->label(__('Method'))
                             ->badge()
                             ->formatStateUsing(fn (PaymentMethod $state): string => Badges::label($state))
@@ -119,7 +123,7 @@ class PaymentResource extends Resource
     {
         return Tables::standard($table, Heroicon::OutlinedBanknotes, __('No payments here'), __('Take a payment from a membership\'s page, or change the filters.'))
             ->defaultSort('paid_on', 'desc')
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['membership.member', 'membership.plan', 'branch', 'receivedBy.user']))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['member', 'membership.plan', 'trainingPack.package', 'branch', 'receivedBy.user']))
             ->description(fn (HasTable $livewire): string => self::totalsOf($livewire->getFilteredTableQuery()))
             ->searchPlaceholder(__('Receipt, transaction number or member'))
             ->columns([
@@ -129,9 +133,9 @@ class PaymentResource extends Resource
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('paid_on')->label(__('Paid on'))->formatStateUsing(Dates::asDate())->sortable(),
-                TextColumn::make('membership.member.full_name')
+                TextColumn::make('member.full_name')
                     ->label(__('Member'))
-                    ->description(fn (Payment $record): string => (string) $record->membership?->plan?->name)
+                    ->description(fn (Payment $record): string => $record->paidForName())
                     ->searchable(),
                 Tables::badge('type'),
                 Tables::money('amount', fn (Payment $record): Money => $record->amount)
@@ -158,6 +162,14 @@ class PaymentResource extends Resource
                 SelectFilter::make('branch')->label(__('Branch'))->native(false)->relationship('branch', 'name', self::onlyTheirBranches(...)),
                 SelectFilter::make('method')->label(__('Method'))->native(false)->options(Badges::options(PaymentMethod::class)),
                 SelectFilter::make('type')->label(__('Type'))->native(false)->options(Badges::options(PaymentType::class)),
+                SelectFilter::make('paid_for')->label(__('Paid for'))
+                    ->native(false)
+                    ->options(['membership' => __('Memberships'), 'training' => __('Personal training')])
+                    ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
+                        'membership' => $query->whereNotNull('membership_id'),
+                        'training' => $query->whereNotNull('training_pack_id'),
+                        default => $query,
+                    }),
                 TernaryFilter::make('voided')->label(__('Voided'))
                     ->native(false)
                     ->attribute('voided_at')

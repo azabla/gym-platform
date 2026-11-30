@@ -48,11 +48,10 @@ final class MembersWhoOweReport extends Report
         $memberships = Membership::query()->whereIn('member_id', $memberIds)->notCancelled()->with(['plan' => fn ($query) => $query->withTrashed()])->orderBy('starts_on')->get();
         $balances = Payment::balancesOf($memberships->all());
         $lastPaid = Payment::query()
-            ->join('memberships', 'memberships.id', '=', 'payments.membership_id')
-            ->whereIn('memberships.member_id', $memberIds)
-            ->whereNull('payments.voided_at')
-            ->groupBy('memberships.member_id')
-            ->selectRaw('memberships.member_id, MAX(payments.paid_on) AS last_paid_on')
+            ->whereIn('member_id', $memberIds)
+            ->whereNull('voided_at')
+            ->groupBy('member_id')
+            ->selectRaw('member_id, MAX(paid_on) AS last_paid_on')
             ->toBase()
             ->pluck('last_paid_on', 'member_id');
 
