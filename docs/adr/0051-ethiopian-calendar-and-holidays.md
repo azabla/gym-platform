@@ -13,10 +13,10 @@ Closures could repeat every year on the same Ethiopian date (ADR 0039), but each
 
 ### Typing dates
 
-- **The picker.** The staff panel's date fields use the panel's own `App\Filament\Staff\Support\Forms\DatePicker`. It is Filament's picker, but for staff reading Amharic it is drawn as the Ethiopian calendar: a day, one of the 13 months (with Pagumē's 5 or 6 days) and a year.
+- **The picker.** The staff panel's date fields use the panel's own `App\Filament\Staff\Support\Forms\DatePicker`. It is Filament's picker, but for staff reading Amharic it opens the Ethiopian calendar: a month grid laid out by weekday, the 13 months (Pagumē with its 5 or 6 days) and the year, with the gym's today marked, days outside the field's limits greyed out, and Today and Clear buttons. The field reads "ኅዳር 21, 2019", the Gregorian date shown under the grid.
 - **The conversion.** It is worked out in the browser through day numbers, exactly as `EthiopianDate` does on the server. A test runs the browser code in Node against `EthiopianDate` and is skipped where Node isn't installed (CI's PHP job).
 - **Nothing else changes.** The field's value stays a Gregorian `YYYY-MM-DD`, so every rule on it ("not in the future", "after the start") works as before.
-- **The hint flips.** Under the Ethiopian picker, the hint (`Dates::otherCalendarHint()`) shows the Gregorian date, such as "30 Nov 2026".
+- **The hint flips.** Under the Ethiopian picker, the hint (`Dates::otherCalendarHint()`) shows the Gregorian date as the panel writes it beside Ethiopian ones, such as "30/11/2026".
 - **In English** the picker stays Filament's Gregorian one. The admin panel is English and unchanged.
 - **New date fields.** They must use the panel's `DatePicker`, not Filament's.
 
@@ -55,6 +55,5 @@ Closures could repeat every year on the same Ethiopian date (ADR 0039), but each
 
 ### Deferred
 
-- A full month-grid Ethiopian calendar, rather than three lists.
 - Telling gyms when an admin moves an Eid they already closed for.
 - Regional holidays, and the members app showing holidays.

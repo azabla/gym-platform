@@ -33,7 +33,7 @@ it('draws date fields as the Ethiopian calendar for staff reading Amharic, keepi
         ->assertHasNoFormErrors();
 
     expect($this->member->refresh()->date_of_birth->toDateString())->toBe('1996-01-20')
-        ->and((Dates::otherCalendarHint())('1996-01-20'))->toBe('20 Jan 1996');
+        ->and((Dates::otherCalendarHint())('1996-01-20'))->toBe('20/01/1996');
 });
 
 it('keeps Filament\'s Gregorian picker in English', function () {
