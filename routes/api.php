@@ -34,6 +34,7 @@ use App\Http\Controllers\Api\V1\Organizations\BranchOpeningHoursController;
 use App\Http\Controllers\Api\V1\Organizations\CashCountController;
 use App\Http\Controllers\Api\V1\Organizations\ChapaAccountController;
 use App\Http\Controllers\Api\V1\Organizations\CheckInController;
+use App\Http\Controllers\Api\V1\Organizations\ClassesController;
 use App\Http\Controllers\Api\V1\Organizations\DashboardController;
 use App\Http\Controllers\Api\V1\Organizations\DiscountGroupController;
 use App\Http\Controllers\Api\V1\Organizations\DoorListController;
@@ -290,6 +291,20 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::apiResource('cash-counts', CashCountController::class)->only(['index', 'store']);
                 Route::post('cash-counts/{cash_count}/check', [CashCountController::class, 'check'])->name('cash-counts.check');
                 // What the gym spends (ADR 0047).
+                // Group classes (ADR 0055).
+                Route::get('class-types', [ClassesController::class, 'types'])->name('class-types.index');
+                Route::get('class-schedules', [ClassesController::class, 'schedules'])->name('class-schedules.index');
+                Route::post('class-schedules', [ClassesController::class, 'addSchedule'])->name('class-schedules.store');
+                Route::post('class-schedules/{class_schedule}/stop', [ClassesController::class, 'stopSchedule'])->name('class-schedules.stop');
+                Route::get('group-classes', [ClassesController::class, 'index'])->name('group-classes.index');
+                Route::post('group-classes', [ClassesController::class, 'store'])->name('group-classes.store');
+                Route::get('group-classes/{group_class}', [ClassesController::class, 'show'])->name('group-classes.show');
+                Route::patch('group-classes/{group_class}', [ClassesController::class, 'update'])->name('group-classes.update');
+                Route::post('group-classes/{group_class}/cancel', [ClassesController::class, 'cancel'])->name('group-classes.cancel');
+                Route::post('group-classes/{group_class}/bookings', [ClassesController::class, 'book'])->name('group-classes.bookings.store');
+                Route::post('group-classes/{group_class}/mark-rest-no-show', [ClassesController::class, 'markTheRestNoShow'])->name('group-classes.mark-rest-no-show');
+                Route::post('class-bookings/{class_booking}/cancel', [ClassesController::class, 'cancelBooking'])->name('class-bookings.cancel');
+                Route::post('class-bookings/{class_booking}/mark', [ClassesController::class, 'mark'])->name('class-bookings.mark');
                 // Personal training (ADR 0052).
                 Route::get('training-packages', [TrainingController::class, 'packages'])->name('training-packages.index');
                 Route::get('training-packs', [TrainingController::class, 'index'])->name('training-packs.index');
