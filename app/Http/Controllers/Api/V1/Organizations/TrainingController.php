@@ -10,6 +10,7 @@ use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Training\Enums\TrainingPackStatus;
 use App\Domains\Training\Models\TrainingPack;
 use App\Domains\Training\Models\TrainingPackage;
+use App\Domains\Training\Models\TrainingSession;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\TrainingPackageResource;
 use App\Http\Resources\V1\TrainingPackResource;
@@ -115,6 +116,27 @@ class TrainingController extends Controller
         TrainingPackResource::loadDetails($trainingPack);
 
         return new TrainingPackResource($trainingPack);
+    }
+
+    /**
+     * The trainer's free start times on a day (ADR 0054): ?date=YYYY-MM-DD and
+     * ?minutes=, each with the gym's offset, for booking one.
+     */
+    public function freeTimes(Request $request, TrainingPack $trainingPack, CurrentOrganization $currentOrganization): JsonResponse
+    {
+        Gate::authorize('view', $trainingPack);
+
+        $request->validate([
+            'date' => ['required', 'date_format:Y-m-d'],
+            'minutes' => ['required', 'integer', Rule::in(TrainingSession::LENGTHS)],
+        ]);
+
+        $timezone = $currentOrganization->get()->timezone;
+
+        return response()->json(['data' => array_map(
+            fn (CarbonImmutable $startsAt): string => $startsAt->setTimezone($timezone)->toIso8601String(),
+            $trainingPack->freeTimes(CarbonImmutable::parse($request->string('date')->toString()), $request->integer('minutes'), CarbonImmutable::now()),
+        )]);
     }
 
     /**

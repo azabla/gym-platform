@@ -59,6 +59,7 @@ use App\Http\Controllers\Api\V1\Organizations\ReportController;
 use App\Http\Controllers\Api\V1\Organizations\StaffController;
 use App\Http\Controllers\Api\V1\Organizations\StaffNotificationController;
 use App\Http\Controllers\Api\V1\Organizations\StaffNotificationPreferenceController;
+use App\Http\Controllers\Api\V1\Organizations\TrainerHoursController;
 use App\Http\Controllers\Api\V1\Organizations\TrainerPayController;
 use App\Http\Controllers\Api\V1\Organizations\TrainingController;
 use App\Http\Controllers\Api\V1\Organizations\TrainingSessionController;
@@ -171,6 +172,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                     ->whereNumber('training_pack')
                     ->middleware('throttle:20,1')
                     ->name('training.sessions.store');
+                Route::get('training/{training_pack}/free-times', [MyTrainingController::class, 'freeTimes'])
+                    ->whereNumber('training_pack')
+                    ->name('training.free-times');
                 Route::post('training/{training_pack}/payment-link', [MyTrainingController::class, 'pay'])
                     ->whereNumber('training_pack')
                     ->name('training.payment-link.store');
@@ -285,6 +289,12 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::post('training-packs/{training_pack}/refunds', [RefundController::class, 'storeForTraining'])->name('training-packs.refunds.store');
                 Route::post('training-packs/{training_pack}/payment-link', [PaymentLinkController::class, 'storeForTraining'])->name('training-packs.payment-link.store');
                 Route::post('training-packs/{training_pack}/sessions', [TrainingSessionController::class, 'store'])->name('training-packs.sessions.store');
+                Route::get('training-packs/{training_pack}/free-times', [TrainingController::class, 'freeTimes'])->name('training-packs.free-times');
+                Route::get('trainers/{trainer}/hours', [TrainerHoursController::class, 'show'])->name('trainers.hours.show');
+                Route::put('trainers/{trainer}/hours', [TrainerHoursController::class, 'update'])->name('trainers.hours.update');
+                Route::get('trainer-time-off', [TrainerHoursController::class, 'timeOff'])->name('trainer-time-off.index');
+                Route::post('trainer-time-off', [TrainerHoursController::class, 'addTimeOff'])->name('trainer-time-off.store');
+                Route::delete('trainer-time-off/{time_off}', [TrainerHoursController::class, 'removeTimeOff'])->name('trainer-time-off.destroy');
                 Route::get('training-sessions', [TrainingSessionController::class, 'index'])->name('training-sessions.index');
                 foreach (['done' => 'done', 'no-show' => 'noShow', 'confirm' => 'confirm', 'decline' => 'decline', 'cancel' => 'cancel'] as $path => $method) {
                     Route::post("training-sessions/{training_session}/{$path}", [TrainingSessionController::class, $method])->name("training-sessions.{$path}");

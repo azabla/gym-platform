@@ -54,6 +54,9 @@ class TrainingPack extends Model
     /** @use HasFactory<TrainingPackFactory> */
     use BelongsToOrganization, HasFactory;
 
+    /** Free start times are offered every so many minutes (ADR 0054). */
+    public const FREE_TIME_STEP = 30;
+
     /**
      * Sell the package to the member, trained by the trainer at the branch,
      * from the given day. See refusalToSell().
@@ -227,9 +230,104 @@ class TrainingPack extends Model
             ! in_array($minutes, TrainingSession::LENGTHS, true) => TrainingRefused::unknownLength(),
             $day->lessThan($this->starts_on) || $day->greaterThan($this->ends_on) => TrainingRefused::outsideTheTrainingDays($this->starts_on->toDateString(), $this->ends_on->toDateString()),
             $byTheMember && $startsAt->lessThanOrEqualTo($now) => TrainingRefused::inThePast(),
+            ($whenRefusal = $this->refusalOfTheTime($startsAt, $minutes, $gym->timezone)) !== null => $whenRefusal,
             TrainingSession::query()->where('trainer_staff_id', $this->trainer_staff_id)->overlapping($startsAt, $startsAt->addMinutes($minutes))->exists() => TrainingRefused::trainerBusy(),
             default => null,
         };
+    }
+
+    /**
+     * Why the trainer can't train then (ADR 0054), or null when they can: the
+     * branch must be open, the trainer not off that day, and the session
+     * inside one of their windows at the branch (or the branch's hours, for
+     * a trainer without set hours).
+     */
+    private function refusalOfTheTime(CarbonImmutable $startsAt, int $minutes, string $timezone): ?TrainingRefused
+    {
+        $local = $startsAt->setTimezone($timezone);
+        $day = CarbonImmutable::parse($local->toDateString());
+        $start = $local->hour * 60 + $local->minute;
+        $fits = collect($this->workWindowsOn($day))->contains(fn (array $window): bool => $start >= $window[0] && $start + $minutes <= $window[1]);
+
+        return match (true) {
+            $fits => null,
+            $this->branch->windowOn($day) === null => TrainingRefused::branchClosed(),
+            TrainerTimeOff::isOff($this->trainer_staff_id, $day) => TrainingRefused::trainerOff(),
+            TrainerHour::query()->where('trainer_staff_id', $this->trainer_staff_id)->exists() => TrainingRefused::outsideTrainerHours(),
+            default => TrainingRefused::branchClosed(),
+        };
+    }
+
+    /**
+     * When the trainer works at the pack's branch on the day, as minutes since
+     * midnight from and until, where the gym is: their windows there, within
+     * the branch's hours, or the branch's hours for a trainer without set
+     * hours; none on their time off or when the branch is closed.
+     *
+     * @return list<array{0: int, 1: int}>
+     */
+    public function workWindowsOn(CarbonImmutable $day): array
+    {
+        $branchWindow = $this->branch->windowOn($day);
+
+        if ($branchWindow === null || TrainerTimeOff::isOff($this->trainer_staff_id, $day)) {
+            return [];
+        }
+
+        $opens = TrainerHour::minutesOf($branchWindow->opensAt);
+        $closes = $branchWindow->runsPastMidnight() ? 1440 : TrainerHour::minutesOf($branchWindow->closesAt);
+        $hours = TrainerHour::query()->where('trainer_staff_id', $this->trainer_staff_id)->get();
+
+        if ($hours->isEmpty()) {
+            return [[$opens, $closes]];
+        }
+
+        return $hours
+            ->filter(fn (TrainerHour $hour): bool => $hour->branch_id === $this->branch_id && $hour->weekday === $day->isoWeekday())
+            ->map(fn (TrainerHour $hour): array => [max($opens, TrainerHour::minutesOf($hour->starts_at)), min($closes, TrainerHour::minutesOf($hour->ends_at))])
+            ->filter(fn (array $window): bool => $window[0] < $window[1])
+            ->sortBy(fn (array $window): int => $window[0])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The trainer's free start times on the day for a session so long (ADR
+     * 0054), every 30 minutes, as moments in UTC: within their working
+     * windows, not clashing with another session, not already past, and only
+     * while the pack can still be booked on that day.
+     *
+     * @return list<CarbonImmutable>
+     */
+    public function freeTimes(CarbonImmutable $day, int $minutes, CarbonImmutable $now): array
+    {
+        $gym = Organization::query()->findOrFail($this->organization_id);
+
+        if ($this->cancelled_at !== null || ! $this->statusOn($gym->today())->canBook() || $this->sessionsLeftToBook() < 1
+            || ! in_array($minutes, TrainingSession::LENGTHS, true) || $day->lessThan($this->starts_on) || $day->greaterThan($this->ends_on)) {
+            return [];
+        }
+
+        $midnight = CarbonImmutable::parse($day->toDateString(), $gym->timezone);
+        $busy = TrainingSession::query()
+            ->where('trainer_staff_id', $this->trainer_staff_id)
+            ->overlapping($midnight, $midnight->addDay()->addMinutes($minutes))
+            ->get();
+        $free = [];
+
+        foreach ($this->workWindowsOn($day) as [$from, $until]) {
+            for ($start = (int) (ceil($from / self::FREE_TIME_STEP) * self::FREE_TIME_STEP); $start + $minutes <= $until; $start += self::FREE_TIME_STEP) {
+                $startsAt = $midnight->addMinutes($start)->utc();
+                $endsAt = $startsAt->addMinutes($minutes);
+                $clashes = $busy->contains(fn (TrainingSession $session): bool => $session->starts_at->lessThan($endsAt) && $session->endsAt()->greaterThan($startsAt));
+
+                if ($startsAt->greaterThan($now) && ! $clashes) {
+                    $free[] = $startsAt;
+                }
+            }
+        }
+
+        return $free;
     }
 
     /**

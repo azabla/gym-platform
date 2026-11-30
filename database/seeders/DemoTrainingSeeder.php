@@ -16,7 +16,10 @@ use App\Domains\Training\Enums\TrainerRateKind;
 use App\Domains\Training\Events\TrainingBoughtInApp;
 use App\Domains\Training\Events\TrainingSessionAsked;
 use App\Domains\Training\Events\TrainingSessionBooked;
+use App\Domains\Training\Events\TrainingSessionCancelled;
+use App\Domains\Training\Models\TrainerHour;
 use App\Domains\Training\Models\TrainerRate;
+use App\Domains\Training\Models\TrainerTimeOff;
 use App\Domains\Training\Models\TrainingPack;
 use App\Domains\Training\Models\TrainingPackage;
 use Carbon\CarbonImmutable;
@@ -40,7 +43,7 @@ class DemoTrainingSeeder extends Seeder
             if (TrainingPackage::query()->withTrashed()->exists()) {
                 $this->command?->info('Demo Gym already sells personal training.');
 
-                return $this->boughtInTheApp($gym);
+                return in_array(true, [$this->boughtInTheApp($gym), $this->workingHours($gym)], true);
             }
 
             $owner = $gym->staff()->where('role', StaffRole::Owner)->firstOrFail();
@@ -80,8 +83,37 @@ class DemoTrainingSeeder extends Seeder
 
             $this->command?->info('Demo Gym sells personal training: 2 trainers, 2 packages and 3 members\' training.');
 
-            return $this->boughtInTheApp($gym);
-        }), [PaymentRecorded::class, TrainingSessionBooked::class, TrainingSessionAsked::class, TrainingBoughtInApp::class]);
+            return in_array(true, [$this->boughtInTheApp($gym), $this->workingHours($gym)], true);
+        }), [PaymentRecorded::class, TrainingSessionBooked::class, TrainingSessionAsked::class, TrainingBoughtInApp::class, TrainingSessionCancelled::class]);
+    }
+
+    /**
+     * The trainers' weeks (ADR 0054): Abebe at Main, Monday to Saturday
+     * mornings; Selam at Main on weekday evenings and at Bole on Saturday
+     * mornings, with a day off ten days ahead. Once.
+     */
+    private function workingHours(Organization $gym): bool
+    {
+        $abebe = $gym->staff()->whereRelation('user', 'email', 'trainer1@demo-gym.test')->first();
+        $selam = $gym->staff()->whereRelation('user', 'email', 'trainer2@demo-gym.test')->first();
+        $main = $gym->branches()->where('code', 'MAIN')->first();
+        $bole = $gym->branches()->where('code', 'BOLE')->first();
+
+        if ($abebe === null || $selam === null || $main === null || $bole === null || TrainerHour::query()->exists()) {
+            return false;
+        }
+
+        TrainerHour::setFor($abebe, array_map(fn (int $weekday): array => ['weekday' => $weekday, 'branch_id' => $main->id, 'starts_at' => '06:00', 'ends_at' => '12:00'], range(1, 6)));
+        TrainerHour::setFor($selam, [
+            ...array_map(fn (int $weekday): array => ['weekday' => $weekday, 'branch_id' => $main->id, 'starts_at' => '15:00', 'ends_at' => '20:00'], range(1, 5)),
+            ['weekday' => 6, 'branch_id' => $bole->id, 'starts_at' => '08:00', 'ends_at' => '12:00'],
+        ]);
+
+        $dayOff = $gym->today()->addDays(10);
+        TrainerTimeOff::add($selam, $dayOff, $dayOff, 'Family event', $selam, CarbonImmutable::now());
+        $this->command?->info('Abebe and Selam have working hours, and Selam a day off.');
+
+        return true;
     }
 
     /**
