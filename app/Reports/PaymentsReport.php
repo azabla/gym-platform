@@ -32,7 +32,7 @@ final class PaymentsReport extends Report
     public function headings(): array
     {
         return [
-            'Receipt', 'Paid on', 'Type', 'Member', 'Phone', 'Plan', 'Amount', 'Currency',
+            'Receipt', 'Paid on', 'Type', 'Member', 'Phone', 'Plan or training', 'Amount', 'Currency',
             'Method', 'Reference', 'Branch', 'Received by', 'Voided at', 'Void reason',
         ];
     }
@@ -48,7 +48,7 @@ final class PaymentsReport extends Report
                 $payment->type === PaymentType::Refund ? 'Refund' : 'Payment',
                 (string) $payment->member?->full_name,
                 (string) $payment->member?->phone,
-                (string) $payment->membership?->plan?->name,
+                $payment->paidForName(),
                 $amount->toDecimal(),
                 $amount->currency->value,
                 $payment->method->label(),
@@ -85,8 +85,8 @@ final class PaymentsReport extends Report
             ->when($this->method !== null, fn (Builder $query) => $query->where('method', $this->method))
             // Money brought in by an import isn't money taken in the period; ask for it by its method (ADR 0044).
             ->when($this->method === null, fn (Builder $query) => $query->where('method', '<>', PaymentMethod::BroughtIn))
-            ->when($this->memberId !== null, fn (Builder $query) => $query->whereRelation('membership', 'member_id', $this->memberId))
-            ->with(['member', 'membership.plan', 'branch', 'receivedBy.user'])
+            ->when($this->memberId !== null, fn (Builder $query) => $query->where('member_id', $this->memberId))
+            ->with(['member', 'membership.plan', 'trainingPack.package', 'branch', 'receivedBy.user'])
             ->orderBy('paid_on')
             ->orderBy('receipt_number');
     }

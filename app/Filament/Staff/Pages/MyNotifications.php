@@ -142,6 +142,7 @@ class MyNotifications extends Page
             StaffNotificationTopic::PlatformBill => __('Platform bill'),
             StaffNotificationTopic::PlatformSupport => __('Platform support'),
             StaffNotificationTopic::TurnedAway => __('Turned away at the door'),
+            StaffNotificationTopic::Training => __('Personal training'),
         };
     }
 
@@ -155,6 +156,7 @@ class MyNotifications extends Page
             StaffNotificationTopic::PlatformBill => __('The platform\'s invoices to the gym, for owners: always by push and SMS.'),
             StaffNotificationTopic::TurnedAway => __('A member is turned away at the door of your branch, at most once an hour for the same member.'),
             StaffNotificationTopic::PlatformSupport => __('The platform\'s admins opening the gym\'s panel to help, for owners: always by push and SMS.'),
+            StaffNotificationTopic::Training => __('For trainers: a member asks for a session in the app, or cancels one.'),
         };
     }
 

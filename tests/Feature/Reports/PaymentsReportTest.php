@@ -54,7 +54,7 @@ it('downloads the payments of a period as a CSV file, oldest first', function ()
     $rows = csvRowsOf($response);
 
     expect($rows[0])->toBe([
-        'Receipt', 'Paid on', 'Type', 'Member', 'Phone', 'Plan', 'Amount', 'Currency',
+        'Receipt', 'Paid on', 'Type', 'Member', 'Phone', 'Plan or training', 'Amount', 'Currency',
         'Method', 'Reference', 'Branch', 'Received by', 'Voided at', 'Void reason',
     ])
         ->and(array_column(array_slice($rows, 1), 1))->toBe(['2026-11-02', '2026-11-03', '2026-11-05'])

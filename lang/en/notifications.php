@@ -88,6 +88,27 @@ return [
     ],
 
     // Why a check-in was refused, by Volt's reason code (ADR 0011).
+    // Personal training (ADR 0052).
+    'training_session_booked' => [
+        'title' => 'Session booked',
+        'body' => 'Your session with :trainer at :gym is booked for :session_on at :at.',
+    ],
+
+    'training_session_declined' => [
+        'title' => 'Session not available',
+        'body' => ':trainer at :gym can\'t take your session on :session_on at :at. Ask for another time in the app.',
+    ],
+
+    'training_session_cancelled' => [
+        'title' => 'Session cancelled',
+        'body' => 'Your session with :trainer at :gym on :session_on at :at is cancelled. It is back on your training to book again.',
+    ],
+
+    'training_session_reminder' => [
+        'title' => 'Session at :at',
+        'body' => 'Your session with :trainer at :gym starts at :at today.',
+    ],
+
     'reasons' => [
         'CREDENTIAL_INVALID' => 'the QR code wasn\'t recognised.',
         'CREDENTIAL_REVOKED' => 'this phone\'s QR code was replaced. Open the app to get a new one.',

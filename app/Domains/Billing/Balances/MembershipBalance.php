@@ -6,11 +6,13 @@ namespace App\Domains\Billing\Balances;
 
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Shared\Money\Money;
+use App\Domains\Training\Models\TrainingPack;
 
 /**
- * Where a membership stands with its money: how much has been paid towards it,
- * after refunds, and how much is still due. A cancelled membership owes
- * nothing more. Worked out from the payments, never stored. See ADR 0008.
+ * Where a membership or a training pack stands with its money: how much has
+ * been paid towards it, after refunds, and how much is still due. A cancelled
+ * one owes nothing more. Worked out from the payments, never stored. See ADR
+ * 0008 and ADR 0052.
  */
 final readonly class MembershipBalance
 {
@@ -20,13 +22,14 @@ final readonly class MembershipBalance
     ) {}
 
     /**
-     * The balance of the membership, given what has been paid towards it after refunds.
+     * The balance of the membership or training pack, given what has been paid
+     * towards it after refunds.
      */
-    public static function of(Membership $membership, Money $amountPaid): self
+    public static function of(Membership|TrainingPack $sold, Money $amountPaid): self
     {
-        $balanceDue = $membership->cancelled_at === null
-            ? $membership->price->subtract($amountPaid)
-            : Money::zero($membership->price->currency);
+        $balanceDue = $sold->cancelled_at === null
+            ? $sold->price->subtract($amountPaid)
+            : Money::zero($sold->price->currency);
 
         return new self($amountPaid, $balanceDue);
     }

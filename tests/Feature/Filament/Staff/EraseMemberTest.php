@@ -13,6 +13,8 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Shared\Money\Money;
+use App\Domains\Training\Models\TrainingPack;
+use App\Domains\Training\Models\TrainingSession;
 use App\Filament\Staff\Resources\Members\Pages\ListMembers;
 use App\Filament\Staff\Resources\Members\Pages\ViewMember;
 use Carbon\CarbonImmutable;
@@ -78,6 +80,7 @@ it('erases the member on the day, keeping their money with no name, and their ac
     $user = User::factory()->withPhone('+251911223344')->create(['name' => 'Hana Girma']);
     $membership = Membership::sell($this->member, Plan::factory()->for($this->gym)->create(['price' => Money::of('1,000')]), CarbonImmutable::parse('2026-11-01'), $owner);
     Payment::receive($membership, Money::of('1,000'), PaymentMethod::Cash, null, $this->branch, CarbonImmutable::parse('2026-11-01'), $owner);
+    $session = TrainingSession::factory()->for(TrainingPack::factory()->for($this->member), 'pack')->create(['note' => 'Bad knee']);
     $this->member->requestErasure($owner, 'Asked.');
 
     $this->travelTo(CarbonImmutable::parse('2026-12-28 10:00', 'Africa/Addis_Ababa'));
@@ -91,5 +94,6 @@ it('erases the member on the day, keeping their money with no name, and their ac
     expect($row->full_name)->toBe('Erased member')
         ->and($row->erased_at)->not->toBeNull()
         ->and(DB::table('payments')->where('membership_id', $membership->id)->value('amount_minor'))->toBe(100000)
-        ->and($user->refresh()->name)->toBe('Erased');
+        ->and($user->refresh()->name)->toBe('Erased')
+        ->and(DB::table('training_sessions')->where('id', $session->id)->value('note'))->toBeNull();
 });

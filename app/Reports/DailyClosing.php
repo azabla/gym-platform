@@ -14,13 +14,15 @@ use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Shared\Money\Money;
+use App\Domains\Training\Models\TrainingPack;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
  * One branch's day, for closing up (ADR 0050): money taken by method,
  * refunds and voids, expenses paid and net cash, the cash counts closed,
- * check-ins let in and turned away, new members and memberships sold. The
+ * check-ins let in and turned away, new members, and memberships and
+ * training sold (ADR 0052). The
  * printable page, its CSV and the staff API all read it.
  */
 final readonly class DailyClosing
@@ -40,7 +42,9 @@ final readonly class DailyClosing
      *     cash_counts: list<array{staff: string, expected: Money, counted: Money, difference: Money, checked: bool}>,
      *     check_ins: array{allowed: int, denied: int},
      *     new_members: int,
-     *     memberships_sold: int
+     *     memberships_sold: int,
+     *     training_sold: int,
+     *     training_taken: Money
      * }
      */
     public function figures(): array
@@ -91,6 +95,13 @@ final readonly class DailyClosing
                 ->where('created_at', '>=', $this->startOf($this->day))
                 ->where('created_at', '<', $this->startOf($this->day->addDay()))
                 ->count(),
+            // Personal training sold at the branch, and of the net, what was taken for it (ADR 0052).
+            'training_sold' => TrainingPack::query()
+                ->where('branch_id', $this->branch->getKey())
+                ->where('created_at', '>=', $this->startOf($this->day))
+                ->where('created_at', '<', $this->startOf($this->day->addDay()))
+                ->count(),
+            'training_taken' => Payment::totalsOf((clone $payments)->whereNotNull('training_pack_id'))['net'],
         ];
     }
 

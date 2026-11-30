@@ -22,8 +22,10 @@ use App\Domains\PlatformBilling\Models\GymInvoice;
 use App\Domains\PlatformBilling\Models\GymSubscription;
 use App\Domains\PlatformBilling\Models\PlatformPlan;
 use App\Domains\PlatformBilling\SubscriptionTerms;
+use App\Filament\Staff\Pages\MyEarnings;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
+use Filament\Pages\Page;
 use Illuminate\Database\Eloquent\Model;
 use Livewire\Livewire;
 
@@ -149,8 +151,18 @@ it('shows every custom page and widget in Amharic', function () {
     $found = [];
     $panel = Filament::getPanel('staff');
 
+    $forTrainers = [];
+
     foreach ([...$panel->getPages(), ...$panel->getWidgets()] as $component) {
         $class = is_string($component) ? $component : $component->widget;
+
+        // Pages only trainers open, such as My earnings, are looked at as a trainer below.
+        if (is_subclass_of($class, Page::class) && ! $class::canAccess()) {
+            $forTrainers[] = $class;
+
+            continue;
+        }
+
         $words = latinWordsShownIn(Livewire::test($class)->html());
 
         if ($words !== []) {
@@ -158,5 +170,16 @@ it('shows every custom page and widget in Amharic', function () {
         }
     }
 
-    expect($found)->toBe([]);
+    actingAsStaffInPanel($this->gym, StaffRole::Trainer);
+
+    foreach ($forTrainers as $class) {
+        $words = latinWordsShownIn(Livewire::test($class)->html());
+
+        if ($words !== []) {
+            $found[class_basename($class)] = $words;
+        }
+    }
+
+    expect($forTrainers)->toBe([MyEarnings::class])
+        ->and($found)->toBe([]);
 });

@@ -21,6 +21,7 @@ use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shared\Money\Currency;
 use App\Domains\Shared\Money\Money;
+use App\Domains\Training\Models\TrainingPack;
 use Carbon\CarbonImmutable;
 use Database\Factories\PaymentFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -30,14 +31,14 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 
 /**
- * Money a member paid towards a membership, or money given back to them as a
- * refund. The amount is always positive; the type says which way it went.
- * Every payment has its gym's next receipt number, and one recorded by mistake
- * is voided, never deleted. See ADR 0008.
+ * Money a member paid towards a membership or a training pack, or money given
+ * back to them as a refund. The amount is always positive; the type says
+ * which way it went. Every payment has its gym's next receipt number, and one
+ * recorded by mistake is voided, never deleted. See ADR 0008 and ADR 0052.
  *
  * @property Money $amount The amount (amount_minor and currency).
  */
@@ -49,21 +50,34 @@ class Payment extends Model
     use BelongsToOrganization, HasFactory;
 
     /**
-     * Record money the member paid towards the membership: by the given method,
-     * at the branch, on the gym's date it was paid, received by the staff
-     * member (nobody, for an online payment). The membership is locked first,
-     * so two desks can't both take its last payment. See refusalToReceive().
+     * A payment names the member who paid, the member of what it pays for.
      */
-    public static function receive(Membership $membership, Money $amount, PaymentMethod $method, ?string $reference, Branch $branch, CarbonImmutable $paidOn, ?Staff $receivedBy): self
+    protected static function booted(): void
     {
-        return DB::transaction(function () use ($membership, $amount, $method, $reference, $branch, $paidOn, $receivedBy): self {
-            $refusal = static::refusalToReceive(self::lock($membership), $amount);
+        static::creating(function (self $payment): void {
+            $payment->member_id ??= $payment->membership_id !== null
+                ? Membership::query()->acrossOrganizations()->whereKey($payment->membership_id)->value('member_id')
+                : TrainingPack::query()->acrossOrganizations()->whereKey($payment->training_pack_id)->value('member_id');
+        });
+    }
+
+    /**
+     * Record money the member paid towards the membership or training pack: by
+     * the given method, at the branch, on the gym's date it was paid, received
+     * by the staff member (nobody, for an online payment). What is paid for is
+     * locked first, so two desks can't both take its last payment. See
+     * refusalToReceive().
+     */
+    public static function receive(Membership|TrainingPack $paidFor, Money $amount, PaymentMethod $method, ?string $reference, Branch $branch, CarbonImmutable $paidOn, ?Staff $receivedBy): self
+    {
+        return DB::transaction(function () use ($paidFor, $amount, $method, $reference, $branch, $paidOn, $receivedBy): self {
+            $refusal = static::refusalToReceive(self::lock($paidFor), $amount);
 
             if ($refusal !== null) {
                 throw $refusal;
             }
 
-            return self::record(PaymentType::Payment, $membership, $amount, $method, $reference, $branch, $paidOn, $receivedBy);
+            return self::record(PaymentType::Payment, $paidFor, $amount, $method, $reference, $branch, $paidOn, $receivedBy);
         });
     }
 
@@ -79,61 +93,63 @@ class Payment extends Model
     }
 
     /**
-     * Give money back to the member for the cancelled membership: by the given
-     * method, at the branch, on the gym's date it was given. The membership is
-     * locked first, like receive(). See refusalToRefund().
+     * Give money back to the member for the cancelled membership or training
+     * pack: by the given method, at the branch, on the gym's date it was given.
+     * Locked first, like receive(). See refusalToRefund().
      */
-    public static function refund(Membership $membership, Money $amount, PaymentMethod $method, ?string $reference, Branch $branch, CarbonImmutable $paidOn, Staff $refundedBy): self
+    public static function refund(Membership|TrainingPack $paidFor, Money $amount, PaymentMethod $method, ?string $reference, Branch $branch, CarbonImmutable $paidOn, Staff $refundedBy): self
     {
-        return DB::transaction(function () use ($membership, $amount, $method, $reference, $branch, $paidOn, $refundedBy): self {
-            $refusal = static::refusalToRefund(self::lock($membership), $amount);
+        return DB::transaction(function () use ($paidFor, $amount, $method, $reference, $branch, $paidOn, $refundedBy): self {
+            $refusal = static::refusalToRefund(self::lock($paidFor), $amount);
 
             if ($refusal !== null) {
                 throw $refusal;
             }
 
-            return self::record(PaymentType::Refund, $membership, $amount, $method, $reference, $branch, $paidOn, $refundedBy);
+            return self::record(PaymentType::Refund, $paidFor, $amount, $method, $reference, $branch, $paidOn, $refundedBy);
         });
     }
 
     /**
-     * Why the member can't pay this amount towards the membership, or null when
-     * they can: a cancelled membership owes nothing more, and a payment can't
-     * be more than the balance due.
+     * Why the member can't pay this amount towards the membership or training
+     * pack, or null when they can: a cancelled one owes nothing more, and a
+     * payment can't be more than the balance due.
      */
-    public static function refusalToReceive(Membership $membership, Money $amount): ?PaymentRefused
+    public static function refusalToReceive(Membership|TrainingPack $paidFor, Money $amount): ?PaymentRefused
     {
-        if ($membership->cancelled_at !== null) {
-            return PaymentRefused::membershipCancelled();
+        if ($paidFor->cancelled_at !== null) {
+            return $paidFor instanceof TrainingPack ? PaymentRefused::trainingCancelled() : PaymentRefused::membershipCancelled();
         }
 
-        $balanceDue = static::balanceOf($membership)->balanceDue;
+        $balanceDue = static::balanceOf($paidFor)->balanceDue;
 
         return $amount->isGreaterThan($balanceDue) ? PaymentRefused::moreThanBalanceDue($balanceDue) : null;
     }
 
     /**
-     * Why this amount can't be refunded for the membership, or null when it can:
-     * only a cancelled membership is refunded, and never for more than was paid
-     * towards it.
+     * Why this amount can't be refunded for the membership or training pack, or
+     * null when it can: only a cancelled one is refunded, and never for more
+     * than was paid towards it.
      */
-    public static function refusalToRefund(Membership $membership, Money $amount): ?PaymentRefused
+    public static function refusalToRefund(Membership|TrainingPack $paidFor, Money $amount): ?PaymentRefused
     {
-        if ($membership->cancelled_at === null) {
-            return PaymentRefused::membershipNotCancelled();
+        if ($paidFor->cancelled_at === null) {
+            return $paidFor instanceof TrainingPack ? PaymentRefused::trainingNotCancelled() : PaymentRefused::membershipNotCancelled();
         }
 
-        $amountPaid = static::balanceOf($membership)->amountPaid;
+        $amountPaid = static::balanceOf($paidFor)->amountPaid;
 
         return $amount->isGreaterThan($amountPaid) ? PaymentRefused::moreThanAmountPaid($amountPaid) : null;
     }
 
     /**
-     * Where the membership stands with its money. See MembershipBalance.
+     * Where the membership or training pack stands with its money. See MembershipBalance.
      */
-    public static function balanceOf(Membership $membership): MembershipBalance
+    public static function balanceOf(Membership|TrainingPack $paidFor): MembershipBalance
     {
-        return static::balancesOf([$membership])[$membership->id];
+        return $paidFor instanceof TrainingPack
+            ? static::balancesOfTraining([$paidFor])[$paidFor->id]
+            : static::balancesOf([$paidFor])[$paidFor->id];
     }
 
     /**
@@ -170,8 +186,40 @@ class Payment extends Model
     }
 
     /**
-     * How much each of the members still owes across their memberships, keyed
-     * by member id. Members without a membership that counts are left out.
+     * Where each of the training packs stands with its money, keyed by pack
+     * id, as balancesOf() does for memberships.
+     *
+     * @param  array<int, TrainingPack>  $packs
+     * @return array<int, MembershipBalance>
+     */
+    public static function balancesOfTraining(array $packs): array
+    {
+        if ($packs === []) {
+            return [];
+        }
+
+        $amountsPaidMinor = static::query()
+            ->whereIn('training_pack_id', array_map(fn (TrainingPack $pack): int => $pack->id, $packs))
+            ->counted()
+            ->groupBy('training_pack_id')
+            ->selectRaw('training_pack_id, SUM(CASE WHEN type = ? THEN -amount_minor ELSE amount_minor END) AS amount_paid_minor', [PaymentType::Refund->value])
+            ->pluck('amount_paid_minor', 'training_pack_id');
+
+        $balances = [];
+
+        foreach ($packs as $pack) {
+            $balances[$pack->id] = MembershipBalance::of(
+                $pack,
+                Money::ofMinor((int) ($amountsPaidMinor[$pack->id] ?? 0), $pack->price->currency),
+            );
+        }
+
+        return $balances;
+    }
+
+    /**
+     * How much each of the members still owes across their memberships and
+     * training, keyed by member id. Members owing nothing that counts are left out.
      *
      * @param  array<int, int>  $memberIds
      * @return array<int, Money>
@@ -187,6 +235,17 @@ class Payment extends Model
 
             $balancesDue[$membership->member_id] = isset($balancesDue[$membership->member_id])
                 ? $balancesDue[$membership->member_id]->add($balanceDue)
+                : $balanceDue;
+        }
+
+        $packs = TrainingPack::query()->whereIn('member_id', $memberIds)->notCancelled()->get();
+        $packBalances = static::balancesOfTraining($packs->all());
+
+        foreach ($packs as $pack) {
+            $balanceDue = $packBalances[$pack->id]->balanceDue;
+
+            $balancesDue[$pack->member_id] = isset($balancesDue[$pack->member_id])
+                ? $balancesDue[$pack->member_id]->add($balanceDue)
                 : $balanceDue;
         }
 
@@ -308,12 +367,12 @@ class Payment extends Model
     /**
      * Void the payment or refund, because it was recorded by mistake. It stays
      * on record, with who voided it and why, but no longer counts. Its
-     * membership is locked first, like receive(). See refusalToVoid().
+     * membership or training pack is locked first, like receive(). See refusalToVoid().
      */
     public function void(Staff $voidedBy, string $reason): void
     {
         DB::transaction(function () use ($voidedBy, $reason): void {
-            self::lock($this->membership);
+            self::lock($this->paidFor());
             $refusal = $this->refresh()->refusalToVoid();
 
             if ($refusal !== null) {
@@ -337,7 +396,7 @@ class Payment extends Model
     /**
      * Why the payment can't be voided, or null when it can: it mustn't be
      * voided already, and voiding a payment mustn't leave more refunded than
-     * paid towards its membership. Void the refund first.
+     * paid towards what it paid for. Void the refund first.
      */
     public function refusalToVoid(): ?PaymentRefused
     {
@@ -345,28 +404,66 @@ class Payment extends Model
             return PaymentRefused::alreadyVoided();
         }
 
-        if ($this->type === PaymentType::Payment && $this->amount->isGreaterThan(static::balanceOf($this->membership)->amountPaid)) {
+        if ($this->type === PaymentType::Payment && $this->amount->isGreaterThan(static::balanceOf($this->paidFor())->amountPaid)) {
             return PaymentRefused::voidLeavesMoreRefundedThanPaid();
         }
 
         return null;
     }
 
-    /** @return BelongsTo<Membership, $this> */
+    /**
+     * The membership paid for, if it paid for one.
+     *
+     * @return BelongsTo<Membership, $this>
+     */
     public function membership(): BelongsTo
     {
         return $this->belongsTo(Membership::class);
     }
 
     /**
-     * The member who paid, through the membership, for lists that filter
-     * payments by member.
+     * The training pack paid for, if it paid for one (ADR 0052).
      *
-     * @return HasOneThrough<Member, Membership, $this>
+     * @return BelongsTo<TrainingPack, $this>
      */
-    public function member(): HasOneThrough
+    public function trainingPack(): BelongsTo
     {
-        return $this->hasOneThrough(Member::class, Membership::class, 'id', 'id', 'membership_id', 'member_id')->withTrashed();
+        return $this->belongsTo(TrainingPack::class);
+    }
+
+    /**
+     * What the payment was for: a membership or a training pack, exactly one.
+     */
+    public function paidFor(): Membership|TrainingPack
+    {
+        $paidFor = $this->membership ?? $this->trainingPack;
+
+        if ($paidFor === null) {
+            throw new LogicException("Payment {$this->id} pays for nothing.");
+        }
+
+        return $paidFor;
+    }
+
+    /**
+     * The name of what it paid for, as receipts show it: the plan's, or the
+     * training package's.
+     */
+    public function paidForName(): string
+    {
+        $paidFor = $this->paidFor();
+
+        return $paidFor instanceof TrainingPack ? (string) $paidFor->package?->name : (string) $paidFor->plan?->name;
+    }
+
+    /**
+     * The member who paid, even if they have been archived since.
+     *
+     * @return BelongsTo<Member, $this>
+     */
+    public function member(): BelongsTo
+    {
+        return $this->belongsTo(Member::class)->withTrashed();
     }
 
     /**
@@ -430,11 +527,11 @@ class Payment extends Model
     }
 
     /**
-     * The membership as it is now, locked until the transaction ends.
+     * The membership or training pack as it is now, locked until the transaction ends.
      */
-    private static function lock(Membership $membership): Membership
+    private static function lock(Membership|TrainingPack $paidFor): Membership|TrainingPack
     {
-        return Membership::query()->whereKey($membership->id)->lockForUpdate()->firstOrFail();
+        return $paidFor::query()->whereKey($paidFor->id)->lockForUpdate()->firstOrFail();
     }
 
     /**
@@ -442,13 +539,14 @@ class Payment extends Model
      * transaction number is tidied; an online provider's reference is kept
      * exactly as it was given.
      */
-    private static function record(PaymentType $type, Membership $membership, Money $amount, PaymentMethod $method, ?string $reference, Branch $branch, CarbonImmutable $paidOn, ?Staff $receivedBy): self
+    private static function record(PaymentType $type, Membership|TrainingPack $paidFor, Money $amount, PaymentMethod $method, ?string $reference, Branch $branch, CarbonImmutable $paidOn, ?Staff $receivedBy): self
     {
         $payment = new self;
-        $payment->organization()->associate($membership->organization_id);
-        $payment->receipt_number = static::nextReceiptNumber($membership->organization_id);
+        $payment->organization()->associate($paidFor->organization_id);
+        $payment->receipt_number = static::nextReceiptNumber($paidFor->organization_id);
         $payment->type = $type;
-        $payment->membership()->associate($membership);
+        $paidFor instanceof TrainingPack ? $payment->trainingPack()->associate($paidFor) : $payment->membership()->associate($paidFor);
+        $payment->member_id = $paidFor->member_id;
         $payment->amount = $amount;
         $payment->method = $method;
         $payment->reference = $reference === null || $method->isOnline() ? $reference : static::tidyReference($reference);
@@ -458,7 +556,7 @@ class Payment extends Model
         $payment->save();
 
         // Who took or gave back money, flagged when it is dated before today (ADR 0046).
-        $backdated = $paidOn->lessThan(Organization::query()->findOrFail($membership->organization_id)->today());
+        $backdated = $paidOn->lessThan(Organization::query()->findOrFail($paidFor->organization_id)->today());
         Activity::record(
             $type === PaymentType::Refund ? ActivityAction::PaymentRefunded : ActivityAction::PaymentReceived,
             $payment,

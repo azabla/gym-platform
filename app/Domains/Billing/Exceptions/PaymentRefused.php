@@ -32,6 +32,16 @@ final class PaymentRefused extends DomainException
             : __('Nothing is due on this membership.'), 'amount');
     }
 
+    public static function trainingCancelled(): self
+    {
+        return new self(__('This training is cancelled, so nothing is due on it.'), 'training_pack');
+    }
+
+    public static function trainingNotCancelled(): self
+    {
+        return new self(__('Only cancelled training can be refunded. Cancel it first.'), 'training_pack');
+    }
+
     public static function membershipNotCancelled(): self
     {
         return new self(__('Only a cancelled membership can be refunded. Cancel it first.'), 'membership');

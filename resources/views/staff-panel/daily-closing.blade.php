@@ -50,6 +50,10 @@
                     <dt>{{ __('Turned away') }}</dt><dd style="text-align: end;">{{ $figures['check_ins']['denied'] }}</dd>
                     <dt>{{ __('New members') }}</dt><dd style="text-align: end;">{{ $figures['new_members'] }}</dd>
                     <dt>{{ __('Memberships sold') }}</dt><dd style="text-align: end;">{{ $figures['memberships_sold'] }}</dd>
+                    @if ($figures['training_sold'] > 0 || $figures['training_taken']->isPositive())
+                        <dt>{{ __('Training sold') }}</dt><dd style="text-align: end;">{{ $figures['training_sold'] }}</dd>
+                        <dt>{{ __('Taken for training') }}</dt><dd style="text-align: end;">{{ $figures['training_taken']->format() }}</dd>
+                    @endif
                 </dl>
             </x-filament::section>
         </div>

@@ -84,6 +84,26 @@ return [
         'body' => ':body',
     ],
 
+    'training_session_booked' => [
+        'title' => 'ክፍለ ጊዜ ተይዟል',
+        'body' => 'በ:gym ከ:trainer ጋር ያለዎት ክፍለ ጊዜ :session_on በ:at ተይዟል።',
+    ],
+
+    'training_session_declined' => [
+        'title' => 'ክፍለ ጊዜው አልተገኘም',
+        'body' => 'በ:gym የሚገኙት :trainer :session_on በ:at ክፍለ ጊዜዎን መውሰድ አይችሉም። በመተግበሪያው ሌላ ሰዓት ይጠይቁ።',
+    ],
+
+    'training_session_cancelled' => [
+        'title' => 'ክፍለ ጊዜ ተሰርዟል',
+        'body' => 'በ:gym ከ:trainer ጋር :session_on በ:at የነበረዎት ክፍለ ጊዜ ተሰርዟል። እንደገና ለመያዝ ወደ ስልጠናዎ ተመልሷል።',
+    ],
+
+    'training_session_reminder' => [
+        'title' => 'ክፍለ ጊዜ በ:at',
+        'body' => 'በ:gym ከ:trainer ጋር ያለዎት ክፍለ ጊዜ ዛሬ በ:at ይጀምራል።',
+    ],
+
     'reasons' => [
         'CREDENTIAL_INVALID' => 'QR ኮዱ አልታወቀም።',
         'CREDENTIAL_REVOKED' => 'የዚህ ስልክ QR ኮድ ተተክቷል። አዲስ ለማግኘት መተግበሪያውን ይክፈቱ።',

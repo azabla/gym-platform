@@ -275,7 +275,7 @@ class DemoActivitySeeder extends Seeder
         $paidOn = $startsOn->greaterThan($this->today) ? $this->today : $startsOn;
 
         Payment::receive(
-            membership: $membership,
+            paidFor: $membership,
             amount: $part ?? $membership->price,
             method: $method,
             reference: $method->hasReference() ? strtoupper(substr(md5((string) $membership->id), 0, 10)) : null,

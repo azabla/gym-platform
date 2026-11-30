@@ -27,7 +27,7 @@ Ethiopian date first, with the Gregorian date beside it.
 | Tables and short spaces | Ethiopian short, Gregorian numbers | ኅዳር 18, 2019 (27/11/2026) |
 | Charts and insights (one label a month) | Gregorian month and year, as the figures are grouped by calendar month | ኖቬምበር 2026 |
 | SMS | Ethiopian date alone, to keep texts short | ኅዳር 18 ቀን 2019 ዓ.ም. |
-| Beside a date picker (the picker is Gregorian) | Ethiopian date of the day chosen | ኅዳር 18 ቀን 2019 ዓ.ም. |
+| A date field in Amharic (an Ethiopian month calendar, ADR 0051) | Ethiopian short in the field, Gregorian numbers under it | ኅዳር 18, 2019 · 27/11/2026 |
 | Times | 24-hour, unchanged | 18:00–02:00 |
 
 **Ethiopian months:** መስከረም, ጥቅምት, ኅዳር, ታኅሣሥ, ጥር, የካቲት, መጋቢት, ሚያዝያ, ግንቦት, ሰኔ, ሐምሌ, ነሐሴ, ጳጉሜን.
@@ -192,6 +192,25 @@ Ethiopian date first, with the Gregorian date beside it.
 | Adwa Victory Day, Patriots' Victory Day | የዓድዋ ድል በዓል, የአርበኞች የድል ቀን | | |
 | Downfall of the Derg | ግንቦት 20 | | as it is commonly called |
 | tomorrow (a holiday) | ነገ | | |
+
+### Personal training
+
+| English | Amharic | Button | Status | Notes |
+|---|---|---|---|---|
+| personal training | የግል ስልጠና | | | the menu group |
+| training package | የስልጠና ጥቅል (ጥቅሎች) | የስልጠና ጥቅል አክል | | a ጥቅል of sessions |
+| a member's training | ስልጠና | ስልጠና ሽጥ | | "Members' training" is የአባላት ስልጠና |
+| session | ክፍለ ጊዜ (ክፍለ ጊዜዎች) | ክፍለ ጊዜ ያዝ | | after a number it stays singular: 10 ክፍለ ጊዜ |
+| asked for (in the app) | | | የተጠየቀ | |
+| booked | | | ተይዟል | |
+| done (a session) | | ተጠናቋል በል | ተጠናቋል | |
+| no-show | | አልመጣም በል | አልመጣም | |
+| declined | | ውድቅ አድርግ | ተቀባይነት አላገኘም | |
+| confirm (a session) | | አረጋግጥ | | |
+| used up | | | ያለቀ | |
+| my clients | የእኔ ሰልጣኞች | | | a trainer's view of their members |
+| trainer pay, pay a session | የአሰልጣኞች ክፍያ, የአንድ ክፍለ ጊዜ ክፍያ | ክፍያ ወስን, ክፍያ መዝግብ | | |
+| earnings, earned | ገቢ | | | My earnings is የእኔ ገቢ |
 
 ### The platform's bill to the gym
 

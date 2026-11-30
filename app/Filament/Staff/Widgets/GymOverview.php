@@ -6,7 +6,9 @@ namespace App\Filament\Staff\Widgets;
 
 use App\Dashboards\StaffDashboard;
 use App\Domains\Attendance\Models\CheckIn;
+use App\Domains\Training\Models\TrainingPackage;
 use App\Filament\Staff\Resources\CheckIns\CheckInResource;
+use App\Filament\Staff\Resources\TrainingPacks\TrainingPackResource;
 use App\Filament\Staff\Widgets\Concerns\ReadsDashboardFilters;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
@@ -57,6 +59,15 @@ class GymOverview extends StatsOverviewWidget
                 ->descriptionIcon(Heroicon::OutlinedShoppingCart)
                 ->color('success'),
         ];
+
+        // Personal training, for gyms that sell it (ADR 0052).
+        if (TrainingPackage::query()->withTrashed()->exists()) {
+            $stats[] = Stat::make(__('Training sold'), (string) $members['training_sold'])
+                ->description(trans_choice('{0} No sessions given|{1} 1 session given|[2,*] :count sessions given', $members['sessions_given']))
+                ->descriptionIcon(Heroicon::OutlinedRectangleStack)
+                ->color('success')
+                ->url(TrainingPackResource::getUrl('index'));
+        }
 
         // Offline scans the server would have decided otherwise (ADR 0038).
         if ($toReview > 0) {

@@ -9,9 +9,11 @@ use App\Domains\Billing\Enums\PaymentLinkStatus;
 use App\Domains\Billing\Models\Expense;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
+use App\Domains\Training\Models\TrainingPackage;
 use App\Filament\Staff\Resources\Expenses\ExpenseResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\PaymentLinks\PaymentLinkResource;
+use App\Filament\Staff\Resources\Payments\PaymentResource;
 use App\Filament\Staff\Widgets\Concerns\ReadsDashboardFilters;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
@@ -69,6 +71,18 @@ class MoneyOverview extends StatsOverviewWidget
                 ->color($openLinks['count'] > 0 ? 'info' : 'gray')
                 ->url(PaymentLinkResource::getUrl('index', ['filters' => ['status' => ['value' => PaymentLinkStatus::Pending->value]]])),
         ];
+
+        // What of it was for personal training, for gyms that sell it (ADR 0052).
+        if (TrainingPackage::query()->withTrashed()->exists()) {
+            /** @var Money $trainingNet */
+            $trainingNet = $money['training_net'];
+
+            $stats[] = Stat::make(__('Taken for training'), $trainingNet->format())
+                ->description(__('Of what was taken, for personal training'))
+                ->descriptionIcon(Heroicon::OutlinedRectangleStack)
+                ->color('success')
+                ->url(PaymentResource::getUrl('index', ['filters' => ['paid_for' => ['value' => 'training']]]));
+        }
 
         // What the gym spent in the period and the profit, for those who see expenses (ADR 0047).
         if (Gate::allows('export', Expense::class)) {

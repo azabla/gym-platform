@@ -89,7 +89,7 @@ class StorePaymentRequest extends FormRequest
 
     public function amount(): Money
     {
-        return Money::of($this->string('amount')->toString(), $this->membership()->price->currency);
+        return Money::of($this->string('amount')->toString(), $this->paidFor()->price->currency);
     }
 
     public function paymentMethod(): PaymentMethod
@@ -140,7 +140,7 @@ class StorePaymentRequest extends FormRequest
      */
     protected function refusal(): ?PaymentRefused
     {
-        return Payment::refusalToReceive($this->membership(), $this->amount());
+        return Payment::refusalToReceive($this->paidFor(), $this->amount());
     }
 
     /**

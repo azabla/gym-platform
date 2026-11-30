@@ -32,7 +32,7 @@ class ViewPayment extends ViewRecord
                 ->modalDescription(fn (Payment $record): string => __('Receipt :receipt for :amount, with what is still owed, goes by SMS to :phone.', [
                     'receipt' => $record->receipt_number,
                     'amount' => $record->amount->format(),
-                    'phone' => (string) $record->membership->member->phone,
+                    'phone' => (string) $record->member?->phone,
                 ]))
                 ->action(function (Payment $record): void {
                     if (! ReceiptText::send($record)) {

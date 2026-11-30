@@ -11,6 +11,7 @@ use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Shared\Money\Money;
+use App\Domains\Training\Models\TrainingPack;
 use Carbon\CarbonImmutable;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Gate;
@@ -34,22 +35,22 @@ class RefundAction extends MoneyAction
             ->icon(Heroicon::OutlinedArrowUturnLeft)
             ->modalIcon(Heroicon::OutlinedArrowUturnLeft)
             ->color('danger')
-            ->visible(fn (Membership $record): bool => Gate::allows('refund', Payment::class) && $record->cancelled_at !== null);
+            ->visible(fn (Membership|TrainingPack $record): bool => Gate::allows('refund', Payment::class) && $record->cancelled_at !== null);
     }
 
-    protected function refusal(Membership $membership, Money $amount): ?PaymentRefused
+    protected function refusal(Membership|TrainingPack $paidFor, Money $amount): ?PaymentRefused
     {
-        return Payment::refusalToRefund($membership, $amount);
+        return Payment::refusalToRefund($paidFor, $amount);
     }
 
-    protected function recordMoney(Membership $membership, Money $amount, PaymentMethod $method, ?string $reference, Branch $branch, CarbonImmutable $paidOn, Staff $staff): Payment
+    protected function recordMoney(Membership|TrainingPack $paidFor, Money $amount, PaymentMethod $method, ?string $reference, Branch $branch, CarbonImmutable $paidOn, Staff $staff): Payment
     {
-        return Payment::refund($membership, $amount, $method, $reference, $branch, $paidOn, $staff);
+        return Payment::refund($paidFor, $amount, $method, $reference, $branch, $paidOn, $staff);
     }
 
-    protected function suggestedAmount(Membership $membership): Money
+    protected function suggestedAmount(Membership|TrainingPack $paidFor): Money
     {
-        return Payment::balanceOf($membership)->amountPaid;
+        return Payment::balanceOf($paidFor)->amountPaid;
     }
 
     protected function doneMessage(Payment $payment): string

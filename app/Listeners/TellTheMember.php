@@ -16,10 +16,16 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\BranchClosure;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Training\Events\TrainingSessionBooked;
+use App\Domains\Training\Events\TrainingSessionCancelled;
+use App\Domains\Training\Events\TrainingSessionDeclined;
 use App\Notifications\BranchClosureMessages;
 use App\Notifications\MembershipFrozen;
 use App\Notifications\PaymentLinkSent;
 use App\Notifications\PaymentSucceeded;
+use App\Notifications\TrainingSessionBookedForYou;
+use App\Notifications\TrainingSessionCancelledByTheGym;
+use App\Notifications\TrainingSessionDeclinedForYou;
 use App\Notifications\VisitDenied;
 use App\Notifications\VisitsRunningLow;
 use Closure;
@@ -51,7 +57,7 @@ final class TellTheMember
             return;
         }
 
-        $this->atTheGym($payment->organization_id, fn () => $payment->membership->member->notify(PaymentSucceeded::for($payment)));
+        $this->atTheGym($payment->organization_id, fn () => $payment->member()->firstOrFail()->notify(PaymentSucceeded::for($payment)));
     }
 
     public function handleMembershipFrozen(MembershipWasFrozen $event): void
@@ -150,6 +156,35 @@ final class TellTheMember
                 BranchClosureMessages::tellMembersOfReopening($branch, $event->startsOn, $event->endsOn);
             }
         });
+    }
+
+    public function handleTrainingSessionBooked(TrainingSessionBooked $event): void
+    {
+        $session = $event->session;
+
+        $this->atTheGym($session->organization_id, fn () => $session->member()->firstOrFail()->notify(TrainingSessionBookedForYou::for($session)));
+    }
+
+    public function handleTrainingSessionDeclined(TrainingSessionDeclined $event): void
+    {
+        $session = $event->session;
+
+        $this->atTheGym($session->organization_id, fn () => $session->member()->firstOrFail()->notify(TrainingSessionDeclinedForYou::for($session)));
+    }
+
+    /**
+     * The gym cancelled the member's session; one the member cancelled
+     * themselves needs no message to them.
+     */
+    public function handleTrainingSessionCancelled(TrainingSessionCancelled $event): void
+    {
+        $session = $event->session;
+
+        if ($event->byTheMember) {
+            return;
+        }
+
+        $this->atTheGym($session->organization_id, fn () => $session->member()->firstOrFail()->notify(TrainingSessionCancelledByTheGym::for($session)));
     }
 
     /**

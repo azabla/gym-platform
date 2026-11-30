@@ -10,22 +10,21 @@ use App\Domains\Notifications\Sms\SmsChannel;
 
 /**
  * A payment's receipt, texted to the member when the desk asks (ADR 0050):
- * the receipt number, amount, plan and what is still owed. By SMS only, as
+ * the receipt number, amount, plan or training package and what is still owed. By SMS only, as
  * the inbox already has the payment.
  */
 final class PaymentReceiptBySms extends MemberNotification implements SendableBySms
 {
     public static function for(Payment $payment): self
     {
-        $membership = $payment->membership;
 
         return new self(
             details: [
                 'receipt' => (string) $payment->receipt_number,
                 'amount' => $payment->amount->format(),
-                'plan' => $membership->plan->name,
-                'gym' => $membership->organization->name,
-                'owed' => Payment::balanceOf($membership)->balanceDue->format(),
+                'plan' => $payment->paidForName(),
+                'gym' => $payment->organization->name,
+                'owed' => Payment::balanceOf($payment->paidFor())->balanceDue->format(),
             ],
             data: [
                 'payment_id' => (string) $payment->id,

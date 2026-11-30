@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Me;
+
+use App\Domains\Members\CurrentMember;
+use App\Domains\Training\Models\TrainingPack;
+use App\Domains\Training\Models\TrainingSession;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Me\AskForTrainingSessionRequest;
+use App\Http\Resources\V1\Me\MyTrainingPackResource;
+use App\Http\Resources\V1\Me\MyTrainingSessionResource;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
+
+/**
+ * The signed-in member's personal training in the members app (ADR 0052):
+ * their packs with the sessions left, each pack's sessions, asking for a
+ * session for the trainer to confirm, and cancelling one up to 12 hours
+ * before.
+ */
+class MyTrainingController extends Controller
+{
+    /**
+     * The member's training at the gym, newest first.
+     */
+    public function index(CurrentMember $currentMember): AnonymousResourceCollection
+    {
+        $packs = TrainingPack::query()
+            ->where('member_id', $currentMember->get()->id)
+            ->orderByDesc('starts_on')
+            ->orderByDesc('id')
+            ->get();
+
+        MyTrainingPackResource::loadDetails(...$packs->all());
+
+        return MyTrainingPackResource::collection($packs);
+    }
+
+    /**
+     * One of the member's training packs, with its sessions, newest first.
+     */
+    public function show(CurrentMember $currentMember, int $trainingPack): MyTrainingPackResource
+    {
+        $pack = TrainingPack::query()->where('member_id', $currentMember->get()->id)->findOrFail($trainingPack);
+        $pack->load(['sessions' => fn ($sessions) => $sessions->orderByDesc('starts_at')]);
+
+        MyTrainingPackResource::loadDetails($pack);
+
+        return new MyTrainingPackResource($pack);
+    }
+
+    /**
+     * Ask for a session at a time. It waits for the trainer to confirm or
+     * decline; the member is told either way.
+     */
+    public function ask(AskForTrainingSessionRequest $request): JsonResponse
+    {
+        $session = $request->pack()->book($request->startsAt(), $request->integer('minutes'), null, CarbonImmutable::now());
+
+        return (new MyTrainingSessionResource($session))->response()->setStatusCode(Response::HTTP_CREATED);
+    }
+
+    /**
+     * Cancel a session asked for, or a booked one up to 12 hours before. It
+     * goes back to the training, and the trainer is told.
+     */
+    public function cancel(CurrentMember $currentMember, int $trainingSession): MyTrainingSessionResource
+    {
+        $session = TrainingSession::query()->where('member_id', $currentMember->get()->id)->findOrFail($trainingSession);
+
+        $session->cancel(null, CarbonImmutable::now());
+
+        return new MyTrainingSessionResource($session->refresh());
+    }
+}

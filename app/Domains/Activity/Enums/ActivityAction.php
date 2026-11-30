@@ -31,6 +31,10 @@ enum ActivityAction: string
     case RepeatingExpenseStarted = 'repeating_expense_started';
     case RepeatingExpenseChanged = 'repeating_expense_changed';
     case RepeatingExpenseStopped = 'repeating_expense_stopped';
+    case TrainingPackagePriced = 'training_package_priced';
+    case TrainingPackSold = 'training_pack_sold';
+    case TrainingPackCancelled = 'training_pack_cancelled';
+    case TrainerRateSet = 'trainer_rate_set';
 
     public function label(): string
     {
@@ -57,6 +61,10 @@ enum ActivityAction: string
             self::RepeatingExpenseStarted => 'Repeating expense started',
             self::RepeatingExpenseChanged => 'Repeating expense changed',
             self::RepeatingExpenseStopped => 'Repeating expense stopped',
+            self::TrainingPackagePriced => 'Training package price set',
+            self::TrainingPackSold => 'Training sold',
+            self::TrainingPackCancelled => 'Training cancelled',
+            self::TrainerRateSet => 'Trainer pay set',
         };
     }
 
@@ -65,6 +73,6 @@ enum ActivityAction: string
      */
     public function isAlwaysFlagged(): bool
     {
-        return in_array($this, [self::PaymentRefunded, self::PaymentVoided, self::MembershipCancelled, self::PaymentLinkRefunded, self::ExpenseVoided], true);
+        return in_array($this, [self::PaymentRefunded, self::PaymentVoided, self::MembershipCancelled, self::PaymentLinkRefunded, self::ExpenseVoided, self::TrainingPackCancelled], true);
     }
 }

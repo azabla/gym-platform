@@ -16,8 +16,9 @@ trait ErasesPeople
 {
     /**
      * Erase the members' details and archive them, and what points to them
-     * alone: imported rows, QR credentials and inbox messages. Their
-     * memberships, payments and visits stay, with no name. Photos are
+     * alone: imported rows, QR credentials, inbox messages and notes on their
+     * training sessions. Their memberships, training, payments and visits
+     * stay, with no name. Photos are
      * deleted by the caller, as files aren't part of the transaction.
      *
      * @param  list<int>  $memberIds
@@ -47,6 +48,7 @@ trait ErasesPeople
         DB::table('member_import_rows')->whereIn('member_id', $memberIds)->delete();
         DB::table('access_credentials')->whereIn('member_id', $memberIds)->whereNull('revoked_at')->update(['revoked_at' => $now, 'revoked_reason' => 'signed_out']);
         DB::table('notifications')->where('notifiable_type', 'member')->whereIn('notifiable_id', $memberIds)->delete();
+        DB::table('training_sessions')->whereIn('member_id', $memberIds)->update(['note' => null]);
     }
 
     /**

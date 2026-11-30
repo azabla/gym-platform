@@ -66,7 +66,7 @@ The membership has `visits_remaining` for a visit pack (ADR 0016). Volt's `grace
 
 **A membership:** `id`, `plan` (`id`, `name`), `status` (`upcoming`, `active`, `frozen`, `expired` or `cancelled`), `starts_on`, `ends_on` (both included), `price`, `amount_paid`, `balance_due`, `valid_at_all_branches`, `branches`, `visits_remaining` (visits left on a visit pack, or `null` when there is no limit), `freeze_days_allowed`, `freeze_days_used`, `freeze_days_left`, `freezes` (`id`, `starts_on`, `ends_on`, `days`, `frozen_in_app`), `cancelled_at`, `open_payment_link`. Offer **Freeze** when `freeze_days_left` is above 0 and the membership isn't cancelled or expired, and **End freeze** on a freeze whose `ends_on` is today or later.
 
-**A receipt:** `id`, `receipt_number`, `type` (`payment` or `refund`), `amount`, `method` (`cash`, `telebirr`, `cbe_birr`, `bank_transfer`, `chapa`, or `brought_in` for money paid before the gym joined the platform, recorded when it imported its members: show it as "Paid before"), `reference`, `paid_on`, `branch`, `membership` (`id`, `plan`), `voided`.
+**A receipt:** `id`, `receipt_number`, `type` (`payment` or `refund`), `amount`, `method` (`cash`, `telebirr`, `cbe_birr`, `bank_transfer`, `chapa`, or `brought_in` for money paid before the gym joined the platform, recorded when it imported its members: show it as "Paid before"), `reference`, `paid_on`, `branch`, `membership` (`id`, `plan`) or `null`, `training_pack` (`id`, `package` with `id` and `name`) or `null` (a payment is for one of the two, ADR 0052), `voided`.
 
 **A branch:** `id`, `code`, `name`, `address`, and in the branch list `opening_hours`: a list of `weekday` (1 is Monday, 7 is Sunday), `opens_at` and `closes_at` (`"06:00"`, in the gym's time zone). An empty list means always open; once a branch has hours, a weekday not listed is closed. A `closes_at` earlier than `opens_at` means after midnight: Friday `18:00`–`02:00` is open until 02:00 on Saturday, so show it as "18:00–02:00 (next day)".
 
@@ -145,6 +145,21 @@ payload = "GQ1:" + credential_id + ":" + step + ":" + code
 
 `GET /me/gyms/{gym}/check-ins` lists the member's visits, newest first: `id`, `decision` (`allow` or `deny`), `reason_code` (below, or `null` when let in), `method` (`qr` or `desk`), `checked_in_at` and `branch`.
 
+## Personal training
+
+A member's training with a trainer (ADR 0052).
+
+| Request | Answer |
+|---|---|
+| `GET /me/gyms/{gym}/training` | The member's training, newest first |
+| `GET /me/gyms/{gym}/training/{id}` | One, with `session_list`: its sessions, newest first |
+| `POST /me/gyms/{gym}/training/{id}/sessions` | Ask for a session: `starts_at` with the offset (`2026-12-03T18:00:00+03:00`) and `minutes` from `session_lengths`. `201` with the session, `status` `requested`: the trainer confirms or declines it, and the member is told. `422` on `starts_at` (a time passed, outside the training's days, the trainer busy), `minutes` or `training_pack` (cancelled, ended, used up, nothing left to book). At most 20 a minute. |
+| `POST /me/gyms/{gym}/training-sessions/{id}/cancel` | Cancel a session asked for, or a booked one up to 12 hours before. `200` with the session; `422` on `training_session` when too late ("Call the gym.") or not booked. |
+
+**Training:** `id`, `package` (`id`, `name`), `trainer` (`id`, `name`), `branch`, `status` (`upcoming`, `active`, `used_up`, `expired` or `cancelled`), `starts_on`, `ends_on` (both included; sessions not used by then are lost), `sessions` (`count`, `used`, `booked`, `left_to_book`), `session_lengths` (minutes), `price`, `amount_paid`, `balance_due`. Offer **Ask for a session** when `status` is `upcoming` or `active` and `left_to_book` is above 0.
+
+**A session:** `id`, `training_pack_id`, `starts_at` (with the gym's offset), `minutes`, `status` (`requested` waiting for the trainer, `booked`, `done`, `no_show`, `cancelled` or `declined`), `asked_for_in_the_app`, `can_cancel` (offer **Cancel** only when true).
+
 ## Notifications
 
 ### Push token
@@ -178,13 +193,17 @@ A push has a `title` and `body`, safe for a lock screen, and `data`, every value
 | `membership_frozen` | the gym freezes it (not when the member freezes it in the app) | `membership_id` | that membership |
 | `membership_extended_for_pause` | the gym was paused, and the membership got the paused days back (ADR 0048) | `membership_id` | that membership |
 | `member_erasure_scheduled` | an owner asked for the member's data to be erased, on `erase_on`; also by SMS (ADR 0049) | none | the inbox |
-| `payment_succeeded` | a payment is recorded | `payment_id`, `membership_id` | that receipt |
+| `payment_succeeded` | a payment is recorded | `payment_id`, and `membership_id` or `training_pack_id` | that receipt |
 | `visit_denied` | a check-in is turned away | `check_in_id`, `reason_code` | visits |
 | `visits_running_low` | a visit pack has one visit left | `membership_id` | that membership |
 | `branch_closed` | the member's home branch will be closed all day: when a closure within 14 days is added, and at 09:00 the day before | `branch_id` | the branches, with its closures |
 | `branch_hours_changed` | the member's home branch will open other hours, at the same times | `branch_id` | the branches, with its closures |
 | `branch_reopened` | a closure the member was told about was taken back before it ended | `branch_id` | the branches |
 | `announcement` | the gym sends an announcement | `announcement_id` | that announcement |
+| `training_session_booked` | staff booked a session, or confirmed one the member asked for (ADR 0052) | `training_pack_id`, `training_session_id` | that training |
+| `training_session_declined` | the trainer can't take a session the member asked for | `training_pack_id`, `training_session_id` | that training |
+| `training_session_cancelled` | the gym cancelled the member's session | `training_pack_id`, `training_session_id` | that training |
+| `training_session_reminder` | about two hours before a booked session | `training_pack_id`, `training_session_id` | that training |
 
 Every push also has `notification_id` (mark it read when tapped), and `gym`, the gym's slug, to switch to the right gym first (ADR 0022). `organization_id`, the gym's number, is there too.
 
@@ -200,7 +219,7 @@ Every push also has `notification_id` (mark it read when tapped), and `gym`, the
 
 ### Preferences
 
-`GET /me/gyms/{gym}/notification-preferences` returns `{"data": {"membership": true, "payments": true, "visits": true, "announcements": true}}`. `PATCH` with any of those keys, each `true` or `false`, returns all four. An unknown key or another value gets a `422`. They decide pushes only: the inbox gets everything.
+`GET /me/gyms/{gym}/notification-preferences` returns `{"data": {"membership": true, "payments": true, "visits": true, "announcements": true, "training": true}}`. `PATCH` with any of those keys, each `true` or `false`, returns them all. An unknown key or another value gets a `422`. They decide pushes only: the inbox gets everything.
 
 ### Announcements
 
@@ -274,11 +293,13 @@ The staff app registers its push token like the members app, with `"app": "staff
 | `staff_member_ended_freeze` | a member ended a freeze early in the app | `membership_id` | that membership |
 | `staff_members_to_call` | each morning from 08:00 | none | the members to call |
 | `staff_turned_away` | a member was turned away at the door of the branch, for owners and managers there, at most once an hour per member (ADR 0050) | `member_id` | that member |
+| `staff_session_asked` | a member asked for a session in the app, to their trainer (ADR 0052) | `training_pack_id`, `training_session_id` | sessions to answer |
+| `staff_session_cancelled` | a member cancelled a session in the app, to their trainer | `training_pack_id`, `training_session_id` | that training |
 | `staff_bill_issued`, `staff_bill_due_today`, `staff_bill_overdue`, `staff_bill_pauses_tomorrow`, `staff_bill_paused`, `staff_bill_paid`, `staff_bill_paid_reopened` | the platform's invoice to the gym, for owners only (ADR 0045) | `gym_invoice_id` | the platform bill |
 
 - **Every push** also has `notification_id` (mark it read with `POST notifications/{id}/read`) and `gym`, the gym's slug. Its title and body are in the staff member's message language.
 - **The Inbox** is `GET notifications`, as in the panel.
-- **Choices.** `GET notification-preferences` returns, for this gym, `{"data": {"online_payments": {"push": true, "sms": false}, "refunds": {…}, "app_freezes": {…}, "members_to_call": {…}, "turned_away": {…}}}`.
+- **Choices.** `GET notification-preferences` returns, for this gym, `{"data": {"online_payments": {"push": true, "sms": false}, "refunds": {…}, "app_freezes": {…}, "members_to_call": {…}, "turned_away": {…}, "training": {…}}}`.
   - `PATCH` with any of those topics, each with `push`, `sms` or both as `true` or `false`, returns them all.
   - An unknown topic or another value gets a `422`.
 - **Defaults.** Push is on and SMS off until changed. No SMS goes out between 21:00 and 07:00 gym time.
@@ -302,6 +323,12 @@ The staff app registers its push token like the members app, with `"app": "staff
   - `GET dashboard` also gives `inside_now`: `total` and `branches` (`branch_id`, `name`, `inside`), about how many members are in now (let in during the last 90 minutes);
   - CSV reports, for a branch (`?branch_id=`) or all of the staff member's branches: `reports/takings-by-staff?from=&to=` (owners, managers, accountants), `reports/members-who-owe` (the same), `reports/lapsed-members` (owners and managers) and `reports/daily-closing?branch_id=&date=` (owners, managers, accountants; the branch is required, the day is today unless given).
 - **Holidays** (ADR 0051): `GET holidays?from=&to=` (both `YYYY-MM-DD`, today to a year on unless given, a year at most) lists Ethiopia's public holidays by date: `holiday` (such as `timket`), `name` in the staff member's language, `date` and `ethiopian_date`.
+- **Personal training** in the staff app (ADR 0052), limited as in the panel (staff to the training sold at their branches, a trainer to their own, without its money):
+  - `GET training-packages` (`?branch_id=`) lists the packages on sale, with `price_per_session`;
+  - `GET training-packs` (`?member_id=`, `?trainer_id=`, `?status=`), `GET training-packs/{id}`, `POST training-packs` `{"member_id", "training_package_id", "trainer_staff_id", "branch_id", "starts_on"}` (today unless given) and `POST training-packs/{id}/cancel` `{"reason"}` (owners and managers);
+  - `POST training-packs/{id}/payments` and `/refunds` take the same fields as a membership's;
+  - `GET training-sessions` (`?from=`, `?to=` days where the gym is, `?trainer_id=`, `?member_id=`, `?status=`), `POST training-packs/{id}/sessions` `{"starts_at", "minutes", "note"}`, and `POST training-sessions/{id}/done`, `/no-show` (once started), `/confirm`, `/decline` and `/cancel`; a session has `can_mark`, `can_answer` and `earned` (for the roles that see money and the trainer);
+  - `GET trainer-pay?month=YYYY-MM` (owners, managers, accountants) gives each trainer's `rate`, `completed`, `no_shows` and `earned`; `GET trainer-pay/mine` the signed-in trainer's.
 - **The platform's bill** isn't a topic staff choose: its messages always reach owners by inbox, push and SMS, waiting for 07:00 when sent at night, and they come even while the gym is paused.
 
 ### Reason codes
