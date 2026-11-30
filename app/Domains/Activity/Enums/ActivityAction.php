@@ -31,6 +31,7 @@ enum ActivityAction: string
     case RepeatingExpenseStarted = 'repeating_expense_started';
     case RepeatingExpenseChanged = 'repeating_expense_changed';
     case RepeatingExpenseStopped = 'repeating_expense_stopped';
+    case TrainingPackagePriced = 'training_package_priced';
 
     public function label(): string
     {
@@ -57,6 +58,7 @@ enum ActivityAction: string
             self::RepeatingExpenseStarted => 'Repeating expense started',
             self::RepeatingExpenseChanged => 'Repeating expense changed',
             self::RepeatingExpenseStopped => 'Repeating expense stopped',
+            self::TrainingPackagePriced => 'Training package price set',
         };
     }
 

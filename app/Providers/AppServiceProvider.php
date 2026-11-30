@@ -26,6 +26,7 @@ use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Organizations\Tenancy\CurrentSupportVisit;
 use App\Domains\Shared\PhoneNumber\Exceptions\InvalidPhoneNumber;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
+use App\Domains\Training\Models\TrainingPackage;
 use App\Filament\Staff\Support\SupportAccess;
 use App\Http\ApiDocs\DocumentTheGymInThePath;
 use App\Insights\Insight;
@@ -205,6 +206,7 @@ class AppServiceProvider extends ServiceProvider
             'cash_count' => CashCount::class,
             'expense' => Expense::class,
             'repeating_expense' => RepeatingExpense::class,
+            'training_package' => TrainingPackage::class,
         ]);
     }
 
