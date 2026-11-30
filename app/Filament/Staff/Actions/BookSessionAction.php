@@ -16,7 +16,6 @@ use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\TimePicker;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
@@ -67,15 +66,18 @@ class BookSessionAction extends Action
                         ->native(false)
                         ->displayFormat('j M Y')
                         ->default(self::today()->toDateString()),
-                    TimePicker::make('time')
+                    Select::make('time')
                         ->label(__('Time'))
                         ->required()
-                        ->seconds(false)
-                        ->default('07:00'),
+                        ->native(false)
+                        ->options(fn (Get $get): array => self::freeTimesFor($record, $get('training_pack_id'), $get('day'), $get('minutes')))
+                        ->placeholder(__('A free time'))
+                        ->helperText(__('The trainer\'s free times that day.')),
                     Select::make('minutes')
                         ->label(__('Length'))
                         ->required()
                         ->native(false)
+                        ->live()
                         ->default(60)
                         ->options(collect(TrainingSession::LENGTHS)->mapWithKeys(fn (int $minutes): array => [$minutes => __(':count minutes', ['count' => $minutes])])->all()),
                 ]),
@@ -114,6 +116,27 @@ class BookSessionAction extends Action
                     ->title(__('Session booked for :when.', ['when' => Dates::dayOfWeek($startsAt).' '.$session->starts_at->setTimezone($gym->timezone)->format('H:i')]))
                     ->send();
             });
+    }
+
+    /**
+     * The trainer's free start times on the day, "07:00" => "07:00", in the
+     * gym's time (ADR 0054).
+     *
+     * @return array<string, string>
+     */
+    private static function freeTimesFor(?TrainingPack $record, mixed $packId, mixed $day, mixed $minutes): array
+    {
+        $pack = $record ?? (is_numeric($packId) ? TrainingPack::query()->find((int) $packId) : null);
+
+        if ($pack === null || ! is_string($day) || $day === '' || ! is_numeric($minutes)) {
+            return [];
+        }
+
+        $timezone = app(CurrentOrganization::class)->get()->timezone;
+
+        return collect($pack->freeTimes(CarbonImmutable::parse($day), (int) $minutes, CarbonImmutable::now()))
+            ->mapWithKeys(fn (CarbonImmutable $startsAt): array => [$startsAt->setTimezone($timezone)->format('H:i') => $startsAt->setTimezone($timezone)->format('H:i')])
+            ->all();
     }
 
     /**

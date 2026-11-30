@@ -47,7 +47,7 @@ it('books a session from the training\'s page in the gym\'s time', function () {
         ->and($session->note)->toBe('Legs');
 });
 
-it('books from the sessions list by choosing the training, and refuses a time the trainer is busy', function () {
+it('books from the sessions list by choosing the training, offering only the trainer\'s free times', function () {
     actingAsStaffInPanel($this->gym, StaffRole::Manager);
     TrainingSession::factory()->for($this->pack, 'pack')->create(['starts_at' => CarbonImmutable::parse('2026-12-02 07:00', 'Africa/Addis_Ababa')->utc()]);
 
@@ -55,9 +55,12 @@ it('books from the sessions list by choosing the training, and refuses a time th
         ->mountAction(BookSessionAction::class)
         ->fillForm(['training_pack_id' => $this->pack->id, 'day' => '2026-12-02', 'time' => '07:30', 'minutes' => 60])
         ->callMountedAction()
-        ->assertNotified('The trainer already has a session then.');
+        ->assertHasActionErrors(['time'])
+        ->fillForm(['time' => '08:00'])
+        ->callMountedAction()
+        ->assertHasNoActionErrors();
 
-    expect(TrainingSession::query()->count())->toBe(1);
+    expect(TrainingSession::query()->count())->toBe(2);
 });
 
 it('lists today\'s sessions and those to mark, and marks one done', function () {
