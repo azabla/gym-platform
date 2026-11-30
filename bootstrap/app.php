@@ -13,6 +13,7 @@ use App\Domains\Organizations\Exceptions\BranchClosureRefused;
 use App\Domains\Organizations\Exceptions\GymSuspended;
 use App\Domains\Organizations\Exceptions\StaffRefused;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Training\Exceptions\TrainingRefused;
 use App\Http\Middleware\ActAsMember;
 use App\Http\Middleware\ActAsOrganization;
 use Illuminate\Foundation\Application;
@@ -105,6 +106,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // A photo that isn't an image that can be read, or is too small (ADR 0036).
         $exceptions->map(fn (MemberPhotoRefused $exception) => ValidationException::withMessages([
+            $exception->field => $exception->getMessage(),
+        ]));
+
+        // Training a sale, booking or session change refuses (ADR 0052).
+        $exceptions->map(fn (TrainingRefused $exception) => ValidationException::withMessages([
             $exception->field => $exception->getMessage(),
         ]));
 

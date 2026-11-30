@@ -10,6 +10,10 @@ use App\Domains\Memberships\Events\MembershipFreezeEnded;
 use App\Domains\Memberships\Events\MembershipFrozen;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Training\Events\TrainingSessionAsked;
+use App\Domains\Training\Events\TrainingSessionCancelled;
+use App\Notifications\MemberAskedForSession;
+use App\Notifications\MemberCancelledSession;
 use App\Notifications\MemberEndedFreeze;
 use App\Notifications\MemberFroze;
 use App\Notifications\OnlinePaymentReceived;
@@ -119,6 +123,30 @@ final class TellTheStaff
             StaffRecipients::forTheDoorAt($checkIn->branch),
             TurnedAwayAtTheDoor::for($checkIn),
         ));
+    }
+
+    /**
+     * A member asked for a session in the app: their trainer confirms or declines it (ADR 0052).
+     */
+    public function handleTrainingSessionAsked(TrainingSessionAsked $event): void
+    {
+        $session = $event->session;
+
+        $this->atTheGym($session->organization_id, fn () => $session->trainer()->withoutTrashed()->first()?->notify(MemberAskedForSession::for($session)));
+    }
+
+    /**
+     * A member cancelled their session in the app: their trainer is told.
+     */
+    public function handleTrainingSessionCancelled(TrainingSessionCancelled $event): void
+    {
+        $session = $event->session;
+
+        if (! $event->byTheMember) {
+            return;
+        }
+
+        $this->atTheGym($session->organization_id, fn () => $session->trainer()->withoutTrashed()->first()?->notify(MemberCancelledSession::for($session)));
     }
 
     /**

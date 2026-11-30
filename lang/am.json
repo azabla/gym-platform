@@ -1295,5 +1295,13 @@
     "Trainer pay set": "የአሰልጣኝ ክፍያ ተወስኗል",
     "My earnings": "የእኔ ገቢ",
     "The sessions you gave in a month and what each earned you, at your pay when it was marked.": "በወር የሰጧቸው ክፍለ ጊዜዎችና እያንዳንዱ ያስገኘልዎ ገቢ፤ ምልክት በተደረገበት ጊዜ በነበረው ክፍያዎ።",
-    "What each trainer earned for the sessions they gave in a month, at their rate when each was marked.": "እያንዳንዱ አሰልጣኝ በወር በሰጣቸው ክፍለ ጊዜዎች ያገኘው ገቢ፤ እያንዳንዱ ምልክት በተደረገበት ጊዜ በነበረው ክፍያ።"
+    "What each trainer earned for the sessions they gave in a month, at their rate when each was marked.": "እያንዳንዱ አሰልጣኝ በወር በሰጣቸው ክፍለ ጊዜዎች ያገኘው ገቢ፤ እያንዳንዱ ምልክት በተደረገበት ጊዜ በነበረው ክፍያ።",
+    "For trainers: a member asks for a session in the app, or cancels one.": "ለአሰልጣኞች፦ አባል በመተግበሪያው ክፍለ ጊዜ ሲጠይቅ ወይም ሲሰርዝ።",
+    "Asked for in the app, to answer": "በመተግበሪያው የተጠየቁ፣ መልስ የሚጠብቁ",
+    "Confirm": "አረጋግጥ",
+    "Session confirmed. The member is told.": "ክፍለ ጊዜው ተረጋግጧል። ለአባሉ ተነግሯል።",
+    "Decline": "ውድቅ አድርግ",
+    "The member is told the trainer can't take the session on :when, and asks for another time.": "አሰልጣኙ የ:when ክፍለ ጊዜ መውሰድ እንደማይችል ለአባሉ ይነገራል፤ አባሉም ሌላ ሰዓት ይጠይቃል።",
+    "Session declined. The member is told.": "ክፍለ ጊዜው ውድቅ ተደርጓል። ለአባሉ ተነግሯል።",
+    "This session isn't waiting for an answer.": "ይህ ክፍለ ጊዜ መልስ እየጠበቀ አይደለም።"
 }

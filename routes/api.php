@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\V1\Me\MyPhotoController;
 use App\Http\Controllers\Api\V1\Me\MyPlanController;
 use App\Http\Controllers\Api\V1\Me\MyPlanPurchaseController;
 use App\Http\Controllers\Api\V1\Me\MyPushTokenController;
+use App\Http\Controllers\Api\V1\Me\MyTrainingController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\Organizations\AnnouncementController;
 use App\Http\Controllers\Api\V1\Organizations\BranchClosureController;
@@ -157,6 +158,18 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                     ->whereNumber('payment_link')
                     ->middleware('throttle:10,1')
                     ->name('payment-links.check');
+                // Personal training (ADR 0052).
+                Route::get('training', [MyTrainingController::class, 'index'])->name('training.index');
+                Route::get('training/{training_pack}', [MyTrainingController::class, 'show'])
+                    ->whereNumber('training_pack')
+                    ->name('training.show');
+                Route::post('training/{training_pack}/sessions', [MyTrainingController::class, 'ask'])
+                    ->whereNumber('training_pack')
+                    ->middleware('throttle:20,1')
+                    ->name('training.sessions.store');
+                Route::post('training-sessions/{training_session}/cancel', [MyTrainingController::class, 'cancel'])
+                    ->whereNumber('training_session')
+                    ->name('training-sessions.cancel');
                 Route::post('access-credential', [MyAccessCredentialController::class, 'store'])
                     ->middleware('throttle:10,1')
                     ->name('access-credential.store');

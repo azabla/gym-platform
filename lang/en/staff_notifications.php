@@ -101,6 +101,19 @@ return [
         'sms' => ':gym: :member was turned away at :branch: :reason.',
     ],
 
+    // Personal training (ADR 0052): to the member's trainer.
+    'staff_session_asked' => [
+        'title' => 'Session asked for',
+        'body' => ':member asked for a session on :session_on at :at. Confirm or decline it in Sessions.',
+        'sms' => ':gym: :member asked for a session on :session_on at :at. Confirm or decline it in the staff app.',
+    ],
+
+    'staff_session_cancelled' => [
+        'title' => 'Session cancelled by the member',
+        'body' => ':member cancelled their session on :session_on at :at.',
+        'sms' => ':gym: :member cancelled their session on :session_on at :at.',
+    ],
+
     'staff_support_visit' => [
         'title' => 'Platform support opened your panel',
         'body' => ':admin from the platform opened your gym\'s staff panel to help, read-only, until :until. Why: :reason',

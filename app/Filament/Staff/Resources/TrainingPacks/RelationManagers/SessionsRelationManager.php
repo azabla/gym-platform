@@ -53,6 +53,8 @@ class SessionsRelationManager extends RelationManager
             ])
             ->recordActions([
                 ActionGroup::make([
+                    TrainingSessionResource::confirmAction(),
+                    TrainingSessionResource::declineAction(),
                     TrainingSessionResource::markAction('markDone', __('Mark done'), Heroicon::OutlinedCheckCircle, 'success', TrainingSessionStatus::Done),
                     TrainingSessionResource::markAction('markNoShow', __('Mark no-show'), Heroicon::OutlinedNoSymbol, 'warning', TrainingSessionStatus::NoShow),
                     TrainingSessionResource::cancelAction(),

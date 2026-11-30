@@ -16,6 +16,8 @@ use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Enums\TrainingPackStatus;
 use App\Domains\Training\Enums\TrainingSessionStatus;
+use App\Domains\Training\Events\TrainingSessionAsked;
+use App\Domains\Training\Events\TrainingSessionBooked;
 use App\Domains\Training\Exceptions\TrainingRefused;
 use App\Domains\Training\Policies\TrainingPackPolicy;
 use Carbon\CarbonImmutable;
@@ -173,6 +175,8 @@ class TrainingPack extends Model
             $session->booked_by_staff_id = $bookedBy?->id;
             $session->note = $note;
             $session->save();
+
+            $bookedBy === null ? TrainingSessionAsked::dispatch($session) : TrainingSessionBooked::dispatch($session);
 
             return $session;
         });

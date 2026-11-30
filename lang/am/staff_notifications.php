@@ -102,6 +102,18 @@ return [
         'sms' => ':gym፦ :member በ:branch መግባት ተከልክለዋል፦ :reason።',
     ],
 
+    'staff_session_asked' => [
+        'title' => 'ክፍለ ጊዜ ተጠይቋል',
+        'body' => ':member :session_on በ:at ክፍለ ጊዜ ጠይቀዋል። በክፍለ ጊዜዎች ገጽ ያረጋግጡ ወይም ውድቅ ያድርጉ።',
+        'sms' => ':gym፦ :member :session_on በ:at ክፍለ ጊዜ ጠይቀዋል። በሰራተኞች መተግበሪያ ያረጋግጡ ወይም ውድቅ ያድርጉ።',
+    ],
+
+    'staff_session_cancelled' => [
+        'title' => 'አባሉ ክፍለ ጊዜውን ሰርዘዋል',
+        'body' => ':member :session_on በ:at የነበራቸውን ክፍለ ጊዜ ሰርዘዋል።',
+        'sms' => ':gym፦ :member :session_on በ:at የነበራቸውን ክፍለ ጊዜ ሰርዘዋል።',
+    ],
+
     'staff_support_visit' => [
         'title' => 'የሲስተሙ አስተዳዳሪዎች ፓነልዎን ከፍተዋል',
         'body' => 'ከሲስተሙ አስተዳዳሪዎች :admin ለመርዳት የጂምዎን የሰራተኞች ፓነል ለማየት ብቻ እስከ :until ከፍተዋል። ምክንያት፦ :reason',

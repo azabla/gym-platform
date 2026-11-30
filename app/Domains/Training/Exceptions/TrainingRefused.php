@@ -89,6 +89,11 @@ final class TrainingRefused extends DomainException
         return new self(__('A session can be cancelled in the app up to :hours hours before. Call the gym.', ['hours' => $hours]), 'training_session');
     }
 
+    public static function notAskedFor(): self
+    {
+        return new self(__('This session isn\'t waiting for an answer.'), 'training_session');
+    }
+
     public static function packAlreadyCancelled(): self
     {
         return new self(__('This training is already cancelled.'), 'training_pack');

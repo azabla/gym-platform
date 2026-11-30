@@ -16,7 +16,10 @@ use App\Filament\Staff\Resources\TrainingPacks\RelationManagers\SessionsRelation
 use App\Filament\Staff\Resources\TrainingPacks\TrainingPackResource;
 use App\Filament\Staff\Resources\TrainingSessions\Pages\ListTrainingSessions;
 use App\Filament\Staff\Resources\TrainingSessions\TrainingSessionResource;
+use App\Notifications\TrainingSessionBookedForYou;
+use App\Notifications\TrainingSessionDeclinedForYou;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -102,4 +105,32 @@ it('lists the training\'s sessions on its page with what is used, booked and lef
     Livewire::test(SessionsRelationManager::class, ['ownerRecord' => $this->pack, 'pageClass' => ViewTrainingPack::class])
         ->assertCanSeeTableRecords([$done, $booked])
         ->assertSee('1 used, 1 booked, 8 left to book, of 10.');
+});
+
+it('confirms or declines sessions asked for in the app, telling the member, and tells them of one booked for them', function () {
+    Notification::fake();
+    actingAsStaffInPanel($this->gym, StaffRole::Receptionist);
+    $asked = TrainingSession::factory()->for($this->pack, 'pack')->status(TrainingSessionStatus::Requested)->create(['starts_at' => CarbonImmutable::parse('2026-12-02 07:00', 'Africa/Addis_Ababa')->utc(), 'requested_by_member' => true]);
+    $other = TrainingSession::factory()->for($this->pack, 'pack')->status(TrainingSessionStatus::Requested)->create(['starts_at' => CarbonImmutable::parse('2026-12-03 07:00', 'Africa/Addis_Ababa')->utc(), 'requested_by_member' => true]);
+
+    expect(TrainingSessionResource::getNavigationBadge())->toBe('2');
+
+    Livewire::test(ListTrainingSessions::class)
+        ->filterTable('when', 'asked')
+        ->assertCanSeeTableRecords([$asked, $other])
+        ->callTableAction('confirmSession', $asked)
+        ->callTableAction('declineSession', $other);
+
+    expect($asked->refresh()->status)->toBe(TrainingSessionStatus::Booked)
+        ->and($other->refresh()->status)->toBe(TrainingSessionStatus::Declined);
+
+    Notification::assertSentTo($this->member, TrainingSessionBookedForYou::class);
+    Notification::assertSentTo($this->member, TrainingSessionDeclinedForYou::class);
+
+    Livewire::test(ViewTrainingPack::class, ['record' => $this->pack->getRouteKey()])
+        ->mountAction(BookSessionAction::class)
+        ->fillForm(['day' => '2026-12-04', 'time' => '07:00', 'minutes' => 60])
+        ->callMountedAction();
+
+    Notification::assertSentToTimes($this->member, TrainingSessionBookedForYou::class, 2);
 });

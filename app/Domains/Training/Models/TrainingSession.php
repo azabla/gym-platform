@@ -10,6 +10,9 @@ use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shared\Money\Currency;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Enums\TrainingSessionStatus;
+use App\Domains\Training\Events\TrainingSessionBooked;
+use App\Domains\Training\Events\TrainingSessionCancelled;
+use App\Domains\Training\Events\TrainingSessionDeclined;
 use App\Domains\Training\Exceptions\TrainingRefused;
 use App\Domains\Training\Policies\TrainingSessionPolicy;
 use Carbon\CarbonImmutable;
@@ -18,6 +21,7 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -44,6 +48,9 @@ class TrainingSession extends Model
 
     /** How long before a session a member may still cancel it themselves. */
     public const MEMBER_CANCELS_HOURS_BEFORE = 12;
+
+    /** How long before a booked session the member is reminded of it. */
+    public const REMIND_HOURS_BEFORE = 2;
 
     /** The session lengths staff choose from, in minutes. */
     public const LENGTHS = [30, 45, 60, 90, 120];
@@ -100,10 +107,94 @@ class TrainingSession extends Model
 
             $this->forceFill([
                 'status' => TrainingSessionStatus::Cancelled,
-                'cancelled_at' => $now,
+                'cancelled_at' => $now->utc(),
                 'cancelled_by_staff_id' => $by?->id,
             ])->save();
+
+            TrainingSessionCancelled::dispatch($this, $by === null);
         });
+    }
+
+    /**
+     * Confirm a session the member asked for: it is booked.
+     *
+     * @throws TrainingRefused
+     */
+    public function confirm(Staff $by, CarbonImmutable $now): void
+    {
+        DB::transaction(function () use ($by, $now): void {
+            $session = static::query()->whereKey($this->id)->lockForUpdate()->firstOrFail();
+            $refusal = $session->refusalToAnswer($now);
+
+            if ($refusal !== null) {
+                throw $refusal;
+            }
+
+            $this->forceFill(['status' => TrainingSessionStatus::Booked, 'booked_by_staff_id' => $by->id])->save();
+
+            TrainingSessionBooked::dispatch($this);
+        });
+    }
+
+    /**
+     * Decline a session the member asked for, giving its session back.
+     *
+     * @throws TrainingRefused
+     */
+    public function decline(Staff $by, CarbonImmutable $now): void
+    {
+        DB::transaction(function () use ($by, $now): void {
+            $session = static::query()->whereKey($this->id)->lockForUpdate()->firstOrFail();
+
+            if ($session->status !== TrainingSessionStatus::Requested) {
+                throw TrainingRefused::notAskedFor();
+            }
+
+            $this->forceFill([
+                'status' => TrainingSessionStatus::Declined,
+                'cancelled_at' => $now->utc(),
+                'cancelled_by_staff_id' => $by->id,
+            ])->save();
+
+            TrainingSessionDeclined::dispatch($this);
+        });
+    }
+
+    /**
+     * Why the session the member asked for can't be confirmed, or null when it
+     * can: it must still be asked for, and not yet started.
+     */
+    public function refusalToAnswer(CarbonImmutable $now): ?TrainingRefused
+    {
+        return match (true) {
+            $this->status !== TrainingSessionStatus::Requested => TrainingRefused::notAskedFor(),
+            $this->starts_at->lessThanOrEqualTo($now) => TrainingRefused::inThePast(),
+            default => null,
+        };
+    }
+
+    /**
+     * The booked sessions starting within two hours of now whose member hasn't
+     * been reminded, at the current gym.
+     *
+     * @return Collection<int, self>
+     */
+    public static function remindersDue(CarbonImmutable $now): Collection
+    {
+        return self::query()
+            ->where('status', TrainingSessionStatus::Booked)
+            ->whereNull('reminded_at')
+            ->where('starts_at', '>', $now->utc())
+            ->where('starts_at', '<=', $now->addHours(self::REMIND_HOURS_BEFORE)->utc())
+            ->get();
+    }
+
+    /**
+     * Note that the member was reminded.
+     */
+    public function markReminded(CarbonImmutable $now): void
+    {
+        $this->forceFill(['reminded_at' => $now->utc()])->save();
     }
 
     /**
@@ -212,7 +303,7 @@ class TrainingSession extends Model
 
             $this->forceFill([
                 'status' => $status,
-                'marked_at' => $now,
+                'marked_at' => $now->utc(),
                 'marked_by_staff_id' => $by->id,
                 'earned_minor' => $earned?->minor,
                 'currency' => $earned?->currency->value,
@@ -263,6 +354,7 @@ class TrainingSession extends Model
             'marked_at' => 'immutable_datetime',
             'earned_minor' => 'integer',
             'cancelled_at' => 'immutable_datetime',
+            'reminded_at' => 'immutable_datetime',
         ];
     }
 }

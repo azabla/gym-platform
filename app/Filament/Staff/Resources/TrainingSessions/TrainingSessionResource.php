@@ -68,6 +68,21 @@ class TrainingSessionResource extends Resource
         return self::isTrainer() ? __('My sessions') : __('Sessions');
     }
 
+    /**
+     * How many sessions members asked for are waiting for an answer.
+     */
+    public static function getNavigationBadge(): ?string
+    {
+        $waiting = self::getEloquentQuery()->where('status', TrainingSessionStatus::Requested)->where('starts_at', '>', CarbonImmutable::now())->count();
+
+        return $waiting === 0 ? null : (string) $waiting;
+    }
+
+    public static function getNavigationBadgeColor(): string
+    {
+        return 'warning';
+    }
+
     public static function table(Table $table): Table
     {
         return Tables::standard($table, Heroicon::OutlinedCalendarDays, __('No sessions here'), __('Book one from a member\'s training, or change the filters.'))
@@ -104,6 +119,7 @@ class TrainingSessionResource extends Resource
                         'tomorrow' => __('Tomorrow'),
                         'next_7_days' => __('The next 7 days'),
                         'to_mark' => __('To mark done or no-show'),
+                        'asked' => __('Asked for in the app, to answer'),
                     ])
                     ->query(fn (Builder $query, array $data): Builder => self::when($query, $data['value'] ?? null)),
                 SelectFilter::make('status')->label(__('Status'))
@@ -133,6 +149,8 @@ class TrainingSessionResource extends Resource
             ])
             ->recordActions([
                 ActionGroup::make([
+                    self::confirmAction(),
+                    self::declineAction(),
                     self::markAction('markDone', __('Mark done'), Heroicon::OutlinedCheckCircle, 'success', TrainingSessionStatus::Done),
                     self::markAction('markNoShow', __('Mark no-show'), Heroicon::OutlinedNoSymbol, 'warning', TrainingSessionStatus::NoShow),
                     self::cancelAction(),
@@ -188,6 +206,51 @@ class TrainingSessionResource extends Resource
             });
     }
 
+    /**
+     * Confirm a session the member asked for in the app: it is booked, and
+     * the member is told.
+     */
+    public static function confirmAction(): Action
+    {
+        return Action::make('confirmSession')->label(__('Confirm'))
+            ->icon(Heroicon::OutlinedCheck)
+            ->color('success')
+            ->visible(fn (TrainingSession $record): bool => $record->refusalToAnswer(CarbonImmutable::now()) === null && Gate::allows('update', $record))
+            ->action(function (TrainingSession $record, Action $action): void {
+                try {
+                    $record->confirm(app(CurrentStaff::class)->get(), CarbonImmutable::now());
+                } catch (TrainingRefused $refusal) {
+                    Refusals::halt($action, $refusal);
+                }
+
+                Notification::make()->success()->title(__('Session confirmed. The member is told.'))->send();
+            });
+    }
+
+    /**
+     * Decline a session the member asked for: it goes back to their
+     * training, and they are told to ask for another time.
+     */
+    public static function declineAction(): Action
+    {
+        return Action::make('declineSession')->label(__('Decline'))
+            ->icon(Heroicon::OutlinedXMark)
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedXMark)
+            ->modalDescription(fn (TrainingSession $record): string => __('The member is told the trainer can\'t take the session on :when, and asks for another time.', ['when' => self::whenOf($record)]))
+            ->visible(fn (TrainingSession $record): bool => $record->status === TrainingSessionStatus::Requested && Gate::allows('update', $record))
+            ->action(function (TrainingSession $record, Action $action): void {
+                try {
+                    $record->decline(app(CurrentStaff::class)->get(), CarbonImmutable::now());
+                } catch (TrainingRefused $refusal) {
+                    Refusals::halt($action, $refusal);
+                }
+
+                Notification::make()->success()->title(__('Session declined. The member is told.'))->send();
+            });
+    }
+
     public static function cancelAction(): Action
     {
         return Action::make('cancelSession')->label(__('Cancel session'))
@@ -232,6 +295,7 @@ class TrainingSessionResource extends Resource
             'tomorrow' => $query->startingBetween($today->addDay()->utc(), $today->addDays(2)->utc()),
             'next_7_days' => $query->startingBetween($today->utc(), $today->addDays(7)->utc()),
             'to_mark' => $query->where('status', TrainingSessionStatus::Booked)->where('starts_at', '<=', CarbonImmutable::now()),
+            'asked' => $query->where('status', TrainingSessionStatus::Requested)->where('starts_at', '>', CarbonImmutable::now()),
             default => $query,
         };
     }
