@@ -36,6 +36,7 @@ use App\Http\Controllers\Api\V1\Organizations\DiscountGroupController;
 use App\Http\Controllers\Api\V1\Organizations\DoorListController;
 use App\Http\Controllers\Api\V1\Organizations\ExpenseCategoryController;
 use App\Http\Controllers\Api\V1\Organizations\ExpenseController;
+use App\Http\Controllers\Api\V1\Organizations\HolidayController;
 use App\Http\Controllers\Api\V1\Organizations\InsightController;
 use App\Http\Controllers\Api\V1\Organizations\MemberController;
 use App\Http\Controllers\Api\V1\Organizations\MemberDataController;
@@ -192,6 +193,8 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::get('branches/{branch}/opening-hours', [BranchOpeningHoursController::class, 'show'])
                     ->name('branches.opening-hours.show');
                 Route::apiResource('branch-closures', BranchClosureController::class)->only(['index', 'store', 'destroy']);
+                // Ethiopia's public holidays (ADR 0051).
+                Route::get('holidays', [HolidayController::class, 'index'])->name('holidays.index');
                 Route::put('branches/{branch}/opening-hours', [BranchOpeningHoursController::class, 'update'])
                     ->name('branches.opening-hours.update');
                 Route::apiResource('members', MemberController::class);

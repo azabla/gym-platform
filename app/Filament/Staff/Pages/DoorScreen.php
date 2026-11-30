@@ -6,9 +6,11 @@ namespace App\Filament\Staff\Pages;
 
 use App\Domains\Attendance\Enums\CheckInResult;
 use App\Domains\Attendance\Models\CheckIn;
+use App\Domains\Organizations\Models\AnnouncedHoliday;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Shared\EthiopianCalendar\Holiday;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Support\Photos;
 use App\Filament\Staff\Support\TranslatesItsTitle;
@@ -104,6 +106,17 @@ class DoorScreen extends Page
             'allowed' => (int) ($counts[CheckInResult::Allowed->value] ?? 0),
             'denied' => (int) ($counts[CheckInResult::Denied->value] ?? 0),
         ];
+    }
+
+    /**
+     * Tomorrow's public holiday, if any, so the door knows (ADR 0051).
+     */
+    public function tomorrowsHoliday(): ?string
+    {
+        $tomorrow = app(CurrentOrganization::class)->get()->today()->addDay();
+        $holidays = AnnouncedHoliday::holidaysBetween($tomorrow, $tomorrow);
+
+        return $holidays === [] ? null : implode(', ', array_map(fn (Holiday $holiday): string => __($holiday->holiday->label()), $holidays));
     }
 
     public function insideNow(): int

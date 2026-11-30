@@ -18,6 +18,7 @@ use App\Domains\Imports\Exceptions\RowRefused;
 use App\Domains\Memberships\Discount\Exceptions\InvalidDiscount;
 use App\Domains\Memberships\Enums\MembershipStatus;
 use App\Domains\Organizations\Enums\StaffRole;
+use App\Domains\Shared\EthiopianCalendar\PublicHoliday;
 use App\Domains\Shared\Money\Money;
 use App\Filament\Staff\Support\Badges;
 use App\Filament\Staff\Widgets\Insights\BusyHoursByWeekdayChart;
@@ -130,6 +131,11 @@ it('has Amharic for the labels the panel works out as it runs', function () {
     // The expense categories every gym starts with (ADR 0047).
     foreach (DefaultExpenseCategory::cases() as $category) {
         $labels[] = $category->label();
+    }
+
+    // Ethiopia's public holidays (ADR 0051).
+    foreach (PublicHoliday::cases() as $holiday) {
+        $labels[] = $holiday->label();
     }
 
     // A discount the panel can't read, shown from its text (InvalidDiscount).
