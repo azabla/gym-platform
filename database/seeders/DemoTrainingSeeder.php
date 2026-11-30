@@ -1,0 +1,116 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Domains\Billing\Enums\PaymentMethod;
+use App\Domains\Billing\Events\PaymentRecorded;
+use App\Domains\Billing\Models\Payment;
+use App\Domains\Identity\Models\User;
+use App\Domains\Members\Models\Member;
+use App\Domains\Organizations\Enums\StaffRole;
+use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Shared\Money\Money;
+use App\Domains\Training\Enums\TrainerRateKind;
+use App\Domains\Training\Events\TrainingSessionAsked;
+use App\Domains\Training\Events\TrainingSessionBooked;
+use App\Domains\Training\Models\TrainerRate;
+use App\Domains\Training\Models\TrainingPack;
+use App\Domains\Training\Models\TrainingPackage;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Event;
+
+/**
+ * Personal training at Demo Gym (ADR 0052): two trainers with their pay,
+ * two packages, and three members' training sold three weeks ago, paid in
+ * full or in part, with sessions done and missed, some booked and one asked
+ * for in the app. Run it after the base seed, as `make demo` does; it adds
+ * nothing the second time, and tells no member.
+ */
+class DemoTrainingSeeder extends Seeder
+{
+    public function run(CurrentOrganization $currentOrganization): void
+    {
+        $gym = Organization::query()->where('slug', 'demo-gym')->firstOrFail();
+
+        Event::fakeFor(fn () => $currentOrganization->run($gym, function () use ($gym): bool {
+            if (TrainingPackage::query()->withTrashed()->exists()) {
+                $this->command?->info('Demo Gym already sells personal training.');
+
+                return false;
+            }
+
+            $owner = $gym->staff()->where('role', StaffRole::Owner)->firstOrFail();
+            $main = $gym->branches()->where('code', 'MAIN')->firstOrFail();
+            $abebe = $this->trainer($gym, 'trainer1@demo-gym.test', 'Abebe Kebede', '+251911000006');
+            $abebe->assignToBranches($main);
+            $selam = $this->trainer($gym, 'trainer2@demo-gym.test', 'Selam Tesfaye', '+251911000007');
+            TrainerRate::setFor($abebe, TrainerRateKind::Percent, 40, $owner);
+            TrainerRate::setFor($selam, TrainerRateKind::PerSession, Money::of('250'), $owner);
+
+            $ten = new TrainingPackage(['name' => '10 sessions', 'description' => 'One-to-one with a trainer, within two months.', 'sessions_count' => 10, 'valid_days' => 60, 'price' => Money::of('6,000')]);
+            $ten->save();
+            $five = new TrainingPackage(['name' => '5 sessions', 'description' => 'A month of weekly sessions.', 'sessions_count' => 5, 'valid_days' => 30, 'price' => Money::of('3,250')]);
+            $five->save();
+
+            $today = $gym->today();
+            $startsOn = $today->subDays(21);
+            $members = Member::query()->whereNull('erased_at')->orderBy('id')->limit(3)->get();
+            $now = CarbonImmutable::now();
+
+            foreach ($members->values() as $index => $member) {
+                [$package, $trainer, $paid] = [[$ten, $abebe, '6,000'], [$five, $selam, '3,250'], [$ten, $selam, '3,000']][$index];
+                $pack = $this->soldOn($member, $package, $trainer, $main->id, $startsOn, $owner);
+                Payment::receive($pack, Money::of($paid), PaymentMethod::Cash, null, $main, $startsOn, $owner);
+
+                // A session a week since it started, at 07:00 where the gym is: the second missed.
+                for ($week = 0; $week < 3; $week++) {
+                    $session = $pack->book(CarbonImmutable::parse($startsOn->addWeeks($week)->addDays(1)->toDateString().' 07:00', $gym->timezone), 60, $owner, $now);
+                    $week === 1 ? $session->markNoShow($trainer, $now) : $session->markDone($trainer, $now);
+                }
+
+                $pack->book(CarbonImmutable::parse($today->addDays(2 + $index)->toDateString().' 18:00', $gym->timezone), 60, $owner, $now);
+            }
+
+            $pack = TrainingPack::query()->where('member_id', $members->first()?->id)->firstOrFail();
+            $pack->book(CarbonImmutable::parse($today->addDays(6)->toDateString().' 07:00', $gym->timezone), 60, null, $now);
+
+            $this->command?->info('Demo Gym sells personal training: 2 trainers, 2 packages and 3 members\' training.');
+
+            return true;
+        }), [PaymentRecorded::class, TrainingSessionBooked::class, TrainingSessionAsked::class]);
+    }
+
+    private function trainer(Organization $gym, string $email, string $name, string $phone): Staff
+    {
+        $user = User::query()->firstOrCreate(['email' => $email], ['name' => $name, 'phone' => $phone, 'password' => 'password']);
+
+        return $gym->staff()->firstOrCreate(['user_id' => $user->id], ['role' => StaffRole::Trainer]);
+    }
+
+    /**
+     * Training sold on a day already past, as the desk would have sold it
+     * then: selling today refuses a past first day.
+     */
+    private function soldOn(Member $member, TrainingPackage $package, Staff $trainer, int $branchId, CarbonImmutable $startsOn, Staff $soldBy): TrainingPack
+    {
+        $pack = new TrainingPack;
+        $pack->forceFill([
+            'organization_id' => $member->organization_id,
+            'member_id' => $member->id,
+            'training_package_id' => $package->id,
+            'trainer_staff_id' => $trainer->id,
+            'branch_id' => $branchId,
+            'sold_by_staff_id' => $soldBy->id,
+            'sessions_count' => $package->sessions_count,
+            'price' => $package->price,
+            'starts_on' => $startsOn,
+            'ends_on' => $package->endsOnFor($startsOn),
+            'created_at' => $startsOn->setTime(9, 0),
+        ])->save();
+
+        return $pack;
+    }
+}
