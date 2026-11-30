@@ -15,6 +15,7 @@ app/Domains/Identity/      Users: identities that can log in, independent of any
 app/Domains/Organizations/ Gyms, branches and staff (who manages whom, archiving); Tenancy/ keeps each gym's data separate
 app/Domains/Members/       Gym customers: registering, finding, editing and archiving members
 app/Domains/Memberships/   Plans a gym sells, and the memberships staff sell from them
+app/Domains/Classes/       Group classes: class types and the plans they are in, the weekly timetable and its classes, bookings with a waiting list, and attendance
 app/Domains/Training/      Personal training: packages a gym sells, members' training with a trainer, sessions booked and marked, and trainers' pay a session
 app/Domains/Billing/       Payments and refunds for memberships and training, receipts and balances; what the gym spends (expenses, categories, repeating expenses); Chapa/ talks to each gym's Chapa account
 app/Domains/Notifications/ Sending messages: SMS through AfroMessage, or to the log in development
@@ -118,6 +119,9 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Training package | Personal training a gym sells: a number of sessions, the days they must be used in and a price, such as 10 sessions in 60 days for 6,000 ETB (ADR 0052). |
 | Training (pack) | A training package sold to a member with a trainer at a branch. It keeps its sessions and price as sold; sessions not used by its last day are lost (ADR 0052). |
 | Session | An hour or so of a member's training with their trainer, at a time in the gym's time zone: asked for in the app or booked by staff, then done, no-show (both use one up), cancelled or declined (ADR 0052). |
+| Class type | A group class a gym runs, such as Boxing, in every plan or only in chosen plans (ADR 0055). |
+| Timetable | The weekly class slots: a class at a branch on a weekday and time, with places, room and trainer. Each class is made two weeks ahead, never on a day the branch is closed, and can be changed or cancelled on its own (ADR 0055). |
+| Class booking | A member's place in a class: booked, or on the waiting list when full (the first waiting gets a freed place), then came or no-show, or cancelled. Allowed when their membership that day is active, valid at the branch and of a plan the class is in (ADR 0055). |
 | Trainer hours | When a trainer works: windows of a weekday at a branch, and time off (a day or days). Sessions are booked only then, at the free times offered; a trainer without hours whenever the branch is open (ADR 0054). |
 | Trainer pay | What a trainer earns for each session they give: a share of the training's price shared over its sessions, or a fixed amount, fixed on each session when it is marked. Recorded as a Salaries expense when paid (ADR 0052). |
 | Chapa account | A gym's own account with Chapa, the payment gateway. The owner connects it with its secret key, and members' online payments go straight to it (ADR 0009). |
@@ -187,6 +191,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0052](adr/0052-trainers-and-personal-training.md) | Trainers and personal training: packages, members' training paid like memberships, sessions, trainer pay, the members app |
 | [0053](adr/0053-buying-training-in-the-app.md) | Buying training in the app: a package with a chosen trainer and branch through Chapa, and paying what is owed on training |
 | [0054](adr/0054-trainer-hours.md) | Trainers' working hours: weekly windows by branch, time off that cancels sessions, free times to book |
+| [0055](adr/0055-group-classes.md) | Group classes: class types in plans, a weekly timetable made two weeks ahead, booking with a waiting list, attendance |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 
