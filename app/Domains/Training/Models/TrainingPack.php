@@ -68,6 +68,27 @@ class TrainingPack extends Model
             throw $refusal;
         }
 
+        return self::record($member, $package, $trainer, $branch, $startsOn, $soldBy);
+    }
+
+    /**
+     * Sell the package to the member who bought it in the app and paid for it
+     * through Chapa (ADR 0053), from today, with the trainer and branch they
+     * chose. A package archived since is still sold: they paid for it. Null
+     * when it can't be sold any more, because the member left or the trainer
+     * no longer trains at the branch; the money is then refunded.
+     */
+    public static function buyInApp(Member $member, TrainingPackage $package, Staff $trainer, Branch $branch, CarbonImmutable $today): ?self
+    {
+        if ($member->trashed() || ! static::canTrainAt($trainer, $branch)) {
+            return null;
+        }
+
+        return self::record($member, $package, $trainer, $branch, $today, null);
+    }
+
+    private static function record(Member $member, TrainingPackage $package, Staff $trainer, Branch $branch, CarbonImmutable $startsOn, ?Staff $soldBy): self
+    {
         return DB::transaction(function () use ($member, $package, $trainer, $branch, $startsOn, $soldBy): self {
             $pack = new self;
             $pack->organization()->associate($member->organization_id);
@@ -76,6 +97,7 @@ class TrainingPack extends Model
             $pack->trainer()->associate($trainer);
             $pack->branch()->associate($branch);
             $pack->soldBy()->associate($soldBy);
+            $pack->sold_in_app = $soldBy === null;
             $pack->sessions_count = $package->sessions_count;
             $pack->price = $package->price;
             $pack->starts_on = $startsOn;
@@ -89,6 +111,7 @@ class TrainingPack extends Model
                 'price' => $pack->price,
                 'starts_on' => $startsOn,
                 'ends_on' => $pack->ends_on,
+                'in_app' => $soldBy === null,
             ]);
 
             return $pack;
@@ -367,6 +390,7 @@ class TrainingPack extends Model
         return [
             'price' => AsMoney::class.':price_minor,currency',
             'sessions_count' => 'integer',
+            'sold_in_app' => 'boolean',
             'starts_on' => 'immutable_date',
             'ends_on' => 'immutable_date',
             'cancelled_at' => 'immutable_datetime',

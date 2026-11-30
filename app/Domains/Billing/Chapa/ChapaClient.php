@@ -66,7 +66,7 @@ final class ChapaClient
             'return_url' => route('payments.returned'),
             'customization' => [
                 'title' => $this->textChapaAccepts($link->organization->name, self::TITLE_LENGTH, 'Gym'),
-                'description' => $this->textChapaAccepts("{$link->planName()} membership", self::DESCRIPTION_LENGTH, 'Membership'),
+                'description' => $this->textChapaAccepts($link->description(), self::DESCRIPTION_LENGTH, 'Membership'),
             ],
         ], fn (mixed $detail): bool => $detail !== null);
 

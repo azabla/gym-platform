@@ -6,7 +6,7 @@ use App\Domains\Billing\Models\Payment;
 use App\Domains\Notifications\Enums\StaffNotificationTopic;
 
 /**
- * A member paid online, through Chapa: a payment link paid, or a plan bought
+ * A member paid online, through Chapa: a payment link paid, or a plan or training bought
  * in the app (ADR 0009, ADR 0013 and ADR 0027). It opens the payment.
  */
 final class OnlinePaymentReceived extends StaffNotification
@@ -17,12 +17,14 @@ final class OnlinePaymentReceived extends StaffNotification
             details: [
                 'member' => (string) $payment->member?->full_name,
                 'amount' => $payment->amount->format(),
-                'plan' => (string) $payment->membership?->plan?->name,
+                'plan' => $payment->paidForName(),
                 'receipt' => $payment->receipt_number,
             ],
             data: [
                 'payment_id' => (string) $payment->id,
-                'membership_id' => (string) $payment->membership_id,
+                ...($payment->training_pack_id === null
+                    ? ['membership_id' => (string) $payment->membership_id]
+                    : ['training_pack_id' => (string) $payment->training_pack_id]),
             ],
         );
     }
