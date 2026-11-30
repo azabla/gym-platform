@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Staff\Resources\GroupClasses\RelationManagers;
+
+use App\Domains\Classes\Enums\ClassBookingStatus;
+use App\Domains\Classes\Exceptions\ClassRefused;
+use App\Domains\Classes\Models\ClassBooking;
+use App\Domains\Classes\Models\GroupClass;
+use App\Domains\Members\Models\Member;
+use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Filament\Staff\Actions\Refusals;
+use App\Filament\Staff\Resources\Members\MemberResource;
+use App\Filament\Staff\Support\Badges;
+use App\Filament\Staff\Support\Tables;
+use Carbon\CarbonImmutable;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
+use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
+
+/**
+ * Who is in the class (ADR 0055): booked members, the waiting list in its
+ * order, and, after the class, who came. The desk and the class's trainer
+ * book a member and give up a place for them.
+ */
+class BookingsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'bookings';
+
+    public static function getTitle(Model $ownerRecord, string $pageClass): string
+    {
+        return __('Members');
+    }
+
+    public function table(Table $table): Table
+    {
+        return Tables::standard($table, Heroicon::OutlinedUsers, __('Nobody booked yet'), __('Members book in the app, or book one here with Book a member.'))
+            ->defaultSort('id')
+            ->description(fn (): string => $this->placesOf($this->getOwnerRecord()))
+            ->modifyQueryUsing(fn ($query) => $query->with(['member', 'bookedBy.user']))
+            ->columns([
+                TextColumn::make('member.full_name')->label(__('Member'))
+                    ->weight('semibold')
+                    ->description(fn (ClassBooking $record): string => (string) $record->member?->phone)
+                    ->url(fn (ClassBooking $record): string => MemberResource::getUrl('view', ['record' => $record->member_id]))
+                    ->searchable(),
+                Tables::badge('status'),
+                TextColumn::make('booked_by')->label(__('Booked'))
+                    ->state(fn (ClassBooking $record): string => $record->booked_by_staff_id === null ? __('In the app') : (string) $record->bookedBy?->user?->name),
+                TextColumn::make('created_at')->label(__('When booked'))->since()->toggleable(),
+            ])
+            ->filters([
+                SelectFilter::make('status')->label(__('Status'))->native(false)->options(Badges::options(ClassBookingStatus::class)),
+            ])
+            ->headerActions([
+                Action::make('bookMember')->label(__('Book a member'))
+                    ->icon(Heroicon::OutlinedUserPlus)
+                    ->modalIcon(Heroicon::OutlinedUserPlus)
+                    ->modalDescription(__('Members whose membership that day includes this class. When the class is full, they join the waiting list.'))
+                    ->visible(fn (): bool => $this->groupClass()->cancelled_at === null && $this->groupClass()->starts_at->isFuture() && Gate::allows('run', $this->groupClass()))
+                    ->schema([
+                        Select::make('member_id')->label(__('Member'))
+                            ->required()
+                            ->searchable()
+                            ->getSearchResultsUsing(fn (string $search): array => Member::query()->search($search)->limit(20)->get()
+                                ->mapWithKeys(fn (Member $member): array => [$member->id => "{$member->full_name} · {$member->phone}"])->all())
+                            ->getOptionLabelUsing(fn (mixed $value): ?string => Member::query()->find($value)?->full_name),
+                    ])
+                    ->action(function (array $data, Action $action): void {
+                        try {
+                            $booking = $this->groupClass()->book(Member::query()->findOrFail((int) $data['member_id']), app(CurrentStaff::class)->get(), CarbonImmutable::now());
+                        } catch (ClassRefused $refusal) {
+                            Refusals::halt($action, $refusal);
+                        }
+
+                        Notification::make()->success()
+                            ->title($booking->status === ClassBookingStatus::Waiting ? __('The class is full: on the waiting list.') : __('Place booked.'))
+                            ->send();
+                    }),
+            ])
+            ->recordActions([
+                Action::make('cancelBooking')->label(__('Give up the place'))
+                    ->icon(Heroicon::OutlinedXCircle)
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalDescription(__('The member\'s place is given up. If the class is full, the first member waiting gets it and is told.'))
+                    ->visible(fn (ClassBooking $record): bool => in_array($record->status, [ClassBookingStatus::Booked, ClassBookingStatus::Waiting], true)
+                        && $this->groupClass()->starts_at->isFuture() && Gate::allows('run', $this->groupClass()))
+                    ->action(function (ClassBooking $record, Action $action): void {
+                        try {
+                            $record->cancel(app(CurrentStaff::class)->get(), CarbonImmutable::now());
+                        } catch (ClassRefused $refusal) {
+                            Refusals::halt($action, $refusal);
+                        }
+
+                        Notification::make()->success()->title(__('Place given up.'))->send();
+                    }),
+            ]);
+    }
+
+    private function groupClass(): GroupClass
+    {
+        $groupClass = $this->getOwnerRecord();
+
+        assert($groupClass instanceof GroupClass);
+
+        return $groupClass;
+    }
+
+    /**
+     * "12 of 20 places taken, 3 waiting."
+     */
+    private function placesOf(Model $groupClass): string
+    {
+        if (! $groupClass instanceof GroupClass) {
+            return '';
+        }
+
+        return __(':booked of :capacity places taken, :waiting waiting.', [
+            'booked' => $groupClass->bookedCount(),
+            'capacity' => $groupClass->capacity,
+            'waiting' => $groupClass->waitingCount(),
+        ]);
+    }
+}

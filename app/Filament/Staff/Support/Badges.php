@@ -11,6 +11,7 @@ use App\Domains\Billing\Enums\ChapaMode;
 use App\Domains\Billing\Enums\PaymentLinkStatus;
 use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Enums\PaymentType;
+use App\Domains\Classes\Enums\ClassBookingStatus;
 use App\Domains\Imports\Enums\MemberImportRowOutcome;
 use App\Domains\Imports\Enums\MemberImportStatus;
 use App\Domains\Memberships\Enums\MembershipStatus;
@@ -52,6 +53,9 @@ final class Badges
             $value instanceof CheckInMethod => $value->label(),
             $value instanceof StaffRole => Str::headline($value->value),
             $value instanceof TrainingSessionStatus && $value === TrainingSessionStatus::NoShow => 'No-show',
+            $value instanceof ClassBookingStatus && $value === ClassBookingStatus::NoShow => 'No-show',
+            $value instanceof ClassBookingStatus && $value === ClassBookingStatus::Attended => 'Came',
+            $value instanceof ClassBookingStatus && $value === ClassBookingStatus::Waiting => 'Waiting list',
             $value instanceof TrainingSessionStatus && $value === TrainingSessionStatus::Done => 'Completed',
             $value instanceof TrainingSessionStatus && $value === TrainingSessionStatus::Requested => 'Asked for',
             default => Str::ucfirst(str_replace('_', ' ', (string) $value->value)),
@@ -64,6 +68,13 @@ final class Badges
     public static function color(?BackedEnum $value): string
     {
         return match (true) {
+            $value instanceof ClassBookingStatus => match ($value) {
+                ClassBookingStatus::Booked => 'info',
+                ClassBookingStatus::Waiting => 'warning',
+                ClassBookingStatus::Attended => 'success',
+                ClassBookingStatus::NoShow => 'danger',
+                ClassBookingStatus::Cancelled => 'gray',
+            },
             $value instanceof TrainingSessionStatus => match ($value) {
                 TrainingSessionStatus::Requested => 'warning',
                 TrainingSessionStatus::Booked => 'info',

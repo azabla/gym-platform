@@ -17,6 +17,7 @@ use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Resources\ClassSchedules\ClassScheduleResource;
 use App\Filament\Staff\Resources\GroupClasses\Pages\ListGroupClasses;
 use App\Filament\Staff\Resources\GroupClasses\Pages\ViewGroupClass;
+use App\Filament\Staff\Resources\GroupClasses\RelationManagers\BookingsRelationManager;
 use App\Filament\Staff\Support\Dates;
 use App\Filament\Staff\Support\Tables;
 use App\Filament\Staff\Support\TranslatesItsLabels;
@@ -87,7 +88,8 @@ class GroupClassResource extends Resource
                     TextEntry::make('branch.name')->label(__('Branch'))->badge()->color('gray'),
                     TextEntry::make('room')->label(__('Room'))->placeholder(__('None')),
                     TextEntry::make('trainer.user.name')->label(__('Trainer'))->placeholder(__('No trainer')),
-                    TextEntry::make('capacity')->label(__('Places')),
+                    TextEntry::make('capacity')->label(__('Places'))
+                        ->formatStateUsing(fn (GroupClass $record): string => __(':booked of :capacity places taken, :waiting waiting.', ['booked' => $record->bookedCount(), 'capacity' => $record->capacity, 'waiting' => $record->waitingCount()])),
                     TextEntry::make('status')->label(__('Status'))
                         ->badge()
                         ->state(fn (GroupClass $record): string => self::statusOf($record))
@@ -110,7 +112,12 @@ class GroupClassResource extends Resource
                     ->sortable(),
                 TextColumn::make('classType.name')->label(__('Class'))->badge()->color('primary'),
                 TextColumn::make('trainer.user.name')->label(__('Trainer'))->placeholder(__('No trainer')),
-                TextColumn::make('capacity')->label(__('Places'))->alignEnd(),
+                TextColumn::make('places')->label(__('Places'))
+                    ->state(fn (GroupClass $record): string => "{$record->bookedCount()}/{$record->capacity}")
+                    ->description(fn (GroupClass $record): ?string => $record->waitingCount() > 0 ? __(':count waiting', ['count' => $record->waitingCount()]) : null)
+                    ->badge()
+                    ->color(fn (GroupClass $record): string => $record->bookedCount() >= $record->capacity ? 'warning' : 'gray')
+                    ->alignEnd(),
                 TextColumn::make('status')->label(__('Status'))
                     ->badge()
                     ->state(fn (GroupClass $record): string => self::statusOf($record))
@@ -162,7 +169,14 @@ class GroupClassResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        return GroupClass::query()->seenBy(app(CurrentStaff::class)->get());
+        return GroupClass::query()->withPlaceCounts()->seenBy(app(CurrentStaff::class)->get());
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            BookingsRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

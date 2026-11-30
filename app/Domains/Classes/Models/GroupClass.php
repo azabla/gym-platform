@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace App\Domains\Classes\Models;
 
+use App\Domains\Classes\Enums\ClassBookingStatus;
+use App\Domains\Classes\Events\ClassPlaceGiven;
 use App\Domains\Classes\Events\GroupClassCancelled;
 use App\Domains\Classes\Events\GroupClassChanged;
 use App\Domains\Classes\Exceptions\ClassRefused;
 use App\Domains\Classes\Policies\GroupClassPolicy;
+use App\Domains\Members\Models\Member;
+use App\Domains\Memberships\Enums\MembershipStatus;
+use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use Carbon\CarbonImmutable;
@@ -21,6 +27,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -31,6 +38,8 @@ use Illuminate\Support\Facades\DB;
  *
  * @property CarbonImmutable $starts_at
  * @property CarbonImmutable|null $cancelled_at
+ * @property int|null $booked_count Counted by withPlaceCounts().
+ * @property int|null $waiting_count Counted by withPlaceCounts().
  */
 #[UseFactory(GroupClassFactory::class)]
 #[UsePolicy(GroupClassPolicy::class)]
@@ -125,6 +134,8 @@ class GroupClass extends Model
             if ($moved) {
                 GroupClassChanged::dispatch($this);
             }
+
+            $this->fillPlaces();
         });
     }
 
@@ -155,11 +166,127 @@ class GroupClass extends Model
     }
 
     /**
-     * How many members are booked (attending): none until booking is built.
+     * Book the member a place: by staff, or by the member in the app (nobody).
+     * When the class is full, they join the waiting list. See refusalToBook().
+     *
+     * @throws ClassRefused
+     */
+    public function book(Member $member, ?Staff $bookedBy, CarbonImmutable $now): ClassBooking
+    {
+        return DB::transaction(function () use ($member, $bookedBy, $now): ClassBooking {
+            $groupClass = static::query()->whereKey($this->id)->lockForUpdate()->firstOrFail();
+            $refusal = $groupClass->refusalToBook($member, $now);
+
+            if ($refusal !== null) {
+                throw $refusal;
+            }
+
+            $booking = new ClassBooking;
+            $booking->forceFill([
+                'organization_id' => $this->organization_id,
+                'group_class_id' => $this->id,
+                'member_id' => $member->id,
+                'status' => $groupClass->bookedCount() < $groupClass->capacity ? ClassBookingStatus::Booked : ClassBookingStatus::Waiting,
+                'booked_by_staff_id' => $bookedBy?->id,
+            ])->save();
+
+            return $booking;
+        });
+    }
+
+    /**
+     * Why the member can't book a place, or null when they can: the class
+     * still to come and not cancelled, the member not archived and not
+     * already in it, a membership that day that lets them take it here, and
+     * no other class of theirs at the same time.
+     */
+    public function refusalToBook(Member $member, CarbonImmutable $now): ?ClassRefused
+    {
+        return match (true) {
+            $this->cancelled_at !== null => ClassRefused::alreadyCancelled(),
+            $this->starts_at->lessThanOrEqualTo($now) => ClassRefused::alreadyStarted(),
+            $member->trashed() => ClassRefused::memberArchived(),
+            $this->bookings()->where('member_id', $member->id)->where('status', '<>', ClassBookingStatus::Cancelled)->exists() => ClassRefused::alreadyBooked(),
+            ! $this->canBeTakenBy($member) => ClassRefused::notInPlan(),
+            ClassBooking::query()->where('member_id', $member->id)->whereIn('status', [ClassBookingStatus::Booked->value, ClassBookingStatus::Waiting->value])
+                ->whereHas('groupClass', fn (Builder $classes) => $classes->whereNull('cancelled_at')->whereKeyNot($this->id)
+                    ->where('starts_at', '<', $this->endsAt())
+                    ->whereRaw('starts_at + make_interval(mins => minutes) > ?', [$this->starts_at->utc()]))
+                ->exists() => ClassRefused::anotherClassThen(),
+            default => null,
+        };
+    }
+
+    /**
+     * Whether the member's membership on the class's day lets them take it: a
+     * membership active that day (not frozen), valid at the class's branch,
+     * of a plan the class is in.
+     */
+    public function canBeTakenBy(Member $member): bool
+    {
+        $day = CarbonImmutable::parse($this->starts_at->setTimezone(Organization::query()->findOrFail($this->organization_id)->timezone)->toDateString());
+        $classType = $this->classType()->firstOrFail();
+
+        return Membership::query()->where('member_id', $member->id)->notCancelled()
+            ->where('starts_on', '<=', $day->toDateString())->where('ends_on', '>=', $day->toDateString())
+            ->with('branches')
+            ->get()
+            ->contains(fn (Membership $membership): bool => $membership->statusOn($day) === MembershipStatus::Active
+                && ($membership->valid_at_all_branches || $membership->branches->contains('id', $this->branch_id))
+                && $classType->isInPlan($membership->plan_id));
+    }
+
+    /**
+     * Give free places to the members waiting, first come first, each told.
+     */
+    public function fillPlaces(): void
+    {
+        $free = $this->capacity - $this->bookedCount();
+
+        if ($free <= 0) {
+            return;
+        }
+
+        foreach ($this->bookings()->where('status', ClassBookingStatus::Waiting)->orderBy('id')->limit($free)->get() as $booking) {
+            $booking->forceFill(['status' => ClassBookingStatus::Booked])->save();
+            ClassPlaceGiven::dispatch($booking);
+        }
+    }
+
+    /**
+     * How many places are taken: booked, attended or no-show.
      */
     public function bookedCount(): int
     {
-        return 0;
+        return $this->booked_count ?? $this->bookings()->whereIn('status', ClassBookingStatus::takingAPlace())->count();
+    }
+
+    /**
+     * How many members are waiting for a place.
+     */
+    public function waitingCount(): int
+    {
+        return $this->waiting_count ?? $this->bookings()->where('status', ClassBookingStatus::Waiting)->count();
+    }
+
+    /**
+     * With the places taken and the members waiting counted, for lists.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function withPlaceCounts(Builder $query): void
+    {
+        $query->withCount([
+            'bookings as booked_count' => fn (Builder $bookings) => $bookings->whereIn('status', ClassBookingStatus::takingAPlace()),
+            'bookings as waiting_count' => fn (Builder $bookings) => $bookings->where('status', ClassBookingStatus::Waiting),
+        ]);
+    }
+
+    /** @return HasMany<ClassBooking, $this> */
+    public function bookings(): HasMany
+    {
+        return $this->hasMany(ClassBooking::class);
     }
 
     /**

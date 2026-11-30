@@ -64,6 +64,36 @@ final class ClassRefused extends DomainException
         return new self(__('This class has already started.'), 'group_class');
     }
 
+    public static function notBooked(): self
+    {
+        return new self(__('This place isn\'t booked.'), 'class_booking');
+    }
+
+    public static function tooLateToCancel(int $hours): self
+    {
+        return new self(__('A class can be cancelled in the app up to :hours hours before. Call the gym.', ['hours' => $hours]), 'class_booking');
+    }
+
+    public static function memberArchived(): self
+    {
+        return new self(__('This member is archived.'), 'member_id');
+    }
+
+    public static function alreadyBooked(): self
+    {
+        return new self(__('This member already has a place in this class.'), 'member_id');
+    }
+
+    public static function notInPlan(): self
+    {
+        return new self(__('No valid membership that day includes this class at this branch.'), 'member_id');
+    }
+
+    public static function anotherClassThen(): self
+    {
+        return new self(__('This member has another class then.'), 'member_id');
+    }
+
     public static function alreadyStopped(): self
     {
         return new self(__('This timetable slot is already stopped.'), 'class_schedule');
