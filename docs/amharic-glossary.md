@@ -181,6 +181,18 @@ Ethiopian date first, with the Gregorian date beside it.
 | members who owe | ዕዳ ያለባቸው አባላት | | |
 | to win back (lapsed) | ያልታደሱ | | the lapsed word, as for renewals |
 
+### Holidays
+
+| English | Amharic | Button | Notes |
+|---|---|---|---|
+| public holiday | ህዝባዊ በዓል (በዓላት) | በዓላትን አክል | |
+| Genna, Timket, Fasika, Siklet, Meskel | ገና, ጥምቀት, ፋሲካ, ስቅለት, መስቀል | | |
+| Enkutatash (New Year) | እንቁጣጣሽ (አዲስ ዓመት) | | |
+| Eid al-Fitr, Eid al-Adha, Mawlid | ኢድ አልፈጥር, ኢድ አልአድሃ (አረፋ), መውሊድ | | |
+| Adwa Victory Day, Patriots' Victory Day | የዓድዋ ድል በዓል, የአርበኞች የድል ቀን | | |
+| Downfall of the Derg | ግንቦት 20 | | as it is commonly called |
+| tomorrow (a holiday) | ነገ | | |
+
 ### The platform's bill to the gym
 
 | English | Amharic | Button | Notes |
