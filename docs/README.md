@@ -114,13 +114,13 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Discount | A reduction of a plan's price at sale, as an amount or a percentage, with a reason. Only owners and managers can type one; anyone who sells can use a promo code. |
 | Discount group | A group of members the gym prices lower, such as Student 10%, until a day if given. Its members pay its price in the app and at the desk, or a promo code's when lower, never both (ADR 0032). |
 | Promo code | A code the gym shares, such as NEWYEAR, worth a discount on a plan in the app or at the desk, with optional dates, a total, once per member and some plans only. A use is a membership sold with it (ADR 0030). |
-| Payment | Money a member paid towards a membership or training, by cash, Telebirr, CBE Birr or bank transfer, or online through Chapa (memberships only). Either can be paid in parts (ADR 0052). |
+| Payment | Money a member paid towards a membership or training, by cash, Telebirr, CBE Birr or bank transfer, or online through Chapa. Either can be paid in parts (ADR 0052, ADR 0053). |
 | Training package | Personal training a gym sells: a number of sessions, the days they must be used in and a price, such as 10 sessions in 60 days for 6,000 ETB (ADR 0052). |
 | Training (pack) | A training package sold to a member with a trainer at a branch. It keeps its sessions and price as sold; sessions not used by its last day are lost (ADR 0052). |
 | Session | An hour or so of a member's training with their trainer, at a time in the gym's time zone: asked for in the app or booked by staff, then done, no-show (both use one up), cancelled or declined (ADR 0052). |
 | Trainer pay | What a trainer earns for each session they give: a share of the training's price shared over its sessions, or a fixed amount, fixed on each session when it is marked. Recorded as a Salaries expense when paid (ADR 0052). |
 | Chapa account | A gym's own account with Chapa, the payment gateway. The owner connects it with its secret key, and members' online payments go straight to it (ADR 0009). |
-| Payment link | A link to Chapa's payment page for an amount owed on a membership, or for a plan a member is buying in the app (ADR 0013). Staff copy it or text it to the member, and the payment is recorded once Chapa confirms it. Marked refund needed if paid when nothing was due any more, then refunded once the gym gives the money back (ADR 0031). |
+| Payment link | A link to Chapa's payment page for an amount owed on a membership or training, or for a plan or training a member is buying in the app (ADR 0013, ADR 0053). Staff copy it or text it to the member, and the payment is recorded once Chapa confirms it. Marked refund needed if paid when nothing was due any more, then refunded once the gym gives the money back (ADR 0031). |
 | Refund | Money given back on a cancelled membership, up to what was paid. Stored as a payment going the other way. |
 | Void | Marking a payment or refund as recorded by mistake. It stays on record but no longer counts. |
 | Receipt | The record of a payment or refund for the member, numbered 1, 2, 3 in each gym with no gaps. |
@@ -184,6 +184,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0050](adr/0050-desk-door-and-reports.md) | Desk, door and reports: renew, walk-ins, desk search, SMS receipts, the door screen, turned-away alerts and four reports |
 | [0051](adr/0051-ethiopian-calendar-and-holidays.md) | The Ethiopian calendar and holidays: the Ethiopian date picker, public holidays, Add holidays on Closures |
 | [0052](adr/0052-trainers-and-personal-training.md) | Trainers and personal training: packages, members' training paid like memberships, sessions, trainer pay, the members app |
+| [0053](adr/0053-buying-training-in-the-app.md) | Buying training in the app: a package with a chosen trainer and branch through Chapa, and paying what is owed on training |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 

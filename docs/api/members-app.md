@@ -106,7 +106,8 @@ While a link is `pending` it also has `return_url`: Chapa sends the member there
 
 - Open `checkout_url`. When the member comes back, `POST payment-links/{id}/check`. Once `status` is `paid`, `membership_id` is the new membership and `payment` has the receipt.
 - **Nothing is created until it's paid.** The new membership starts the day after the member's last one ends, or today if it has ended, at the price shown when they started buying.
-- **One purchase at a time:** choosing another plan, or another code or none, cancels the unpaid link and opens a new one.
+- **One purchase at a time:** choosing another plan, or another code or none, or buying training, cancels the unpaid link and opens a new one.
+- **Payment links for training** (ADR 0053) also have `training_pack_id`, `training_package` (`id`, `name`) and `trainer` (`id`, `name`), each `null` when not for training.
 - **Promo codes (ADR 0030):** let the member type a code on the plans screen, show `price_with_code` beside `price`, and send the same code when buying. Codes ignore capitals and spaces. A code that ends while the member is paying is still honoured.
 - **Discount groups (ADR 0032):** a member the gym puts in a group (such as Student) pays less. Show `your_price` beside `price` when it isn't null, with `your_discount.name` ("Student", or the code); `your_discount.source` is `discount_group` or `promo_code`. With a code, `your_price` is the better of the code and the group, never both. Buying charges `your_price`. A plan the group makes free is a `422` on `plan` ("Get it at the desk").
 - A membership bought this way has `sold_in_app: true`.
@@ -154,9 +155,12 @@ A member's training with a trainer (ADR 0052).
 | `GET /me/gyms/{gym}/training` | The member's training, newest first |
 | `GET /me/gyms/{gym}/training/{id}` | One, with `session_list`: its sessions, newest first |
 | `POST /me/gyms/{gym}/training/{id}/sessions` | Ask for a session: `starts_at` with the offset (`2026-12-03T18:00:00+03:00`) and `minutes` from `session_lengths`. `201` with the session, `status` `requested`: the trainer confirms or declines it, and the member is told. `422` on `starts_at` (a time passed, outside the training's days, the trainer busy), `minutes` or `training_pack` (cancelled, ended, used up, nothing left to book). At most 20 a minute. |
+| `POST /me/gyms/{gym}/training/{id}/payment-link` | Pay what is owed on the training (ADR 0053): its open link, which staff may have made, or a new one for everything due, at its branch. `201` (or `200` for the open link) with the payment link; open its `checkout_url`, then check it as for a membership. `422` on `chapa_account` or `training_pack` ("Nothing is due on this training."). |
+| `GET /me/gyms/{gym}/training-packages` | What the gym sells, cheapest first: `id`, `name`, `description`, `sessions_count`, `valid_days`, `price`, `price_per_session`, and `branches` where it is sold, each with its `trainers` (`id`, `name`); `can_buy` is false while the gym doesn't take online payments |
+| `POST /me/gyms/{gym}/training-packages/{id}/purchase` | Buy it: `branch_id` and `trainer_staff_id` from the list. `201` with a payment link (`training_package`, `trainer`, `checkout_url`); the same choice again gives the same open link (`200`), anything else cancels the unpaid purchase, plan or training. Once paid, the link's `training_pack_id` is the new training, from that day. `422` on `chapa_account`, `branch_id` or `trainer_staff_id`. At most 10 a minute. |
 | `POST /me/gyms/{gym}/training-sessions/{id}/cancel` | Cancel a session asked for, or a booked one up to 12 hours before. `200` with the session; `422` on `training_session` when too late ("Call the gym.") or not booked. |
 
-**Training:** `id`, `package` (`id`, `name`), `trainer` (`id`, `name`), `branch`, `status` (`upcoming`, `active`, `used_up`, `expired` or `cancelled`), `starts_on`, `ends_on` (both included; sessions not used by then are lost), `sessions` (`count`, `used`, `booked`, `left_to_book`), `session_lengths` (minutes), `price`, `amount_paid`, `balance_due`. Offer **Ask for a session** when `status` is `upcoming` or `active` and `left_to_book` is above 0.
+**Training:** `id`, `package` (`id`, `name`), `trainer` (`id`, `name`), `branch`, `status` (`upcoming`, `active`, `used_up`, `expired` or `cancelled`), `starts_on`, `ends_on` (both included; sessions not used by then are lost), `sessions` (`count`, `used`, `booked`, `left_to_book`), `session_lengths` (minutes), `price`, `amount_paid`, `balance_due`. Offer **Ask for a session** when `status` is `upcoming` or `active` and `left_to_book` is above 0, and **Pay** when `balance_due` is above 0.
 
 **A session:** `id`, `training_pack_id`, `starts_at` (with the gym's offset), `minutes`, `status` (`requested` waiting for the trainer, `booked`, `done`, `no_show`, `cancelled` or `declined`), `asked_for_in_the_app`, `can_cancel` (offer **Cancel** only when true).
 
@@ -294,6 +298,7 @@ The staff app registers its push token like the members app, with `"app": "staff
 | `staff_members_to_call` | each morning from 08:00 | none | the members to call |
 | `staff_turned_away` | a member was turned away at the door of the branch, for owners and managers there, at most once an hour per member (ADR 0050) | `member_id` | that member |
 | `staff_session_asked` | a member asked for a session in the app, to their trainer (ADR 0052) | `training_pack_id`, `training_session_id` | sessions to answer |
+| `staff_new_client` | a member bought training with the trainer in the app (ADR 0053) | `training_pack_id` | that training |
 | `staff_session_cancelled` | a member cancelled a session in the app, to their trainer | `training_pack_id`, `training_session_id` | that training |
 | `staff_bill_issued`, `staff_bill_due_today`, `staff_bill_overdue`, `staff_bill_pauses_tomorrow`, `staff_bill_paused`, `staff_bill_paid`, `staff_bill_paid_reopened` | the platform's invoice to the gym, for owners only (ADR 0045) | `gym_invoice_id` | the platform bill |
 
@@ -326,7 +331,7 @@ The staff app registers its push token like the members app, with `"app": "staff
 - **Personal training** in the staff app (ADR 0052), limited as in the panel (staff to the training sold at their branches, a trainer to their own, without its money):
   - `GET training-packages` (`?branch_id=`) lists the packages on sale, with `price_per_session`;
   - `GET training-packs` (`?member_id=`, `?trainer_id=`, `?status=`), `GET training-packs/{id}`, `POST training-packs` `{"member_id", "training_package_id", "trainer_staff_id", "branch_id", "starts_on"}` (today unless given) and `POST training-packs/{id}/cancel` `{"reason"}` (owners and managers);
-  - `POST training-packs/{id}/payments` and `/refunds` take the same fields as a membership's;
+  - `POST training-packs/{id}/payments`, `/refunds` and `/payment-link` take the same fields as a membership's (ADR 0053);
   - `GET training-sessions` (`?from=`, `?to=` days where the gym is, `?trainer_id=`, `?member_id=`, `?status=`), `POST training-packs/{id}/sessions` `{"starts_at", "minutes", "note"}`, and `POST training-sessions/{id}/done`, `/no-show` (once started), `/confirm`, `/decline` and `/cancel`; a session has `can_mark`, `can_answer` and `earned` (for the roles that see money and the trainer);
   - `GET trainer-pay?month=YYYY-MM` (owners, managers, accountants) gives each trainer's `rate`, `completed`, `no_shows` and `earned`; `GET trainer-pay/mine` the signed-in trainer's.
 - **The platform's bill** isn't a topic staff choose: its messages always reach owners by inbox, push and SMS, waiting for 07:00 when sent at night, and they come even while the gym is paused.

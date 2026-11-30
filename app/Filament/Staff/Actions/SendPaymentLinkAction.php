@@ -9,6 +9,7 @@ use App\Domains\Billing\Exceptions\PaymentRefused;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Training\Models\TrainingPack;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -68,14 +69,14 @@ class SendPaymentLinkAction extends Action
             return $record->status === PaymentLinkStatus::Pending ? $record : null;
         }
 
-        if (! $record instanceof Membership) {
+        if (! $record instanceof Membership && ! $record instanceof TrainingPack) {
             return null;
         }
 
         return PaymentLink::query()
             ->pending()
             ->forAnyOf(app(CurrentStaff::class)->get()->limitedToBranchIds())
-            ->where('membership_id', $record->id)
+            ->when($record instanceof TrainingPack, fn ($query) => $query->where('training_pack_id', $record->id)->whereNull('training_package_id'), fn ($query) => $query->where('membership_id', $record->id))
             ->first();
     }
 }

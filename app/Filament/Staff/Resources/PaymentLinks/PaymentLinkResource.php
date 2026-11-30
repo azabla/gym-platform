@@ -13,6 +13,7 @@ use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\PaymentLinks\Pages\ListPaymentLinks;
 use App\Filament\Staff\Resources\PaymentLinks\Pages\ViewPaymentLink;
 use App\Filament\Staff\Resources\Payments\PaymentResource;
+use App\Filament\Staff\Resources\TrainingPacks\TrainingPackResource;
 use App\Filament\Staff\Support\ActivityHistory;
 use App\Filament\Staff\Support\Badges;
 use App\Filament\Staff\Support\Dates;
@@ -77,7 +78,8 @@ class PaymentLinkResource extends Resource
                                 ->label(__('Member'))
                                 ->weight(FontWeight::SemiBold)
                                 ->url(fn (PaymentLink $record): string => MemberResource::getUrl('view', ['record' => $record->member_id])),
-                            TextEntry::make('for')->label(__('For'))->state(fn (PaymentLink $record): string => self::whatItIsFor($record))->badge()->color('primary'),
+                            TextEntry::make('for')->label(__('For'))->state(fn (PaymentLink $record): string => self::whatItIsFor($record))->badge()->color('primary')
+                                ->url(fn (PaymentLink $record): ?string => $record->training_pack_id === null ? null : TrainingPackResource::getUrl('view', ['record' => $record->training_pack_id])),
                         ]),
                         TextEntry::make('checkout_url')
                             ->label(__('Link to send the member'))
@@ -121,7 +123,7 @@ class PaymentLinkResource extends Resource
     {
         return Tables::standard($table, Heroicon::OutlinedLink, __('No payment links here'), __('Create one from a membership\'s page to let the member pay online, or change the filters.'))
             ->defaultSort('created_at', 'desc')
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['member', 'plan', 'membership.plan', 'branch', 'createdBy.user']))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['member', 'plan', 'membership.plan', 'trainingPackage', 'trainingPack.package', 'trainer.user', 'branch', 'createdBy.user']))
             ->searchPlaceholder(__('Member name'))
             ->columns([
                 TextColumn::make('created_at')
@@ -133,7 +135,11 @@ class PaymentLinkResource extends Resource
                 TextColumn::make('for')->label(__('For'))
                     ->state(fn (PaymentLink $record): string => self::whatItIsFor($record))
                     ->badge()
-                    ->color(fn (PaymentLink $record): string => $record->isForAPlan() ? 'info' : 'primary'),
+                    ->color(fn (PaymentLink $record): string => match (true) {
+                        $record->isToBuyTraining(), $record->isForAPlan() => 'info',
+                        $record->isForTraining() => 'success',
+                        default => 'primary',
+                    }),
                 Tables::money('amount', fn (PaymentLink $record) => $record->amount),
                 Tables::badge('status'),
                 IconColumn::make('texted')
@@ -153,10 +159,17 @@ class PaymentLinkResource extends Resource
                 SelectFilter::make('branch')->label(__('Branch'))->native(false)->relationship('branch', 'name', self::onlyTheirBranches(...)),
                 SelectFilter::make('for')->label(__('For'))
                     ->native(false)
-                    ->options(['membership' => __('Paying a membership'), 'plan' => __('Buying a plan in the app')])
+                    ->options([
+                        'membership' => __('Paying a membership'),
+                        'plan' => __('Buying a plan in the app'),
+                        'training' => __('Paying training'),
+                        'buying_training' => __('Buying training in the app'),
+                    ])
                     ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
-                        'membership' => $query->whereNull('plan_id'),
+                        'membership' => $query->whereNotNull('membership_id')->whereNull('plan_id'),
                         'plan' => $query->whereNotNull('plan_id'),
+                        'training' => $query->whereNotNull('training_pack_id')->whereNull('training_package_id'),
+                        'buying_training' => $query->whereNotNull('training_package_id'),
                         default => $query,
                     }),
                 TernaryFilter::make('texted')->label(__('Texted'))
@@ -198,10 +211,16 @@ class PaymentLinkResource extends Resource
     }
 
     /**
-     * A membership being paid, or a plan being bought in the app.
+     * A membership or training being paid, or a plan or training being bought
+     * in the app (ADR 0053).
      */
     private static function whatItIsFor(PaymentLink $paymentLink): string
     {
-        return $paymentLink->isForAPlan() ? __('Buying :plan', ['plan' => $paymentLink->planName()]) : $paymentLink->planName();
+        return match (true) {
+            $paymentLink->isToBuyTraining() => __('Buying :package with :trainer', ['package' => $paymentLink->planName(), 'trainer' => (string) $paymentLink->trainer?->user?->name]),
+            $paymentLink->isForTraining() => __(':package training', ['package' => $paymentLink->planName()]),
+            $paymentLink->isForAPlan() => __('Buying :plan', ['plan' => $paymentLink->planName()]),
+            default => $paymentLink->planName(),
+        };
     }
 }

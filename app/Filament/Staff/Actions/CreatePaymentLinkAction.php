@@ -12,6 +12,7 @@ use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
+use App\Domains\Training\Models\TrainingPack;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\PaymentLinks\PaymentLinkResource;
 use App\Rules\ValidMoneyAmount;
@@ -23,8 +24,9 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * A link to Chapa's payment page for what the member owes on the membership,
- * with the API's rules (StorePaymentLinkRequest, PaymentLink::refusalToOpen()).
+ * A link to Chapa's payment page for what the member owes on the membership
+ * or training (ADR 0053), with the API's rules (StorePaymentLinkRequest,
+ * PaymentLink::refusalToOpen() and refusalToOpenForTraining()).
  * The desk then copies the link from its page and sends it; a member with
  * the app sees it there too. See ADR 0009 and ADR 0029.
  */
@@ -43,9 +45,9 @@ class CreatePaymentLinkAction extends Action
             ->icon(Heroicon::OutlinedLink)
             ->modalIcon(Heroicon::OutlinedLink)
             ->color('gray')
-            ->visible(fn (Membership $record): bool => Gate::allows('create', PaymentLink::class) && $record->cancelled_at === null)
+            ->visible(fn (Membership|TrainingPack $record): bool => Gate::allows('create', PaymentLink::class) && $record->cancelled_at === null)
             ->modalDescription(__('A link to Chapa\'s payment page, to send the member. The money goes to the gym\'s Chapa account.'))
-            ->schema(fn (Membership $record): array => [
+            ->schema(fn (Membership|TrainingPack $record): array => [
                 TextInput::make('amount')->label(__('Amount'))
                     ->required()
                     ->default(Payment::balanceOf($record)->balanceDue->toDecimal())
@@ -56,23 +58,21 @@ class CreatePaymentLinkAction extends Action
                     ->options(fn (): array => app(CurrentStaff::class)->get()->branchesWorkedAt()->pluck('name', 'id')->all())
                     ->default(MemberResource::onlyBranchWorkedAt()),
             ])
-            ->action(function (array $data, Membership $record, Action $action): void {
+            ->action(function (array $data, Membership|TrainingPack $record, Action $action): void {
                 $amount = Money::of((string) $data['amount'], $record->price->currency);
-                $refusal = PaymentLink::refusalToOpen($record, $amount);
+                $refusal = $record instanceof TrainingPack ? PaymentLink::refusalToOpenForTraining($record, $amount) : PaymentLink::refusalToOpen($record, $amount);
 
                 if ($refusal !== null) {
                     Refusals::halt($action, $refusal);
                 }
 
                 try {
-                    $paymentLink = PaymentLink::open(
-                        membership: $record,
-                        amount: $amount,
-                        branch: Branch::query()->findOrFail((int) $data['branch_id']),
-                        createdBy: app(CurrentStaff::class)->get(),
-                        chapaAccount: ChapaAccount::query()->firstOrFail(),
-                        callbackUrl: route('api.v1.chapa.callback'),
-                    );
+                    $branch = Branch::query()->findOrFail((int) $data['branch_id']);
+                    $staff = app(CurrentStaff::class)->get();
+                    $chapaAccount = ChapaAccount::query()->firstOrFail();
+                    $paymentLink = $record instanceof TrainingPack
+                        ? PaymentLink::openForTraining($record, $amount, $branch, $staff, $chapaAccount, route('api.v1.chapa.callback'))
+                        : PaymentLink::open($record, $amount, $branch, $staff, $chapaAccount, route('api.v1.chapa.callback'));
                 } catch (ChapaRequestFailed $exception) {
                     Notification::make()->danger()->title($exception->getMessage())->send();
                     $action->halt();

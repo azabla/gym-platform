@@ -69,6 +69,16 @@ final class PaymentRefused extends DomainException
         return new self(__('This membership already has an open payment link. Cancel it to create a new one.'), 'membership');
     }
 
+    public static function trainingLinkAlreadyOpen(): self
+    {
+        return new self(__('This training already has an open payment link. Cancel it to create a new one.'), 'training_pack');
+    }
+
+    public static function nothingDueOnTraining(): self
+    {
+        return new self(__('Nothing is due on this training.'), 'amount');
+    }
+
     public static function noRefundNeeded(): self
     {
         return new self(__('Only a link needing a refund can be marked refunded.'), 'payment_link');

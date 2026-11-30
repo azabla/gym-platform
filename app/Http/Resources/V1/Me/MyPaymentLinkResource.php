@@ -12,13 +12,18 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * A payment link of the signed-in member, for the members app: what it asks
  * for, the plan when they are buying one (its membership_id is the new
- * membership once paid), where it stands, and its receipt once paid. The checkout URL is shown
+ * membership once paid), or the training package and trainer when buying
+ * training (its training_pack_id is the new training once paid; ADR 0053),
+ * where it stands, and its receipt once paid. The checkout URL is shown
  * only while the link is open.
  *
  * @mixin PaymentLink
  */
 class MyPaymentLinkResource extends JsonResource
 {
+    /** The relations the response shows. */
+    public const RELATIONS = ['payment', 'plan', 'promoCode', 'trainingPackage', 'trainer.user'];
+
     /**
      * Transform the resource into an array.
      *
@@ -38,6 +43,15 @@ class MyPaymentLinkResource extends JsonResource
             'plan' => $this->whenLoaded('plan', fn (Plan $plan) => [
                 'id' => $plan->id,
                 'name' => $plan->name,
+            ]),
+            'training_pack_id' => $this->training_pack_id,
+            'training_package' => $this->training_package_id === null ? null : $this->whenLoaded('trainingPackage', fn () => [
+                'id' => $this->training_package_id,
+                'name' => (string) $this->trainingPackage?->name,
+            ]),
+            'trainer' => $this->trainer_staff_id === null ? null : $this->whenLoaded('trainer', fn () => [
+                'id' => $this->trainer_staff_id,
+                'name' => (string) $this->trainer?->user?->name,
             ]),
             'created_at' => $this->created_at?->toIso8601String(),
             'settled_at' => $this->settled_at?->toIso8601String(),

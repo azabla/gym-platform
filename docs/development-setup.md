@@ -599,6 +599,7 @@ Personal training (ADR 0052): `make demo` adds two trainers, Abebe Kebede (`0911
 - **Sessions** lists today's, those to mark done or no-show, and those asked for in the app (counted on the menu), to **Confirm** or **Decline**.
 - **Trainer pay** shows each trainer's month, **Set pay** and **Record pay** (a Salaries expense), and downloads as CSV, also from **Reports**.
 - **As Abebe**: **My clients**, **My sessions** and **My earnings**, with no prices.
+- **Buying in the app** (ADR 0053): `make demo` adds a member who bought **5 sessions** with Abebe in the app, paid with Chapa. With Chapa connected (**Gym setup > Chapa**), a member's app lists packages with `GET /api/v1/me/gyms/demo-gym/training-packages` and buys one with `POST …/training-packages/{id}/purchase` `{"branch_id", "trainer_staff_id"}`; once Chapa confirms, the training appears and the trainer gets **New client**. A training's page has **Create payment link** and **Send by SMS**, and **Payment links** names training links.
 - **Reminders.** `php artisan training:remind-sessions` (every 15 minutes) reminds members of a booked session about two hours before.
 - **The members app:** `GET /api/v1/me/gyms/demo-gym/training`, `POST …/training/{id}/sessions` and `POST …/training-sessions/{id}/cancel`. The staff API is under `/api/v1/organizations/demo-gym/training-…` and `trainer-pay`.
 

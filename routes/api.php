@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\V1\Me\MyPlanController;
 use App\Http\Controllers\Api\V1\Me\MyPlanPurchaseController;
 use App\Http\Controllers\Api\V1\Me\MyPushTokenController;
 use App\Http\Controllers\Api\V1\Me\MyTrainingController;
+use App\Http\Controllers\Api\V1\Me\MyTrainingPurchaseController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\Organizations\AnnouncementController;
 use App\Http\Controllers\Api\V1\Organizations\BranchClosureController;
@@ -170,6 +171,14 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                     ->whereNumber('training_pack')
                     ->middleware('throttle:20,1')
                     ->name('training.sessions.store');
+                Route::post('training/{training_pack}/payment-link', [MyTrainingController::class, 'pay'])
+                    ->whereNumber('training_pack')
+                    ->name('training.payment-link.store');
+                Route::get('training-packages', [MyTrainingPurchaseController::class, 'index'])->name('training-packages.index');
+                Route::post('training-packages/{training_package}/purchase', [MyTrainingPurchaseController::class, 'store'])
+                    ->whereNumber('training_package')
+                    ->middleware('throttle:10,1')
+                    ->name('training-packages.purchase.store');
                 Route::post('training-sessions/{training_session}/cancel', [MyTrainingController::class, 'cancel'])
                     ->whereNumber('training_session')
                     ->name('training-sessions.cancel');
@@ -274,6 +283,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::post('training-packs/{training_pack}/cancel', [TrainingController::class, 'cancel'])->name('training-packs.cancel');
                 Route::post('training-packs/{training_pack}/payments', [PaymentController::class, 'storeForTraining'])->name('training-packs.payments.store');
                 Route::post('training-packs/{training_pack}/refunds', [RefundController::class, 'storeForTraining'])->name('training-packs.refunds.store');
+                Route::post('training-packs/{training_pack}/payment-link', [PaymentLinkController::class, 'storeForTraining'])->name('training-packs.payment-link.store');
                 Route::post('training-packs/{training_pack}/sessions', [TrainingSessionController::class, 'store'])->name('training-packs.sessions.store');
                 Route::get('training-sessions', [TrainingSessionController::class, 'index'])->name('training-sessions.index');
                 foreach (['done' => 'done', 'no-show' => 'noShow', 'confirm' => 'confirm', 'decline' => 'decline', 'cancel' => 'cancel'] as $path => $method) {

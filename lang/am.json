@@ -1296,7 +1296,6 @@
     "My earnings": "የእኔ ገቢ",
     "The sessions you gave in a month and what each earned you, at your pay when it was marked.": "በወር የሰጧቸው ክፍለ ጊዜዎችና እያንዳንዱ ያስገኘልዎ ገቢ፤ ምልክት በተደረገበት ጊዜ በነበረው ክፍያዎ።",
     "What each trainer earned for the sessions they gave in a month, at their rate when each was marked.": "እያንዳንዱ አሰልጣኝ በወር በሰጣቸው ክፍለ ጊዜዎች ያገኘው ገቢ፤ እያንዳንዱ ምልክት በተደረገበት ጊዜ በነበረው ክፍያ።",
-    "For trainers: a member asks for a session in the app, or cancels one.": "ለአሰልጣኞች፦ አባል በመተግበሪያው ክፍለ ጊዜ ሲጠይቅ ወይም ሲሰርዝ።",
     "Asked for in the app, to answer": "በመተግበሪያው የተጠየቁ፣ መልስ የሚጠብቁ",
     "Confirm": "አረጋግጥ",
     "Session confirmed. The member is told.": "ክፍለ ጊዜው ተረጋግጧል። ለአባሉ ተነግሯል።",
@@ -1306,5 +1305,12 @@
     "This session isn't waiting for an answer.": "ይህ ክፍለ ጊዜ መልስ እየጠበቀ አይደለም።",
     "{0} No sessions given|{1} 1 session given|[2,*] :count sessions given": "{0} ምንም ክፍለ ጊዜ አልተሰጠም|{1} 1 ክፍለ ጊዜ ተሰጥቷል|[2,*] :count ክፍለ ጊዜ ተሰጥቷል",
     "Taken for training": "ለስልጠና የተሰበሰበ",
-    "Of what was taken, for personal training": "ከተሰበሰበው ገንዘብ ለግል ስልጠና የተከፈለ"
+    "Of what was taken, for personal training": "ከተሰበሰበው ገንዘብ ለግል ስልጠና የተከፈለ",
+    "This training already has an open payment link. Cancel it to create a new one.": "ይህ ስልጠና አስቀድሞ ክፍት የክፍያ ሊንክ አለው። አዲስ ለመፍጠር ያለውን ይሰርዙ።",
+    "Nothing is due on this training.": "በዚህ ስልጠና ላይ የሚከፈል ነገር የለም።",
+    "For trainers: a member buys training with you, asks for a session in the app, or cancels one.": "ለአሰልጣኞች፦ አባል ከእርስዎ ጋር ስልጠና ሲገዛ፣ በመተግበሪያው ክፍለ ጊዜ ሲጠይቅ ወይም ሲሰርዝ።",
+    "Paying training": "የስልጠና ክፍያ",
+    "Buying training in the app": "በመተግበሪያው ስልጠና መግዛት",
+    "Buying :package with :trainer": ":package ከ:trainer ጋር መግዛት",
+    ":package training": ":package ስልጠና"
 }

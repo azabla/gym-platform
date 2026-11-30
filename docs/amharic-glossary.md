@@ -209,6 +209,8 @@ Ethiopian date first, with the Gregorian date beside it.
 | confirm (a session) | | አረጋግጥ | | |
 | used up | | | ያለቀ | |
 | my clients | የእኔ ሰልጣኞች | | | a trainer's view of their members |
+| new client (a trainer's message) | አዲስ ሰልጣኝ | | | |
+| buying training in the app | በመተግበሪያው ስልጠና መግዛት | | | |
 | trainer pay, pay a session | የአሰልጣኞች ክፍያ, የአንድ ክፍለ ጊዜ ክፍያ | ክፍያ ወስን, ክፍያ መዝግብ | | |
 | earnings, earned | ገቢ | | | My earnings is የእኔ ገቢ |
 

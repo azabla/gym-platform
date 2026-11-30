@@ -108,6 +108,12 @@ return [
         'sms' => ':gym፦ :member :session_on በ:at ክፍለ ጊዜ ጠይቀዋል። በሰራተኞች መተግበሪያ ያረጋግጡ ወይም ውድቅ ያድርጉ።',
     ],
 
+    'staff_new_client' => [
+        'title' => 'አዲስ ሰልጣኝ',
+        'body' => ':member ከእርስዎ ጋር :package በመተግበሪያው ገዝተዋል፤ ከ:starts_on ጀምሮ።',
+        'sms' => ':gym፦ :member ከእርስዎ ጋር :package በመተግበሪያው ገዝተዋል፤ ከ:starts_on ጀምሮ።',
+    ],
+
     'staff_session_cancelled' => [
         'title' => 'አባሉ ክፍለ ጊዜውን ሰርዘዋል',
         'body' => ':member :session_on በ:at የነበራቸውን ክፍለ ጊዜ ሰርዘዋል።',

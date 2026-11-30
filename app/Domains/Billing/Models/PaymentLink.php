@@ -26,6 +26,8 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shared\Money\Money;
+use App\Domains\Training\Models\TrainingPack;
+use App\Domains\Training\Models\TrainingPackage;
 use Carbon\CarbonImmutable;
 use Database\Factories\PaymentLinkFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -39,10 +41,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * A link to Chapa's payment page for an amount owed on a membership. Staff
- * share it with the member, who pays with any method the gym's own Chapa
- * account accepts; once Chapa confirms the payment, it is recorded like any
- * other. A membership has at most one pending link. See ADR 0009.
+ * A link to Chapa's payment page for an amount owed on a membership or
+ * training, or to buy a plan or training package in the app. Staff share it
+ * with the member, who pays with any method the gym's own Chapa account
+ * accepts; once Chapa confirms the payment, it is recorded like any other. A
+ * membership or training has at most one pending link. See ADR 0009 and
+ * ADR 0053.
  *
  * @property Money $amount The amount asked for (amount_minor and currency).
  * @property Money|null $list_amount The plan's price when a link to buy it with a promo code was opened.
@@ -99,6 +103,69 @@ class PaymentLink extends Model
 
         return Payment::refusalToReceive($membership, $amount)
             ?? ($amount->isPositive() ? null : PaymentRefused::nothingDue());
+    }
+
+    /**
+     * Ask Chapa for a payment page for the amount owed on a member's training
+     * (ADR 0053), as open() does for a membership: by staff, or by the member
+     * in their app (no staff member then).
+     */
+    public static function openForTraining(TrainingPack $pack, Money $amount, Branch $branch, ?Staff $createdBy, ChapaAccount $chapaAccount, string $callbackUrl): self
+    {
+        $link = new self;
+        $link->organization()->associate($pack->organization_id);
+        $link->member()->associate($pack->member_id);
+        $link->trainingPack()->associate($pack);
+        $link->branch()->associate($branch);
+        $link->createdBy()->associate($createdBy);
+        $link->amount = $amount;
+        $link->tx_ref = 'GP-'.Str::ulid();
+        $link->status = PaymentLinkStatus::Pending;
+        $link->checkout_url = app(ChapaClient::class)->startCheckout($link, $chapaAccount->secret_key, $callbackUrl);
+        $link->save();
+
+        return $link;
+    }
+
+    /**
+     * Why a link can't be opened for the amount on the training, or null when
+     * it can, as refusalToOpen() says for a membership.
+     */
+    public static function refusalToOpenForTraining(TrainingPack $pack, Money $amount): ?PaymentRefused
+    {
+        if (! ChapaAccount::query()->exists()) {
+            return PaymentRefused::noChapaAccount();
+        }
+
+        if (static::query()->whereBelongsTo($pack)->whereNull('training_package_id')->pending()->exists()) {
+            return PaymentRefused::trainingLinkAlreadyOpen();
+        }
+
+        return Payment::refusalToReceive($pack, $amount)
+            ?? ($amount->isPositive() ? null : PaymentRefused::nothingDueOnTraining());
+    }
+
+    /**
+     * Ask Chapa for a payment page for the member to buy the training package
+     * in their app (ADR 0053), at its price, with the trainer and branch they
+     * chose. The training is created only once Chapa confirms the payment
+     * (see settle()), starting that day.
+     */
+    public static function openToBuyTraining(Member $member, TrainingPackage $package, Staff $trainer, Branch $branch, ChapaAccount $chapaAccount, string $callbackUrl): self
+    {
+        $link = new self;
+        $link->organization()->associate($member->organization_id);
+        $link->member()->associate($member);
+        $link->trainingPackage()->associate($package);
+        $link->trainer()->associate($trainer);
+        $link->branch()->associate($branch);
+        $link->amount = $package->price;
+        $link->tx_ref = 'GP-'.Str::ulid();
+        $link->status = PaymentLinkStatus::Pending;
+        $link->checkout_url = app(ChapaClient::class)->startCheckout($link, $chapaAccount->secret_key, $callbackUrl);
+        $link->save();
+
+        return $link;
     }
 
     /**
@@ -162,6 +229,51 @@ class PaymentLink extends Model
     }
 
     /**
+     * Sell the link's training package to its member, now that they have paid
+     * for it, from the gym's today, with the trainer and branch they chose.
+     * Null when it can't be sold any more (see TrainingPack::buyInApp()).
+     */
+    private function buyTheTraining(): ?TrainingPack
+    {
+        $package = $this->trainingPackage;
+        $trainer = $this->trainer;
+
+        if ($package === null || $trainer === null) {
+            return null;
+        }
+
+        $pack = TrainingPack::buyInApp($this->member, $package, $trainer, $this->branch, $this->organization->today());
+        $this->trainingPack()->associate($pack);
+
+        return $pack;
+    }
+
+    /**
+     * Whether the link is for buying training, rather than paying what is owed on it.
+     */
+    public function isToBuyTraining(): bool
+    {
+        return $this->training_package_id !== null;
+    }
+
+    /**
+     * Whether the link pays for training, bought or owed (ADR 0053).
+     */
+    public function isForTraining(): bool
+    {
+        return $this->training_pack_id !== null || $this->training_package_id !== null;
+    }
+
+    /**
+     * What the link pays for, as Chapa's page says: "Monthly membership" or
+     * "10 sessions training".
+     */
+    public function description(): string
+    {
+        return $this->isForTraining() ? "{$this->planName()} training" : "{$this->planName()} membership";
+    }
+
+    /**
      * Whether the link is for buying a plan, rather than paying a membership.
      */
     public function isForAPlan(): bool
@@ -170,10 +282,16 @@ class PaymentLink extends Model
     }
 
     /**
-     * The name of the plan the link pays for, as Chapa's page shows it.
+     * The name of the plan or training package the link pays for.
      */
     public function planName(): string
     {
+        if ($this->isForTraining()) {
+            $package = $this->trainingPackage ?? $this->trainingPack?->package;
+
+            return $package === null ? 'Training' : $package->name;
+        }
+
         $plan = $this->plan_id === null ? $this->membership?->plan : $this->plan;
 
         return $plan === null ? 'Membership' : $plan->name;
@@ -324,9 +442,13 @@ class PaymentLink extends Model
             $paymentLink->chapa_reference = $transaction->reference;
             $paymentLink->settled_at = CarbonImmutable::now();
 
-            $membership = $paymentLink->membership ?? $paymentLink->buyThePlan();
+            $paidFor = match (true) {
+                $paymentLink->isToBuyTraining() => $paymentLink->trainingPack ?? $paymentLink->buyTheTraining(),
+                $paymentLink->training_pack_id !== null => $paymentLink->trainingPack,
+                default => $paymentLink->membership ?? $paymentLink->buyThePlan(),
+            };
 
-            if ($membership === null) {
+            if ($paidFor === null) {
                 $paymentLink->status = PaymentLinkStatus::RefundNeeded;
                 $paymentLink->save();
                 PaymentLinkNeedsRefund::dispatch($paymentLink);
@@ -336,7 +458,7 @@ class PaymentLink extends Model
 
             try {
                 $payment = Payment::receive(
-                    paidFor: $membership,
+                    paidFor: $paidFor,
                     amount: $paymentLink->amount,
                     method: PaymentMethod::Chapa,
                     reference: $transaction->reference,
@@ -415,6 +537,38 @@ class PaymentLink extends Model
     }
 
     /**
+     * The training the link pays what is owed on, or the one bought through
+     * it once paid (ADR 0053).
+     *
+     * @return BelongsTo<TrainingPack, $this>
+     */
+    public function trainingPack(): BelongsTo
+    {
+        return $this->belongsTo(TrainingPack::class);
+    }
+
+    /**
+     * The training package the member is buying, for a link to buy one. A
+     * package archived since is still sold: the member paid for it.
+     *
+     * @return BelongsTo<TrainingPackage, $this>
+     */
+    public function trainingPackage(): BelongsTo
+    {
+        return $this->belongsTo(TrainingPackage::class)->withTrashed();
+    }
+
+    /**
+     * The trainer the member chose, for a link to buy training.
+     *
+     * @return BelongsTo<Staff, $this>
+     */
+    public function trainer(): BelongsTo
+    {
+        return $this->belongsTo(Staff::class, 'trainer_staff_id')->withTrashed();
+    }
+
+    /**
      * The branch the payment is for.
      *
      * @return BelongsTo<Branch, $this>
@@ -461,6 +615,18 @@ class PaymentLink extends Model
     protected function pending(Builder $query): void
     {
         $query->where('status', PaymentLinkStatus::Pending);
+    }
+
+    /**
+     * Links to buy something in the app, a plan or training, rather than to
+     * pay what is owed: a member has one open at a time (ADR 0053).
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function purchases(Builder $query): void
+    {
+        $query->where(fn (Builder $query) => $query->whereNotNull('plan_id')->orWhereNotNull('training_package_id'));
     }
 
     /**

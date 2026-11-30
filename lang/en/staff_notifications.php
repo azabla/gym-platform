@@ -108,6 +108,12 @@ return [
         'sms' => ':gym: :member asked for a session on :session_on at :at. Confirm or decline it in the staff app.',
     ],
 
+    'staff_new_client' => [
+        'title' => 'New client',
+        'body' => ':member bought :package with you in the app, from :starts_on.',
+        'sms' => ':gym: :member bought :package with you in the app, from :starts_on.',
+    ],
+
     'staff_session_cancelled' => [
         'title' => 'Session cancelled by the member',
         'body' => ':member cancelled their session on :session_on at :at.',

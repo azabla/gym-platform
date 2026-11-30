@@ -13,6 +13,7 @@ use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Enums\TrainerRateKind;
+use App\Domains\Training\Events\TrainingBoughtInApp;
 use App\Domains\Training\Events\TrainingSessionAsked;
 use App\Domains\Training\Events\TrainingSessionBooked;
 use App\Domains\Training\Models\TrainerRate;
@@ -39,7 +40,7 @@ class DemoTrainingSeeder extends Seeder
             if (TrainingPackage::query()->withTrashed()->exists()) {
                 $this->command?->info('Demo Gym already sells personal training.');
 
-                return false;
+                return $this->boughtInTheApp($gym);
             }
 
             $owner = $gym->staff()->where('role', StaffRole::Owner)->firstOrFail();
@@ -79,8 +80,40 @@ class DemoTrainingSeeder extends Seeder
 
             $this->command?->info('Demo Gym sells personal training: 2 trainers, 2 packages and 3 members\' training.');
 
-            return true;
-        }), [PaymentRecorded::class, TrainingSessionBooked::class, TrainingSessionAsked::class]);
+            return $this->boughtInTheApp($gym);
+        }), [PaymentRecorded::class, TrainingSessionBooked::class, TrainingSessionAsked::class, TrainingBoughtInApp::class]);
+    }
+
+    /**
+     * A fourth member bought 5 sessions with Abebe in the app yesterday and
+     * paid with Chapa (ADR 0053), once.
+     */
+    private function boughtInTheApp(Organization $gym): bool
+    {
+        if (TrainingPack::query()->where('sold_in_app', true)->exists()) {
+            return false;
+        }
+
+        $abebe = $gym->staff()->whereRelation('user', 'email', 'trainer1@demo-gym.test')->first();
+        $five = TrainingPackage::query()->where('name', '5 sessions')->first();
+        $member = Member::query()->whereNull('erased_at')->whereNotIn('id', TrainingPack::query()->select('member_id'))->orderBy('id')->first();
+        $main = $gym->branches()->where('code', 'MAIN')->firstOrFail();
+
+        if ($abebe === null || $five === null || $member === null) {
+            return false;
+        }
+
+        $yesterday = $gym->today()->subDay();
+        $pack = TrainingPack::buyInApp($member, $five, $abebe, $main, $yesterday);
+
+        if ($pack === null) {
+            return false;
+        }
+
+        Payment::receive($pack, $five->price, PaymentMethod::Chapa, 'DEMO'.$pack->id, $main, $yesterday, null);
+        $this->command?->info("{$member->full_name} bought 5 sessions with Abebe in the app.");
+
+        return true;
     }
 
     private function trainer(Organization $gym, string $email, string $name, string $phone): Staff

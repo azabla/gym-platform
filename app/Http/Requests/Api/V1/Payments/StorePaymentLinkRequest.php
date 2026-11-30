@@ -6,6 +6,7 @@ use App\Domains\Billing\Models\ChapaAccount;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Shared\Money\Money;
+use App\Domains\Training\Models\TrainingPack;
 use App\Http\Requests\Api\V1\Payments\Concerns\TakesMoneyForAMembership;
 use App\Rules\ValidMoneyAmount;
 use Closure;
@@ -51,8 +52,9 @@ class StorePaymentLinkRequest extends FormRequest
     }
 
     /**
-     * The gym must have connected Chapa, the membership must not have an open
-     * link already, and it must still be owed the amount (PaymentLink::refusalToOpen()).
+     * The gym must have connected Chapa, the membership or training must not
+     * have an open link already, and it must still be owed the amount
+     * (PaymentLink::refusalToOpen() and refusalToOpenForTraining()).
      *
      * @return array<int, Closure(Validator): void>
      */
@@ -64,7 +66,10 @@ class StorePaymentLinkRequest extends FormRequest
                     return;
                 }
 
-                $refusal = PaymentLink::refusalToOpen($this->membership(), $this->amount());
+                $paidFor = $this->paidFor();
+                $refusal = $paidFor instanceof TrainingPack
+                    ? PaymentLink::refusalToOpenForTraining($paidFor, $this->amount())
+                    : PaymentLink::refusalToOpen($paidFor, $this->amount());
 
                 if ($refusal !== null) {
                     $validator->errors()->add($refusal->field, $refusal->getMessage());
@@ -79,10 +84,10 @@ class StorePaymentLinkRequest extends FormRequest
     public function amount(): Money
     {
         if ($this->filled('amount')) {
-            return Money::of($this->string('amount')->toString(), $this->membership()->price->currency);
+            return Money::of($this->string('amount')->toString(), $this->paidFor()->price->currency);
         }
 
-        return Payment::balanceOf($this->membership())->balanceDue;
+        return Payment::balanceOf($this->paidFor())->balanceDue;
     }
 
     public function chapaAccount(): ChapaAccount

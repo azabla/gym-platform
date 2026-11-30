@@ -77,7 +77,7 @@ class MyPaymentLinkController extends Controller
     {
         return PaymentLink::query()
             ->whereBelongsTo($currentMember->get())
-            ->with(['payment', 'plan'])
+            ->with(MyPaymentLinkResource::RELATIONS)
             ->findOrFail($id);
     }
 }
