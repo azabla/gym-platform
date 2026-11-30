@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Resources\Plans;
 
+use App\Domains\Classes\Models\ClassType;
 use App\Domains\Memberships\Enums\DurationUnit;
 use App\Domains\Memberships\Models\Plan;
 use App\Domains\Organizations\Models\Branch;
@@ -155,6 +156,22 @@ class PlanResource extends Resource
                             ->label(__('Sold to walk-ins'))
                             ->helperText(__('The desk sells it with just a name and phone, and lets the visitor in at once. For a day pass.')),
                     ]),
+                Section::make(__('Classes included'))
+                    ->description(__('The group classes members of this plan can book.'))
+                    ->icon(Heroicon::OutlinedSquares2x2)
+                    ->visible(fn (): bool => ClassType::query()->exists())
+                    ->schema([
+                        TextEntry::make('classes_in_every_plan')
+                            ->label(__('In every plan'))
+                            ->state(fn (): string => ClassType::query()->where('in_every_plan', true)->orderBy('name')->pluck('name')->implode(', ') ?: __('None')),
+                        Select::make('class_type_ids')
+                            ->label(__('Also'))
+                            ->multiple()
+                            ->native(false)
+                            ->options(fn (): array => ClassType::query()->where('in_every_plan', false)->orderBy('name')->pluck('name', 'id')->all())
+                            ->placeholder(__('No other classes'))
+                            ->helperText(__('Classes not in every plan that members of this plan can book.')),
+                    ]),
                 ActivityHistory::section(),
             ]);
     }
@@ -250,7 +267,7 @@ class PlanResource extends Resource
 
         return DB::transaction(function () use ($plan, $data, $branchIds): Plan {
             $plan->fill([
-                ...Arr::except($data, ['branch_ids', 'price', 'visit_limit']),
+                ...Arr::except($data, ['branch_ids', 'price', 'visit_limit', 'class_type_ids']),
                 'price' => Money::of((string) $data['price']),
                 'visit_limit' => filled($data['visit_limit'] ?? null) ? (int) $data['visit_limit'] : null,
             ])->save();
@@ -259,6 +276,10 @@ class PlanResource extends Resource
                 $plan->makeAvailableAtAllBranches();
             } else {
                 $plan->makeAvailableOnlyAt(...Branch::query()->whereKey($branchIds)->get()->all());
+            }
+
+            if (array_key_exists('class_type_ids', $data)) {
+                ClassType::includeInPlan($plan, array_map('intval', (array) $data['class_type_ids']));
             }
 
             return $plan;
