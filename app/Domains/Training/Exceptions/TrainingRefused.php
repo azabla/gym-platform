@@ -94,6 +94,46 @@ final class TrainingRefused extends DomainException
         return new self(__('This session isn\'t waiting for an answer.'), 'training_session');
     }
 
+    public static function hoursOutOfOrder(): self
+    {
+        return new self(__('Each window must end after it starts, on a weekday.'), 'hours');
+    }
+
+    public static function hoursAtAnotherBranch(): self
+    {
+        return new self(__('Choose branches the trainer works at.'), 'hours');
+    }
+
+    public static function hoursOverlap(): self
+    {
+        return new self(__('Two windows on the same day overlap.'), 'hours');
+    }
+
+    public static function timeOffOutOfOrder(): self
+    {
+        return new self(__('Time off can\'t end before it starts.'), 'ends_on');
+    }
+
+    public static function timeOffInThePast(): self
+    {
+        return new self(__('Time off can start today at the earliest.'), 'starts_on');
+    }
+
+    public static function branchClosed(): self
+    {
+        return new self(__('The branch is closed then.'), 'starts_at');
+    }
+
+    public static function trainerOff(): self
+    {
+        return new self(__('The trainer is off that day.'), 'starts_at');
+    }
+
+    public static function outsideTrainerHours(): self
+    {
+        return new self(__('The trainer doesn\'t work at this branch then. Choose one of the free times.'), 'starts_at');
+    }
+
     public static function packAlreadyCancelled(): self
     {
         return new self(__('This training is already cancelled.'), 'training_pack');
