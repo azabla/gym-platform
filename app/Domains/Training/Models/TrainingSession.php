@@ -7,6 +7,8 @@ namespace App\Domains\Training\Models;
 use App\Domains\Members\Models\Member;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\Shared\Money\Currency;
+use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Enums\TrainingSessionStatus;
 use App\Domains\Training\Exceptions\TrainingRefused;
 use App\Domains\Training\Policies\TrainingSessionPolicy;
@@ -24,8 +26,9 @@ use Illuminate\Support\Facades\DB;
 /**
  * A session of a member's training pack with its trainer (ADR 0052), at a
  * time stored in UTC. Booked by staff (or asked for by the member), then
- * marked done or no-show, both of which use up one of the pack's sessions,
- * or cancelled, which gives it back.
+ * marked done or no-show, both of which use up one of the pack's sessions
+ * and earn the trainer their rate, fixed then, or cancelled, which gives it
+ * back.
  *
  * @property CarbonImmutable $starts_at
  * @property TrainingSessionStatus $status
@@ -116,6 +119,50 @@ class TrainingSession extends Model
     }
 
     /**
+     * What the trainer earned for the session, fixed when it was marked; null
+     * before then, or when the trainer had no rate.
+     */
+    public function earned(): ?Money
+    {
+        return $this->earned_minor === null ? null : Money::ofMinor((int) $this->earned_minor, Currency::from((string) $this->currency));
+    }
+
+    /**
+     * What each trainer earned for the sessions starting within the moments,
+     * keyed by trainer id: sessions completed, no-shows and the money. Only
+     * sessions of training at the branches, when branches are given.
+     *
+     * @param  list<int>|null  $branchIds
+     * @return array<int, array{completed: int, no_shows: int, earned: Money}>
+     */
+    public static function earningsBetween(CarbonImmutable $from, CarbonImmutable $until, ?array $branchIds = null): array
+    {
+        $rows = static::query()
+            ->startingBetween($from, $until)
+            ->whereIn('status', TrainingSessionStatus::using())
+            ->when($branchIds !== null, fn (Builder $query) => $query->whereHas('pack', fn (Builder $packs) => $packs->whereIn('branch_id', $branchIds)))
+            ->groupBy('trainer_staff_id')
+            ->selectRaw('trainer_staff_id')
+            ->selectRaw('COUNT(*) FILTER (WHERE status = ?) AS completed', [TrainingSessionStatus::Done->value])
+            ->selectRaw('COUNT(*) FILTER (WHERE status = ?) AS no_shows', [TrainingSessionStatus::NoShow->value])
+            ->selectRaw('COALESCE(SUM(earned_minor), 0) AS earned_minor')
+            ->toBase()
+            ->get();
+
+        $earnings = [];
+
+        foreach ($rows as $row) {
+            $earnings[(int) $row->trainer_staff_id] = [
+                'completed' => (int) $row->completed,
+                'no_shows' => (int) $row->no_shows,
+                'earned' => Money::ofMinor((int) $row->earned_minor),
+            ];
+        }
+
+        return $earnings;
+    }
+
+    /**
      * When the session ends.
      */
     public function endsAt(): CarbonImmutable
@@ -161,10 +208,14 @@ class TrainingSession extends Model
                 throw $refusal;
             }
 
+            $earned = TrainerRate::earnedFor($this->pack()->firstOrFail());
+
             $this->forceFill([
                 'status' => $status,
                 'marked_at' => $now,
                 'marked_by_staff_id' => $by->id,
+                'earned_minor' => $earned?->minor,
+                'currency' => $earned?->currency->value,
             ])->save();
         });
     }
@@ -210,6 +261,7 @@ class TrainingSession extends Model
             'status' => TrainingSessionStatus::class,
             'requested_by_member' => 'boolean',
             'marked_at' => 'immutable_datetime',
+            'earned_minor' => 'integer',
             'cancelled_at' => 'immutable_datetime',
         ];
     }

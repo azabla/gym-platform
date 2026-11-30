@@ -10,6 +10,7 @@ use App\Domains\Billing\Models\Payment;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Training\Models\TrainerRate;
 use App\Filament\Staff\Actions\DownloadInsightAction;
 use App\Filament\Staff\Actions\DownloadReportAction;
 use App\Filament\Staff\NavigationGroup;
@@ -25,6 +26,7 @@ use App\Reports\MembersWhoOweReport;
 use App\Reports\PaymentsReport;
 use App\Reports\ReportPeriod;
 use App\Reports\TakingsByStaffReport;
+use App\Reports\TrainerPayReport;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Grid;
@@ -55,7 +57,7 @@ class Reports extends Page
 
     public static function canAccess(): bool
     {
-        return collect([Payment::class, Expense::class, Membership::class, CheckIn::class, Member::class])
+        return collect([Payment::class, Expense::class, TrainerRate::class, Membership::class, CheckIn::class, Member::class])
             ->contains(fn (string $model): bool => Gate::allows('export', $model))
             || collect(Insight::cases())->contains(fn (Insight $insight): bool => Gate::allows('see-insight', $insight));
     }
@@ -87,6 +89,14 @@ class Reports extends Page
                     DownloadReportAction::make('downloadExpenses')
                         ->report(Expense::class, fn (ReportPeriod $period): ExpensesReport => new ExpensesReport($period, Expense::figuresTakeInTheWholeGym(app(CurrentStaff::class)->get(), $period->branchIds))),
                     Expense::class,
+                ),
+                self::card(
+                    __('Trainer pay'),
+                    __('What each trainer earned for the sessions they gave in the period, with their pay a session, sessions completed and no-shows.'),
+                    Heroicon::OutlinedWallet,
+                    DownloadReportAction::make('downloadTrainerPay')
+                        ->report(TrainerRate::class, fn (ReportPeriod $period): TrainerPayReport => new TrainerPayReport($period)),
+                    TrainerRate::class,
                 ),
                 self::card(
                     __('Memberships sold'),

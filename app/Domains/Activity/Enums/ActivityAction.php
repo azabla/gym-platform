@@ -34,6 +34,7 @@ enum ActivityAction: string
     case TrainingPackagePriced = 'training_package_priced';
     case TrainingPackSold = 'training_pack_sold';
     case TrainingPackCancelled = 'training_pack_cancelled';
+    case TrainerRateSet = 'trainer_rate_set';
 
     public function label(): string
     {
@@ -63,6 +64,7 @@ enum ActivityAction: string
             self::TrainingPackagePriced => 'Training package price set',
             self::TrainingPackSold => 'Training sold',
             self::TrainingPackCancelled => 'Training cancelled',
+            self::TrainerRateSet => 'Trainer pay set',
         };
     }
 
