@@ -108,13 +108,13 @@ class BuyPlanRequest extends FormRequest
     }
 
     /**
-     * The member's open link to buy a plan, if they started buying one.
+     * The member's open link to buy a plan or training, if they started buying one.
      */
     public function openPurchase(): ?PaymentLink
     {
         return once(fn (): ?PaymentLink => PaymentLink::query()
             ->whereBelongsTo($this->member())
-            ->whereNotNull('plan_id')
+            ->purchases()
             ->pending()
             ->first());
     }

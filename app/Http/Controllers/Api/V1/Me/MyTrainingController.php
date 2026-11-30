@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers\Api\V1\Me;
 
+use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Members\CurrentMember;
 use App\Domains\Training\Models\TrainingPack;
 use App\Domains\Training\Models\TrainingSession;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Me\AskForTrainingSessionRequest;
+use App\Http\Requests\Api\V1\Me\PayMyTrainingRequest;
+use App\Http\Resources\V1\Me\MyPaymentLinkResource;
 use App\Http\Resources\V1\Me\MyTrainingPackResource;
 use App\Http\Resources\V1\Me\MyTrainingSessionResource;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
@@ -49,6 +53,31 @@ class MyTrainingController extends Controller
         MyTrainingPackResource::loadDetails($pack);
 
         return new MyTrainingPackResource($pack);
+    }
+
+    /**
+     * Pay what is owed on the training (ADR 0053): its open payment link,
+     * which staff may have created, or a new one for everything still due,
+     * at the training's branch. The app opens its checkout URL.
+     */
+    public function pay(PayMyTrainingRequest $request): JsonResponse
+    {
+        $openPaymentLink = $request->openPaymentLink();
+
+        if ($openPaymentLink !== null) {
+            return (new MyPaymentLinkResource($openPaymentLink->load(MyPaymentLinkResource::RELATIONS)))->response();
+        }
+
+        try {
+            $paymentLink = PaymentLink::openForTraining($request->pack(), $request->amount(), $request->pack()->branch, null, $request->chapaAccount(), route('api.v1.chapa.callback'));
+        } catch (UniqueConstraintViolationException) {
+            // A second tap opened the link first; training has one open link at a time.
+            $paymentLink = PaymentLink::query()->whereBelongsTo($request->pack())->whereNull('training_package_id')->pending()->sole();
+
+            return (new MyPaymentLinkResource($paymentLink->load(MyPaymentLinkResource::RELATIONS)))->response();
+        }
+
+        return (new MyPaymentLinkResource($paymentLink->load(MyPaymentLinkResource::RELATIONS)))->response()->setStatusCode(Response::HTTP_CREATED);
     }
 
     /**

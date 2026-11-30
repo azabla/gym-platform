@@ -618,6 +618,18 @@ class PaymentLink extends Model
     }
 
     /**
+     * Links to buy something in the app, a plan or training, rather than to
+     * pay what is owed: a member has one open at a time (ADR 0053).
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function purchases(Builder $query): void
+    {
+        $query->where(fn (Builder $query) => $query->whereNotNull('plan_id')->orWhereNotNull('training_package_id'));
+    }
+
+    /**
      * Links for any of the branches; every one when the branches are null
      * (every branch). See ADR 0025.
      *

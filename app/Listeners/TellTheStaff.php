@@ -10,12 +10,14 @@ use App\Domains\Memberships\Events\MembershipFreezeEnded;
 use App\Domains\Memberships\Events\MembershipFrozen;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Training\Events\TrainingBoughtInApp;
 use App\Domains\Training\Events\TrainingSessionAsked;
 use App\Domains\Training\Events\TrainingSessionCancelled;
 use App\Notifications\MemberAskedForSession;
 use App\Notifications\MemberCancelledSession;
 use App\Notifications\MemberEndedFreeze;
 use App\Notifications\MemberFroze;
+use App\Notifications\NewTrainingClient;
 use App\Notifications\OnlinePaymentReceived;
 use App\Notifications\RefundNeeded;
 use App\Notifications\StaffRecipients;
@@ -123,6 +125,16 @@ final class TellTheStaff
             StaffRecipients::forTheDoorAt($checkIn->branch),
             TurnedAwayAtTheDoor::for($checkIn),
         ));
+    }
+
+    /**
+     * A member bought training in the app: their trainer hears of the new client (ADR 0053).
+     */
+    public function handleTrainingBoughtInApp(TrainingBoughtInApp $event): void
+    {
+        $pack = $event->pack;
+
+        $this->atTheGym($pack->organization_id, fn () => $pack->trainer()->withoutTrashed()->first()?->notify(NewTrainingClient::for($pack)));
     }
 
     /**

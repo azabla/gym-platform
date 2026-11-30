@@ -43,8 +43,8 @@ class MyPlanPurchaseController extends Controller
                 priceChoice: $priceChoice,
             );
         } catch (UniqueConstraintViolationException) {
-            // A second tap opened the link first; a member buys one plan at a time.
-            return $this->answer(PaymentLink::query()->whereBelongsTo($request->member())->whereNotNull('plan_id')->pending()->sole());
+            // A second tap opened the link first; a member buys one plan or training at a time.
+            return $this->answer(PaymentLink::query()->whereBelongsTo($request->member())->purchases()->pending()->sole());
         }
 
         return $this->answer($paymentLink)->setStatusCode(Response::HTTP_CREATED);

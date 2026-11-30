@@ -16,6 +16,7 @@ use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Enums\TrainingPackStatus;
 use App\Domains\Training\Enums\TrainingSessionStatus;
+use App\Domains\Training\Events\TrainingBoughtInApp;
 use App\Domains\Training\Events\TrainingSessionAsked;
 use App\Domains\Training\Events\TrainingSessionBooked;
 use App\Domains\Training\Exceptions\TrainingRefused;
@@ -113,6 +114,10 @@ class TrainingPack extends Model
                 'ends_on' => $pack->ends_on,
                 'in_app' => $soldBy === null,
             ]);
+
+            if ($soldBy === null) {
+                TrainingBoughtInApp::dispatch($pack);
+            }
 
             return $pack;
         });
