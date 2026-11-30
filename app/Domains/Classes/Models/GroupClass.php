@@ -237,6 +237,26 @@ class GroupClass extends Model
     }
 
     /**
+     * Mark everyone still only booked a no-show, once the class has started.
+     * Returns how many.
+     *
+     * @throws ClassRefused
+     */
+    public function markTheRestNoShow(Staff $by, CarbonImmutable $now): int
+    {
+        if ($this->cancelled_at !== null) {
+            throw ClassRefused::alreadyCancelled();
+        }
+
+        if ($this->starts_at->greaterThan($now)) {
+            throw ClassRefused::notStartedYet();
+        }
+
+        return $this->bookings()->where('status', ClassBookingStatus::Booked)
+            ->update(['status' => ClassBookingStatus::NoShow->value, 'marked_at' => $now->utc(), 'marked_by_staff_id' => $by->id]);
+    }
+
+    /**
      * Give free places to the members waiting, first come first, each told.
      */
     public function fillPlaces(): void

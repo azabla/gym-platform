@@ -61,6 +61,21 @@ class BookingsRelationManager extends RelationManager
                 SelectFilter::make('status')->label(__('Status'))->native(false)->options(Badges::options(ClassBookingStatus::class)),
             ])
             ->headerActions([
+                Action::make('markTheRestNoShow')->label(__('Mark the rest no-show'))
+                    ->icon(Heroicon::OutlinedNoSymbol)
+                    ->color('gray')
+                    ->requiresConfirmation()
+                    ->modalDescription(__('Everyone booked who isn\'t marked as came is marked a no-show.'))
+                    ->visible(fn (): bool => $this->groupClass()->cancelled_at === null && $this->groupClass()->starts_at->isPast() && Gate::allows('run', $this->groupClass()))
+                    ->action(function (Action $action): void {
+                        try {
+                            $count = $this->groupClass()->markTheRestNoShow(app(CurrentStaff::class)->get(), CarbonImmutable::now());
+                        } catch (ClassRefused $refusal) {
+                            Refusals::halt($action, $refusal);
+                        }
+
+                        Notification::make()->success()->title(trans_choice('{0} Nobody was left to mark.|{1} 1 member marked a no-show.|[2,*] :count members marked no-shows.', $count))->send();
+                    }),
                 Action::make('bookMember')->label(__('Book a member'))
                     ->icon(Heroicon::OutlinedUserPlus)
                     ->modalIcon(Heroicon::OutlinedUserPlus)
@@ -87,6 +102,8 @@ class BookingsRelationManager extends RelationManager
                     }),
             ])
             ->recordActions([
+                $this->markAction('markCame', __('Came'), Heroicon::OutlinedCheckCircle, 'success', ClassBookingStatus::Attended),
+                $this->markAction('markNoShow', __('No-show'), Heroicon::OutlinedNoSymbol, 'danger', ClassBookingStatus::NoShow),
                 Action::make('cancelBooking')->label(__('Give up the place'))
                     ->icon(Heroicon::OutlinedXCircle)
                     ->color('danger')
@@ -104,6 +121,26 @@ class BookingsRelationManager extends RelationManager
                         Notification::make()->success()->title(__('Place given up.'))->send();
                     }),
             ]);
+    }
+
+    /**
+     * Mark that the member came, or didn't, once the class has started.
+     */
+    private function markAction(string $name, string $label, Heroicon $icon, string $color, ClassBookingStatus $status): Action
+    {
+        return Action::make($name)->label($label)
+            ->icon($icon)
+            ->color($color)
+            ->visible(fn (ClassBooking $record): bool => $record->status !== $status
+                && $record->refusalToMark($this->groupClass(), CarbonImmutable::now()) === null
+                && Gate::allows('run', $this->groupClass()))
+            ->action(function (ClassBooking $record, Action $action) use ($status): void {
+                try {
+                    $record->mark($status, app(CurrentStaff::class)->get(), CarbonImmutable::now());
+                } catch (ClassRefused $refusal) {
+                    Refusals::halt($action, $refusal);
+                }
+            });
     }
 
     private function groupClass(): GroupClass

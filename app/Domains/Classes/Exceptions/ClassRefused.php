@@ -94,6 +94,11 @@ final class ClassRefused extends DomainException
         return new self(__('This member has another class then.'), 'member_id');
     }
 
+    public static function notStartedYet(): self
+    {
+        return new self(__('Who came can be marked once the class has started.'), 'group_class');
+    }
+
     public static function alreadyStopped(): self
     {
         return new self(__('This timetable slot is already stopped.'), 'class_schedule');

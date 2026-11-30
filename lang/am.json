@@ -1440,5 +1440,14 @@
     "This place isn't booked.": "ይህ ቦታ አልተያዘም።",
     "When booked": "የተያዘበት ጊዜ",
     "Waiting list": "ተጠባባቂ ዝርዝር",
-    "Came": "መጥቷል"
+    "Came": "መጥቷል",
+    "Bookings": "የተያዙ ቦታዎች",
+    "booking": "የተያዘ ቦታ",
+    "Everyone booked who isn't marked as came is marked a no-show.": "ቦታ ይዘው «መጥቷል» ያልተባሉ ሁሉ «አልመጣም» ይባላሉ።",
+    "Mark the rest no-show": "የቀሩትን «አልመጣም» በል",
+    "Members book classes in the app or at the desk. Change the filters to see more.": "አባላት በመተግበሪያው ወይም በመስተንግዶ ቦታ ይይዛሉ። ተጨማሪ ለማየት ማጣሪያዎቹን ይቀይሩ።",
+    "Missed classes": "ስልጠና ያመለጣቸው",
+    "No bookings here": "እዚህ የተያዘ ቦታ የለም",
+    "Who came can be marked once the class has started.": "የመጡትን ምልክት ማድረግ የሚቻለው ስልጠናው ከጀመረ በኋላ ነው።",
+    "{0} Nobody was left to mark.|{1} 1 member marked a no-show.|[2,*] :count members marked no-shows.": "{0} ምልክት የሚደረግበት የቀረ የለም።|{1} 1 አባል «አልመጣም» ተብሏል።|[2,*] :count አባላት «አልመጣም» ተብለዋል።"
 }

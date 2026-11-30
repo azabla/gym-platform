@@ -71,6 +71,37 @@ class ClassBooking extends Model
         };
     }
 
+    /**
+     * Mark whether the member came: attended or no-show, once the class has
+     * started; it can be changed back and forth.
+     *
+     * @throws ClassRefused
+     */
+    public function mark(ClassBookingStatus $status, Staff $by, CarbonImmutable $now): void
+    {
+        $refusal = $this->refusalToMark($this->groupClass()->firstOrFail(), $now);
+
+        if ($refusal !== null || ! in_array($status, [ClassBookingStatus::Attended, ClassBookingStatus::NoShow], true)) {
+            throw $refusal ?? ClassRefused::notBooked();
+        }
+
+        $this->forceFill(['status' => $status, 'marked_at' => $now->utc(), 'marked_by_staff_id' => $by->id])->save();
+    }
+
+    /**
+     * Why it can't be marked now, or null when it can: a place taken in a
+     * class not cancelled that has started.
+     */
+    public function refusalToMark(GroupClass $groupClass, CarbonImmutable $now): ?ClassRefused
+    {
+        return match (true) {
+            ! in_array($this->status->value, ClassBookingStatus::takingAPlace(), true) => ClassRefused::notBooked(),
+            $groupClass->cancelled_at !== null => ClassRefused::alreadyCancelled(),
+            $groupClass->starts_at->greaterThan($now) => ClassRefused::notStartedYet(),
+            default => null,
+        };
+    }
+
     /** @return BelongsTo<GroupClass, $this> */
     public function groupClass(): BelongsTo
     {
