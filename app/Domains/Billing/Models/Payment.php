@@ -283,6 +283,28 @@ class Payment extends Model
         return static::query()->counted()->where('method', $method)->where('reference', static::tidyReference($reference))->first();
     }
 
+    /** The shortest time between two texts of the same receipt, in seconds (ADR 0050). */
+    public const RECEIPT_TEXT_EVERY_SECONDS = 60;
+
+    /**
+     * Whether its receipt can be texted to the member now: a payment, not
+     * voided, and not texted in the last minute.
+     */
+    public function canTextReceipt(): bool
+    {
+        return $this->type === PaymentType::Payment
+            && $this->voided_at === null
+            && ($this->receipt_texted_at === null || $this->receipt_texted_at->addSeconds(self::RECEIPT_TEXT_EVERY_SECONDS)->isPast());
+    }
+
+    /**
+     * Note that the receipt was texted to the member now.
+     */
+    public function markReceiptTexted(): void
+    {
+        $this->forceFill(['receipt_texted_at' => CarbonImmutable::now()])->save();
+    }
+
     /**
      * Void the payment or refund, because it was recorded by mistake. It stays
      * on record, with who voided it and why, but no longer counts. Its
@@ -472,6 +494,7 @@ class Payment extends Model
             'method' => PaymentMethod::class,
             'paid_on' => 'immutable_date',
             'voided_at' => 'immutable_datetime',
+            'receipt_texted_at' => 'immutable_datetime',
         ];
     }
 }

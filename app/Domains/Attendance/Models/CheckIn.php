@@ -39,6 +39,9 @@ class CheckIn extends Model
     /** @use HasFactory<CheckInFactory> */
     use BelongsToOrganization, HasFactory;
 
+    /** How long after being let in a member counts as inside (ADR 0050). */
+    public const MINUTES_INSIDE = 90;
+
     /** How far in the future an offline scan may be dated, for a scanner clock a little ahead. */
     public const OFFLINE_CLOCK_TOLERANCE_MINUTES = 2;
 
@@ -247,6 +250,28 @@ class CheckIn extends Model
         }
 
         return $checkIn;
+    }
+
+    /**
+     * About how many members are in each branch now (ADR 0050): those let in
+     * during the last 90 minutes, counted once. No check-out is recorded, so
+     * it is an estimate.
+     *
+     * @param  list<int>|null  $branchIds
+     * @return array<int, int> by branch id
+     */
+    public static function insideNow(?array $branchIds): array
+    {
+        return self::query()
+            ->madeAtAnyOf($branchIds)
+            ->where('result', CheckInResult::Allowed)
+            ->where('checked_in_at', '>=', CarbonImmutable::now()->subMinutes(self::MINUTES_INSIDE))
+            ->groupBy('branch_id')
+            ->selectRaw('branch_id, COUNT(DISTINCT member_id) AS inside')
+            ->toBase()
+            ->pluck('inside', 'branch_id')
+            ->mapWithKeys(fn (mixed $inside, mixed $branchId): array => [(int) $branchId => (int) $inside])
+            ->all();
     }
 
     /**

@@ -43,6 +43,12 @@ return [
         'body' => 'የ:gym አገልግሎት ለጊዜው ተቋርጦ ስለነበር የ:plan አባልነትዎ በእነዚያ :days ቀናት ተራዝሟል። አባልነትዎ አሁን :membership_ends_on ያበቃል።',
     ],
 
+    'payment_receipt' => [
+        'title' => 'ደረሰኝ :receipt',
+        'body' => 'ደረሰኝ :receipt፦ በ:gym ለ:plan :amount። የቀረ ዕዳ፦ :owed።',
+        'sms' => ':gym ደረሰኝ :receipt፦ ለ:plan :amount። የቀረ ዕዳ፦ :owed። እናመሰግናለን።',
+    ],
+
     'payment_succeeded' => [
         'title' => 'ክፍያዎ ደርሷል',
         'body' => 'በ:gym ለ:plan የከፈሉት :amount ተመዝግቧል።',

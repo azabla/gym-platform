@@ -2,6 +2,7 @@
 
 namespace App\Listeners;
 
+use App\Domains\Attendance\Events\CheckInDenied;
 use App\Domains\Billing\Enums\PaymentType;
 use App\Domains\Billing\Events\PaymentLinkNeedsRefund;
 use App\Domains\Billing\Events\PaymentRecorded;
@@ -14,7 +15,9 @@ use App\Notifications\MemberFroze;
 use App\Notifications\OnlinePaymentReceived;
 use App\Notifications\RefundNeeded;
 use App\Notifications\StaffRecipients;
+use App\Notifications\TurnedAwayAtTheDoor;
 use Closure;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 
 /**
@@ -27,6 +30,9 @@ use Illuminate\Support\Facades\Notification;
  */
 final class TellTheStaff
 {
+    /** The shortest time between two alerts about the same member turned away. */
+    public const TURNED_AWAY_ALERT_EVERY_SECONDS = 3600;
+
     public function __construct(private CurrentOrganization $currentOrganization) {}
 
     /**
@@ -89,6 +95,29 @@ final class TellTheStaff
         $this->atTheGym($membership->organization_id, fn () => Notification::send(
             StaffRecipients::forMembersAt($membership->member->homeBranch),
             MemberEndedFreeze::for($membership),
+        ));
+    }
+
+    /**
+     * A member turned away at the door (ADR 0050): the branch's owners and
+     * managers, at most once an hour for the same member. Not for an unknown
+     * code, nor a scan the staff app made offline and sent later.
+     */
+    public function handleCheckInDenied(CheckInDenied $event): void
+    {
+        $checkIn = $event->checkIn;
+
+        if ($checkIn->offline || $checkIn->member_id === null) {
+            return;
+        }
+
+        if (! Cache::add("turned-away-alert:{$checkIn->member_id}", true, self::TURNED_AWAY_ALERT_EVERY_SECONDS)) {
+            return;
+        }
+
+        $this->atTheGym($checkIn->organization_id, fn () => Notification::send(
+            StaffRecipients::forTheDoorAt($checkIn->branch),
+            TurnedAwayAtTheDoor::for($checkIn),
         ));
     }
 

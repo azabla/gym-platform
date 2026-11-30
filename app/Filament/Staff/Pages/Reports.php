@@ -18,10 +18,13 @@ use App\Insights\Insight;
 use App\Reports\CheckInsReport;
 use App\Reports\DiscountsReport;
 use App\Reports\ExpensesReport;
+use App\Reports\LapsedMembersReport;
 use App\Reports\MembershipsReport;
 use App\Reports\MembersReport;
+use App\Reports\MembersWhoOweReport;
 use App\Reports\PaymentsReport;
 use App\Reports\ReportPeriod;
+use App\Reports\TakingsByStaffReport;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Grid;
@@ -70,6 +73,14 @@ class Reports extends Page
                     Payment::class,
                 ),
                 self::card(
+                    __('Takings by staff'),
+                    __('What each staff member took in the period, by method: payments, refunds, voids and the net to account for.'),
+                    Heroicon::OutlinedUserCircle,
+                    DownloadReportAction::make('downloadTakingsByStaff')
+                        ->report(Payment::class, fn (ReportPeriod $period): TakingsByStaffReport => new TakingsByStaffReport($period)),
+                    Payment::class,
+                ),
+                self::card(
                     __('Expenses'),
                     __('Every expense paid in the period, with category, branch, who was paid and who recorded it; voided ones marked.'),
                     Heroicon::OutlinedReceiptRefund,
@@ -108,6 +119,24 @@ class Reports extends Page
                     DownloadReportAction::make('downloadMembers')
                         ->withoutAPeriod()
                         ->report(Member::class, fn (ReportPeriod $period): MembersReport => new MembersReport($period->gym, $period->branchIds)),
+                    Member::class,
+                ),
+                self::card(
+                    __('Members who owe'),
+                    __('Every member who still owes money, the most owed first, with the oldest unpaid membership and when they last paid.'),
+                    Heroicon::OutlinedExclamationCircle,
+                    DownloadReportAction::make('downloadMembersWhoOwe')
+                        ->withoutAPeriod()
+                        ->report(Payment::class, fn (ReportPeriod $period): MembersWhoOweReport => new MembersWhoOweReport($period->gym, $period->branchIds)),
+                    Payment::class,
+                ),
+                self::card(
+                    __('Members to win back'),
+                    __('Members whose last membership ended 30 to 90 days ago with nothing since, with their last plan, phone and how often they came, to call.'),
+                    Heroicon::OutlinedArrowUturnLeft,
+                    DownloadReportAction::make('downloadLapsedMembers')
+                        ->withoutAPeriod()
+                        ->report(Member::class, fn (ReportPeriod $period): LapsedMembersReport => new LapsedMembersReport($period->gym, $period->branchIds)),
                     Member::class,
                 ),
                 ...array_map(fn (Insight $insight): Section => Section::make(__($insight->label()))

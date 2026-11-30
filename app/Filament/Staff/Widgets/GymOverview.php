@@ -32,12 +32,18 @@ class GymOverview extends StatsOverviewWidget
         $sold = $members['memberships_sold'];
         $toReview = CheckIn::query()->madeAtAnyOf($this->branchIds())->where('server_disagrees', true)->count();
 
+        $inside = $dashboard->insideNow($this->branchIds());
+
         $stats = [
             Stat::make(__('Check-ins'), (string) $checkIns['allowed'])
                 ->description(__(':count turned away', ['count' => $checkIns['denied']]))
                 ->descriptionIcon(Heroicon::OutlinedArrowRightEndOnRectangle)
                 ->color($checkIns['denied'] > 0 ? 'warning' : 'success')
                 ->chart($this->checkInsOfTheLastWeek()),
+            Stat::make(__('In now, about'), (string) $inside['total'])
+                ->description(__('Let in during the last :minutes minutes', ['minutes' => CheckIn::MINUTES_INSIDE]))
+                ->descriptionIcon(Heroicon::OutlinedUserGroup)
+                ->color('info'),
             Stat::make(__('Members with a valid membership today'), (string) $members['active'])
                 ->description(__('Active or frozen'))
                 ->descriptionIcon(Heroicon::OutlinedUsers)

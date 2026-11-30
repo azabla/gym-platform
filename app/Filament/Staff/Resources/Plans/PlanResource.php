@@ -27,6 +27,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -150,6 +151,9 @@ class PlanResource extends Resource
                             ->required(fn (): bool => ! app(CurrentStaff::class)->get()->works_at_all_branches)
                             ->placeholder(__('Every branch'))
                             ->helperText(__('Leave empty to sell it at every branch. A membership is valid where its plan was sold.')),
+                        Toggle::make('sold_to_walk_ins')
+                            ->label(__('Sold to walk-ins'))
+                            ->helperText(__('The desk sells it with just a name and phone, and lets the visitor in at once. For a day pass.')),
                     ]),
                 ActivityHistory::section(),
             ]);

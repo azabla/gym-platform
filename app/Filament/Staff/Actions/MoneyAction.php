@@ -15,6 +15,7 @@ use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Support\Dates;
+use App\Filament\Staff\Support\ReceiptText;
 use App\Rules\ValidMoneyAmount;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -22,6 +23,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Utilities\Get;
@@ -55,6 +57,15 @@ abstract class MoneyAction extends Action
     abstract protected function suggestedAmount(Membership $membership): Money;
 
     abstract protected function doneMessage(Payment $payment): string;
+
+    /**
+     * Whether the desk may text the receipt to the member as it takes the
+     * money (ADR 0050).
+     */
+    protected function offersReceiptText(): bool
+    {
+        return false;
+    }
 
     protected function setUp(): void
     {
@@ -102,6 +113,10 @@ abstract class MoneyAction extends Action
                         ->default(self::today()->toDateString())
                         ->rules(fn (): array => [self::notInTheFuture(), self::notInThePastUnlessAllowed()]),
                 ]),
+                Toggle::make('text_receipt')
+                    ->label(__('Text the receipt to the member'))
+                    ->visible(fn (): bool => $this->offersReceiptText())
+                    ->default(false),
             ])
             ->action(function (array $data, Membership $record, Action $action): void {
                 $amount = Money::of((string) $data['amount'], $record->price->currency);
@@ -127,7 +142,9 @@ abstract class MoneyAction extends Action
                     Refusals::halt($action, $refusal);
                 }
 
-                Notification::make()->success()->title($this->doneMessage($payment))->send();
+                $texted = $this->offersReceiptText() && ($data['text_receipt'] ?? false) === true && ReceiptText::send($payment);
+
+                Notification::make()->success()->title($this->doneMessage($payment))->body($texted ? __('Receipt sent by SMS.') : null)->send();
             });
     }
 

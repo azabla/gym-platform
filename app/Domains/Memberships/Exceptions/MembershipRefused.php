@@ -93,4 +93,13 @@ final class MembershipRefused extends DomainException
     {
         return new self(__('This freeze has already ended.'), 'freeze');
     }
+
+    /**
+     * Renewing a plan that is archived or no longer sold at the member's
+     * home branch (ADR 0050).
+     */
+    public static function planNotOnSale(): self
+    {
+        return new self(__('The member\'s last plan isn\'t on sale at their home branch any more. Sell another plan instead.'), 'plan_id');
+    }
 }

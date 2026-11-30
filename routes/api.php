@@ -169,10 +169,14 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             ->group(function (): void {
                 Route::get('dashboard', DashboardController::class)->name('dashboard');
                 Route::get('reports/payments', [ReportController::class, 'payments'])->name('reports.payments');
+                Route::get('reports/takings-by-staff', [ReportController::class, 'takingsByStaff'])->name('reports.takings-by-staff');
                 Route::get('reports/memberships', [ReportController::class, 'memberships'])->name('reports.memberships');
                 Route::get('reports/discounts', [ReportController::class, 'discounts'])->name('reports.discounts');
                 Route::get('reports/check-ins', [ReportController::class, 'checkIns'])->name('reports.check-ins');
                 Route::get('reports/members', [ReportController::class, 'members'])->name('reports.members');
+                Route::get('reports/members-who-owe', [ReportController::class, 'membersWhoOwe'])->name('reports.members-who-owe');
+                Route::get('reports/lapsed-members', [ReportController::class, 'lapsedMembers'])->name('reports.lapsed-members');
+                Route::get('reports/daily-closing', [ReportController::class, 'dailyClosing'])->name('reports.daily-closing');
                 Route::get('insights/{insight}', [InsightController::class, 'show'])->name('insights.show');
                 Route::get('reports/insights/{insight}', [InsightController::class, 'download'])->name('reports.insights');
                 Route::get('notifications', [StaffNotificationController::class, 'index'])->name('notifications.index');

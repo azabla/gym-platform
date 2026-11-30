@@ -20,6 +20,7 @@ use App\Domains\Shared\Money\Money;
 use App\Domains\Shared\PhoneNumber\Exceptions\InvalidPhoneNumber;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
 use App\Filament\Staff\Actions\CheckInAction;
+use App\Filament\Staff\Actions\RenewMembershipAction;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Resources\Concerns\LimitsToTheStaffMembersBranches;
 use App\Filament\Staff\Resources\Concerns\ShowsGymTime;
@@ -34,6 +35,8 @@ use App\Filament\Staff\Support\Languages;
 use App\Filament\Staff\Support\Photos;
 use App\Filament\Staff\Support\Tables;
 use App\Filament\Staff\Support\TranslatesItsLabels;
+use App\Reports\LapsedMembersReport;
+use App\Reports\MembersWhoOweReport;
 use App\Rules\ValidPhoneNumber;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -327,6 +330,15 @@ class MemberResource extends Resource
                         : $query),
                 SelectFilter::make('gender')->label(__('Gender'))->native(false)->options(Badges::options(Gender::class)),
                 Tables::dateRange('registered', 'created_at', __('Registered'), isMoment: true),
+                Filter::make('owes')
+                    ->label(__('Owes money'))
+                    ->toggle()
+                    ->visible(fn (): bool => app(CurrentStaff::class)->get()->role->seesMoney())
+                    ->query(fn (Builder $query): Builder => $query->whereKey(array_keys(MembersWhoOweReport::owing(null)))),
+                Filter::make('lapsed')
+                    ->label(__('To win back'))
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => $query->whereKey(array_keys(LapsedMembersReport::lapsed(null, app(CurrentOrganization::class)->get()->today())))),
                 Filter::make('being_erased')
                     ->label(__('Being erased'))
                     ->toggle()
@@ -335,6 +347,7 @@ class MemberResource extends Resource
             ->recordActions([
                 CheckInAction::make()->button()->size('sm'),
                 ActionGroup::make([
+                    RenewMembershipAction::make(),
                     ViewAction::make(),
                     EditAction::make(),
                 ]),

@@ -5,16 +5,25 @@ namespace App\Http\Controllers\Api\V1\Organizations;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Reports\CheckInsReportRequest;
+use App\Http\Requests\Api\V1\Reports\DailyClosingReportRequest;
 use App\Http\Requests\Api\V1\Reports\DiscountsReportRequest;
+use App\Http\Requests\Api\V1\Reports\LapsedMembersReportRequest;
 use App\Http\Requests\Api\V1\Reports\MembershipsReportRequest;
 use App\Http\Requests\Api\V1\Reports\MembersReportRequest;
+use App\Http\Requests\Api\V1\Reports\MembersWhoOweReportRequest;
 use App\Http\Requests\Api\V1\Reports\PaymentsReportRequest;
+use App\Http\Requests\Api\V1\Reports\TakingsByStaffReportRequest;
 use App\Reports\CheckInsReport;
 use App\Reports\Csv;
+use App\Reports\DailyClosing;
+use App\Reports\DailyClosingReport;
 use App\Reports\DiscountsReport;
+use App\Reports\LapsedMembersReport;
 use App\Reports\MembershipsReport;
 use App\Reports\MembersReport;
+use App\Reports\MembersWhoOweReport;
 use App\Reports\PaymentsReport;
+use App\Reports\TakingsByStaffReport;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -30,6 +39,15 @@ class ReportController extends Controller
     public function payments(PaymentsReportRequest $request): StreamedResponse
     {
         return Csv::download(new PaymentsReport($request->period(), $request->paymentMethod(), $request->memberId()));
+    }
+
+    /**
+     * What each staff member took in the period, by method: payments,
+     * refunds, voids and the net, as a CSV file (ADR 0050).
+     */
+    public function takingsByStaff(TakingsByStaffReportRequest $request): StreamedResponse
+    {
+        return Csv::download(new TakingsByStaffReport($request->period()));
     }
 
     /**
@@ -65,5 +83,32 @@ class ReportController extends Controller
     public function members(MembersReportRequest $request, CurrentOrganization $currentOrganization): StreamedResponse
     {
         return Csv::download(new MembersReport($currentOrganization->get(), $request->branchIds(), $request->search()));
+    }
+
+    /**
+     * One branch's day for closing up, one figure a row, as a CSV file:
+     * ?branch_id= (required) and ?date= (today unless given) (ADR 0050).
+     */
+    public function dailyClosing(DailyClosingReportRequest $request, CurrentOrganization $currentOrganization): StreamedResponse
+    {
+        return Csv::download(new DailyClosingReport(new DailyClosing($currentOrganization->get(), $request->branch(), $request->day())));
+    }
+
+    /**
+     * Members whose last membership ended 30 to 90 days ago with nothing
+     * since, to win back, as a CSV file (ADR 0050).
+     */
+    public function lapsedMembers(LapsedMembersReportRequest $request, CurrentOrganization $currentOrganization): StreamedResponse
+    {
+        return Csv::download(new LapsedMembersReport($currentOrganization->get(), $request->branchIds()));
+    }
+
+    /**
+     * Every member who still owes money, the most owed first, with the
+     * oldest unpaid membership and when they last paid, as a CSV file (ADR 0050).
+     */
+    public function membersWhoOwe(MembersWhoOweReportRequest $request, CurrentOrganization $currentOrganization): StreamedResponse
+    {
+        return Csv::download(new MembersWhoOweReport($currentOrganization->get(), $request->branchIds()));
     }
 }

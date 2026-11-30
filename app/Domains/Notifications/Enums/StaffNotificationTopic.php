@@ -20,6 +20,7 @@ enum StaffNotificationTopic: string
     case MembersToCall = 'members_to_call';
     case PlatformBill = 'platform_bill';
     case PlatformSupport = 'platform_support';
+    case TurnedAway = 'turned_away';
 
     /**
      * The topics staff choose push and SMS for.
@@ -28,6 +29,6 @@ enum StaffNotificationTopic: string
      */
     public static function chosenByStaff(): array
     {
-        return [self::OnlinePayments, self::Refunds, self::AppFreezes, self::MembersToCall];
+        return [self::OnlinePayments, self::Refunds, self::AppFreezes, self::MembersToCall, self::TurnedAway];
     }
 }

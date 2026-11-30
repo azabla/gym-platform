@@ -34,7 +34,7 @@ use Illuminate\Support\Facades\DB;
  *
  * @property Money $price Stored in the price_minor and currency columns.
  */
-#[Fillable(['name', 'description', 'price', 'duration_count', 'duration_unit', 'freeze_days_allowed', 'visit_limit'])]
+#[Fillable(['name', 'description', 'price', 'duration_count', 'duration_unit', 'freeze_days_allowed', 'visit_limit', 'sold_to_walk_ins'])]
 #[UseFactory(PlanFactory::class)]
 #[UsePolicy(PlanPolicy::class)]
 class Plan extends Model
@@ -62,6 +62,7 @@ class Plan extends Model
     protected $attributes = [
         'available_at_all_branches' => true,
         'freeze_days_allowed' => 0,
+        'sold_to_walk_ins' => false,
     ];
 
     /**
@@ -193,6 +194,7 @@ class Plan extends Model
             'available_at_all_branches' => 'boolean',
             'freeze_days_allowed' => 'integer',
             'visit_limit' => 'integer',
+            'sold_to_walk_ins' => 'boolean',
         ];
     }
 }

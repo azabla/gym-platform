@@ -169,6 +169,18 @@ Ethiopian date first, with the Gregorian date beside it.
 | erase a member's data | የአባሉን መረጃ ማጥፋት | የአባሉን መረጃ አጥፋ | see "erase" above; never ሰርዝ |
 | being erased / erasing on | መረጃው በመጥፋት ላይ / መረጃው የሚጠፋው | መጥፋቱን መልስ | "undo erasure" |
 
+### Desk, door and reports
+
+| English | Amharic | Button | Notes |
+|---|---|---|---|
+| walk-in (visitor for a day) | ድንገተኛ ጎብኚ | ለድንገተኛ ጎብኚ ማለፊያ ሽጥ | "sell and let in" is ሽጥና አስገባ |
+| pass (a walk-in's plan) | ማለፊያ | | |
+| door screen | የበር ማሳያ | | |
+| in now, about | አሁን ውስጥ ያሉ፣ በግምት | | |
+| daily closing | የዕለቱ መዝጊያ | | |
+| members who owe | ዕዳ ያለባቸው አባላት | | |
+| to win back (lapsed) | ያልታደሱ | | the lapsed word, as for renewals |
+
 ### The platform's bill to the gym
 
 | English | Amharic | Button | Notes |

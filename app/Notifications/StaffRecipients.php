@@ -38,6 +38,17 @@ final class StaffRecipients
     }
 
     /**
+     * Members turned away at the branch's door (ADR 0050): owners and
+     * managers who work there.
+     *
+     * @return Collection<int, Staff>
+     */
+    public static function forTheDoorAt(Branch $branch): Collection
+    {
+        return self::withRolesAt(self::ROLES_FOR_THE_DOOR, [$branch->getKey()]);
+    }
+
+    /**
      * Everyone who hears about members, at whatever branches they work: the
      * morning list is counted for each of them.
      *
@@ -69,11 +80,18 @@ final class StaffRecipients
             $topics[] = StaffNotificationTopic::MembersToCall;
         }
 
+        if (in_array($role, self::ROLES_FOR_THE_DOOR, true)) {
+            $topics[] = StaffNotificationTopic::TurnedAway;
+        }
+
         return $topics;
     }
 
     /** The roles that hear about money. */
     private const ROLES_FOR_MONEY = [StaffRole::Owner, StaffRole::Manager, StaffRole::Accountant];
+
+    /** The roles that hear about members turned away at the door (ADR 0050). */
+    private const ROLES_FOR_THE_DOOR = [StaffRole::Owner, StaffRole::Manager];
 
     /** The roles that hear about members. */
     private const ROLES_FOR_MEMBERS = [StaffRole::Owner, StaffRole::Manager, StaffRole::Receptionist];
