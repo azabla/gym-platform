@@ -57,7 +57,7 @@ it('refuses a member whose plan doesn\'t include the class, whose membership is 
     $frozen = ($this->member)($this->premium);
     Membership::query()->where('member_id', $frozen->id)->sole()->freeze(CarbonImmutable::parse('2026-12-02'), CarbonImmutable::parse('2026-12-03'), 'Travel', $this->desk);
 
-    expect($groupClass->refusalToBook($frozen, $this->now)?->getMessage())->toBe('No valid membership that day includes this class at this branch.');
+    expect($groupClass->refusalToBook($frozen, $this->now)?->getMessage())->toBe('No valid membership or class pass that day includes this class at this branch.');
 
     $boleOnly = ($this->member)($this->premium);
     $membership = Membership::query()->where('member_id', $boleOnly->id)->sole();

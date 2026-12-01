@@ -86,7 +86,12 @@ final class ClassRefused extends DomainException
 
     public static function notInPlan(): self
     {
-        return new self(__('No valid membership that day includes this class at this branch.'), 'member_id');
+        return new self(__('No valid membership or class pass that day includes this class at this branch.'), 'member_id');
+    }
+
+    public static function noClassesLeftOnPass(): self
+    {
+        return new self(__('No class is left on the member\'s class pass. Sell another, or cancel a place booked with it.'), 'member_id');
     }
 
     public static function anotherClassThen(): self

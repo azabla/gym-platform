@@ -62,7 +62,7 @@ it('shows the timetable with places left and whether the member can book each', 
         ->assertJsonPath('data.0.places_left', 10)
         ->assertJsonPath('data.0.can_book', true)
         ->assertJsonPath('data.1.can_book', false)
-        ->assertJsonPath('data.1.why_not', 'No valid membership that day includes this class at this branch.');
+        ->assertJsonPath('data.1.why_not', 'No valid membership or class pass that day includes this class at this branch.');
 });
 
 it('books a place, or the waiting list when full, and gives one up', function () {

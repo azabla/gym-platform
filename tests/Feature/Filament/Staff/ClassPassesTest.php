@@ -8,6 +8,8 @@ use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Classes\Models\ClassPassType;
+use App\Domains\Classes\Models\ClassType;
+use App\Domains\Classes\Models\GroupClass;
 use App\Domains\Members\Models\Member;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
@@ -16,6 +18,7 @@ use App\Domains\Shared\Money\Money;
 use App\Filament\Staff\Actions\RefundAction;
 use App\Filament\Staff\Actions\SellClassPassAction;
 use App\Filament\Staff\Actions\TakePaymentAction;
+use App\Filament\Staff\Resources\ClassBookings\Pages\ListClassBookings;
 use App\Filament\Staff\Resources\ClassPasses\ClassPassResource;
 use App\Filament\Staff\Resources\ClassPasses\Pages\ListClassPasses;
 use App\Filament\Staff\Resources\ClassPasses\Pages\ViewClassPass;
@@ -126,4 +129,21 @@ it('shows staff limited to a branch only the passes sold there, filtered by stat
     actingAsStaffInPanel($this->gym, StaffRole::Trainer);
 
     $this->get(ClassPassResource::getUrl('index', ['tenant' => $this->gym]))->assertForbidden();
+});
+
+it('shows which places were booked with a pass, and filters them', function () {
+    actingAsStaffInPanel($this->gym, StaffRole::Owner);
+    $pass = ClassPass::factory()->for($this->member)->ofType($this->passType)->create();
+    $boxing = ClassType::factory()->for($this->gym)->create(['name' => 'Boxing']);
+    $groupClass = GroupClass::factory()->for($boxing, 'classType')->create(['branch_id' => $this->main->id, 'starts_at' => CarbonImmutable::parse('2026-12-02 18:00', 'Africa/Addis_Ababa')->utc()]);
+    $withPass = $groupClass->book($this->member, null, CarbonImmutable::now());
+
+    expect($withPass->class_pass_id)->toBe($pass->id);
+
+    Livewire::test(ListClassBookings::class)
+        ->assertSee('10 classes')
+        ->filterTable('booked_with', 'class_pass')
+        ->assertCanSeeTableRecords([$withPass])
+        ->filterTable('booked_with', 'plan')
+        ->assertCanNotSeeTableRecords([$withPass]);
 });

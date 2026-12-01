@@ -63,7 +63,7 @@ class ClassBookingResource extends Resource
     {
         return Tables::standard($table, Heroicon::OutlinedClipboardDocumentCheck, __('No bookings here'), __('Members book classes in the app or at the desk. Change the filters to see more.'))
             ->defaultSort('id', 'desc')
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['member', 'groupClass.classType', 'groupClass.branch', 'bookedBy.user']))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['member', 'groupClass.classType', 'groupClass.branch', 'bookedBy.user', 'classPass']))
             ->searchPlaceholder(__('Member name'))
             ->columns([
                 TextColumn::make('member.full_name')->label(__('Member'))->weight(FontWeight::SemiBold)
@@ -75,6 +75,11 @@ class ClassBookingResource extends Resource
                     ->state(fn (ClassBooking $record): string => $record->groupClass === null ? '' : GroupClassResource::whenOf($record->groupClass)),
                 Tables::badge('status'),
                 TextColumn::make('groupClass.branch.name')->label(__('Branch'))->badge()->color('gray')->toggleable(),
+                TextColumn::make('booked_with')->label(__('Booked with'))
+                    ->badge()
+                    ->color(fn (ClassBooking $record): string => $record->class_pass_id === null ? 'gray' : 'info')
+                    ->state(fn (ClassBooking $record): string => $record->bookedWith())
+                    ->toggleable(),
                 TextColumn::make('booked_by')->label(__('Booked'))
                     ->state(fn (ClassBooking $record): string => $record->booked_by_staff_id === null ? __('In the app') : (string) $record->bookedBy?->user?->name)
                     ->toggleable(isToggledHiddenByDefault: true),
@@ -82,6 +87,14 @@ class ClassBookingResource extends Resource
             ->filters([
                 SelectFilter::make('member')->label(__('Member'))->native(false)->relationship('member', 'full_name')->searchable(),
                 SelectFilter::make('status')->label(__('Status'))->native(false)->options(Badges::options(ClassBookingStatus::class)),
+                SelectFilter::make('booked_with')->label(__('Booked with'))
+                    ->native(false)
+                    ->options(['plan' => __('Plan'), 'class_pass' => __('Class pass')])
+                    ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
+                        'plan' => $query->whereNull('class_pass_id'),
+                        'class_pass' => $query->whereNotNull('class_pass_id'),
+                        default => $query,
+                    }),
                 SelectFilter::make('class_type')->label(__('Class'))
                     ->native(false)
                     ->relationship('groupClass.classType', 'name', fn (Builder $query): Builder => $query->withoutGlobalScope(SoftDeletingScope::class)),

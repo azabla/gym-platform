@@ -45,7 +45,7 @@ class BookingsRelationManager extends RelationManager
         return Tables::standard($table, Heroicon::OutlinedUsers, __('Nobody booked yet'), __('Members book in the app, or book one here with Book a member.'))
             ->defaultSort('id')
             ->description(fn (): string => $this->placesOf($this->getOwnerRecord()))
-            ->modifyQueryUsing(fn ($query) => $query->with(['member', 'bookedBy.user']))
+            ->modifyQueryUsing(fn ($query) => $query->with(['member', 'bookedBy.user', 'classPass']))
             ->columns([
                 TextColumn::make('member.full_name')->label(__('Member'))
                     ->weight('semibold')
@@ -53,6 +53,10 @@ class BookingsRelationManager extends RelationManager
                     ->url(fn (ClassBooking $record): string => MemberResource::getUrl('view', ['record' => $record->member_id]))
                     ->searchable(),
                 Tables::badge('status'),
+                TextColumn::make('booked_with')->label(__('Booked with'))
+                    ->badge()
+                    ->color(fn (ClassBooking $record): string => $record->class_pass_id === null ? 'gray' : 'info')
+                    ->state(fn (ClassBooking $record): string => $record->bookedWith()),
                 TextColumn::make('booked_by')->label(__('Booked'))
                     ->state(fn (ClassBooking $record): string => $record->booked_by_staff_id === null ? __('In the app') : (string) $record->bookedBy?->user?->name),
                 TextColumn::make('created_at')->label(__('When booked'))->since()->toggleable(),

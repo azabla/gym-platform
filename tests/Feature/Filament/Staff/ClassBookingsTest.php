@@ -59,7 +59,7 @@ it('refuses a member whose membership doesn\'t include the class', function () {
 
     Livewire::test(BookingsRelationManager::class, ['ownerRecord' => $this->groupClass, 'pageClass' => ViewGroupClass::class])
         ->callTableAction('bookMember', data: ['member_id' => $noMembership->id])
-        ->assertNotified('No valid membership that day includes this class at this branch.');
+        ->assertNotified('No valid membership or class pass that day includes this class at this branch.');
 
     expect(ClassBooking::query()->count())->toBe(0);
 });

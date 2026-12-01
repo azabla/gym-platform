@@ -1440,7 +1440,7 @@
     "Give up the place": "ቦታውን ልቀቅ",
     "Members book in the app, or book one here with Book a member.": "አባላት በመተግበሪያው ቦታ ይይዛሉ፤ ወይም እዚህ በ«ለአባል ቦታ ያዝ» ይያዙ።",
     "Members whose membership that day includes this class. When the class is full, they join the waiting list.": "በዚያ ቀን አባልነታቸው ይህን ስልጠና የሚያካትት አባላት። ስልጠናው ሲሞላ በተጠባባቂ ዝርዝር ውስጥ ይገባሉ።",
-    "No valid membership that day includes this class at this branch.": "በዚያ ቀን በዚህ ቅርንጫፍ ይህን ስልጠና የሚያካትት የሚሰራ አባልነት የለም።",
+    "No valid membership or class pass that day includes this class at this branch.": "በዚያ ቀን በዚህ ቅርንጫፍ ይህን ስልጠና የሚያካትት የሚሰራ አባልነት ወይም ካርድ የለም።",
     "Nobody booked yet": "እስካሁን ቦታ የያዘ የለም",
     "Place booked.": "ቦታ ተይዟል።",
     "Place given up.": "ቦታው ተለቋል።",
@@ -1522,5 +1522,7 @@
     "This class pass isn't sold at this branch.": "ይህ ካርድ በዚህ ቅርንጫፍ አይሸጥም።",
     "This class pass is already cancelled.": "ይህ ካርድ አስቀድሞ ተሰርዟል።",
     "Class pass sold": "ካርድ ተሽጧል",
-    "Class pass cancelled": "ካርድ ተሰርዟል"
+    "Class pass cancelled": "ካርድ ተሰርዟል",
+    "No class is left on the member's class pass. Sell another, or cancel a place booked with it.": "በአባሉ ካርድ ላይ የቀረ ስልጠና የለም። ሌላ ይሽጡ፣ ወይም በእሱ የተያዘ ቦታ ይሰርዙ።",
+    "Booked with": "የተያዘው በ"
 }
