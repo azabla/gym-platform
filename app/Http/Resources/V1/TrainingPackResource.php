@@ -59,6 +59,8 @@ class TrainingPackResource extends JsonResource
                 'left_to_book' => $this->sessionsLeftToBook(),
             ],
             'price' => $seesMoney ? $this->price : null,
+            'list_price' => $seesMoney ? $this->list_price : null,
+            'discount_reason' => $seesMoney ? $this->discount_reason : null,
             'amount_paid' => $seesMoney ? $this->whenLoaded('balance', fn (MembershipBalance $balance) => $balance->amountPaid) : null,
             'balance_due' => $seesMoney ? $this->whenLoaded('balance', fn (MembershipBalance $balance) => $balance->balanceDue) : null,
             'cancelled' => $this->cancelled_at === null ? null : ['at' => $this->cancelled_at->toIso8601String(), 'reason' => $this->cancel_reason],

@@ -1551,5 +1551,7 @@
     "This promo code isn't for :name training.": "ይህ የቅናሽ ኮድ ለ:name ስልጠና አይሰራም።",
     "This promo code isn't for the :name class pass.": "ይህ የቅናሽ ኮድ ለ:name ካርድ አይሰራም።",
     "This promo code takes more off than :name training costs.": "ይህ የቅናሽ ኮድ ከ:name ስልጠና ዋጋ በላይ ይቀንሳል።",
-    "This promo code takes more off than the :name class pass costs.": "ይህ የቅናሽ ኮድ ከ:name ካርድ ዋጋ በላይ ይቀንሳል።"
+    "This promo code takes more off than the :name class pass costs.": "ይህ የቅናሽ ኮድ ከ:name ካርድ ዋጋ በላይ ይቀንሳል።",
+    ":package sold, with :trainer, for :price.": ":package በ:price ተሽጧል፤ አሰልጣኝ :trainer።",
+    "(list price :list_price; :reason)": "(መደበኛ ዋጋ :list_price፤ :reason)"
 }

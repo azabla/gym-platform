@@ -21,6 +21,7 @@ use App\Filament\Staff\Resources\PromoCodes\PromoCodeResource;
 use App\Filament\Staff\Resources\RepeatingExpenses\RepeatingExpenseResource;
 use App\Filament\Staff\Resources\TrainingPackages\TrainingPackageResource;
 use App\Filament\Staff\Resources\TrainingPacks\TrainingPackResource;
+use Closure;
 
 /**
  * A money log record as a line in the staff member's language, and the page
@@ -58,7 +59,8 @@ final class ActivityText
             ActivityAction::TrainingPackagePriced => ($details['created'] ?? false) === true
                 ? __(':package added at :to', ['package' => $text('package'), 'to' => $text('to')])
                 : __(':package price changed from :from to :to', ['package' => $text('package'), 'from' => $text('from'), 'to' => $text('to')]),
-            ActivityAction::TrainingPackSold => __(':package with :trainer, :sessions sessions at :price, from :starts_on to :ends_on', ['package' => $text('package'), 'trainer' => $text('trainer'), 'sessions' => $text('sessions'), 'price' => $text('price'), 'starts_on' => $date('starts_on'), 'ends_on' => $date('ends_on')]),
+            ActivityAction::TrainingPackSold => __(':package with :trainer, :sessions sessions at :price, from :starts_on to :ends_on', ['package' => $text('package'), 'trainer' => $text('trainer'), 'sessions' => $text('sessions'), 'price' => $text('price'), 'starts_on' => $date('starts_on'), 'ends_on' => $date('ends_on')])
+                .self::discountOf($details, $text),
             ActivityAction::TrainingPackCancelled => __(':package at :price cancelled: :reason', ['package' => $text('package'), 'price' => $text('price'), 'reason' => $text('reason')]),
             ActivityAction::ClassPassTypePriced => ($details['created'] ?? false) === true
                 ? __(':pass added at :to', ['pass' => $text('pass'), 'to' => $text('to')])
@@ -84,6 +86,22 @@ final class ActivityText
         };
 
         return ($details['backdated'] ?? false) === true ? $line.' · '.__('backdated') : $line;
+    }
+
+    /**
+     * " (list price 6,000.00 ETB; Promo code PT25)" after a sale below its
+     * list price (ADR 0058), or nothing.
+     *
+     * @param  array<string, scalar|null>  $details
+     * @param  Closure(string): string  $text
+     */
+    private static function discountOf(array $details, Closure $text): string
+    {
+        if (($details['discounted'] ?? false) !== true) {
+            return '';
+        }
+
+        return ' '.__('(list price :list_price; :reason)', ['list_price' => $text('list_price'), 'reason' => $text('discount_reason') === '' ? __('no reason given') : $text('discount_reason')]);
     }
 
     /**

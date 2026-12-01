@@ -15,6 +15,7 @@ use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Organizations\Trainers\BusyTime;
 use App\Domains\Organizations\Trainers\TrainerCalendar;
+use App\Domains\Shared\Discount\SalePrice;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Enums\TrainingPackStatus;
 use App\Domains\Training\Enums\TrainingSessionStatus;
@@ -73,11 +74,13 @@ class TrainingPack extends Model
 
     /**
      * Sell the package to the member, trained by the trainer at the branch,
-     * from the given day. See refusalToSell().
+     * from the given day, at its price or the price given (a discount worked
+     * out by Memberships' Pricing, or typed at the desk; ADR 0058). See
+     * refusalToSell().
      *
      * @throws TrainingRefused
      */
-    public static function sell(Member $member, TrainingPackage $package, Staff $trainer, Branch $branch, CarbonImmutable $startsOn, Staff $soldBy): self
+    public static function sell(Member $member, TrainingPackage $package, Staff $trainer, Branch $branch, CarbonImmutable $startsOn, Staff $soldBy, ?SalePrice $salePrice = null): self
     {
         $today = Organization::query()->findOrFail($member->organization_id)->today();
         $refusal = static::refusalToSell($member, $package, $trainer, $branch, $startsOn, $today);
@@ -86,7 +89,7 @@ class TrainingPack extends Model
             throw $refusal;
         }
 
-        return self::record($member, $package, $trainer, $branch, $startsOn, $soldBy);
+        return self::record($member, $package, $trainer, $branch, $startsOn, $soldBy, $salePrice ?? SalePrice::full($package->price));
     }
 
     /**
@@ -96,18 +99,18 @@ class TrainingPack extends Model
      * when it can't be sold any more, because the member left or the trainer
      * no longer trains at the branch; the money is then refunded.
      */
-    public static function buyInApp(Member $member, TrainingPackage $package, Staff $trainer, Branch $branch, CarbonImmutable $today): ?self
+    public static function buyInApp(Member $member, TrainingPackage $package, Staff $trainer, Branch $branch, CarbonImmutable $today, ?SalePrice $salePrice = null): ?self
     {
         if ($member->trashed() || ! static::canTrainAt($trainer, $branch)) {
             return null;
         }
 
-        return self::record($member, $package, $trainer, $branch, $today, null);
+        return self::record($member, $package, $trainer, $branch, $today, null, $salePrice ?? SalePrice::full($package->price));
     }
 
-    private static function record(Member $member, TrainingPackage $package, Staff $trainer, Branch $branch, CarbonImmutable $startsOn, ?Staff $soldBy): self
+    private static function record(Member $member, TrainingPackage $package, Staff $trainer, Branch $branch, CarbonImmutable $startsOn, ?Staff $soldBy, SalePrice $salePrice): self
     {
-        return DB::transaction(function () use ($member, $package, $trainer, $branch, $startsOn, $soldBy): self {
+        return DB::transaction(function () use ($member, $package, $trainer, $branch, $startsOn, $soldBy, $salePrice): self {
             $pack = new self;
             $pack->organization()->associate($member->organization_id);
             $pack->member()->associate($member);
@@ -117,7 +120,11 @@ class TrainingPack extends Model
             $pack->soldBy()->associate($soldBy);
             $pack->sold_in_app = $soldBy === null;
             $pack->sessions_count = $package->sessions_count;
-            $pack->price = $package->price;
+            $pack->list_price = $salePrice->listPrice;
+            $pack->price = $salePrice->price;
+            $pack->discount_reason = $salePrice->isDiscounted() ? $salePrice->reason : null;
+            $pack->promo_code_id = $salePrice->isDiscounted() ? $salePrice->promoCodeId : null;
+            $pack->discount_group_id = $salePrice->isDiscounted() ? $salePrice->discountGroupId : null;
             $pack->starts_on = $startsOn;
             $pack->ends_on = $package->endsOnFor($startsOn);
             $pack->save();
@@ -130,6 +137,9 @@ class TrainingPack extends Model
                 'starts_on' => $startsOn,
                 'ends_on' => $pack->ends_on,
                 'in_app' => $soldBy === null,
+                'discounted' => $salePrice->isDiscounted(),
+                'list_price' => $salePrice->isDiscounted() ? $salePrice->listPrice : null,
+                'discount_reason' => $salePrice->isDiscounted() ? $salePrice->reason : null,
             ]);
 
             if ($soldBy === null) {

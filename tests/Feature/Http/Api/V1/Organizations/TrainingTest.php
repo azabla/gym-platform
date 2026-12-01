@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Members\Models\Member;
+use App\Domains\Memberships\Enums\Coverage;
+use App\Domains\Memberships\Models\PromoCode;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
@@ -130,4 +132,31 @@ it('shows owners every trainer\'s pay, and keeps a manager to the training at th
         ->assertOk()
         ->assertJsonPath('data.status', 'cancelled')
         ->assertJsonPath('data.cancelled.reason', 'Moved');
+});
+
+it('sells training with a promo code, or a discount from owners and managers only', function () {
+    $code = PromoCode::factory()->for($this->gym)->create(['code' => 'PT25', 'discount' => '25%']);
+    $code->coverTraining(Coverage::All);
+    $sale = ['member_id' => $this->member->id, 'training_package_id' => $this->package->id, 'trainer_staff_id' => $this->trainer->id, 'branch_id' => $this->main->id];
+
+    actingAsStaff($this->gym, StaffRole::Receptionist);
+
+    $this->postJson('/api/v1/organizations/demo-gym/training-packs', [...$sale, 'promo_code' => 'PT25'])
+        ->assertCreated()
+        ->assertJsonPath('data.price.amount_minor', 450000)
+        ->assertJsonPath('data.list_price.amount_minor', 600000)
+        ->assertJsonPath('data.discount_reason', 'Promo code PT25');
+
+    $this->postJson('/api/v1/organizations/demo-gym/training-packs', [...$sale, 'discount' => '500', 'discount_reason' => 'Friend'])
+        ->assertJsonValidationErrors(['discount' => 'Only owners and managers can give a discount.']);
+
+    $this->postJson('/api/v1/organizations/demo-gym/training-packs', [...$sale, 'promo_code' => 'NOPE'])
+        ->assertJsonValidationErrors(['promo_code']);
+
+    actingAsStaff($this->gym, StaffRole::Owner);
+
+    $this->postJson('/api/v1/organizations/demo-gym/training-packs', [...$sale, 'discount' => '10%', 'discount_reason' => 'Friend'])
+        ->assertCreated()
+        ->assertJsonPath('data.price.amount_minor', 540000)
+        ->assertJsonPath('data.discount_reason', 'Friend');
 });
