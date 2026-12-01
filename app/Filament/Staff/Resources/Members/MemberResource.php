@@ -22,6 +22,7 @@ use App\Domains\Shared\Money\Money;
 use App\Domains\Shared\PhoneNumber\Exceptions\InvalidPhoneNumber;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
 use App\Filament\Staff\Actions\CheckInAction;
+use App\Filament\Staff\Actions\GiveOfferAction;
 use App\Filament\Staff\Actions\RenewMembershipAction;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Resources\Concerns\LimitsToTheStaffMembersBranches;
@@ -362,6 +363,10 @@ class MemberResource extends Resource
                     ViewAction::make(),
                     EditAction::make(),
                 ]),
+            ])
+            // One offer to the members chosen, such as those to win back (ADR 0062).
+            ->toolbarActions([
+                GiveOfferAction::make(),
             ]);
     }
 
