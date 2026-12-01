@@ -94,14 +94,14 @@ it('has every push topic on until I turn one off, at this gym only', function ()
 
     $this->getJson($preferences)
         ->assertOk()
-        ->assertExactJson(['data' => ['membership' => true, 'payments' => true, 'visits' => true, 'announcements' => true, 'training' => true]]);
+        ->assertExactJson(['data' => ['membership' => true, 'payments' => true, 'visits' => true, 'announcements' => true, 'training' => true, 'classes' => true]]);
 
     $this->patchJson(route('api.v1.me.gyms.notification-preferences.update', ['organization' => 'demo-gym']), ['visits' => false, 'announcements' => true])
         ->assertOk()
-        ->assertExactJson(['data' => ['membership' => true, 'payments' => true, 'visits' => false, 'announcements' => true, 'training' => true]]);
+        ->assertExactJson(['data' => ['membership' => true, 'payments' => true, 'visits' => false, 'announcements' => true, 'training' => true, 'classes' => true]]);
 
-    expect($this->tigist->fresh()->pushPreferences())->toBe(['membership' => true, 'payments' => true, 'visits' => false, 'announcements' => true, 'training' => true])
-        ->and($atAnotherGym->fresh()->pushPreferences())->toBe(['membership' => true, 'payments' => true, 'visits' => true, 'announcements' => true, 'training' => true]);
+    expect($this->tigist->fresh()->pushPreferences())->toBe(['membership' => true, 'payments' => true, 'visits' => false, 'announcements' => true, 'training' => true, 'classes' => true])
+        ->and($atAnotherGym->fresh()->pushPreferences())->toBe(['membership' => true, 'payments' => true, 'visits' => true, 'announcements' => true, 'training' => true, 'classes' => true]);
 });
 
 it('refuses an unknown preference or one that is not true or false', function () {

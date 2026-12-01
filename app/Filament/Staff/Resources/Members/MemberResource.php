@@ -7,6 +7,8 @@ namespace App\Filament\Staff\Resources\Members;
 use App\Domains\Attendance\Enums\CheckInResult;
 use App\Domains\Attendance\Models\CheckIn;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Classes\Enums\ClassBookingStatus;
+use App\Domains\Classes\Models\ClassBooking;
 use App\Domains\Members\Enums\Gender;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Enums\MembershipStatus;
@@ -339,6 +341,15 @@ class MemberResource extends Resource
                     ->label(__('To win back'))
                     ->toggle()
                     ->query(fn (Builder $query): Builder => $query->whereKey(array_keys(LapsedMembersReport::lapsed(null, app(CurrentOrganization::class)->get()->today())))),
+                Filter::make('missed_classes')
+                    ->label(__('Missed classes'))
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => $query->whereIn('id', ClassBooking::query()
+                        ->where('status', ClassBookingStatus::NoShow)
+                        ->where('marked_at', '>=', CarbonImmutable::now()->subDays(30))
+                        ->groupBy('member_id')
+                        ->havingRaw('COUNT(*) >= 2')
+                        ->select('member_id'))),
                 Filter::make('being_erased')
                     ->label(__('Being erased'))
                     ->toggle()

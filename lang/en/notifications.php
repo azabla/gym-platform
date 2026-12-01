@@ -109,6 +109,27 @@ return [
         'body' => 'Your session with :trainer at :gym starts at :at today.',
     ],
 
+    // Group classes (ADR 0055).
+    'class_place_given' => [
+        'title' => 'You have a place in :class',
+        'body' => 'A place freed up in :class at :branch, :gym, on :session_on at :at, and it is yours.',
+    ],
+
+    'class_cancelled' => [
+        'title' => ':class cancelled',
+        'body' => ':class at :branch, :gym, on :session_on at :at is cancelled: :reason',
+    ],
+
+    'class_changed' => [
+        'title' => ':class changed',
+        'body' => ':class at :branch, :gym, is now on :session_on at :at. Cancel your place in the app if this doesn\'t suit you.',
+    ],
+
+    'class_reminder' => [
+        'title' => ':class at :at',
+        'body' => 'Your class, :class at :branch, :gym, starts at :at today.',
+    ],
+
     'reasons' => [
         'CREDENTIAL_INVALID' => 'the QR code wasn\'t recognised.',
         'CREDENTIAL_REVOKED' => 'this phone\'s QR code was replaced. Open the app to get a new one.',

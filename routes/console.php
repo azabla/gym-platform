@@ -50,7 +50,13 @@ Schedule::command('platform-billing:run')->hourly()->withoutOverlapping();
 // Scheduled announcements go out within a minute of their time (ADR 0015).
 Schedule::command('announcements:send-due')->everyMinute()->withoutOverlapping();
 
-// / Members hear of a booked training session about two hours before it (ADR 0052).
+// // Each weekly class is put on the timetable two weeks ahead (ADR 0055).
+Schedule::command('classes:make-ahead')->dailyAt('00:30')->withoutOverlapping();
+
+// / Members hear of a class they booked about two hours before it (ADR 0055).
+Schedule::command('classes:remind')->everyFifteenMinutes()->withoutOverlapping();
+
+// Members hear of a booked training session about two hours before it (ADR 0052).
 Schedule::command('training:remind-sessions')->everyFifteenMinutes()->withoutOverlapping();
 
 // The database is dumped to the private backups bucket at 02:00 in Addis Ababa, on the deployed app only (ADR 0028).

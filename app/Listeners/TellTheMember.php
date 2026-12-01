@@ -8,6 +8,10 @@ use App\Domains\Attendance\Events\CheckInDenied;
 use App\Domains\Billing\Enums\PaymentType;
 use App\Domains\Billing\Events\PaymentLinkSentToMember;
 use App\Domains\Billing\Events\PaymentRecorded;
+use App\Domains\Classes\Enums\ClassBookingStatus;
+use App\Domains\Classes\Events\ClassPlaceGiven;
+use App\Domains\Classes\Events\GroupClassCancelled;
+use App\Domains\Classes\Events\GroupClassChanged;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Events\MembershipFrozen as MembershipWasFrozen;
 use App\Domains\Organizations\Events\BranchClosureScheduled;
@@ -20,6 +24,9 @@ use App\Domains\Training\Events\TrainingSessionBooked;
 use App\Domains\Training\Events\TrainingSessionCancelled;
 use App\Domains\Training\Events\TrainingSessionDeclined;
 use App\Notifications\BranchClosureMessages;
+use App\Notifications\ClassCancelledByTheGym;
+use App\Notifications\ClassChanged;
+use App\Notifications\ClassPlaceForYou;
 use App\Notifications\MembershipFrozen;
 use App\Notifications\PaymentLinkSent;
 use App\Notifications\PaymentSucceeded;
@@ -185,6 +192,44 @@ final class TellTheMember
         }
 
         $this->atTheGym($session->organization_id, fn () => $session->member()->firstOrFail()->notify(TrainingSessionCancelledByTheGym::for($session)));
+    }
+
+    /**
+     * A place in a full class went to the member waiting first (ADR 0055).
+     */
+    public function handleClassPlaceGiven(ClassPlaceGiven $event): void
+    {
+        $booking = $event->booking;
+
+        $this->atTheGym($booking->organization_id, fn () => $booking->member()->firstOrFail()->notify(ClassPlaceForYou::for($booking->groupClass()->firstOrFail())));
+    }
+
+    /**
+     * The gym cancelled a class: its booked and waiting members are told.
+     */
+    public function handleGroupClassCancelled(GroupClassCancelled $event): void
+    {
+        $groupClass = $event->groupClass;
+
+        $this->atTheGym($groupClass->organization_id, function () use ($groupClass): void {
+            foreach ($groupClass->bookings()->whereIn('status', [ClassBookingStatus::Booked->value, ClassBookingStatus::Waiting->value])->with('member')->get() as $booking) {
+                $booking->member?->notify(ClassCancelledByTheGym::for($groupClass));
+            }
+        });
+    }
+
+    /**
+     * The gym moved a class or changed its trainer: its booked members are told.
+     */
+    public function handleGroupClassChanged(GroupClassChanged $event): void
+    {
+        $groupClass = $event->groupClass;
+
+        $this->atTheGym($groupClass->organization_id, function () use ($groupClass): void {
+            foreach ($groupClass->bookings()->where('status', ClassBookingStatus::Booked)->with('member')->get() as $booking) {
+                $booking->member?->notify(ClassChanged::for($groupClass));
+            }
+        });
     }
 
     /**

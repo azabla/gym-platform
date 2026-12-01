@@ -217,6 +217,18 @@ Ethiopian date first, with the Gregorian date beside it.
 | trainer pay, pay a session | የአሰልጣኞች ክፍያ, የአንድ ክፍለ ጊዜ ክፍያ | ክፍያ ወስን, ክፍያ መዝግብ | | |
 | earnings, earned | ገቢ | | | My earnings is የእኔ ገቢ |
 
+### Group classes
+
+| English | Amharic | Button | Status | Notes |
+|---|---|---|---|---|
+| group class, classes | የቡድን ስልጠና (የቡድን ስልጠናዎች) | ስልጠና አክል | | the menu group is የቡድን ስልጠናዎች |
+| class type | የስልጠና አይነት (አይነቶች) | | | |
+| timetable | መርሐ ግብር | በመርሐ ግብሩ ላይ አክል | | |
+| place (in a class) | ቦታ | ለአባል ቦታ ያዝ, ቦታውን ልቀቅ | ተይዟል | |
+| waiting list | ተጠባባቂ ዝርዝር | | | |
+| came, no-show | | | መጥቷል, አልመጣም | |
+| room | ክፍል | | | |
+
 ### The platform's bill to the gym
 
 | English | Amharic | Button | Notes |

@@ -18,6 +18,7 @@ use App\Filament\Staff\Actions\RenewMembershipAction;
 use App\Filament\Staff\Actions\SellMembershipAction;
 use App\Filament\Staff\Actions\SellTrainingAction;
 use App\Filament\Staff\Resources\CheckIns\CheckInResource;
+use App\Filament\Staff\Resources\ClassBookings\ClassBookingResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Resources\Payments\PaymentResource;
@@ -77,6 +78,12 @@ class ViewMember extends ViewRecord
                 ->color('gray')
                 ->url(PaymentResource::getUrl('index', $filteredToMember))
                 ->visible(PaymentResource::canViewAny()),
+            Action::make('classes')
+                ->label(__('Classes'))
+                ->icon(Heroicon::OutlinedUserGroup)
+                ->color('gray')
+                ->url(ClassBookingResource::getUrl('index', $filteredToMember))
+                ->visible(ClassBookingResource::canViewAny()),
             Action::make('checkIns')
                 ->label(__('Check-ins'))
                 ->icon(Heroicon::OutlinedArrowRightEndOnRectangle)

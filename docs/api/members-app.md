@@ -165,6 +165,21 @@ A member's training with a trainer (ADR 0052).
 
 **A session:** `id`, `training_pack_id`, `starts_at` (with the gym's offset), `minutes`, `status` (`requested` waiting for the trainer, `booked`, `done`, `no_show`, `cancelled` or `declined`), `asked_for_in_the_app`, `can_cancel` (offer **Cancel** only when true).
 
+## Group classes
+
+Classes the member's plan includes (ADR 0055).
+
+| Request | Answer |
+|---|---|
+| `GET /me/gyms/{gym}/classes` | The classes from today for two weeks (or `?from=&to=`, at most two weeks; `?branch_id=`), soonest first, cancelled ones left out |
+| `POST /me/gyms/{gym}/classes/{id}/book` | Book a place. `201` with the booking: `status` `booked`, or `waiting` when the class is full. `422` on `member_id` (already in it, no membership that includes it, another class then) or `group_class` (cancelled or started). At most 20 a minute. |
+| `POST /me/gyms/{gym}/class-bookings/{id}/cancel` | Give up a place up to 2 hours before, or leave the waiting list. `200` with the booking; `422` on `class_booking` when too late ("Call the gym."). A freed place goes to the first member waiting. |
+| `GET /me/gyms/{gym}/class-bookings` | The member's bookings, newest first, 25 a page |
+
+**A class:** `id`, `class_type` (`id`, `name`, `description`), `branch` (`id`, `name`), `trainer` (a name or `null`), `starts_at` (with the gym's offset), `minutes`, `room`, `capacity`, `cancelled`, and on the timetable `places_left`, `waiting`, `my_booking` (`id`, `status`) or `null`, `can_book` and `why_not` (the reason to show when it can't be booked). Offer **Book** when `can_book`, as **Join the waiting list** when `places_left` is 0.
+
+**A booking:** `id`, `status` (`booked`, `waiting`, `cancelled`, `attended` or `no_show`), `can_cancel`, `class`.
+
 ## Notifications
 
 ### Push token
@@ -205,6 +220,10 @@ A push has a `title` and `body`, safe for a lock screen, and `data`, every value
 | `branch_hours_changed` | the member's home branch will open other hours, at the same times | `branch_id` | the branches, with its closures |
 | `branch_reopened` | a closure the member was told about was taken back before it ended | `branch_id` | the branches |
 | `announcement` | the gym sends an announcement | `announcement_id` | that announcement |
+| `class_place_given` | a place in a full class came to the member, first on the waiting list (ADR 0055) | `group_class_id` | the timetable |
+| `class_cancelled` | the gym cancelled a class the member booked or was waiting for | `group_class_id` | the timetable |
+| `class_changed` | the gym moved a class the member booked, or changed its trainer | `group_class_id` | the timetable |
+| `class_reminder` | about two hours before a class the member booked | `group_class_id` | the timetable |
 | `training_session_booked` | staff booked a session, or confirmed one the member asked for (ADR 0052) | `training_pack_id`, `training_session_id` | that training |
 | `training_session_declined` | the trainer can't take a session the member asked for | `training_pack_id`, `training_session_id` | that training |
 | `training_session_cancelled` | the gym cancelled the member's session | `training_pack_id`, `training_session_id` | that training |
@@ -224,7 +243,7 @@ Every push also has `notification_id` (mark it read when tapped), and `gym`, the
 
 ### Preferences
 
-`GET /me/gyms/{gym}/notification-preferences` returns `{"data": {"membership": true, "payments": true, "visits": true, "announcements": true, "training": true}}`. `PATCH` with any of those keys, each `true` or `false`, returns them all. An unknown key or another value gets a `422`. They decide pushes only: the inbox gets everything.
+`GET /me/gyms/{gym}/notification-preferences` returns `{"data": {"membership": true, "payments": true, "visits": true, "announcements": true, "training": true, "classes": true}}`. `PATCH` with any of those keys, each `true` or `false`, returns them all. An unknown key or another value gets a `422`. They decide pushes only: the inbox gets everything.
 
 ### Announcements
 
@@ -336,6 +355,7 @@ The staff app registers its push token like the members app, with `"app": "staff
   - `GET training-sessions` (`?from=`, `?to=` days where the gym is, `?trainer_id=`, `?member_id=`, `?status=`), `POST training-packs/{id}/sessions` `{"starts_at", "minutes", "note"}`, and `POST training-sessions/{id}/done`, `/no-show` (once started), `/confirm`, `/decline` and `/cancel`; a session has `can_mark`, `can_answer` and `earned` (for the roles that see money and the trainer);
   - **Trainer hours** (ADR 0054): `GET trainers/{id}/hours` (anyone) and `PUT trainers/{id}/hours` `{"hours": [{"weekday": 1-7, "branch_id", "starts_at": "07:00", "ends_at": "10:00"}]}` (owners and managers; `422` on `hours` when out of order, at another branch or overlapping); `GET trainer-time-off` (`?trainer_id=`; a trainer sees their own), `POST trainer-time-off` `{"trainer_staff_id", "starts_on", "ends_on", "reason"}` (the trainer or owners and managers; answers `cancelled_sessions`) and `DELETE trainer-time-off/{id}`; `GET training-packs/{id}/free-times?date=&minutes=` for booking;
   - `GET trainer-pay?month=YYYY-MM` (owners, managers, accountants) gives each trainer's `rate`, `completed`, `no_shows` and `earned`; `GET trainer-pay/mine` the signed-in trainer's.
+- **Group classes** in the staff app (ADR 0055), limited as in the panel (staff to their branches' classes, a trainer to those they teach): `GET class-types`; `GET class-schedules` (`?stopped=1`), `POST class-schedules` `{"class_type_id", "branch_id", "trainer_staff_id", "weekday", "starts_at": "18:00", "minutes", "capacity", "room", "starts_on", "ends_on"}` and `POST class-schedules/{id}/stop` (owners and managers); `GET group-classes` (`?from=&to=&branch_id=&class_type_id=&trainer_id=&cancelled=`), `GET/PATCH group-classes/{id}`, `POST group-classes` (a one-off), `POST group-classes/{id}/cancel` `{"reason"}`; `POST group-classes/{id}/bookings` `{"member_id"}`, `POST class-bookings/{id}/cancel`, `POST class-bookings/{id}/mark` `{"status": "attended"|"no_show"}` and `POST group-classes/{id}/mark-rest-no-show`. A class answers with its `booked`, `waiting` and `bookings`.
 - **The platform's bill** isn't a topic staff choose: its messages always reach owners by inbox, push and SMS, waiting for 07:00 when sent at night, and they come even while the gym is paused.
 
 ### Reason codes

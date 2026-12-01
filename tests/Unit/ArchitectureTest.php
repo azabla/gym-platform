@@ -54,6 +54,7 @@ arch('organization-owned models are scoped to the current organization')
         'App\Domains\PlatformBilling\Models',
         'App\Domains\Activity\Models',
         'App\Domains\Training\Models',
+        'App\Domains\Classes\Models',
     ])
     ->toUseTrait(BelongsToOrganization::class)
     ->ignoring([Organization::class, PlatformPlan::class, AnnouncedHoliday::class]);
@@ -101,6 +102,14 @@ arch('PlatformBilling knows gyms and their branches, never their members, member
 arch('Training, personal training (ADR 0052), knows members, gyms and staff, never memberships, payments, visits or the platform\'s bills')
     ->expect('App\Domains\Training')
     ->not->toUse(['App\Domains\Memberships', 'App\Domains\Billing', 'App\Domains\Attendance', 'App\Domains\Announcements', 'App\Domains\Imports', 'App\Domains\PlatformBilling']);
+
+arch('Classes, group classes (ADR 0055), knows members, memberships and gyms, never payments, visits, training or the platform\'s bills')
+    ->expect('App\Domains\Classes')
+    ->not->toUse(['App\Domains\Billing', 'App\Domains\Attendance', 'App\Domains\Training', 'App\Domains\Announcements', 'App\Domains\Imports', 'App\Domains\PlatformBilling']);
+
+arch('no other domain depends on Classes')
+    ->expect(['App\Domains\Identity', 'App\Domains\Organizations', 'App\Domains\Members', 'App\Domains\Memberships', 'App\Domains\Billing', 'App\Domains\Attendance', 'App\Domains\Notifications', 'App\Domains\Announcements', 'App\Domains\Imports', 'App\Domains\PlatformBilling', 'App\Domains\Activity', 'App\Domains\Training'])
+    ->not->toUse('App\Domains\Classes');
 
 arch('no domain but Billing depends on Training, which takes payments for packs')
     ->expect(['App\Domains\Identity', 'App\Domains\Organizations', 'App\Domains\Members', 'App\Domains\Memberships', 'App\Domains\Attendance', 'App\Domains\Notifications', 'App\Domains\Announcements', 'App\Domains\Imports', 'App\Domains\PlatformBilling', 'App\Domains\Activity'])
