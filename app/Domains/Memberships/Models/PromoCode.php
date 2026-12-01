@@ -9,6 +9,7 @@ use App\Domains\Activity\LogsMoneyChanges;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Enums\Coverage;
 use App\Domains\Memberships\Enums\SaleKind;
+use App\Domains\Memberships\Events\PromoCodeGivenToMember;
 use App\Domains\Memberships\Exceptions\PromoCodeRefused;
 use App\Domains\Memberships\Policies\PromoCodePolicy;
 use App\Domains\Memberships\Pricing\Sale;
@@ -40,9 +41,12 @@ use Illuminate\Support\Facades\DB;
  * total number of uses, a limit of one use per member, and a list of plans.
  * A use is a membership sold with the code. Archiving (a soft delete) stops
  * new uses. See ADR 0030. It also covers training and class passes as its
- * coverage says (ADR 0058).
+ * coverage says (ADR 0058). A code given to one member (member_id) can be
+ * used by that member only (ADR 0061).
  *
  * @property int|null $uses_count Counted by withUsesCount().
+ * @property int|null $member_id
+ * @property string|null $note
  */
 #[Fillable(['code', 'discount', 'starts_on', 'ends_on', 'max_uses', 'once_per_member'])]
 #[UseFactory(PromoCodeFactory::class)]
@@ -54,6 +58,12 @@ class PromoCode extends Model
 
     /** A code is 3 to 30 letters, digits or dashes. */
     public const PATTERN = '/^[A-Za-z0-9-]{3,30}$/';
+
+    /** How long a code given to one member lasts unless staff say otherwise (ADR 0061). */
+    public const GIVEN_FOR_DAYS = 30;
+
+    /** The letters a given code is made of: no 0/O or 1/I, which are easy to mix up. */
+    private const GIVEN_CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
     /**
      * The same defaults as the database columns, so a new code knows them before it is saved.
@@ -67,6 +77,78 @@ class PromoCode extends Model
         'training_cover' => 'none',
         'class_passes_cover' => 'none',
     ];
+
+    /**
+     * Give the member a code of their own (ADR 0061): used once, by them
+     * only, from today until the last day (30 days on unless given), for
+     * plans and all training and class passes as chosen, and the member is
+     * told (PromoCodeGivenToMember). Its text is made
+     * up, such as GIFT-7K2QXM, so it never carries the member's name.
+     *
+     * @throws InvalidDiscount when the discount can't be read
+     */
+    public static function giveTo(
+        Member $member,
+        string $discount,
+        Staff $givenBy,
+        CarbonImmutable $today,
+        ?CarbonImmutable $endsOn = null,
+        bool $coversPlans = true,
+        Coverage $training = Coverage::All,
+        Coverage $classPasses = Coverage::All,
+        ?string $note = null,
+    ): self {
+        Discount::parse(trim($discount), '');
+
+        return DB::transaction(function () use ($member, $discount, $givenBy, $today, $endsOn, $coversPlans, $training, $classPasses, $note): self {
+            $promoCode = new self([
+                'code' => self::newGivenCode(),
+                'discount' => trim($discount),
+                'starts_on' => $today,
+                'ends_on' => $endsOn ?? $today->addDays(self::GIVEN_FOR_DAYS),
+                'max_uses' => 1,
+                'once_per_member' => true,
+            ]);
+            $promoCode->organization()->associate($member->organization_id);
+            $promoCode->member()->associate($member);
+            $promoCode->createdBy()->associate($givenBy);
+            $promoCode->forceFill([
+                'covers_plans' => $coversPlans,
+                'note' => filled($note) ? trim((string) $note) : null,
+            ]);
+            $promoCode->save();
+            $promoCode->coverTraining($training === Coverage::Chosen ? Coverage::None : $training);
+            $promoCode->coverClassPasses($classPasses === Coverage::Chosen ? Coverage::None : $classPasses);
+
+            PromoCodeGivenToMember::dispatch($promoCode);
+
+            return $promoCode;
+        });
+    }
+
+    /**
+     * A code not used at the gym before, archived ones included.
+     */
+    private static function newGivenCode(): string
+    {
+        do {
+            $code = 'GIFT-';
+
+            for ($i = 0; $i < 6; $i++) {
+                $code .= self::GIVEN_CODE_LETTERS[random_int(0, strlen(self::GIVEN_CODE_LETTERS) - 1)];
+            }
+        } while (self::codeTakenBy($code) !== null);
+
+        return $code;
+    }
+
+    /**
+     * Whether the code was given to one member only (ADR 0061).
+     */
+    public function isForOneMember(): bool
+    {
+        return $this->member_id !== null;
+    }
 
     /**
      * The gym's code as a member or staff member typed it, ignoring capitals
@@ -129,10 +211,14 @@ class PromoCode extends Model
 
     /**
      * Why the member can't use the code today, whatever the plan, or null
-     * when they can: its dates, its total and once per member.
+     * when they can: whose it is, its dates, its total and once per member.
      */
     public function refusalFor(Member $member, CarbonImmutable $today): ?PromoCodeRefused
     {
+        if ($this->member_id !== null && $this->member_id !== $member->id) {
+            return PromoCodeRefused::forAnotherMember();
+        }
+
         if ($this->starts_on !== null && $today->lessThan($this->starts_on)) {
             return PromoCodeRefused::notStarted($this->starts_on);
         }
@@ -375,6 +461,16 @@ class PromoCode extends Model
         return $this->hasMany(Membership::class);
     }
 
+    /**
+     * The member the code was given to, if it is for one member only (ADR 0061).
+     *
+     * @return BelongsTo<Member, $this>
+     */
+    public function member(): BelongsTo
+    {
+        return $this->belongsTo(Member::class)->withTrashed();
+    }
+
     /** @return BelongsTo<Staff, $this> */
     public function createdBy(): BelongsTo
     {
@@ -428,6 +524,7 @@ class PromoCode extends Model
             'starts_on' => 'immutable_date',
             'ends_on' => 'immutable_date',
             'max_uses' => 'integer',
+            'member_id' => 'integer',
             'once_per_member' => 'boolean',
             'available_for_all_plans' => 'boolean',
             'covers_plans' => 'boolean',

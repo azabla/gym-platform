@@ -10,7 +10,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * A promo code with its limits and how many times it has been used
- * (memberships sold with it). See ADR 0030.
+ * (memberships sold with it). See ADR 0030. A code given to one member names
+ * them, with the staff note on why (ADR 0061).
  *
  * @mixin PromoCode
  */
@@ -42,6 +43,8 @@ class PromoCodeResource extends JsonResource
             'training_package_ids' => $this->training_cover === Coverage::Chosen ? $this->trainingPackageIds() : [],
             'class_passes_cover' => $this->class_passes_cover,
             'class_pass_type_ids' => $this->class_passes_cover === Coverage::Chosen ? $this->classPassTypeIds() : [],
+            'member' => $this->member_id === null ? null : ['id' => $this->member_id, 'name' => (string) $this->member?->full_name],
+            'note' => $this->note,
             'archived' => $this->deleted_at !== null,
         ];
     }

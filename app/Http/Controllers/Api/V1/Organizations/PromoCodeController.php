@@ -8,6 +8,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\PromoCodes\StorePromoCodeRequest;
 use App\Http\Requests\Api\V1\PromoCodes\UpdatePromoCodeRequest;
 use App\Http\Resources\V1\PromoCodeResource;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -16,14 +18,18 @@ class PromoCodeController extends Controller
 {
     /**
      * The gym's promo codes, archived ones included, newest first, each with
-     * how many times it has been used.
+     * how many times it has been used. ?for_member= narrows to the codes
+     * given to that member (ADR 0061).
      */
-    public function index(): AnonymousResourceCollection
+    public function index(Request $request): AnonymousResourceCollection
     {
         Gate::authorize('viewAny', PromoCode::class);
 
         return PromoCodeResource::collection(
-            PromoCode::query()->withTrashed()->with('plans')->withUsesCount()->latest('id')->get(),
+            PromoCode::query()->withTrashed()->with(['plans', 'member'])->withUsesCount()
+                ->when($request->filled('for_member'), fn (Builder $query): Builder => $query->where('member_id', $request->integer('for_member')))
+                ->latest('id')
+                ->get(),
         );
     }
 

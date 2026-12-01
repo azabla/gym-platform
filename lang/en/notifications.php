@@ -130,6 +130,13 @@ return [
         'body' => 'Your class, :class at :branch, :gym, starts at :at today.',
     ],
 
+    // A promo code the gym gave the member alone (ADR 0061).
+    'promo_code_given' => [
+        'title' => 'A promo code for you',
+        'body' => ':gym gave you a promo code: :code takes :discount off. Use it in the app or at the desk by :ends_on.',
+        'sms' => ':gym: your promo code :code takes :discount off. Use it by :ends_on.',
+    ],
+
     // A training pack or class pass running low, used up or ending (ADR 0059).
     'training_running_low' => [
         'title' => 'Training nearly used up',

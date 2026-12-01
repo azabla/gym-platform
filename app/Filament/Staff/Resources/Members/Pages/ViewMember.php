@@ -13,6 +13,7 @@ use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
 use App\Filament\Staff\Actions\CheckInAction;
 use App\Filament\Staff\Actions\DiscountGroupAction;
+use App\Filament\Staff\Actions\GivePromoCodeAction;
 use App\Filament\Staff\Actions\MemberPhotoAction;
 use App\Filament\Staff\Actions\RenewMembershipAction;
 use App\Filament\Staff\Actions\SellClassPassAction;
@@ -56,6 +57,7 @@ class ViewMember extends ViewRecord
             SellTrainingAction::make(),
             SellClassPassAction::make(),
             DiscountGroupAction::make(),
+            GivePromoCodeAction::make(),
             MemberPhotoAction::make(),
             Action::make('removePhoto')
                 ->label(__('Remove photo'))
