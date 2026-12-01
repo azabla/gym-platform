@@ -54,6 +54,8 @@ final class DailyClosingReport extends Report
         yield ['Members', 'Memberships sold', (string) $figures['memberships_sold']];
         yield ['Members', 'Training sold', (string) $figures['training_sold']];
         yield ['Taken', 'Of it for training', $money($figures['training_taken'])];
+        yield ['Members', 'Class passes sold', (string) $figures['class_passes_sold']];
+        yield ['Taken', 'Of it for class passes', $money($figures['class_passes_taken'])];
     }
 
     protected function gym(): Organization

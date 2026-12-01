@@ -7,6 +7,7 @@ namespace App\Filament\Staff\Widgets;
 use App\Dashboards\StaffDashboard;
 use App\Domains\Billing\Enums\PaymentLinkStatus;
 use App\Domains\Billing\Models\Expense;
+use App\Domains\Classes\Models\ClassPassType;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Models\TrainingPackage;
@@ -82,6 +83,18 @@ class MoneyOverview extends StatsOverviewWidget
                 ->descriptionIcon(Heroicon::OutlinedRectangleStack)
                 ->color('success')
                 ->url(PaymentResource::getUrl('index', ['filters' => ['paid_for' => ['value' => 'training']]]));
+        }
+
+        // What of it was for class passes, for gyms that sell them (ADR 0057).
+        if (ClassPassType::query()->withTrashed()->exists()) {
+            /** @var Money $classPassesNet */
+            $classPassesNet = $money['class_passes_net'];
+
+            $stats[] = Stat::make(__('Taken for class passes'), $classPassesNet->format())
+                ->description(__('Of what was taken, for group class passes'))
+                ->descriptionIcon(Heroicon::OutlinedTicket)
+                ->color('success')
+                ->url(PaymentResource::getUrl('index', ['filters' => ['paid_for' => ['value' => 'class_pass']]]));
         }
 
         // What the gym spent in the period and the profit, for those who see expenses (ADR 0047).

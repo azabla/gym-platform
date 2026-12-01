@@ -1530,5 +1530,8 @@
     "Buying :pass": ":pass መግዛት",
     ":pass class pass": ":pass ካርድ",
     "This class pass already has an open payment link. Cancel it to create a new one.": "ይህ ካርድ አስቀድሞ ክፍት የክፍያ ሊንክ አለው። አዲስ ለመፍጠር ያለውን ይሰርዙ።",
-    "Nothing is due on this class pass.": "በዚህ ካርድ ላይ የሚከፈል የለም።"
+    "Nothing is due on this class pass.": "በዚህ ካርድ ላይ የሚከፈል የለም።",
+    "Taken for class passes": "ለካርዶች የተሰበሰበ",
+    "Of what was taken, for group class passes": "ከተሰበሰበው ገንዘብ ለቡድን ስልጠና ካርዶች የተከፈለ",
+    "Class passes sold": "ካርድ ተሽጧል"
 }

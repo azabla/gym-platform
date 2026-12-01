@@ -131,7 +131,7 @@ final class MemberData
         $rows = [];
         $payments = Payment::query()
             ->where('member_id', $this->member->getKey())
-            ->with(['membership.plan', 'trainingPack.package', 'branch'])
+            ->with(['membership.plan', 'trainingPack.package', 'classPass.passType', 'branch'])
             ->orderBy('paid_on')
             ->orderBy('receipt_number')
             ->get();

@@ -9,6 +9,7 @@ use App\Domains\Attendance\Models\CheckIn;
 use App\Domains\Billing\Models\CashCount;
 use App\Domains\Billing\Models\Expense;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Branch;
@@ -44,7 +45,9 @@ final readonly class DailyClosing
      *     new_members: int,
      *     memberships_sold: int,
      *     training_sold: int,
-     *     training_taken: Money
+     *     training_taken: Money,
+     *     class_passes_sold: int,
+     *     class_passes_taken: Money
      * }
      */
     public function figures(): array
@@ -102,6 +105,13 @@ final readonly class DailyClosing
                 ->where('created_at', '<', $this->startOf($this->day->addDay()))
                 ->count(),
             'training_taken' => Payment::totalsOf((clone $payments)->whereNotNull('training_pack_id'))['net'],
+            // Class passes sold at the branch, and what was taken for them (ADR 0057).
+            'class_passes_sold' => ClassPass::query()
+                ->where('branch_id', $this->branch->getKey())
+                ->where('created_at', '>=', $this->startOf($this->day))
+                ->where('created_at', '<', $this->startOf($this->day->addDay()))
+                ->count(),
+            'class_passes_taken' => Payment::totalsOf((clone $payments)->whereNotNull('class_pass_id'))['net'],
         ];
     }
 

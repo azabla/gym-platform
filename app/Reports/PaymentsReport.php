@@ -86,7 +86,7 @@ final class PaymentsReport extends Report
             // Money brought in by an import isn't money taken in the period; ask for it by its method (ADR 0044).
             ->when($this->method === null, fn (Builder $query) => $query->where('method', '<>', PaymentMethod::BroughtIn))
             ->when($this->memberId !== null, fn (Builder $query) => $query->where('member_id', $this->memberId))
-            ->with(['member', 'membership.plan', 'trainingPack.package', 'branch', 'receivedBy.user'])
+            ->with(['member', 'membership.plan', 'trainingPack.package', 'classPass.passType', 'branch', 'receivedBy.user'])
             ->orderBy('paid_on')
             ->orderBy('receipt_number');
     }
