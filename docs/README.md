@@ -198,6 +198,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0056](adr/0056-trainer-clash-checks.md) | Trainer clash checks: a trainer calendar both classes and personal training report to; clashes refused, time off takes the trainer off their classes |
 | [0057](adr/0057-class-passes.md) | Class passes and drop-ins: passes of classes sold at the desk or in the app, booked with when no plan includes the class |
 | [0058](adr/0058-discounts-on-training-and-class-passes.md) | Discounts on training and class passes: codes and groups say what they cover, one pricing for every sale, typed discounts at the desk, the discounts report |
+| [0059](adr/0059-running-low-reminders.md) | Reminders when training or a class pass runs low, is used up or ends soon, sent hourly once each; a running-low filter for the desk |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 

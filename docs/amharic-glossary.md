@@ -233,6 +233,7 @@ Ethiopian date first, with the Gregorian date beside it.
 | drop-in | የአንድ ጊዜ ካርድ | | | a pass of 1 class |
 | classes left | የቀሩ ስልጠናዎች | | | |
 | list price (ADR 0058) | መደበኛ ዋጋ | | | the price before a discount |
+| running low (ADR 0059) | ሊያልቅ የተቃረበ | | | a member is told ሊያልቅ ነው; used up is አልቋል |
 
 ### The platform's bill to the gym
 
