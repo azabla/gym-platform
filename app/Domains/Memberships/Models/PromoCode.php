@@ -33,6 +33,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 /**
  * A code the gym shares, such as NEWYEAR, worth a discount on a plan when a
@@ -47,6 +48,7 @@ use Illuminate\Support\Facades\DB;
  * @property int|null $uses_count Counted by withUsesCount().
  * @property int|null $member_id
  * @property string|null $note
+ * @property string|null $offer The name codes given together share (ADR 0062).
  */
 #[Fillable(['code', 'discount', 'starts_on', 'ends_on', 'max_uses', 'once_per_member'])]
 #[UseFactory(PromoCodeFactory::class)]
@@ -61,6 +63,9 @@ class PromoCode extends Model
 
     /** How long a code given to one member lasts unless staff say otherwise (ADR 0061). */
     public const GIVEN_FOR_DAYS = 30;
+
+    /** The most members one offer is given to at once (ADR 0062). */
+    public const MOST_MEMBERS_AT_ONCE = 500;
 
     /** The letters a given code is made of: no 0/O or 1/I, which are easy to mix up. */
     private const GIVEN_CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -97,10 +102,11 @@ class PromoCode extends Model
         Coverage $training = Coverage::All,
         Coverage $classPasses = Coverage::All,
         ?string $note = null,
+        ?string $offer = null,
     ): self {
         Discount::parse(trim($discount), '');
 
-        return DB::transaction(function () use ($member, $discount, $givenBy, $today, $endsOn, $coversPlans, $training, $classPasses, $note): self {
+        return DB::transaction(function () use ($member, $discount, $givenBy, $today, $endsOn, $coversPlans, $training, $classPasses, $note, $offer): self {
             $promoCode = new self([
                 'code' => self::newGivenCode(),
                 'discount' => trim($discount),
@@ -115,6 +121,7 @@ class PromoCode extends Model
             $promoCode->forceFill([
                 'covers_plans' => $coversPlans,
                 'note' => filled($note) ? trim((string) $note) : null,
+                'offer' => filled($offer) ? trim((string) $offer) : null,
             ]);
             $promoCode->save();
             $promoCode->coverTraining($training === Coverage::Chosen ? Coverage::None : $training);
@@ -124,6 +131,56 @@ class PromoCode extends Model
 
             return $promoCode;
         });
+    }
+
+    /**
+     * Give each member a code of their own on the same terms, under the
+     * offer's name (ADR 0062), as giveTo() does for one. Members who are
+     * archived or being erased, and those at branches the staff member
+     * doesn't work at, are skipped.
+     *
+     * @param  iterable<Member>  $members
+     * @return array{given: list<self>, skipped: int}
+     *
+     * @throws InvalidDiscount when the discount can't be read
+     * @throws InvalidArgumentException for more than MOST_MEMBERS_AT_ONCE members
+     */
+    public static function giveToEach(
+        iterable $members,
+        string $offer,
+        string $discount,
+        Staff $givenBy,
+        CarbonImmutable $today,
+        ?CarbonImmutable $endsOn = null,
+        bool $coversPlans = true,
+        Coverage $training = Coverage::All,
+        Coverage $classPasses = Coverage::All,
+        ?string $note = null,
+    ): array {
+        $members = is_array($members) ? array_values($members) : iterator_to_array($members, false);
+
+        if (count($members) > self::MOST_MEMBERS_AT_ONCE) {
+            throw new InvalidArgumentException('An offer goes to at most '.self::MOST_MEMBERS_AT_ONCE.' members at once.');
+        }
+
+        Discount::parse(trim($discount), '');
+        $receiving = array_values(array_filter($members, fn (Member $member): bool => self::mayReceive($member, $givenBy)));
+
+        $given = DB::transaction(fn (): array => array_map(fn (Member $member): self => self::giveTo(
+            $member, $discount, $givenBy, $today, $endsOn, $coversPlans, $training, $classPasses, $note, $offer,
+        ), $receiving));
+
+        return ['given' => $given, 'skipped' => count($members) - count($receiving)];
+    }
+
+    /**
+     * Whether the member may be given a code by the staff member as one of
+     * many: still with the gym, not being erased, and at a branch they work at.
+     */
+    public static function mayReceive(Member $member, Staff $givenBy): bool
+    {
+        return ! $member->trashed() && ! $member->isBeingErased() && $member->organization_id === $givenBy->organization_id
+            && $givenBy->worksAtEach([$member->home_branch_id]);
     }
 
     /**
