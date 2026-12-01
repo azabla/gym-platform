@@ -7,6 +7,7 @@ namespace App\Filament\Staff\Actions;
 use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Exceptions\PaymentRefused;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
@@ -45,17 +46,17 @@ abstract class MoneyAction extends Action
     /**
      * Why the money of the membership or training doesn't allow the amount, or null when it does.
      */
-    abstract protected function refusal(Membership|TrainingPack $paidFor, Money $amount): ?PaymentRefused;
+    abstract protected function refusal(Membership|TrainingPack|ClassPass $paidFor, Money $amount): ?PaymentRefused;
 
     /**
      * Take or give back the money.
      */
-    abstract protected function recordMoney(Membership|TrainingPack $paidFor, Money $amount, PaymentMethod $method, ?string $reference, Branch $branch, CarbonImmutable $paidOn, Staff $staff): Payment;
+    abstract protected function recordMoney(Membership|TrainingPack|ClassPass $paidFor, Money $amount, PaymentMethod $method, ?string $reference, Branch $branch, CarbonImmutable $paidOn, Staff $staff): Payment;
 
     /**
      * The amount to suggest.
      */
-    abstract protected function suggestedAmount(Membership|TrainingPack $paidFor): Money;
+    abstract protected function suggestedAmount(Membership|TrainingPack|ClassPass $paidFor): Money;
 
     abstract protected function doneMessage(Payment $payment): string;
 
@@ -73,8 +74,8 @@ abstract class MoneyAction extends Action
         parent::setUp();
 
         $this->modalWidth(Width::Large)
-            ->modalDescription(fn (Membership|TrainingPack $record): string => self::moneySummaryOf($record))
-            ->schema(fn (Membership|TrainingPack $record): array => [
+            ->modalDescription(fn (Membership|TrainingPack|ClassPass $record): string => self::moneySummaryOf($record))
+            ->schema(fn (Membership|TrainingPack|ClassPass $record): array => [
                 TextInput::make('amount')->label(__('Amount'))
                     ->required()
                     ->prefix('ETB')
@@ -119,7 +120,7 @@ abstract class MoneyAction extends Action
                     ->visible(fn (): bool => $this->offersReceiptText())
                     ->default(false),
             ])
-            ->action(function (array $data, Membership|TrainingPack $record, Action $action): void {
+            ->action(function (array $data, Membership|TrainingPack|ClassPass $record, Action $action): void {
                 $amount = Money::of((string) $data['amount'], $record->price->currency);
                 $refusal = $this->refusal($record, $amount);
 
@@ -152,12 +153,16 @@ abstract class MoneyAction extends Action
     /**
      * "Monthly for Hana Girma: price 2,500.00 ETB, paid 1,000.00 ETB, still owed 1,500.00 ETB."
      */
-    private static function moneySummaryOf(Membership|TrainingPack $paidFor): string
+    private static function moneySummaryOf(Membership|TrainingPack|ClassPass $paidFor): string
     {
         $balance = Payment::balanceOf($paidFor);
 
         return __(':plan for :name: price :price, paid :paid, still owed :owed.', [
-            'plan' => $paidFor instanceof TrainingPack ? $paidFor->package?->name : $paidFor->plan?->name,
+            'plan' => match (true) {
+                $paidFor instanceof TrainingPack => $paidFor->package?->name,
+                $paidFor instanceof ClassPass => $paidFor->typeName(),
+                default => $paidFor->plan?->name,
+            },
             'name' => $paidFor->member?->full_name,
             'price' => $paidFor->price->format(),
             'paid' => $balance->amountPaid->format(),

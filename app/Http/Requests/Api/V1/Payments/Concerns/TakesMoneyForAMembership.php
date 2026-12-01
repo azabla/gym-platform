@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1\Payments\Concerns;
 
+use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shared\Money\Money;
@@ -25,12 +26,12 @@ trait TakesMoneyForAMembership
     }
 
     /**
-     * What the money is for: the membership in the URL, or the training pack
-     * (ADR 0052).
+     * What the money is for: the membership in the URL, the training pack
+     * (ADR 0052) or the class pass (ADR 0057).
      */
-    protected function paidFor(): Membership|TrainingPack
+    protected function paidFor(): Membership|TrainingPack|ClassPass
     {
-        return $this->route('membership') ?? $this->route('training_pack');
+        return $this->route('membership') ?? $this->route('training_pack') ?? $this->route('class_pass');
     }
 
     protected function today(): CarbonImmutable

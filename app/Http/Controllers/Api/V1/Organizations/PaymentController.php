@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Organizations;
 
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Training\Models\TrainingPack;
@@ -74,6 +75,27 @@ class PaymentController extends Controller
 
         $payment = Payment::receive(
             paidFor: $trainingPack,
+            amount: $request->amount(),
+            method: $request->paymentMethod(),
+            reference: $request->reference(),
+            branch: $request->branch(),
+            paidOn: $request->paidOn(),
+            receivedBy: $currentStaff->get(),
+        );
+        PaymentResource::loadDetails($payment);
+
+        return (new PaymentResource($payment))->response()->setStatusCode(Response::HTTP_CREATED);
+    }
+
+    /**
+     * Record a payment towards a member's class pass (ADR 0057). Responds with its receipt.
+     */
+    public function storeForClassPass(StorePaymentRequest $request, ClassPass $classPass, CurrentStaff $currentStaff): JsonResponse
+    {
+        Gate::authorize('view', $classPass);
+
+        $payment = Payment::receive(
+            paidFor: $classPass,
             amount: $request->amount(),
             method: $request->paymentMethod(),
             reference: $request->reference(),

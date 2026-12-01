@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\Me\MyAnnouncementController;
 use App\Http\Controllers\Api\V1\Me\MyBranchController;
 use App\Http\Controllers\Api\V1\Me\MyCheckInController;
 use App\Http\Controllers\Api\V1\Me\MyClassesController;
+use App\Http\Controllers\Api\V1\Me\MyClassPassesController;
 use App\Http\Controllers\Api\V1\Me\MyDashboardController;
 use App\Http\Controllers\Api\V1\Me\MyDataController;
 use App\Http\Controllers\Api\V1\Me\MyDeviceController;
@@ -35,6 +36,7 @@ use App\Http\Controllers\Api\V1\Organizations\CashCountController;
 use App\Http\Controllers\Api\V1\Organizations\ChapaAccountController;
 use App\Http\Controllers\Api\V1\Organizations\CheckInController;
 use App\Http\Controllers\Api\V1\Organizations\ClassesController;
+use App\Http\Controllers\Api\V1\Organizations\ClassPassController;
 use App\Http\Controllers\Api\V1\Organizations\DashboardController;
 use App\Http\Controllers\Api\V1\Organizations\DiscountGroupController;
 use App\Http\Controllers\Api\V1\Organizations\DoorListController;
@@ -175,6 +177,16 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::post('class-bookings/{class_booking}/cancel', [MyClassesController::class, 'cancel'])
                     ->whereNumber('class_booking')
                     ->name('class-bookings.cancel');
+                // Class passes (ADR 0057).
+                Route::get('class-pass-types', [MyClassPassesController::class, 'types'])->name('class-pass-types.index');
+                Route::post('class-pass-types/{class_pass_type}/purchase', [MyClassPassesController::class, 'buy'])
+                    ->whereNumber('class_pass_type')
+                    ->middleware('throttle:10,1')
+                    ->name('class-pass-types.purchase.store');
+                Route::get('class-passes', [MyClassPassesController::class, 'index'])->name('class-passes.index');
+                Route::post('class-passes/{class_pass}/payment-link', [MyClassPassesController::class, 'pay'])
+                    ->whereNumber('class_pass')
+                    ->name('class-passes.payment-link.store');
                 // Personal training (ADR 0052).
                 Route::get('training', [MyTrainingController::class, 'index'])->name('training.index');
                 Route::get('training/{training_pack}', [MyTrainingController::class, 'show'])
@@ -305,6 +317,15 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::post('group-classes/{group_class}/mark-rest-no-show', [ClassesController::class, 'markTheRestNoShow'])->name('group-classes.mark-rest-no-show');
                 Route::post('class-bookings/{class_booking}/cancel', [ClassesController::class, 'cancelBooking'])->name('class-bookings.cancel');
                 Route::post('class-bookings/{class_booking}/mark', [ClassesController::class, 'mark'])->name('class-bookings.mark');
+                // Class passes (ADR 0057).
+                Route::get('class-pass-types', [ClassPassController::class, 'types'])->name('class-pass-types.index');
+                Route::get('class-passes', [ClassPassController::class, 'index'])->name('class-passes.index');
+                Route::post('class-passes', [ClassPassController::class, 'store'])->name('class-passes.store');
+                Route::get('class-passes/{class_pass}', [ClassPassController::class, 'show'])->name('class-passes.show');
+                Route::post('class-passes/{class_pass}/cancel', [ClassPassController::class, 'cancel'])->name('class-passes.cancel');
+                Route::post('class-passes/{class_pass}/payments', [PaymentController::class, 'storeForClassPass'])->name('class-passes.payments.store');
+                Route::post('class-passes/{class_pass}/refunds', [RefundController::class, 'storeForClassPass'])->name('class-passes.refunds.store');
+                Route::post('class-passes/{class_pass}/payment-link', [PaymentLinkController::class, 'storeForClassPass'])->name('class-passes.payment-link.store');
                 // Personal training (ADR 0052).
                 Route::get('training-packages', [TrainingController::class, 'packages'])->name('training-packages.index');
                 Route::get('training-packs', [TrainingController::class, 'index'])->name('training-packs.index');

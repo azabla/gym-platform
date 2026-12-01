@@ -102,6 +102,21 @@ class ClassBooking extends Model
         };
     }
 
+    /** @return BelongsTo<ClassPass, $this> */
+    public function classPass(): BelongsTo
+    {
+        return $this->belongsTo(ClassPass::class);
+    }
+
+    /**
+     * What the place was booked with: the member's plan, or this pass's name
+     * (ADR 0057).
+     */
+    public function bookedWith(): string
+    {
+        return $this->class_pass_id === null ? __('Plan') : (string) $this->classPass?->typeName();
+    }
+
     /** @return BelongsTo<GroupClass, $this> */
     public function groupClass(): BelongsTo
     {

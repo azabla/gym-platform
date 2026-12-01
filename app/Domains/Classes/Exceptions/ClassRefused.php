@@ -86,7 +86,12 @@ final class ClassRefused extends DomainException
 
     public static function notInPlan(): self
     {
-        return new self(__('No valid membership that day includes this class at this branch.'), 'member_id');
+        return new self(__('No valid membership or class pass that day includes this class at this branch.'), 'member_id');
+    }
+
+    public static function noClassesLeftOnPass(): self
+    {
+        return new self(__('No class is left on the member\'s class pass. Sell another, or cancel a place booked with it.'), 'member_id');
     }
 
     public static function anotherClassThen(): self
@@ -128,6 +133,21 @@ final class ClassRefused extends DomainException
                 : __('The trainer is taken on :days. Move what clashes, or choose another trainer.', ['days' => implode(', ', $shown)]),
             'trainer_staff_id',
         );
+    }
+
+    public static function passTypeArchived(): self
+    {
+        return new self(__('This class pass is no longer on sale.'), 'class_pass_type_id');
+    }
+
+    public static function passTypeNotSoldAtBranch(): self
+    {
+        return new self(__('This class pass isn\'t sold at this branch.'), 'class_pass_type_id');
+    }
+
+    public static function passAlreadyCancelled(): self
+    {
+        return new self(__('This class pass is already cancelled.'), 'class_pass');
     }
 
     public static function alreadyStopped(): self

@@ -108,8 +108,8 @@ arch('Classes, group classes (ADR 0055), knows members, memberships and gyms, ne
     ->expect('App\Domains\Classes')
     ->not->toUse(['App\Domains\Billing', 'App\Domains\Attendance', 'App\Domains\Training', 'App\Domains\Announcements', 'App\Domains\Imports', 'App\Domains\PlatformBilling']);
 
-arch('no other domain depends on Classes')
-    ->expect(['App\Domains\Identity', 'App\Domains\Organizations', 'App\Domains\Members', 'App\Domains\Memberships', 'App\Domains\Billing', 'App\Domains\Attendance', 'App\Domains\Notifications', 'App\Domains\Announcements', 'App\Domains\Imports', 'App\Domains\PlatformBilling', 'App\Domains\Activity', 'App\Domains\Training'])
+arch('no domain but Billing depends on Classes, which takes payments for class passes (ADR 0057)')
+    ->expect(['App\Domains\Identity', 'App\Domains\Organizations', 'App\Domains\Members', 'App\Domains\Memberships', 'App\Domains\Attendance', 'App\Domains\Notifications', 'App\Domains\Announcements', 'App\Domains\Imports', 'App\Domains\PlatformBilling', 'App\Domains\Activity', 'App\Domains\Training'])
     ->not->toUse('App\Domains\Classes');
 
 arch('no domain but Billing depends on Training, which takes payments for packs')

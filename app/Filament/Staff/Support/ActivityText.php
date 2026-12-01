@@ -8,6 +8,8 @@ use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Billing\Enums\PaymentMethod;
 use App\Filament\Staff\Resources\CashCounts\CashCountResource;
+use App\Filament\Staff\Resources\ClassPasses\ClassPassResource;
+use App\Filament\Staff\Resources\ClassPassTypes\ClassPassTypeResource;
 use App\Filament\Staff\Resources\DiscountGroups\DiscountGroupResource;
 use App\Filament\Staff\Resources\Expenses\ExpenseResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
@@ -58,6 +60,12 @@ final class ActivityText
                 : __(':package price changed from :from to :to', ['package' => $text('package'), 'from' => $text('from'), 'to' => $text('to')]),
             ActivityAction::TrainingPackSold => __(':package with :trainer, :sessions sessions at :price, from :starts_on to :ends_on', ['package' => $text('package'), 'trainer' => $text('trainer'), 'sessions' => $text('sessions'), 'price' => $text('price'), 'starts_on' => $date('starts_on'), 'ends_on' => $date('ends_on')]),
             ActivityAction::TrainingPackCancelled => __(':package at :price cancelled: :reason', ['package' => $text('package'), 'price' => $text('price'), 'reason' => $text('reason')]),
+            ActivityAction::ClassPassTypePriced => ($details['created'] ?? false) === true
+                ? __(':pass added at :to', ['pass' => $text('pass'), 'to' => $text('to')])
+                : __(':pass price changed from :from to :to', ['pass' => $text('pass'), 'from' => $text('from'), 'to' => $text('to')]),
+            ActivityAction::ClassPassSold => __(':pass, :classes classes at :price, from :starts_on to :ends_on', ['pass' => $text('pass'), 'classes' => $text('classes'), 'price' => $text('price'), 'starts_on' => $date('starts_on'), 'ends_on' => $date('ends_on')])
+                .(($details['in_app'] ?? false) === true ? ' · '.__('in the app') : ''),
+            ActivityAction::ClassPassCancelled => __(':pass at :price cancelled: :reason', ['pass' => $text('pass'), 'price' => $text('price'), 'reason' => $text('reason')]),
             ActivityAction::TrainerRateSet => $text('was') === ''
                 ? __(':trainer paid :rate a session', ['trainer' => $text('trainer'), 'rate' => $text('rate')])
                 : __(':trainer\'s pay changed from :was to :rate a session', ['trainer' => $text('trainer'), 'was' => $text('was'), 'rate' => $text('rate')]),
@@ -96,6 +104,8 @@ final class ActivityText
             'repeating_expense' => RepeatingExpenseResource::getUrl('index'),
             'training_pack' => TrainingPackResource::getUrl('view', ['record' => $record->subject_id]),
             'training_package' => TrainingPackageResource::getUrl('edit', ['record' => $record->subject_id]),
+            'class_pass_type' => ClassPassTypeResource::getUrl('edit', ['record' => $record->subject_id]),
+            'class_pass' => ClassPassResource::getUrl('view', ['record' => $record->subject_id]),
             default => null,
         };
     }

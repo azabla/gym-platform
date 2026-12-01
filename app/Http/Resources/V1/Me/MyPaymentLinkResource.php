@@ -14,6 +14,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * for, the plan when they are buying one (its membership_id is the new
  * membership once paid), or the training package and trainer when buying
  * training (its training_pack_id is the new training once paid; ADR 0053),
+ * or the class pass type when buying a pass (its class_pass_id is the new
+ * pass once paid; ADR 0057),
  * where it stands, and its receipt once paid. The checkout URL is shown
  * only while the link is open.
  *
@@ -22,7 +24,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class MyPaymentLinkResource extends JsonResource
 {
     /** The relations the response shows. */
-    public const RELATIONS = ['payment', 'plan', 'promoCode', 'trainingPackage', 'trainer.user'];
+    public const RELATIONS = ['payment', 'plan', 'promoCode', 'trainingPackage', 'trainer.user', 'classPassType'];
 
     /**
      * Transform the resource into an array.
@@ -52,6 +54,11 @@ class MyPaymentLinkResource extends JsonResource
             'trainer' => $this->trainer_staff_id === null ? null : $this->whenLoaded('trainer', fn () => [
                 'id' => $this->trainer_staff_id,
                 'name' => (string) $this->trainer?->user?->name,
+            ]),
+            'class_pass_id' => $this->class_pass_id,
+            'class_pass_type' => $this->class_pass_type_id === null ? null : $this->whenLoaded('classPassType', fn () => [
+                'id' => $this->class_pass_type_id,
+                'name' => (string) $this->classPassType?->name,
             ]),
             'created_at' => $this->created_at?->toIso8601String(),
             'settled_at' => $this->settled_at?->toIso8601String(),

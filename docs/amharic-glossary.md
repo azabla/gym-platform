@@ -229,6 +229,9 @@ Ethiopian date first, with the Gregorian date beside it.
 | came, no-show | | | መጥቷል, አልመጣም | |
 | room | ክፍል | | | |
 | taken (a trainer, ADR 0056) | ሥራ አለው | | | "(taken then)" is (በዚያ ሰዓት ሥራ አለው) |
+| class pass (ADR 0057) | የቡድን ስልጠና ካርድ (ካርዶች), ካርድ for short | ካርድ ሽጥ, ካርድ አክል | | a punch card of classes; a member's are የአባላት ካርዶች |
+| drop-in | የአንድ ጊዜ ካርድ | | | a pass of 1 class |
+| classes left | የቀሩ ስልጠናዎች | | | |
 
 ### The platform's bill to the gym
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Organizations;
 
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Training\Models\TrainingPack;
@@ -45,6 +46,27 @@ class RefundController extends Controller
 
         $refund = Payment::refund(
             paidFor: $trainingPack,
+            amount: $request->amount(),
+            method: $request->paymentMethod(),
+            reference: $request->reference(),
+            branch: $request->branch(),
+            paidOn: $request->paidOn(),
+            refundedBy: $currentStaff->get(),
+        );
+        PaymentResource::loadDetails($refund);
+
+        return (new PaymentResource($refund))->response()->setStatusCode(Response::HTTP_CREATED);
+    }
+
+    /**
+     * Refund money for a cancelled class pass (ADR 0057).
+     */
+    public function storeForClassPass(StoreRefundRequest $request, ClassPass $classPass, CurrentStaff $currentStaff): JsonResponse
+    {
+        Gate::authorize('view', $classPass);
+
+        $refund = Payment::refund(
+            paidFor: $classPass,
             amount: $request->amount(),
             method: $request->paymentMethod(),
             reference: $request->reference(),

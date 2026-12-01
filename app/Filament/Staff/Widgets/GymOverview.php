@@ -6,8 +6,10 @@ namespace App\Filament\Staff\Widgets;
 
 use App\Dashboards\StaffDashboard;
 use App\Domains\Attendance\Models\CheckIn;
+use App\Domains\Classes\Models\ClassPassType;
 use App\Domains\Training\Models\TrainingPackage;
 use App\Filament\Staff\Resources\CheckIns\CheckInResource;
+use App\Filament\Staff\Resources\ClassPasses\ClassPassResource;
 use App\Filament\Staff\Resources\TrainingPacks\TrainingPackResource;
 use App\Filament\Staff\Widgets\Concerns\ReadsDashboardFilters;
 use Filament\Support\Icons\Heroicon;
@@ -67,6 +69,14 @@ class GymOverview extends StatsOverviewWidget
                 ->descriptionIcon(Heroicon::OutlinedRectangleStack)
                 ->color('success')
                 ->url(TrainingPackResource::getUrl('index'));
+        }
+
+        // Class passes, for gyms that sell them (ADR 0057).
+        if (ClassPassType::query()->withTrashed()->exists()) {
+            $stats[] = Stat::make(__('Class passes sold'), (string) $members['class_passes_sold'])
+                ->descriptionIcon(Heroicon::OutlinedTicket)
+                ->color('success')
+                ->url(ClassPassResource::getUrl('index'));
         }
 
         // Offline scans the server would have decided otherwise (ADR 0038).

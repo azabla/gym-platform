@@ -22,9 +22,11 @@ final class OnlinePaymentReceived extends StaffNotification
             ],
             data: [
                 'payment_id' => (string) $payment->id,
-                ...($payment->training_pack_id === null
-                    ? ['membership_id' => (string) $payment->membership_id]
-                    : ['training_pack_id' => (string) $payment->training_pack_id]),
+                ...match (true) {
+                    $payment->training_pack_id !== null => ['training_pack_id' => (string) $payment->training_pack_id],
+                    $payment->class_pass_id !== null => ['class_pass_id' => (string) $payment->class_pass_id],
+                    default => ['membership_id' => (string) $payment->membership_id],
+                },
             ],
         );
     }

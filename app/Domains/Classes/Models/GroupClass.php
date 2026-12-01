@@ -256,12 +256,16 @@ class GroupClass extends Model
                 throw $refusal;
             }
 
+            $status = $groupClass->bookedCount() < $groupClass->capacity ? ClassBookingStatus::Booked : ClassBookingStatus::Waiting;
+            $pass = $status === ClassBookingStatus::Booked && ! $groupClass->canBeTakenBy($member) ? $groupClass->passFor($member, lock: true) : null;
+
             $booking = new ClassBooking;
             $booking->forceFill([
                 'organization_id' => $this->organization_id,
                 'group_class_id' => $this->id,
                 'member_id' => $member->id,
-                'status' => $groupClass->bookedCount() < $groupClass->capacity ? ClassBookingStatus::Booked : ClassBookingStatus::Waiting,
+                'class_pass_id' => $pass?->id,
+                'status' => $status,
                 'booked_by_staff_id' => $bookedBy?->id,
             ])->save();
 
@@ -282,7 +286,7 @@ class GroupClass extends Model
             $this->starts_at->lessThanOrEqualTo($now) => ClassRefused::alreadyStarted(),
             $member->trashed() => ClassRefused::memberArchived(),
             $this->bookings()->where('member_id', $member->id)->where('status', '<>', ClassBookingStatus::Cancelled)->exists() => ClassRefused::alreadyBooked(),
-            ! $this->canBeTakenBy($member) => ClassRefused::notInPlan(),
+            ! $this->canBeTakenBy($member) && $this->passFor($member) === null => $this->passesCovering($member)->isEmpty() ? ClassRefused::notInPlan() : ClassRefused::noClassesLeftOnPass(),
             ClassBooking::query()->where('member_id', $member->id)->whereIn('status', [ClassBookingStatus::Booked->value, ClassBookingStatus::Waiting->value])
                 ->whereHas('groupClass', fn (Builder $classes) => $classes->whereNull('cancelled_at')->whereKeyNot($this->id)
                     ->where('starts_at', '<', $this->endsAt())
@@ -338,14 +342,73 @@ class GroupClass extends Model
     {
         $free = $this->capacity - $this->bookedCount();
 
-        if ($free <= 0) {
-            return;
-        }
+        foreach ($this->bookings()->where('status', ClassBookingStatus::Waiting)->with('member')->orderBy('id')->get() as $booking) {
+            if ($free <= 0) {
+                return;
+            }
 
-        foreach ($this->bookings()->where('status', ClassBookingStatus::Waiting)->orderBy('id')->limit($free)->get() as $booking) {
-            $booking->forceFill(['status' => ClassBookingStatus::Booked])->save();
+            $member = $booking->member;
+            $pass = null;
+
+            if ($member === null || $member->trashed()) {
+                continue;
+            }
+
+            if (! $this->canBeTakenBy($member)) {
+                $pass = $this->passFor($member, lock: true);
+
+                if ($pass === null) {
+                    continue;
+                }
+            }
+
+            $booking->forceFill(['status' => ClassBookingStatus::Booked, 'class_pass_id' => $pass?->id])->save();
+            $free--;
             ClassPlaceGiven::dispatch($booking);
         }
+    }
+
+    /**
+     * The class pass a place in the class would be booked with (ADR 0057),
+     * or null when none can: of the member's passes covering the class (see
+     * passesCovering()), the one ending soonest with a class left to book.
+     * Locked when asked, so two bookings can't take its last class.
+     */
+    public function passFor(Member $member, bool $lock = false): ?ClassPass
+    {
+        foreach ($this->passesCovering($member) as $pass) {
+            $pass = $lock ? ClassPass::query()->whereKey($pass->id)->lockForUpdate()->firstOrFail() : $pass;
+
+            if ($pass->classesLeftToBook() > 0) {
+                return $pass;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The member's class passes that can be used for the class, ending
+     * soonest first: not cancelled, running on the class's day (the gym's),
+     * of a type covering its class type and used at its branch.
+     *
+     * @return Collection<int, ClassPass>
+     */
+    public function passesCovering(Member $member): Collection
+    {
+        $day = CarbonImmutable::parse($this->starts_at->setTimezone(Organization::query()->findOrFail($this->organization_id)->timezone)->toDateString())->toDateString();
+
+        return ClassPass::query()
+            ->where('member_id', $member->id)
+            ->notCancelled()
+            ->where('starts_on', '<=', $day)
+            ->where('ends_on', '>=', $day)
+            ->whereHas('passType', fn (Builder $types) => $types
+                ->where(fn (Builder $types) => $types->where('covers_every_class', true)->orWhereHas('classTypes', fn (Builder $classTypes) => $classTypes->whereKey($this->class_type_id)))
+                ->where(fn (Builder $types) => $types->where('available_at_all_branches', true)->orWhereHas('branches', fn (Builder $branches) => $branches->whereKey($this->branch_id))))
+            ->orderBy('ends_on')
+            ->orderBy('id')
+            ->get();
     }
 
     /**
