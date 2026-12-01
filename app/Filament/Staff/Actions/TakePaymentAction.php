@@ -7,6 +7,7 @@ namespace App\Filament\Staff\Actions;
 use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Exceptions\PaymentRefused;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
@@ -34,20 +35,20 @@ class TakePaymentAction extends MoneyAction
             ->icon(Heroicon::OutlinedBanknotes)
             ->modalIcon(Heroicon::OutlinedBanknotes)
             ->color('success')
-            ->visible(fn (Membership|TrainingPack $record): bool => Gate::allows('create', Payment::class) && $record->cancelled_at === null);
+            ->visible(fn (Membership|TrainingPack|ClassPass $record): bool => Gate::allows('create', Payment::class) && $record->cancelled_at === null);
     }
 
-    protected function refusal(Membership|TrainingPack $paidFor, Money $amount): ?PaymentRefused
+    protected function refusal(Membership|TrainingPack|ClassPass $paidFor, Money $amount): ?PaymentRefused
     {
         return Payment::refusalToReceive($paidFor, $amount);
     }
 
-    protected function recordMoney(Membership|TrainingPack $paidFor, Money $amount, PaymentMethod $method, ?string $reference, Branch $branch, CarbonImmutable $paidOn, Staff $staff): Payment
+    protected function recordMoney(Membership|TrainingPack|ClassPass $paidFor, Money $amount, PaymentMethod $method, ?string $reference, Branch $branch, CarbonImmutable $paidOn, Staff $staff): Payment
     {
         return Payment::receive($paidFor, $amount, $method, $reference, $branch, $paidOn, $staff);
     }
 
-    protected function suggestedAmount(Membership|TrainingPack $paidFor): Money
+    protected function suggestedAmount(Membership|TrainingPack|ClassPass $paidFor): Money
     {
         return Payment::balanceOf($paidFor)->balanceDue;
     }

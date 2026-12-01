@@ -10,6 +10,7 @@ use App\Domains\Billing\Models\Payment;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Shared\Money\Money;
 use App\Filament\Staff\NavigationGroup;
+use App\Filament\Staff\Resources\ClassPasses\ClassPassResource;
 use App\Filament\Staff\Resources\Concerns\LimitsToTheStaffMembersBranches;
 use App\Filament\Staff\Resources\Concerns\ShowsGymTime;
 use App\Filament\Staff\Resources\Members\MemberResource;
@@ -95,13 +96,19 @@ class PaymentResource extends Resource
                             ->weight(FontWeight::SemiBold)
                             ->url(fn (Payment $record): string => MemberResource::getUrl('view', ['record' => $record->member_id])),
                         TextEntry::make('paid_for')
-                            ->label(fn (Payment $record): string => $record->training_pack_id === null ? __('Membership') : __('Personal training'))
+                            ->label(fn (Payment $record): string => match (true) {
+                                $record->training_pack_id !== null => __('Personal training'),
+                                $record->class_pass_id !== null => __('Class pass'),
+                                default => __('Membership'),
+                            })
                             ->state(fn (Payment $record): string => $record->paidForName())
                             ->badge()
                             ->color('primary')
-                            ->url(fn (Payment $record): string => $record->training_pack_id === null
-                                ? MembershipResource::getUrl('view', ['record' => $record->membership_id])
-                                : TrainingPackResource::getUrl('view', ['record' => $record->training_pack_id])),
+                            ->url(fn (Payment $record): string => match (true) {
+                                $record->training_pack_id !== null => TrainingPackResource::getUrl('view', ['record' => $record->training_pack_id]),
+                                $record->class_pass_id !== null => ClassPassResource::getUrl('view', ['record' => $record->class_pass_id]),
+                                default => MembershipResource::getUrl('view', ['record' => $record->membership_id]),
+                            }),
                         TextEntry::make('method')->label(__('Method'))
                             ->badge()
                             ->formatStateUsing(fn (PaymentMethod $state): string => Badges::label($state))
@@ -123,7 +130,7 @@ class PaymentResource extends Resource
     {
         return Tables::standard($table, Heroicon::OutlinedBanknotes, __('No payments here'), __('Take a payment from a membership\'s page, or change the filters.'))
             ->defaultSort('paid_on', 'desc')
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['member', 'membership.plan', 'trainingPack.package', 'branch', 'receivedBy.user']))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['member', 'membership.plan', 'trainingPack.package', 'classPass', 'branch', 'receivedBy.user']))
             ->description(fn (HasTable $livewire): string => self::totalsOf($livewire->getFilteredTableQuery()))
             ->searchPlaceholder(__('Receipt, transaction number or member'))
             ->columns([
@@ -164,10 +171,11 @@ class PaymentResource extends Resource
                 SelectFilter::make('type')->label(__('Type'))->native(false)->options(Badges::options(PaymentType::class)),
                 SelectFilter::make('paid_for')->label(__('Paid for'))
                     ->native(false)
-                    ->options(['membership' => __('Memberships'), 'training' => __('Personal training')])
+                    ->options(['membership' => __('Memberships'), 'training' => __('Personal training'), 'class_pass' => __('Class passes')])
                     ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
                         'membership' => $query->whereNotNull('membership_id'),
                         'training' => $query->whereNotNull('training_pack_id'),
+                        'class_pass' => $query->whereNotNull('class_pass_id'),
                         default => $query,
                     }),
                 TernaryFilter::make('voided')->label(__('Voided'))

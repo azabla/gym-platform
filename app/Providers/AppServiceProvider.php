@@ -9,6 +9,7 @@ use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Billing\Models\RepeatingExpense;
 use App\Domains\Classes\Calendar\ClassesOnTheCalendar;
+use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Classes\Models\ClassPassType;
 use App\Domains\Identity\Models\User;
 use App\Domains\Identity\SignIns;
@@ -227,6 +228,7 @@ class AppServiceProvider extends ServiceProvider
             'training_package' => TrainingPackage::class,
             'training_pack' => TrainingPack::class,
             'class_pass_type' => ClassPassType::class,
+            'class_pass' => ClassPass::class,
         ]);
     }
 

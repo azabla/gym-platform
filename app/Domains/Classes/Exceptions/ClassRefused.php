@@ -130,6 +130,21 @@ final class ClassRefused extends DomainException
         );
     }
 
+    public static function passTypeArchived(): self
+    {
+        return new self(__('This class pass is no longer on sale.'), 'class_pass_type_id');
+    }
+
+    public static function passTypeNotSoldAtBranch(): self
+    {
+        return new self(__('This class pass isn\'t sold at this branch.'), 'class_pass_type_id');
+    }
+
+    public static function passAlreadyCancelled(): self
+    {
+        return new self(__('This class pass is already cancelled.'), 'class_pass');
+    }
+
     public static function alreadyStopped(): self
     {
         return new self(__('This timetable slot is already stopped.'), 'class_schedule');

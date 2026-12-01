@@ -12,6 +12,7 @@ use App\Domains\Billing\Enums\PaymentLinkStatus;
 use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Enums\PaymentType;
 use App\Domains\Classes\Enums\ClassBookingStatus;
+use App\Domains\Classes\Enums\ClassPassStatus;
 use App\Domains\Imports\Enums\MemberImportRowOutcome;
 use App\Domains\Imports\Enums\MemberImportStatus;
 use App\Domains\Memberships\Enums\MembershipStatus;
@@ -89,6 +90,12 @@ final class Badges
                 TrainingPackStatus::Expired => 'gray',
                 TrainingPackStatus::Cancelled => 'danger',
             },
+            $value instanceof ClassPassStatus => match ($value) {
+                ClassPassStatus::Active => 'success',
+                ClassPassStatus::UsedUp => 'info',
+                ClassPassStatus::Expired => 'gray',
+                ClassPassStatus::Cancelled => 'danger',
+            },
             $value instanceof MembershipStatus => match ($value) {
                 MembershipStatus::Active => 'success',
                 MembershipStatus::Frozen => 'info',
@@ -157,6 +164,12 @@ final class Badges
                 TrainingPackStatus::UsedUp => Heroicon::OutlinedCheckBadge,
                 TrainingPackStatus::Expired => Heroicon::OutlinedMinusCircle,
                 TrainingPackStatus::Cancelled => Heroicon::OutlinedXCircle,
+            },
+            $value instanceof ClassPassStatus => match ($value) {
+                ClassPassStatus::Active => Heroicon::OutlinedCheckCircle,
+                ClassPassStatus::UsedUp => Heroicon::OutlinedCheckBadge,
+                ClassPassStatus::Expired => Heroicon::OutlinedMinusCircle,
+                ClassPassStatus::Cancelled => Heroicon::OutlinedXCircle,
             },
             $value instanceof MembershipStatus => match ($value) {
                 MembershipStatus::Active => Heroicon::OutlinedCheckCircle,
