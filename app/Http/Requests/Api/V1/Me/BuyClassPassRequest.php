@@ -27,6 +27,7 @@ class BuyClassPassRequest extends FormRequest
     {
         return [
             'branch_id' => ['required', 'integer'],
+            'promo_code' => ['nullable', 'string', 'max:30'],
         ];
     }
 

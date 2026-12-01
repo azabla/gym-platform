@@ -27,6 +27,7 @@ use App\Domains\Memberships\Pricing\PriceChoice;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\Shared\Discount\SalePrice;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Models\TrainingPack;
 use App\Domains\Training\Models\TrainingPackage;
@@ -197,7 +198,7 @@ class PaymentLink extends Model
      * (ADR 0057), at its price. The pass is created once Chapa confirms the
      * payment, from that day.
      */
-    public static function openToBuyClassPass(Member $member, ClassPassType $passType, Branch $branch, ChapaAccount $chapaAccount, string $callbackUrl): self
+    public static function openToBuyClassPass(Member $member, ClassPassType $passType, Branch $branch, ChapaAccount $chapaAccount, string $callbackUrl, ?PriceChoice $priceChoice = null): self
     {
         $link = new self;
         $link->organization()->associate($member->organization_id);
@@ -205,6 +206,7 @@ class PaymentLink extends Model
         $link->classPassType()->associate($passType);
         $link->branch()->associate($branch);
         $link->amount = $passType->price;
+        $link->priceWith($priceChoice);
         $link->tx_ref = 'GP-'.Str::ulid();
         $link->status = PaymentLinkStatus::Pending;
         $link->checkout_url = app(ChapaClient::class)->startCheckout($link, $chapaAccount->secret_key, $callbackUrl);
@@ -213,7 +215,7 @@ class PaymentLink extends Model
         return $link;
     }
 
-    public static function openToBuyTraining(Member $member, TrainingPackage $package, Staff $trainer, Branch $branch, ChapaAccount $chapaAccount, string $callbackUrl): self
+    public static function openToBuyTraining(Member $member, TrainingPackage $package, Staff $trainer, Branch $branch, ChapaAccount $chapaAccount, string $callbackUrl, ?PriceChoice $priceChoice = null): self
     {
         $link = new self;
         $link->organization()->associate($member->organization_id);
@@ -222,6 +224,7 @@ class PaymentLink extends Model
         $link->trainer()->associate($trainer);
         $link->branch()->associate($branch);
         $link->amount = $package->price;
+        $link->priceWith($priceChoice);
         $link->tx_ref = 'GP-'.Str::ulid();
         $link->status = PaymentLinkStatus::Pending;
         $link->checkout_url = app(ChapaClient::class)->startCheckout($link, $chapaAccount->secret_key, $callbackUrl);
@@ -304,7 +307,7 @@ class PaymentLink extends Model
             return null;
         }
 
-        $pack = TrainingPack::buyInApp($this->member, $package, $trainer, $this->branch, $this->organization->today());
+        $pack = TrainingPack::buyInApp($this->member, $package, $trainer, $this->branch, $this->organization->today(), $this->salePrice());
         $this->trainingPack()->associate($pack);
 
         return $pack;
@@ -323,10 +326,39 @@ class PaymentLink extends Model
             return null;
         }
 
-        $pass = ClassPass::buyInApp($this->member, $passType, $this->branch);
+        $pass = ClassPass::buyInApp($this->member, $passType, $this->branch, $this->salePrice());
         $this->classPass()->associate($pass);
 
         return $pass;
+    }
+
+    /**
+     * Charge a discount group's or promo code's price, keeping the list price
+     * and where the discount came from, so what it buys records them once
+     * paid (ADR 0032, 0058).
+     */
+    private function priceWith(?PriceChoice $priceChoice): void
+    {
+        if ($priceChoice?->isDiscounted() !== true) {
+            return;
+        }
+
+        $this->amount = $priceChoice->price;
+        $this->list_amount = $priceChoice->listPrice;
+        $this->promoCode()->associate($priceChoice->promoCode);
+        $this->discountGroup()->associate($priceChoice->discountGroup);
+    }
+
+    /**
+     * What training or a class pass bought through the link is sold for: the
+     * amount paid, below the list price with the code or group (ADR 0058).
+     */
+    private function salePrice(): SalePrice
+    {
+        $listPrice = $this->list_amount ?? $this->amount;
+        $reason = $this->promoCode?->discountReason() ?? $this->discountGroup?->discountReason();
+
+        return new SalePrice($listPrice, $this->amount, $reason, $this->promo_code_id, $this->discount_group_id);
     }
 
     /**

@@ -6,7 +6,9 @@ use App\Domains\Billing\Enums\PaymentLinkStatus;
 use App\Domains\Billing\Models\ChapaAccount;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Members\Models\Member;
+use App\Domains\Memberships\Enums\Coverage;
 use App\Domains\Memberships\Models\Plan;
+use App\Domains\Memberships\Models\PromoCode;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
@@ -121,4 +123,47 @@ it('pays what is owed on training sold at the desk', function () {
 
     $theirs = TrainingPack::factory()->for(Member::factory()->for($this->main, 'homeBranch'))->create();
     $this->postJson(myGym('training.payment-link.store', ['training_pack' => $theirs->id]))->assertNotFound();
+});
+
+it('shows and charges a promo code\'s price for training, recorded on the training once paid', function () {
+    $code = PromoCode::factory()->for($this->gym)->create(['code' => 'PT25', 'discount' => '25%']);
+    $code->coverTraining(Coverage::All);
+    actingAsMember($this->tigist);
+    fakeChapaCheckout();
+
+    $this->getJson(myGym('training-packages.index').'?promo_code=pt25')
+        ->assertOk()
+        ->assertJsonPath('data.0.price_with_code.amount_minor', 450000)
+        ->assertJsonPath('data.0.your_price.amount_minor', 450000)
+        ->assertJsonPath('data.0.your_discount', ['source' => 'promo_code', 'name' => 'PT25']);
+
+    $id = $this->postJson(myGym('training-packages.purchase.store', ['training_package' => $this->package->id]), ['branch_id' => $this->main->id, 'trainer_staff_id' => $this->abebe->id, 'promo_code' => 'PT25'])
+        ->assertCreated()
+        ->assertJsonPath('data.amount.amount_minor', 450000)
+        ->assertJsonPath('data.list_amount.amount_minor', 600000)
+        ->json('data.id');
+
+    fakeChapaPaid(PaymentLink::query()->acrossOrganizations()->findOrFail($id));
+    $this->postJson(myGym('payment-links.check', ['payment_link' => $id]))->assertJsonPath('data.status', 'paid');
+
+    $pack = TrainingPack::query()->acrossOrganizations()->sole();
+
+    expect($pack->price)->toEqual(Money::of('4,500'))
+        ->and($pack->list_price)->toEqual(Money::of('6,000'))
+        ->and($pack->promo_code_id)->toBe($code->id)
+        ->and($pack->discount_reason)->toBe('Promo code PT25');
+});
+
+it('refuses a code that isn\'t for training, and training a discount makes free', function () {
+    PromoCode::factory()->for($this->gym)->create(['code' => 'NEWYEAR', 'discount' => '20%']);
+    $free = PromoCode::factory()->for($this->gym)->create(['code' => 'FREEPT', 'discount' => '100%']);
+    $free->coverTraining(Coverage::All);
+    actingAsMember($this->tigist);
+    $url = myGym('training-packages.purchase.store', ['training_package' => $this->package->id]);
+
+    $this->postJson($url, ['branch_id' => $this->main->id, 'trainer_staff_id' => $this->abebe->id, 'promo_code' => 'NEWYEAR'])
+        ->assertJsonValidationErrors(['promo_code' => 'This promo code isn\'t for 10 sessions training.']);
+
+    $this->postJson($url, ['branch_id' => $this->main->id, 'trainer_staff_id' => $this->abebe->id, 'promo_code' => 'FREEPT'])
+        ->assertJsonValidationErrors(['promo_code']);
 });
