@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Dashboards;
 
-use App\Domains\Attendance\Access\Visits;
 use App\Domains\Attendance\Enums\CheckInResult;
 use App\Domains\Attendance\Models\CheckIn;
 use App\Domains\Billing\Enums\PaymentLinkStatus;
@@ -14,6 +13,7 @@ use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Membership;
+use App\Domains\Memberships\Visits\Visits;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Shared\Money\Money;

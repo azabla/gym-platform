@@ -2,7 +2,7 @@
 
 namespace App\Listeners;
 
-use App\Domains\Attendance\Access\Visits;
+use App\Domains\Attendance\Access\CheckInsAsVisits;
 use App\Domains\Attendance\Events\CheckInAllowed;
 use App\Domains\Attendance\Events\CheckInDenied;
 use App\Domains\Billing\Enums\PaymentType;
@@ -15,6 +15,7 @@ use App\Domains\Classes\Events\GroupClassChanged;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Events\MembershipFrozen as MembershipWasFrozen;
 use App\Domains\Memberships\Events\PromoCodeGivenToMember;
+use App\Domains\Memberships\Visits\Visits;
 use App\Domains\Organizations\Events\BranchClosureScheduled;
 use App\Domains\Organizations\Events\BranchClosureTakenBack;
 use App\Domains\Organizations\Models\Branch;
@@ -55,6 +56,7 @@ final class TellTheMember
     public function __construct(
         private CurrentOrganization $currentOrganization,
         private Visits $visits,
+        private CheckInsAsVisits $checkIns,
     ) {}
 
     public function handlePaymentRecorded(PaymentRecorded $event): void
@@ -122,7 +124,7 @@ final class TellTheMember
             $timezone = $membership->organization->timezone;
             $visitsLeft = $membership->visit_limit - $this->visits->usedOn($timezone, $membership)[$membership->id];
 
-            if ($visitsLeft === 1 && $this->visits->isFirstOfItsDay($checkIn, $timezone)) {
+            if ($visitsLeft === 1 && $this->checkIns->isFirstOfItsDay($checkIn, $timezone)) {
                 $checkIn->member->notify(VisitsRunningLow::for($membership));
             }
         });

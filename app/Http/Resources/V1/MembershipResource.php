@@ -2,11 +2,11 @@
 
 namespace App\Http\Resources\V1;
 
-use App\Domains\Attendance\Access\Visits;
 use App\Domains\Billing\Balances\MembershipBalance;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Memberships\Models\Membership;
+use App\Domains\Memberships\Visits\Visits;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;

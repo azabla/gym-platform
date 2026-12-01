@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Domains\Attendance\DoorList;
 
 use App\Domains\Attendance\Access\AccessEvaluator;
-use App\Domains\Attendance\Access\Visits;
 use App\Domains\Attendance\Credentials\Gq1;
 use App\Domains\Attendance\Models\AccessCredential;
 use App\Domains\Members\Photos\MemberPhoto;
 use App\Domains\Memberships\Models\Membership;
+use App\Domains\Memberships\Visits\Visits;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use Carbon\CarbonImmutable;

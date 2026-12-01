@@ -10,6 +10,7 @@ use App\Domains\Attendance\Models\CheckIn;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Enums\MembershipStatus;
 use App\Domains\Memberships\Models\Membership;
+use App\Domains\Memberships\Visits\Visits;
 use App\Domains\Organizations\Models\Branch;
 use Carbon\CarbonImmutable;
 
@@ -83,7 +84,7 @@ final class AccessEvaluator
         $timezone = $membership->organization->timezone;
         $used = $this->visits->usedOn($timezone, $membership)[$membership->id];
 
-        if ($used < $membership->visit_limit || $this->visits->cameInOn($membership, $today, $timezone)) {
+        if ($used < $membership->visit_limit || $this->visits->usedOnDay($membership, $today, $timezone)) {
             return null;
         }
 
