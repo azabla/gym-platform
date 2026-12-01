@@ -13,6 +13,8 @@ use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Training\Models\TrainerTimeOff;
 use App\Domains\Training\Models\TrainingPack;
+use App\Notifications\ClassesNeedATrainer;
+use App\Notifications\MessageText;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Notification;
 
@@ -92,4 +94,42 @@ it('makes a timetable class without the trainer on their day off', function () {
     $schedule->makeClassesAhead(CarbonImmutable::now());
 
     expect($schedule->classes()->orderBy('starts_at')->pluck('trainer_staff_id')->all())->toBe([$this->trainer->id, $this->trainer->id, null, $this->trainer->id]);
+});
+
+it('takes a trainer off their classes on their time off, asking the branch\'s managers to put someone else on', function () {
+    $manager = Staff::factory()->for($this->gym)->create(['role' => StaffRole::Manager]);
+    $manager->assignToBranches($this->main);
+    $receptionist = Staff::factory()->for($this->gym)->create(['role' => StaffRole::Receptionist]);
+    $other = Staff::factory()->for($this->gym)->create(['role' => StaffRole::Trainer]);
+    $first = GroupClass::addOneOff($this->boxing, $this->main, $this->trainer, ($this->at)('2026-12-10 07:00'), 60, 12, null, $this->now);
+    $second = GroupClass::addOneOff($this->boxing, $this->main, $this->trainer, ($this->at)('2026-12-11 18:00'), 60, 12, null, $this->now);
+    $later = GroupClass::addOneOff($this->boxing, $this->main, $this->trainer, ($this->at)('2026-12-12 07:00'), 60, 12, null, $this->now);
+    $someoneElses = GroupClass::addOneOff($this->boxing, $this->main, $other, ($this->at)('2026-12-10 07:00'), 60, 12, null, $this->now);
+
+    TrainerTimeOff::add($this->trainer, CarbonImmutable::parse('2026-12-10'), CarbonImmutable::parse('2026-12-11'), 'Ill', $this->owner, $this->now);
+
+    expect($first->refresh()->trainer_staff_id)->toBeNull()
+        ->and($second->refresh()->trainer_staff_id)->toBeNull()
+        ->and($first->cancelled_at)->toBeNull()
+        ->and($later->refresh()->trainer_staff_id)->toBe($this->trainer->id)
+        ->and($someoneElses->refresh()->trainer_staff_id)->toBe($other->id);
+
+    Notification::assertSentTo([$this->owner, $manager], ClassesNeedATrainer::class, function (ClassesNeedATrainer $message, array $channels, Staff $staff): bool {
+        $text = MessageText::forStaff($message->databaseType($staff), 'body', $message->toArray($staff)['details'], 'en');
+
+        return str_contains($text, 'is off, so 2 classes at') && str_contains($text, 'the first Boxing on')
+            && $message->toArray($staff)['data'] === ['group_class_id' => (string) GroupClass::query()->orderBy('starts_at')->where('trainer_staff_id', null)->firstOrFail()->id];
+    });
+    Notification::assertNotSentTo($receptionist, ClassesNeedATrainer::class);
+});
+
+it('tells the managers of a timetable class made without its trainer', function () {
+    $schedule = ClassSchedule::start($this->boxing, $this->main, $this->trainer, 3, '18:00', 60, 12, null, CarbonImmutable::parse('2026-12-01'), null, $this->owner, $this->now);
+    TrainerTimeOff::add($this->trainer, CarbonImmutable::parse('2026-12-16'), CarbonImmutable::parse('2026-12-16'), null, $this->owner, $this->now);
+    Notification::assertNothingSentTo($this->owner);
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 00:30', 'Africa/Addis_Ababa'));
+
+    $schedule->makeClassesAhead(CarbonImmutable::now());
+
+    Notification::assertSentTo($this->owner, ClassesNeedATrainer::class);
 });

@@ -126,4 +126,10 @@ return [
         'sms' => ':gym፦ የሲስተሙ አስተዳዳሪ (:admin) የሰራተኞች ፓነልዎን ለማየት ብቻ እስከ :until ከፍተዋል። ምክንያት፦ :reason',
     ],
 
+    'staff_classes_need_a_trainer' => [
+        'title' => 'የቡድን ስልጠናዎች አሰልጣኝ ይፈልጋሉ',
+        'body' => '{1} :trainer እረፍት ላይ ስለሆኑ በ:branch :session_on በ:at ያለው :class አሰልጣኝ የለውም። በየቡድን ስልጠናዎች ገጽ ሌላ አሰልጣኝ ይመድቡ።|[2,*] :trainer እረፍት ላይ ስለሆኑ በ:branch :count የቡድን ስልጠናዎች አሰልጣኝ የላቸውም፤ የመጀመሪያው :class :session_on በ:at ነው። በየቡድን ስልጠናዎች ገጽ ሌላ አሰልጣኝ ይመድቡ።',
+        'sms' => '{1} :gym፦ :trainer እረፍት ላይ ስለሆኑ በ:branch :session_on በ:at ያለው :class አሰልጣኝ የለውም።|[2,*] :gym፦ :trainer እረፍት ላይ ስለሆኑ በ:branch :count የቡድን ስልጠናዎች አሰልጣኝ የላቸውም፤ የመጀመሪያው :session_on በ:at ነው።',
+    ],
+
 ];

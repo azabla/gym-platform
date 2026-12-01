@@ -11,6 +11,7 @@ use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Filament\Staff\PanelUser;
+use App\Filament\Staff\Resources\ClassSchedules\ClassScheduleResource;
 use App\Filament\Staff\Resources\ClassSchedules\Pages\ListClassSchedules;
 use App\Filament\Staff\Resources\GroupClasses\GroupClassResource;
 use App\Filament\Staff\Resources\GroupClasses\Pages\ListGroupClasses;
@@ -109,4 +110,26 @@ it('shows a trainer only the classes they teach, as My classes, without changing
     Livewire::test(ViewGroupClass::class, ['record' => $mine->getRouteKey()])
         ->assertActionHidden('change')
         ->assertActionHidden('cancelClass');
+});
+
+it('finds the classes without a trainer, and refuses a trainer who is taken then', function () {
+    actingAsStaffInPanel($this->gym, StaffRole::Owner);
+    $without = GroupClass::factory()->for($this->boxing, 'classType')->create(['branch_id' => $this->main->id, 'starts_at' => CarbonImmutable::parse('2026-12-02 18:00', 'Africa/Addis_Ababa')->utc()]);
+    $taught = GroupClass::factory()->for($this->boxing, 'classType')->create(['branch_id' => $this->main->id, 'trainer_staff_id' => $this->selam->id, 'starts_at' => CarbonImmutable::parse('2026-12-03 18:00', 'Africa/Addis_Ababa')->utc()]);
+
+    Livewire::test(ListGroupClasses::class)
+        ->filterTable('trainer', 'none')
+        ->assertCanSeeTableRecords([$without])
+        ->assertCanNotSeeTableRecords([$taught]);
+
+    Livewire::test(ListGroupClasses::class)
+        ->callAction('addOneOff', [
+            'class_type_id' => $this->boxing->id, 'branch_id' => $this->main->id, 'trainer_staff_id' => $this->selam->id, 'day' => '2026-12-03', 'starts_at' => '18:30', 'minutes' => 60, 'capacity' => 12,
+        ])
+        ->assertNotified('The trainer teaches another class at 3 Dec 2026, 18:00.');
+
+    expect(GroupClass::query()->count())->toBe(2)
+        ->and(ClassScheduleResource::trainersAt($this->main->id, '2026-12-03', '18:30', 60))->toBe([$this->selam->id => 'Selam Tesfaye (taken then)'])
+        ->and(ClassScheduleResource::trainersAt($this->main->id, '2026-12-03', '18:30', 60, $taught->id))->toBe([$this->selam->id => 'Selam Tesfaye'])
+        ->and(ClassScheduleResource::trainersAt($this->main->id))->toBe([$this->selam->id => 'Selam Tesfaye']);
 });

@@ -6,13 +6,16 @@ use App\Domains\Attendance\Events\CheckInDenied;
 use App\Domains\Billing\Enums\PaymentType;
 use App\Domains\Billing\Events\PaymentLinkNeedsRefund;
 use App\Domains\Billing\Events\PaymentRecorded;
+use App\Domains\Classes\Events\GroupClassesNeedATrainer;
 use App\Domains\Memberships\Events\MembershipFreezeEnded;
 use App\Domains\Memberships\Events\MembershipFrozen;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Training\Events\TrainingBoughtInApp;
 use App\Domains\Training\Events\TrainingSessionAsked;
 use App\Domains\Training\Events\TrainingSessionCancelled;
+use App\Notifications\ClassesNeedATrainer;
 use App\Notifications\MemberAskedForSession;
 use App\Notifications\MemberCancelledSession;
 use App\Notifications\MemberEndedFreeze;
@@ -159,6 +162,31 @@ final class TellTheStaff
         }
 
         $this->atTheGym($session->organization_id, fn () => $session->trainer()->withoutTrashed()->first()?->notify(MemberCancelledSession::for($session)));
+    }
+
+    /**
+     * Classes left without their trainer, who is off (ADR 0056): the owners
+     * and managers of each class's branch, once for that branch's classes.
+     */
+    public function handleGroupClassesNeedATrainer(GroupClassesNeedATrainer $event): void
+    {
+        $first = $event->classes->first();
+
+        if ($first === null) {
+            return;
+        }
+
+        $this->atTheGym($first->organization_id, function () use ($event): void {
+            $trainer = Staff::query()->withTrashed()->findOrFail($event->trainerStaffId);
+
+            foreach ($event->classes->sortBy('starts_at')->groupBy('branch_id') as $classes) {
+                $branch = $classes->first()?->branch;
+
+                if ($branch !== null) {
+                    Notification::send(StaffRecipients::forTheTimetableAt($branch), ClassesNeedATrainer::for($classes->values()->toBase(), $trainer));
+                }
+            }
+        });
     }
 
     /**

@@ -13,6 +13,7 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Organizations\Trainers\BusyTime;
 use App\Filament\Staff\Actions\Refusals;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Resources\ClassSchedules\Pages\ListClassSchedules;
@@ -202,7 +203,7 @@ class ClassScheduleResource extends Resource
      *
      * @return list<Section>
      */
-    public static function classFields(bool $weekly): array
+    public static function classFields(bool $weekly, ?int $groupClassId = null): array
     {
         return [
             Section::make(__('Class'))
@@ -221,7 +222,10 @@ class ClassScheduleResource extends Resource
                     Select::make('trainer_staff_id')->label(__('Trainer'))
                         ->native(false)
                         ->placeholder(__('No trainer'))
-                        ->options(fn (Get $get): array => self::trainersAt($get('branch_id'))),
+                        ->helperText($weekly ? __('A trainer taken on any of its days in the coming year is refused, with the days named.') : __('Trainers taken then are marked.'))
+                        ->options(fn (Get $get): array => $weekly
+                            ? self::trainersAt($get('branch_id'))
+                            : self::trainersAt($get('branch_id'), $get('day'), $get('starts_at'), $get('minutes'), $groupClassId)),
                     TextInput::make('room')->label(__('Room'))->maxLength(100)->placeholder(__('Studio 1')),
                 ]),
             Section::make(__('When'))
@@ -231,11 +235,12 @@ class ClassScheduleResource extends Resource
                         ...($weekly
                             ? [Select::make('weekday')->label(__('Weekday'))->required()->native(false)->options(collect(range(1, 7))->mapWithKeys(fn (int $weekday): array => [$weekday => Dates::weekday($weekday)])->all())]
                             : [DatePicker::make('day')->hint(Dates::otherCalendarHint())->live()->label(__('Day'))->required()->native(false)->displayFormat('j M Y')->minDate(self::today()->toDateString())->default(self::today()->toDateString())]),
-                        TimePicker::make('starts_at')->label(__('Time'))->required()->seconds(false)->default('18:00'),
+                        TimePicker::make('starts_at')->label(__('Time'))->required()->seconds(false)->default('18:00')->live(onBlur: true),
                         Select::make('minutes')->label(__('Length'))
                             ->required()
                             ->native(false)
                             ->default(60)
+                            ->live()
                             ->options(collect(GroupClass::LENGTHS)->mapWithKeys(fn (int $minutes): array => [$minutes => __(':count minutes', ['count' => $minutes])])->all()),
                     ]),
                     Grid::make(3)->schema([
@@ -252,11 +257,13 @@ class ClassScheduleResource extends Resource
     }
 
     /**
-     * The trainers who work at the branch, by name.
+     * The trainers who work at the branch, by name; given a class's day, time
+     * and length, those taken then (ADR 0056) are marked, leaving out the
+     * class being changed.
      *
      * @return array<int, string>
      */
-    public static function trainersAt(mixed $branchId): array
+    public static function trainersAt(mixed $branchId, mixed $day = null, mixed $time = null, mixed $minutes = null, ?int $groupClassId = null): array
     {
         $branch = is_numeric($branchId) ? Branch::query()->find((int) $branchId) : null;
 
@@ -264,9 +271,16 @@ class ClassScheduleResource extends Resource
             return [];
         }
 
+        $startsAt = is_string($day) && $day !== '' && is_string($time) && $time !== '' && is_numeric($minutes)
+            ? CarbonImmutable::parse($day.' '.substr($time, 0, 5), app(CurrentOrganization::class)->get()->timezone)
+            : null;
+        $leavingOut = $groupClassId === null ? [] : [BusyTime::GROUP_CLASS.':'.$groupClassId];
+
         return Staff::query()->where('role', StaffRole::Trainer)->with('user')->get()
             ->filter(fn (Staff $staff): bool => $staff->worksAt($branch))
-            ->mapWithKeys(fn (Staff $staff): array => [$staff->id => (string) $staff->user?->name])
+            ->mapWithKeys(fn (Staff $staff): array => [$staff->id => $startsAt !== null && GroupClass::refusalOfTheTrainer($staff, $startsAt, (int) $minutes, $leavingOut) !== null
+                ? __(':name (taken then)', ['name' => (string) $staff->user?->name])
+                : (string) $staff->user?->name])
             ->sort()
             ->all();
     }

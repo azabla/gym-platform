@@ -154,9 +154,13 @@ class GroupClassResource extends Resource
                 SelectFilter::make('trainer')->label(__('Trainer'))
                     ->native(false)
                     ->visible(fn (): bool => ! self::isTrainer())
-                    ->options(fn (): array => Staff::query()->withTrashed()->where('role', StaffRole::Trainer)->with('user')->get()
+                    ->options(fn (): array => ['none' => __('No trainer')] + Staff::query()->withTrashed()->where('role', StaffRole::Trainer)->with('user')->get()
                         ->mapWithKeys(fn (Staff $staff): array => [$staff->id => (string) $staff->user?->name])->sort()->all())
-                    ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null) ? $query->where('trainer_staff_id', (int) $data['value']) : $query),
+                    ->query(fn (Builder $query, array $data): Builder => match (true) {
+                        ($data['value'] ?? null) === 'none' => $query->whereNull('trainer_staff_id'),
+                        filled($data['value'] ?? null) => $query->where('trainer_staff_id', (int) $data['value']),
+                        default => $query,
+                    }),
                 Tables::dateRange('day', 'starts_at', __('Day'), isMoment: true),
             ])
             ->recordActions([
@@ -240,7 +244,7 @@ class GroupClassResource extends Resource
                 'minutes' => $record->minutes,
                 'capacity' => $record->capacity,
             ])
-            ->schema(ClassScheduleResource::classFields(weekly: false))
+            ->schema(fn (GroupClass $record): array => ClassScheduleResource::classFields(weekly: false, groupClassId: $record->id))
             ->action(function (array $data, GroupClass $record, Action $action): void {
                 try {
                     $record->change(

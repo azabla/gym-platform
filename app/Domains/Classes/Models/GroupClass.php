@@ -8,6 +8,7 @@ use App\Domains\Classes\Enums\ClassBookingStatus;
 use App\Domains\Classes\Events\ClassPlaceGiven;
 use App\Domains\Classes\Events\GroupClassCancelled;
 use App\Domains\Classes\Events\GroupClassChanged;
+use App\Domains\Classes\Events\GroupClassesNeedATrainer;
 use App\Domains\Classes\Exceptions\ClassRefused;
 use App\Domains\Classes\Policies\GroupClassPolicy;
 use App\Domains\Members\Models\Member;
@@ -27,6 +28,7 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -134,6 +136,38 @@ class GroupClass extends Model
         $when = ReadableDate::shortWithTime($clash->startsAt->setTimezone($timezone), app()->getLocale());
 
         return $clash->isAClass() ? ClassRefused::trainerTeachesAnotherClass($when) : ClassRefused::trainerHasASession($when);
+    }
+
+    /**
+     * Take the trainer off their classes still to come on the days, from the
+     * first to the last (the gym's dates), when they are off (ADR 0056). The
+     * classes still run; their members aren't told, and the branches'
+     * managers are asked to put someone else on.
+     *
+     * @return Collection<int, self>
+     */
+    public static function takeTheTrainerOff(int $trainerStaffId, CarbonImmutable $firstDay, CarbonImmutable $lastDay, CarbonImmutable $now): Collection
+    {
+        $timezone = Organization::query()->findOrFail(Staff::query()->withTrashed()->findOrFail($trainerStaffId)->organization_id)->timezone;
+        $from = CarbonImmutable::parse($firstDay->toDateString(), $timezone);
+        $from = $from->greaterThan($now) ? $from : $now;
+
+        return DB::transaction(function () use ($trainerStaffId, $from, $lastDay, $timezone): Collection {
+            $classes = self::query()
+                ->where('trainer_staff_id', $trainerStaffId)
+                ->notCancelled()
+                ->startingBetween($from, CarbonImmutable::parse($lastDay->addDay()->toDateString(), $timezone))
+                ->orderBy('starts_at')
+                ->get();
+
+            if ($classes->isNotEmpty()) {
+                static::query()->whereKey($classes->modelKeys())->update(['trainer_staff_id' => null]);
+                $classes->each(fn (self $groupClass) => $groupClass->setAttribute('trainer_staff_id', null)->syncOriginal());
+                GroupClassesNeedATrainer::dispatch($classes, $trainerStaffId);
+            }
+
+            return $classes;
+        });
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Classes\Models;
 
+use App\Domains\Classes\Events\GroupClassesNeedATrainer;
 use App\Domains\Classes\Exceptions\ClassRefused;
 use App\Domains\Classes\Policies\ClassSchedulePolicy;
 use App\Domains\Organizations\Models\Branch;
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -158,7 +160,8 @@ class ClassSchedule extends Model
      * Make the slot's classes for the days from today until two weeks ahead,
      * each once, from its first day to its last, never on a day the branch is
      * closed or at a time already past. A class falling on the trainer's day
-     * off, or over a session of theirs, is made without a trainer (ADR 0056).
+     * off, or over a session of theirs, is made without a trainer, and the
+     * branch's managers are asked to put someone else on (ADR 0056).
      * Returns how many were made.
      */
     public function makeClassesAhead(CarbonImmutable $now): int
@@ -170,6 +173,7 @@ class ClassSchedule extends Model
         $gym = Organization::query()->findOrFail($this->organization_id);
         $today = $gym->today();
         $made = 0;
+        $withoutTheTrainer = [];
 
         for ($day = $today; $day->lessThan($today->addDays(self::DAYS_AHEAD)); $day = $day->addDay()) {
             $startsAt = CarbonImmutable::parse("{$day->toDateString()} {$this->starts_at}", $gym->timezone)->utc();
@@ -180,19 +184,28 @@ class ClassSchedule extends Model
                 continue;
             }
 
+            $trainerIsFree = $this->trainerFreeFor($day, $startsAt);
             $groupClass = new GroupClass;
             $groupClass->forceFill([
                 'organization_id' => $this->organization_id,
                 'class_schedule_id' => $this->id,
                 'class_type_id' => $this->class_type_id,
                 'branch_id' => $this->branch_id,
-                'trainer_staff_id' => $this->trainerFreeFor($day, $startsAt) ? $this->trainer_staff_id : null,
+                'trainer_staff_id' => $trainerIsFree ? $this->trainer_staff_id : null,
                 'starts_at' => $startsAt,
                 'minutes' => $this->minutes,
                 'capacity' => $this->capacity,
                 'room' => $this->room,
             ])->save();
             $made++;
+
+            if (! $trainerIsFree) {
+                $withoutTheTrainer[] = $groupClass;
+            }
+        }
+
+        if ($withoutTheTrainer !== [] && $this->trainer_staff_id !== null) {
+            GroupClassesNeedATrainer::dispatch(new Collection($withoutTheTrainer), $this->trainer_staff_id);
         }
 
         return $made;
