@@ -8,6 +8,7 @@ use App\Domains\Billing\Chapa\Exceptions\ChapaRequestFailed;
 use App\Domains\Billing\Models\ChapaAccount;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\PaymentLink;
+use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
@@ -25,8 +26,9 @@ use Illuminate\Support\Facades\Gate;
 
 /**
  * A link to Chapa's payment page for what the member owes on the membership
- * or training (ADR 0053), with the API's rules (StorePaymentLinkRequest,
- * PaymentLink::refusalToOpen() and refusalToOpenForTraining()).
+ * training (ADR 0053) or a class pass (ADR 0057), with the API's rules
+ * (StorePaymentLinkRequest, PaymentLink::refusalToOpen(),
+ * refusalToOpenForTraining() and refusalToOpenForClassPass()).
  * The desk then copies the link from its page and sends it; a member with
  * the app sees it there too. See ADR 0009 and ADR 0029.
  */
@@ -45,9 +47,9 @@ class CreatePaymentLinkAction extends Action
             ->icon(Heroicon::OutlinedLink)
             ->modalIcon(Heroicon::OutlinedLink)
             ->color('gray')
-            ->visible(fn (Membership|TrainingPack $record): bool => Gate::allows('create', PaymentLink::class) && $record->cancelled_at === null)
+            ->visible(fn (Membership|TrainingPack|ClassPass $record): bool => Gate::allows('create', PaymentLink::class) && $record->cancelled_at === null)
             ->modalDescription(__('A link to Chapa\'s payment page, to send the member. The money goes to the gym\'s Chapa account.'))
-            ->schema(fn (Membership|TrainingPack $record): array => [
+            ->schema(fn (Membership|TrainingPack|ClassPass $record): array => [
                 TextInput::make('amount')->label(__('Amount'))
                     ->required()
                     ->default(Payment::balanceOf($record)->balanceDue->toDecimal())
@@ -58,9 +60,13 @@ class CreatePaymentLinkAction extends Action
                     ->options(fn (): array => app(CurrentStaff::class)->get()->branchesWorkedAt()->pluck('name', 'id')->all())
                     ->default(MemberResource::onlyBranchWorkedAt()),
             ])
-            ->action(function (array $data, Membership|TrainingPack $record, Action $action): void {
+            ->action(function (array $data, Membership|TrainingPack|ClassPass $record, Action $action): void {
                 $amount = Money::of((string) $data['amount'], $record->price->currency);
-                $refusal = $record instanceof TrainingPack ? PaymentLink::refusalToOpenForTraining($record, $amount) : PaymentLink::refusalToOpen($record, $amount);
+                $refusal = match (true) {
+                    $record instanceof TrainingPack => PaymentLink::refusalToOpenForTraining($record, $amount),
+                    $record instanceof ClassPass => PaymentLink::refusalToOpenForClassPass($record, $amount),
+                    default => PaymentLink::refusalToOpen($record, $amount),
+                };
 
                 if ($refusal !== null) {
                     Refusals::halt($action, $refusal);
@@ -70,9 +76,11 @@ class CreatePaymentLinkAction extends Action
                     $branch = Branch::query()->findOrFail((int) $data['branch_id']);
                     $staff = app(CurrentStaff::class)->get();
                     $chapaAccount = ChapaAccount::query()->firstOrFail();
-                    $paymentLink = $record instanceof TrainingPack
-                        ? PaymentLink::openForTraining($record, $amount, $branch, $staff, $chapaAccount, route('api.v1.chapa.callback'))
-                        : PaymentLink::open($record, $amount, $branch, $staff, $chapaAccount, route('api.v1.chapa.callback'));
+                    $paymentLink = match (true) {
+                        $record instanceof TrainingPack => PaymentLink::openForTraining($record, $amount, $branch, $staff, $chapaAccount, route('api.v1.chapa.callback')),
+                        $record instanceof ClassPass => PaymentLink::openForClassPass($record, $amount, $branch, $staff, $chapaAccount, route('api.v1.chapa.callback')),
+                        default => PaymentLink::open($record, $amount, $branch, $staff, $chapaAccount, route('api.v1.chapa.callback')),
+                    };
                 } catch (ChapaRequestFailed $exception) {
                     Notification::make()->danger()->title($exception->getMessage())->send();
                     $action->halt();

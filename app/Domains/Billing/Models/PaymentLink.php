@@ -16,6 +16,8 @@ use App\Domains\Billing\Events\PaymentLinkNeedsRefund;
 use App\Domains\Billing\Events\PaymentLinkSentToMember;
 use App\Domains\Billing\Exceptions\PaymentRefused;
 use App\Domains\Billing\Policies\PaymentLinkPolicy;
+use App\Domains\Classes\Models\ClassPass;
+use App\Domains\Classes\Models\ClassPassType;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\DiscountGroup;
 use App\Domains\Memberships\Models\Membership;
@@ -151,6 +153,66 @@ class PaymentLink extends Model
      * chose. The training is created only once Chapa confirms the payment
      * (see settle()), starting that day.
      */
+    /**
+     * Ask Chapa for a payment page for the amount owed on the class pass
+     * (ADR 0057), as openForTraining() does for training.
+     */
+    public static function openForClassPass(ClassPass $pass, Money $amount, Branch $branch, ?Staff $createdBy, ChapaAccount $chapaAccount, string $callbackUrl): self
+    {
+        $link = new self;
+        $link->organization()->associate($pass->organization_id);
+        $link->member()->associate($pass->member_id);
+        $link->classPass()->associate($pass);
+        $link->branch()->associate($branch);
+        $link->createdBy()->associate($createdBy);
+        $link->amount = $amount;
+        $link->tx_ref = 'GP-'.Str::ulid();
+        $link->status = PaymentLinkStatus::Pending;
+        $link->checkout_url = app(ChapaClient::class)->startCheckout($link, $chapaAccount->secret_key, $callbackUrl);
+        $link->save();
+
+        return $link;
+    }
+
+    /**
+     * Why a link for this amount can't be opened on the class pass, or null
+     * when it can, as refusalToOpenForTraining() does for training.
+     */
+    public static function refusalToOpenForClassPass(ClassPass $pass, Money $amount): ?PaymentRefused
+    {
+        if (! ChapaAccount::query()->exists()) {
+            return PaymentRefused::noChapaAccount();
+        }
+
+        if (static::query()->whereBelongsTo($pass)->whereNull('class_pass_type_id')->pending()->exists()) {
+            return PaymentRefused::classPassLinkAlreadyOpen();
+        }
+
+        return Payment::refusalToReceive($pass, $amount)
+            ?? ($amount->isPositive() ? null : PaymentRefused::nothingDueOnClassPass());
+    }
+
+    /**
+     * Ask Chapa for a payment page to buy the class pass type at the branch
+     * (ADR 0057), at its price. The pass is created once Chapa confirms the
+     * payment, from that day.
+     */
+    public static function openToBuyClassPass(Member $member, ClassPassType $passType, Branch $branch, ChapaAccount $chapaAccount, string $callbackUrl): self
+    {
+        $link = new self;
+        $link->organization()->associate($member->organization_id);
+        $link->member()->associate($member);
+        $link->classPassType()->associate($passType);
+        $link->branch()->associate($branch);
+        $link->amount = $passType->price;
+        $link->tx_ref = 'GP-'.Str::ulid();
+        $link->status = PaymentLinkStatus::Pending;
+        $link->checkout_url = app(ChapaClient::class)->startCheckout($link, $chapaAccount->secret_key, $callbackUrl);
+        $link->save();
+
+        return $link;
+    }
+
     public static function openToBuyTraining(Member $member, TrainingPackage $package, Staff $trainer, Branch $branch, ChapaAccount $chapaAccount, string $callbackUrl): self
     {
         $link = new self;
@@ -249,6 +311,41 @@ class PaymentLink extends Model
     }
 
     /**
+     * Sell the link's class pass type to its member, now that they have paid
+     * for it, from the gym's today, at the branch they chose (ADR 0057).
+     * Null when the member has left; the money is then refunded.
+     */
+    private function buyTheClassPass(): ?ClassPass
+    {
+        $passType = $this->classPassType;
+
+        if ($passType === null) {
+            return null;
+        }
+
+        $pass = ClassPass::buyInApp($this->member, $passType, $this->branch);
+        $this->classPass()->associate($pass);
+
+        return $pass;
+    }
+
+    /**
+     * Whether the link is for buying a class pass, rather than paying what is owed on one.
+     */
+    public function isToBuyClassPass(): bool
+    {
+        return $this->class_pass_type_id !== null;
+    }
+
+    /**
+     * Whether the link pays for a class pass, bought or owed (ADR 0057).
+     */
+    public function isForClassPass(): bool
+    {
+        return $this->class_pass_id !== null || $this->class_pass_type_id !== null;
+    }
+
+    /**
      * Whether the link is for buying training, rather than paying what is owed on it.
      */
     public function isToBuyTraining(): bool
@@ -270,7 +367,11 @@ class PaymentLink extends Model
      */
     public function description(): string
     {
-        return $this->isForTraining() ? "{$this->planName()} training" : "{$this->planName()} membership";
+        return match (true) {
+            $this->isForTraining() => "{$this->planName()} training",
+            $this->isForClassPass() => "{$this->planName()} class pass",
+            default => "{$this->planName()} membership",
+        };
     }
 
     /**
@@ -286,6 +387,12 @@ class PaymentLink extends Model
      */
     public function planName(): string
     {
+        if ($this->isForClassPass()) {
+            $passType = $this->classPassType ?? $this->classPass?->passType;
+
+            return $passType === null ? 'Classes' : $passType->name;
+        }
+
         if ($this->isForTraining()) {
             $package = $this->trainingPackage ?? $this->trainingPack?->package;
 
@@ -445,6 +552,8 @@ class PaymentLink extends Model
             $paidFor = match (true) {
                 $paymentLink->isToBuyTraining() => $paymentLink->trainingPack ?? $paymentLink->buyTheTraining(),
                 $paymentLink->training_pack_id !== null => $paymentLink->trainingPack,
+                $paymentLink->isToBuyClassPass() => $paymentLink->classPass ?? $paymentLink->buyTheClassPass(),
+                $paymentLink->class_pass_id !== null => $paymentLink->classPass,
                 default => $paymentLink->membership ?? $paymentLink->buyThePlan(),
             };
 
@@ -569,6 +678,26 @@ class PaymentLink extends Model
     }
 
     /**
+     * The class pass paid for, owed or bought (ADR 0057).
+     *
+     * @return BelongsTo<ClassPass, $this>
+     */
+    public function classPass(): BelongsTo
+    {
+        return $this->belongsTo(ClassPass::class);
+    }
+
+    /**
+     * The class pass type to buy, if the link buys one (ADR 0057).
+     *
+     * @return BelongsTo<ClassPassType, $this>
+     */
+    public function classPassType(): BelongsTo
+    {
+        return $this->belongsTo(ClassPassType::class)->withTrashed();
+    }
+
+    /**
      * The branch the payment is for.
      *
      * @return BelongsTo<Branch, $this>
@@ -626,7 +755,7 @@ class PaymentLink extends Model
     #[Scope]
     protected function purchases(Builder $query): void
     {
-        $query->where(fn (Builder $query) => $query->whereNotNull('plan_id')->orWhereNotNull('training_package_id'));
+        $query->where(fn (Builder $query) => $query->whereNotNull('plan_id')->orWhereNotNull('training_package_id')->orWhereNotNull('class_pass_type_id'));
     }
 
     /**

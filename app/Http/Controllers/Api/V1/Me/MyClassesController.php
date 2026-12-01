@@ -110,10 +110,36 @@ class MyClassesController extends Controller
             ...self::classOf($groupClass),
             'places_left' => max(0, $groupClass->capacity - $groupClass->bookedCount()),
             'waiting' => $groupClass->waitingCount(),
-            'my_booking' => $booking === null ? null : ['id' => $booking->id, 'status' => $booking->status],
+            'my_booking' => $booking === null ? null : ['id' => $booking->id, 'status' => $booking->status, 'booked_with' => self::bookedWith($booking)],
             'can_book' => $booking === null && $refusal === null,
             'why_not' => $refusal?->getMessage(),
+            'books_with' => $booking === null && $refusal === null ? self::booksWith($groupClass, $member) : null,
         ];
+    }
+
+    /**
+     * What a booking now would use (ADR 0057): the member's plan, or the
+     * class pass it would take a class off.
+     *
+     * @return array{kind: string, class_pass: array{id: int, name: string}|null}
+     */
+    private static function booksWith(GroupClass $groupClass, Member $member): array
+    {
+        $pass = $groupClass->canBeTakenBy($member) ? null : $groupClass->passFor($member);
+
+        return ['kind' => $pass === null ? 'plan' : 'class_pass', 'class_pass' => $pass === null ? null : ['id' => $pass->id, 'name' => $pass->typeName()]];
+    }
+
+    /**
+     * What a place was booked with: the plan, or a class pass (ADR 0057).
+     *
+     * @return array{kind: string, class_pass: array{id: int, name: string}|null}
+     */
+    private static function bookedWith(ClassBooking $booking): array
+    {
+        return $booking->class_pass_id === null
+            ? ['kind' => 'plan', 'class_pass' => null]
+            : ['kind' => 'class_pass', 'class_pass' => ['id' => $booking->class_pass_id, 'name' => (string) $booking->classPass?->typeName()]];
     }
 
     /**
@@ -126,6 +152,7 @@ class MyClassesController extends Controller
         return [
             'id' => $booking->id,
             'status' => $booking->status,
+            'booked_with' => self::bookedWith($booking),
             'can_cancel' => $groupClass !== null && $booking->refusalToCancel($groupClass, true, CarbonImmutable::now()) === null,
             'class' => $groupClass === null ? null : self::classOf($groupClass),
         ];

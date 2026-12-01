@@ -7,6 +7,7 @@ namespace App\Filament\Staff\Actions;
 use App\Domains\Billing\Enums\PaymentLinkStatus;
 use App\Domains\Billing\Exceptions\PaymentRefused;
 use App\Domains\Billing\Models\PaymentLink;
+use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Training\Models\TrainingPack;
@@ -69,14 +70,18 @@ class SendPaymentLinkAction extends Action
             return $record->status === PaymentLinkStatus::Pending ? $record : null;
         }
 
-        if (! $record instanceof Membership && ! $record instanceof TrainingPack) {
+        if (! $record instanceof Membership && ! $record instanceof TrainingPack && ! $record instanceof ClassPass) {
             return null;
         }
 
-        return PaymentLink::query()
-            ->pending()
-            ->forAnyOf(app(CurrentStaff::class)->get()->limitedToBranchIds())
-            ->when($record instanceof TrainingPack, fn ($query) => $query->where('training_pack_id', $record->id)->whereNull('training_package_id'), fn ($query) => $query->where('membership_id', $record->id))
-            ->first();
+        $links = PaymentLink::query()->pending()->forAnyOf(app(CurrentStaff::class)->get()->limitedToBranchIds());
+
+        $links = match (true) {
+            $record instanceof TrainingPack => $links->where('training_pack_id', $record->id)->whereNull('training_package_id'),
+            $record instanceof ClassPass => $links->where('class_pass_id', $record->id)->whereNull('class_pass_type_id'),
+            default => $links->where('membership_id', $record->id),
+        };
+
+        return $links->first();
     }
 }

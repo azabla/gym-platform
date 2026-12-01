@@ -5,7 +5,9 @@ declare(strict_types=1);
 use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Billing\Enums\PaymentMethod;
+use App\Domains\Billing\Models\ChapaAccount;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Classes\Models\ClassPassType;
 use App\Domains\Classes\Models\ClassType;
@@ -15,6 +17,7 @@ use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Shared\Money\Money;
+use App\Filament\Staff\Actions\CreatePaymentLinkAction;
 use App\Filament\Staff\Actions\RefundAction;
 use App\Filament\Staff\Actions\SellClassPassAction;
 use App\Filament\Staff\Actions\TakePaymentAction;
@@ -23,6 +26,7 @@ use App\Filament\Staff\Resources\ClassPasses\ClassPassResource;
 use App\Filament\Staff\Resources\ClassPasses\Pages\ListClassPasses;
 use App\Filament\Staff\Resources\ClassPasses\Pages\ViewClassPass;
 use App\Filament\Staff\Resources\Members\Pages\ViewMember;
+use App\Filament\Staff\Resources\PaymentLinks\Pages\ListPaymentLinks;
 use App\Filament\Staff\Resources\Payments\Pages\ListPayments;
 use Carbon\CarbonImmutable;
 use Livewire\Livewire;
@@ -146,4 +150,26 @@ it('shows which places were booked with a pass, and filters them', function () {
         ->assertCanSeeTableRecords([$withPass])
         ->filterTable('booked_with', 'plan')
         ->assertCanNotSeeTableRecords([$withPass]);
+});
+
+it('creates a Chapa payment link for what is owed on a pass', function () {
+    actingAsStaffInPanel($this->gym, StaffRole::Owner);
+    ChapaAccount::factory()->for($this->gym)->create();
+    fakeChapaCheckout();
+    $pass = ClassPass::factory()->for($this->member)->ofType($this->passType)->create();
+
+    Livewire::test(ViewClassPass::class, ['record' => $pass->getRouteKey()])
+        ->callAction(CreatePaymentLinkAction::class, ['amount' => '1,500', 'branch_id' => $this->main->id])
+        ->assertHasNoActionErrors();
+
+    $link = PaymentLink::query()->sole();
+
+    expect($link->class_pass_id)->toBe($pass->id)
+        ->and($link->description())->toBe('10 classes class pass');
+
+    Livewire::test(ListPaymentLinks::class)
+        ->filterTable('for', 'class_pass')
+        ->assertCanSeeTableRecords([$link])
+        ->filterTable('for', 'training')
+        ->assertCanNotSeeTableRecords([$link]);
 });

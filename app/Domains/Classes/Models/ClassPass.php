@@ -81,6 +81,17 @@ class ClassPass extends Model
         };
     }
 
+    /**
+     * Sell the pass type to the member who bought it in the app and paid for
+     * it through Chapa (ADR 0057), from today, at the branch they chose. A
+     * type archived since is still sold: they paid for it. Null when the
+     * member has left; the money is then refunded.
+     */
+    public static function buyInApp(Member $member, ClassPassType $passType, Branch $branch): ?self
+    {
+        return $member->trashed() ? null : self::record($member, $passType, $branch, null);
+    }
+
     private static function record(Member $member, ClassPassType $passType, Branch $branch, ?Staff $soldBy): self
     {
         $today = Organization::query()->findOrFail($member->organization_id)->today();
