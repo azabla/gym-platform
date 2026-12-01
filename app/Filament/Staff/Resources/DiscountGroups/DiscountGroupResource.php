@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Resources\DiscountGroups;
 
-use App\Domains\Memberships\Discount\Discount;
-use App\Domains\Memberships\Discount\Exceptions\InvalidDiscount;
 use App\Domains\Memberships\Models\DiscountGroup;
 use App\Domains\Memberships\Models\Plan;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Shared\Discount\Discount;
+use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Resources\DiscountGroups\Pages\CreateDiscountGroup;
 use App\Filament\Staff\Resources\DiscountGroups\Pages\EditDiscountGroup;
@@ -22,6 +22,7 @@ use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -76,6 +77,15 @@ class DiscountGroupResource extends Resource
                             ->live(onBlur: true)
                             ->helperText(fn (Get $get): string => self::exampleOf((string) $get('discount')))
                             ->rules(fn (): array => [self::readableDiscount()]),
+                    ]),
+                Section::make(__('What it applies to'))
+                    ->description(__('The group\'s price on what is ticked. A promo code\'s lower price still wins; the two never add up.'))
+                    ->icon(Heroicon::OutlinedSquares2x2)
+                    ->columns(3)
+                    ->schema([
+                        Toggle::make('applies_to_memberships')->label(__('Memberships'))->default(true)->inline(false),
+                        Toggle::make('applies_to_training')->label(__('Personal training'))->default(false)->inline(false),
+                        Toggle::make('applies_to_class_passes')->label(__('Class passes'))->default(false)->inline(false),
                     ]),
                 ActivityHistory::section(),
             ]);
@@ -139,6 +149,9 @@ class DiscountGroupResource extends Resource
         $discountGroup->fill([
             'name' => trim((string) $data['name']),
             'discount' => trim((string) $data['discount']),
+            'applies_to_memberships' => (bool) ($data['applies_to_memberships'] ?? true),
+            'applies_to_training' => (bool) ($data['applies_to_training'] ?? false),
+            'applies_to_class_passes' => (bool) ($data['applies_to_class_passes'] ?? false),
         ]);
 
         if (! $discountGroup->exists) {

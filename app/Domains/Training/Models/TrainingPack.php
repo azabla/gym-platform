@@ -43,6 +43,8 @@ use Illuminate\Support\Facades\DB;
  * Billing's payments, and a cancelled pack owes nothing more.
  *
  * @property Money $price Stored in the price_minor and currency columns.
+ * @property Money $list_price The price before any discount (list_price_minor and currency; ADR 0058).
+ * @property int|null $list_price_minor Filled from the price when none is given.
  * @property CarbonImmutable $starts_on
  * @property CarbonImmutable $ends_on
  * @property CarbonImmutable|null $cancelled_at
@@ -55,6 +57,16 @@ class TrainingPack extends Model
 {
     /** @use HasFactory<TrainingPackFactory> */
     use BelongsToOrganization, HasFactory;
+
+    /**
+     * Sold at its list price unless a discount was recorded (ADR 0058).
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (self $sold): void {
+            $sold->list_price_minor ??= $sold->price_minor;
+        });
+    }
 
     /** Free start times are offered every so many minutes (ADR 0054). */
     public const FREE_TIME_STEP = 30;
@@ -492,6 +504,7 @@ class TrainingPack extends Model
     {
         return [
             'price' => AsMoney::class.':price_minor,currency',
+            'list_price' => AsMoney::class.':list_price_minor,currency',
             'sessions_count' => 'integer',
             'sold_in_app' => 'boolean',
             'starts_on' => 'immutable_date',

@@ -127,3 +127,19 @@ it('lets a typed discount from an owner override the group', function () {
         ->assertJsonPath('data.price.formatted', '2,000.00 ETB')
         ->assertJsonPath('data.discount.reason', 'Loyal member');
 });
+
+it('says what a group applies to: memberships by default, training and class passes when ticked', function () {
+    actingAsStaff($this->gym, StaffRole::Manager);
+
+    $id = $this->postJson(groupsRoute('store'), ['name' => 'Teachers', 'discount' => '10%', 'applies_to_class_passes' => true])
+        ->assertCreated()
+        ->assertJsonPath('data.applies_to_memberships', true)
+        ->assertJsonPath('data.applies_to_training', false)
+        ->assertJsonPath('data.applies_to_class_passes', true)
+        ->json('data.id');
+
+    $this->patchJson(groupsRoute('update', ['discount_group' => $id]), ['applies_to_memberships' => false])
+        ->assertOk()
+        ->assertJsonPath('data.applies_to_memberships', false)
+        ->assertJsonPath('data.applies_to_class_passes', true);
+});

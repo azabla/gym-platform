@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Domains\Memberships\Discount\Discount;
-use App\Domains\Memberships\Discount\Exceptions\InvalidDiscount;
+use App\Domains\Shared\Discount\Discount;
+use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
 use App\Domains\Shared\Money\Money;
 
 it('takes an amount or a percentage off the price', function (string $discount, string $priceToPay) {

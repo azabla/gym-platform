@@ -37,6 +37,8 @@ use Illuminate\Support\Facades\DB;
  * through Billing's payments, and a cancelled pass owes nothing more.
  *
  * @property Money $price Stored in the price_minor and currency columns.
+ * @property Money $list_price The price before any discount (list_price_minor and currency; ADR 0058).
+ * @property int|null $list_price_minor Filled from the price when none is given.
  * @property CarbonImmutable $starts_on
  * @property CarbonImmutable $ends_on
  * @property CarbonImmutable|null $cancelled_at
@@ -49,6 +51,16 @@ class ClassPass extends Model
 {
     /** @use HasFactory<ClassPassFactory> */
     use BelongsToOrganization, HasFactory;
+
+    /**
+     * Sold at its list price unless a discount was recorded (ADR 0058).
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (self $sold): void {
+            $sold->list_price_minor ??= $sold->price_minor;
+        });
+    }
 
     /**
      * Sell a pass of the type to the member at the branch, from the gym's
@@ -295,6 +307,7 @@ class ClassPass extends Model
     {
         return [
             'price' => AsMoney::class.':price_minor,currency',
+            'list_price' => AsMoney::class.':list_price_minor,currency',
             'classes_count' => 'integer',
             'sold_in_app' => 'boolean',
             'starts_on' => 'immutable_date',

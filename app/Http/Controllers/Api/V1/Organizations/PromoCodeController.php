@@ -23,7 +23,7 @@ class PromoCodeController extends Controller
         Gate::authorize('viewAny', PromoCode::class);
 
         return PromoCodeResource::collection(
-            PromoCode::query()->withTrashed()->with('plans')->withCount('memberships')->latest('id')->get(),
+            PromoCode::query()->withTrashed()->with('plans')->withUsesCount()->latest('id')->get(),
         );
     }
 
@@ -96,6 +96,20 @@ class PromoCodeController extends Controller
 
     private function applyChosenPlans(PromoCode $promoCode, StorePromoCodeRequest $request): void
     {
+        $coverage = $request->coverage();
+
+        if ($coverage['covers_plans'] !== null) {
+            $promoCode->forceFill(['covers_plans' => $coverage['covers_plans']])->save();
+        }
+
+        if ($coverage['training'] !== null) {
+            $promoCode->coverTraining(...$coverage['training']);
+        }
+
+        if ($coverage['class_passes'] !== null) {
+            $promoCode->coverClassPasses(...$coverage['class_passes']);
+        }
+
         if (! $request->choosesPlans()) {
             return;
         }

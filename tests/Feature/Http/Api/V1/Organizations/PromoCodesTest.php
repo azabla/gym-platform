@@ -10,6 +10,7 @@ use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Shared\Money\Money;
+use App\Domains\Training\Models\TrainingPackage;
 use Carbon\CarbonImmutable;
 use Illuminate\Testing\TestResponse;
 
@@ -162,4 +163,26 @@ it('takes a code or a typed discount, never both', function () {
     sellWithCode($this->hana, $this->monthly, ['promo_code' => 'NEWYEAR', 'discount' => '500', 'discount_reason' => 'Friend'])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['promo_code']);
+});
+
+it('sets what a code covers of training and class passes through the API', function () {
+    actingAsStaff($this->gym, StaffRole::Owner);
+    $package = TrainingPackage::factory()->for($this->gym)->create();
+
+    $id = $this->postJson(promoCodesRoute('store'), ['code' => 'TRAIN', 'discount' => '10%', 'training_cover' => 'chosen', 'training_package_ids' => [$package->id]])
+        ->assertCreated()
+        ->assertJsonPath('data.covers_plans', true)
+        ->assertJsonPath('data.training_cover', 'chosen')
+        ->assertJsonPath('data.training_package_ids', [$package->id])
+        ->assertJsonPath('data.class_passes_cover', 'none')
+        ->json('data.id');
+
+    $this->postJson(promoCodesRoute('store'), ['code' => 'NOPACKS', 'discount' => '10%', 'training_cover' => 'chosen'])
+        ->assertJsonValidationErrors(['training_package_ids']);
+
+    $this->patchJson(promoCodesRoute('update', ['promo_code' => $id]), ['covers_plans' => false, 'class_passes_cover' => 'all'])
+        ->assertOk()
+        ->assertJsonPath('data.covers_plans', false)
+        ->assertJsonPath('data.class_passes_cover', 'all')
+        ->assertJsonPath('data.training_package_ids', [$package->id]);
 });

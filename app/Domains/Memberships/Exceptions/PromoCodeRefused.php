@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Domains\Memberships\Exceptions;
 
+use App\Domains\Memberships\Enums\SaleKind;
 use App\Domains\Memberships\Models\Plan;
+use App\Domains\Memberships\Pricing\Sale;
 use Carbon\CarbonImmutable;
 use DomainException;
 
@@ -48,6 +50,30 @@ final class PromoCodeRefused extends DomainException
     public static function alreadyUsedByTheMember(): self
     {
         return new self(__('This promo code can be used once per member, and this member has used it.'));
+    }
+
+    /**
+     * The code doesn't cover what is being sold (ADR 0058).
+     */
+    public static function notFor(Sale $sale): self
+    {
+        return match ($sale->kind) {
+            SaleKind::Plan => new self(__('This promo code isn\'t for the :plan plan.', ['plan' => $sale->name])),
+            SaleKind::Training => new self(__('This promo code isn\'t for :name training.', ['name' => $sale->name])),
+            SaleKind::ClassPass => new self(__('This promo code isn\'t for the :name class pass.', ['name' => $sale->name])),
+        };
+    }
+
+    /**
+     * The code takes more off than what is being sold costs (ADR 0058).
+     */
+    public static function takesTooMuchOffThe(Sale $sale): self
+    {
+        return match ($sale->kind) {
+            SaleKind::Plan => new self(__('This promo code takes more off than the :plan plan costs.', ['plan' => $sale->name])),
+            SaleKind::Training => new self(__('This promo code takes more off than :name training costs.', ['name' => $sale->name])),
+            SaleKind::ClassPass => new self(__('This promo code takes more off than the :name class pass costs.', ['name' => $sale->name])),
+        };
     }
 
     public static function notForThePlan(Plan $plan): self

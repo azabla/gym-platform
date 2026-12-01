@@ -2,13 +2,17 @@
 
 namespace App\Http\Requests\Api\V1\PromoCodes;
 
-use App\Domains\Memberships\Discount\Discount;
-use App\Domains\Memberships\Discount\Exceptions\InvalidDiscount;
+use App\Domains\Classes\Models\ClassPassType;
+use App\Domains\Memberships\Enums\Coverage;
 use App\Domains\Memberships\Models\Plan;
 use App\Domains\Memberships\Models\PromoCode;
+use App\Domains\Shared\Discount\Discount;
+use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
+use App\Domains\Training\Models\TrainingPackage;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class StorePromoCodeRequest extends FormRequest
@@ -86,7 +90,7 @@ class StorePromoCodeRequest extends FormRequest
      */
     public function codeDetails(): array
     {
-        $details = $this->safe()->except('plan_ids');
+        $details = $this->safe()->except(['plan_ids', 'covers_plans', 'training_cover', 'training_package_ids', 'class_passes_cover', 'class_pass_type_ids']);
 
         if (array_key_exists('discount', $details)) {
             $details['discount'] = trim((string) $details['discount']);
@@ -145,6 +149,28 @@ class StorePromoCodeRequest extends FormRequest
         return [
             'plan_ids' => ['sometimes', 'nullable', 'array', 'min:1'],
             'plan_ids.*' => ['bail', 'integer', 'distinct', $this->planOnSale()],
+            'covers_plans' => ['sometimes', 'boolean'],
+            'training_cover' => ['sometimes', Rule::enum(Coverage::class)],
+            'training_package_ids' => ['required_if:training_cover,chosen', 'nullable', 'array'],
+            'training_package_ids.*' => ['bail', 'integer', 'distinct', fn (string $attribute, mixed $value, Closure $fail) => TrainingPackage::query()->whereKey((int) $value)->exists() ? null : $fail('Choose training packages of this gym.')],
+            'class_passes_cover' => ['sometimes', Rule::enum(Coverage::class)],
+            'class_pass_type_ids' => ['required_if:class_passes_cover,chosen', 'nullable', 'array'],
+            'class_pass_type_ids.*' => ['bail', 'integer', 'distinct', fn (string $attribute, mixed $value, Closure $fail) => ClassPassType::query()->whereKey((int) $value)->exists() ? null : $fail('Choose class passes of this gym.')],
+        ];
+    }
+
+    /**
+     * What the code covers of training and class passes, as sent (ADR 0058):
+     * each a coverage and the ids chosen, or null when not sent.
+     *
+     * @return array{covers_plans: bool|null, training: array{0: Coverage, 1: list<int>}|null, class_passes: array{0: Coverage, 1: list<int>}|null}
+     */
+    public function coverage(): array
+    {
+        return [
+            'covers_plans' => $this->has('covers_plans') ? $this->boolean('covers_plans') : null,
+            'training' => $this->has('training_cover') ? [Coverage::from($this->string('training_cover')->toString()), array_values(array_map('intval', (array) $this->input('training_package_ids', [])))] : null,
+            'class_passes' => $this->has('class_passes_cover') ? [Coverage::from($this->string('class_passes_cover')->toString()), array_values(array_map('intval', (array) $this->input('class_pass_type_ids', [])))] : null,
         ];
     }
 

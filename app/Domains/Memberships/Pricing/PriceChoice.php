@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Domains\Memberships\Pricing;
 
-use App\Domains\Memberships\Discount\Discount;
 use App\Domains\Memberships\Models\DiscountGroup;
 use App\Domains\Memberships\Models\PromoCode;
+use App\Domains\Shared\Discount\Discount;
 use App\Domains\Shared\Money\Money;
 
 /**

@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Domains\Classes\Models\ClassPassType;
 use App\Domains\Members\Models\Member;
+use App\Domains\Memberships\Enums\Coverage;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Models\Plan;
 use App\Domains\Memberships\Models\PromoCode;
@@ -115,4 +117,32 @@ it('keeps promo codes from receptionists', function () {
     actingAsStaffInPanel($this->gym, StaffRole::Receptionist);
 
     $this->get(PromoCodeResource::getUrl('index', ['tenant' => $this->gym]))->assertForbidden();
+});
+
+it('lets the owner say a code covers training and chosen class passes, and not plans', function () {
+    actingAsStaffInPanel($this->gym, StaffRole::Owner);
+    $passType = ClassPassType::factory()->for($this->gym)->create(['name' => '10 classes']);
+
+    Livewire::test(CreatePromoCode::class)
+        ->fillForm(['code' => 'MOVE', 'discount' => '10%', 'covers_plans' => false, 'training_cover' => 'all', 'class_passes_cover' => 'chosen', 'class_pass_type_ids' => [$passType->id]])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $code = PromoCode::query()->where('code', 'MOVE')->sole();
+
+    expect($code->covers_plans)->toBeFalse()
+        ->and($code->training_cover)->toBe(Coverage::All)
+        ->and($code->class_passes_cover)->toBe(Coverage::Chosen)
+        ->and($code->classPassTypeIds())->toBe([$passType->id]);
+
+    Livewire::test(EditPromoCode::class, ['record' => $code->getRouteKey()])
+        ->assertSchemaStateSet(['covers_plans' => false, 'training_cover' => 'all', 'class_pass_type_ids' => [$passType->id]])
+        ->fillForm(['class_passes_cover' => 'none'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($code->refresh()->class_passes_cover)->toBe(Coverage::None)
+        ->and($code->classPassTypeIds())->toBe([]);
+
+    Livewire::test(ListPromoCodes::class)->assertSee(['No plans', 'All training']);
 });

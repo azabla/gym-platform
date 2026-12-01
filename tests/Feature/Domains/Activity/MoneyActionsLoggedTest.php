@@ -8,7 +8,6 @@ use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Exceptions\PaymentRefused;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Members\Models\Member;
-use App\Domains\Memberships\Discount\Discount;
 use App\Domains\Memberships\Models\DiscountGroup;
 use App\Domains\Memberships\Models\MemberDiscount;
 use App\Domains\Memberships\Models\Membership;
@@ -18,6 +17,7 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Shared\Discount\Discount;
 use App\Domains\Shared\Money\Money;
 use Carbon\CarbonImmutable;
 

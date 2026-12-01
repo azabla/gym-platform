@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1;
 
+use App\Domains\Memberships\Enums\Coverage;
 use App\Domains\Memberships\Models\Plan;
 use App\Domains\Memberships\Models\PromoCode;
 use Illuminate\Http\Request;
@@ -29,13 +30,18 @@ class PromoCodeResource extends JsonResource
             'starts_on' => $this->starts_on?->toDateString(),
             'ends_on' => $this->ends_on?->toDateString(),
             'max_uses' => $this->max_uses,
-            'uses' => $this->memberships_count ?? $this->usesCount(),
+            'uses' => $this->usesCount(),
             'once_per_member' => $this->once_per_member,
             'available_for_all_plans' => $this->available_for_all_plans,
             'plans' => $this->whenLoaded('plans', fn () => $this->plans->map(fn (Plan $plan): array => [
                 'id' => $plan->id,
                 'name' => $plan->name,
             ])->all()),
+            'covers_plans' => $this->covers_plans,
+            'training_cover' => $this->training_cover,
+            'training_package_ids' => $this->training_cover === Coverage::Chosen ? $this->trainingPackageIds() : [],
+            'class_passes_cover' => $this->class_passes_cover,
+            'class_pass_type_ids' => $this->class_passes_cover === Coverage::Chosen ? $this->classPassTypeIds() : [],
             'archived' => $this->deleted_at !== null,
         ];
     }
