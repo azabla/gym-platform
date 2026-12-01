@@ -108,6 +108,7 @@ While a link is `pending` it also has `return_url`: Chapa sends the member there
 - **Nothing is created until it's paid.** The new membership starts the day after the member's last one ends, or today if it has ended, at the price shown when they started buying.
 - **One purchase at a time:** choosing another plan, or another code or none, or buying training, cancels the unpaid link and opens a new one.
 - **Payment links for training** (ADR 0053) also have `training_pack_id`, `training_package` (`id`, `name`) and `trainer` (`id`, `name`), each `null` when not for training.
+- **Payment links for class passes** (ADR 0057) also have `class_pass_id` and `class_pass_type` (`id`, `name`), each `null` when not for a pass.
 - **Promo codes (ADR 0030):** let the member type a code on the plans screen, show `price_with_code` beside `price`, and send the same code when buying. Codes ignore capitals and spaces. A code that ends while the member is paying is still honoured.
 - **Discount groups (ADR 0032):** a member the gym puts in a group (such as Student) pays less. Show `your_price` beside `price` when it isn't null, with `your_discount.name` ("Student", or the code); `your_discount.source` is `discount_group` or `promo_code`. With a code, `your_price` is the better of the code and the group, never both. Buying charges `your_price`. A plan the group makes free is a `422` on `plan` ("Get it at the desk").
 - A membership bought this way has `sold_in_app: true`.
@@ -176,7 +177,22 @@ Classes the member's plan includes (ADR 0055).
 | `POST /me/gyms/{gym}/class-bookings/{id}/cancel` | Give up a place up to 2 hours before, or leave the waiting list. `200` with the booking; `422` on `class_booking` when too late ("Call the gym."). A freed place goes to the first member waiting. |
 | `GET /me/gyms/{gym}/class-bookings` | The member's bookings, newest first, 25 a page |
 
-**A class:** `id`, `class_type` (`id`, `name`, `description`), `branch` (`id`, `name`), `trainer` (a name or `null`), `starts_at` (with the gym's offset), `minutes`, `room`, `capacity`, `cancelled`, and on the timetable `places_left`, `waiting`, `my_booking` (`id`, `status`) or `null`, `can_book` and `why_not` (the reason to show when it can't be booked). Offer **Book** when `can_book`, as **Join the waiting list** when `places_left` is 0.
+**A class:** `id`, `class_type` (`id`, `name`, `description`), `branch` (`id`, `name`), `trainer` (a name or `null`), `starts_at` (with the gym's offset), `minutes`, `room`, `capacity`, `cancelled`, and on the timetable `places_left`, `waiting`, `my_booking` (`id`, `status`, `booked_with`) or `null`, `can_book` and `why_not` (the reason to show when it can't be booked), and `books_with` when it can. Offer **Book** when `can_book`, as **Join the waiting list** when `places_left` is 0.
+
+**What a place uses** (ADR 0057): `books_with` and `booked_with` are `{"kind": "plan", "class_pass": null}` or `{"kind": "class_pass", "class_pass": {"id", "name"}}`. Show "Uses your 10 classes pass" before booking with a pass. A booking in `GET class-bookings` also has `booked_with`.
+
+## Class passes
+
+Classes bought without a plan that includes them (ADR 0057). A pass of one class is a drop-in.
+
+| Request | Answer |
+|---|---|
+| `GET /me/gyms/{gym}/class-pass-types` | `can_buy` (false while the gym doesn't take online payments) and the passes on sale, cheapest first: `id`, `name`, `description`, `classes_count`, `valid_days`, `price`, `price_per_class`, `covers_every_class`, `class_types` (`id`, `name`, when not every class), `branches` (`id`, `name`) where it is sold and used |
+| `POST /me/gyms/{gym}/class-pass-types/{id}/purchase` | Buy it: `branch_id` from the list. `201` with a payment link (`class_pass_type`, `checkout_url`); the same choice again gives the same open link (`200`), anything else cancels the unpaid purchase, plan, training or pass. Once paid, the link's `class_pass_id` is the new pass, from that day. `422` on `chapa_account` or `branch_id`. At most 10 a minute. |
+| `GET /me/gyms/{gym}/class-passes` | The member's passes, newest first: `id`, `name`, `status` (`active`, `used_up`, `expired`, `cancelled`), `classes_count`, `classes_left`, `classes_booked` (held by places still to come), `starts_on`, `ends_on`, `covers_every_class`, `class_types`, `branch`, `price`, `amount_paid`, `balance_due` |
+| `POST /me/gyms/{gym}/class-passes/{id}/payment-link` | Pay what is owed on a pass sold at the desk: the open link (`200`) or a new one (`201`). `422` on `chapa_account` or `class_pass` (nothing due, or an open link for more than is due). |
+
+Booking a class uses the plan first, otherwise the pass ending soonest that covers it; a booked place holds one of its classes, given back when cancelled in time and used by came or no-show. A place on the waiting list takes a class only when it is given the place.
 
 **A booking:** `id`, `status` (`booked`, `waiting`, `cancelled`, `attended` or `no_show`), `can_cancel`, `class`.
 
@@ -357,6 +373,7 @@ The staff app registers its push token like the members app, with `"app": "staff
   - **Trainer hours** (ADR 0054): `GET trainers/{id}/hours` (anyone) and `PUT trainers/{id}/hours` `{"hours": [{"weekday": 1-7, "branch_id", "starts_at": "07:00", "ends_at": "10:00"}]}` (owners and managers; `422` on `hours` when out of order, at another branch or overlapping); `GET trainer-time-off` (`?trainer_id=`; a trainer sees their own), `POST trainer-time-off` `{"trainer_staff_id", "starts_on", "ends_on", "reason"}` (the trainer or owners and managers; answers `cancelled_sessions`) and `DELETE trainer-time-off/{id}`; `GET training-packs/{id}/free-times?date=&minutes=` for booking;
   - `GET trainer-pay?month=YYYY-MM` (owners, managers, accountants) gives each trainer's `rate`, `completed`, `no_shows` and `earned`; `GET trainer-pay/mine` the signed-in trainer's.
 - **Group classes** in the staff app (ADR 0055), limited as in the panel (staff to their branches' classes, a trainer to those they teach): `GET class-types`; `GET class-schedules` (`?stopped=1`), `POST class-schedules` `{"class_type_id", "branch_id", "trainer_staff_id", "weekday", "starts_at": "18:00", "minutes", "capacity", "room", "starts_on", "ends_on"}` and `POST class-schedules/{id}/stop` (owners and managers); `GET group-classes` (`?from=&to=&branch_id=&class_type_id=&trainer_id=&cancelled=`), `GET/PATCH group-classes/{id}`, `POST group-classes` (a one-off), `POST group-classes/{id}/cancel` `{"reason"}`; `POST group-classes/{id}/bookings` `{"member_id"}`, `POST class-bookings/{id}/cancel`, `POST class-bookings/{id}/mark` `{"status": "attended"|"no_show"}` and `POST group-classes/{id}/mark-rest-no-show`. A class answers with its `booked`, `waiting` and `bookings`. A trainer taken then (a session, another class, time off; ADR 0056) gets a `422` on `trainer_staff_id`; a weekly slot's names the days.
+- **Class passes** in the staff app (ADR 0057), for those who sell at their branches (not trainers): `GET class-pass-types` (`?branch_id=`); `GET class-passes` (`?member_id=&status=`), `POST class-passes` `{"member_id", "class_pass_type_id", "branch_id"}` (from today), `GET class-passes/{id}`, `POST class-passes/{id}/cancel` `{"reason"}` (owners and managers); money as for training: `POST class-passes/{id}/payments`, `/refunds` and `/payment-link`. A pass answers with `pass_type`, `covers_every_class`, `class_types`, `branch`, `status`, `starts_on`, `ends_on`, `classes` (`count`, `used`, `booked`, `left_to_book`), `sold_in_app`, `price`, `amount_paid`, `balance_due`, `cancelled`. Payments and payment links have `class_pass` (`id`, `name`) when they pay for one, and the dashboard's money has `class_passes_net` and its members `class_passes_sold`.
 - **The platform's bill** isn't a topic staff choose: its messages always reach owners by inbox, push and SMS, waiting for 07:00 when sent at night, and they come even while the gym is paused.
 
 ### Reason codes
