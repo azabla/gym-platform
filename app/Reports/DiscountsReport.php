@@ -11,7 +11,7 @@ use App\Domains\Memberships\Models\PromoCode;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Models\TrainingPack;
-use Carbon\CarbonInterface;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -81,7 +81,7 @@ final class DiscountsReport extends Report
     /**
      * Every sale below list price in the period, oldest first.
      *
-     * @return Collection<int, array{sold_at: CarbonInterface|null, member: string, phone: string, home_branch: string, kind: string, name: string, list_price: Money, price: Money, promo_code_id: int|null, discount_group_id: int|null, reason: string|null, sold_by: string, in_app: bool}>
+     * @return Collection<int, array{sold_at: Carbon|null, member: string, phone: string, home_branch: string, kind: string, name: string, list_price: Money, price: Money, promo_code_id: int|null, discount_group_id: int|null, reason: string|null, sold_by: string, in_app: bool}>
      */
     private function sales(): Collection
     {
