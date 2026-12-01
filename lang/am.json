@@ -1560,5 +1560,18 @@
     "{1} On 1 sale, mostly by :source|[2,*] On :count sales, mostly by :source": "{1} በ1 ሽያጭ፣ በአብዛኛው በ:source|[2,*] በ:count ሽያጮች፣ በአብዛኛው በ:source",
     "promo codes": "የቅናሽ ኮዶች",
     "discount groups": "የቅናሽ ቡድኖች",
-    "typed discounts": "በመስተንግዶ የተሰጡ ቅናሾች"
+    "typed discounts": "በመስተንግዶ የተሰጡ ቅናሾች",
+    "Promo codes": "የቅናሽ ኮዶች",
+    "Discount groups": "የቅናሽ ቡድኖች",
+    "Discounts by month": "ቅናሾች በየወሩ",
+    "What came off list prices each month, by where it came from and what was sold.": "በየወሩ ከመደበኛ ዋጋ የተቀነሰው፣ ከየት እንደመጣና ምን እንደተሸጠ።",
+    "What came off list prices, by promo code, discount group or typed at the desk.": "ከመደበኛ ዋጋ የተቀነሰው፣ በቅናሽ ኮድ፣ በቅናሽ ቡድን ወይም በመስተንግዶ የተሰጠ።",
+    "Discounts, month by month": "ቅናሾች፣ በየወሩ",
+    "Memberships count at the member's home branch, training and class passes where they were sold.": "አባልነቶች በአባሉ ዋና ቅርንጫፍ ይቆጠራሉ፤ ስልጠናና የቡድን ስልጠና ካርዶች በተሸጡበት ቅርንጫፍ።",
+    "Given": "የተሰጠ",
+    "Sales": "ሽያጮች",
+    "Codes and groups that gave the most": "ብዙ ቅናሽ የሰጡ ኮዶችና ቡድኖች",
+    "Over the months shown, most first.": "በሚታዩት ወራት፣ ብዙ የሰጠው መጀመሪያ።",
+    "Source": "ምንጭ",
+    "No promo code or discount group was used": "ምንም የቅናሽ ኮድ ወይም የቅናሽ ቡድን ጥቅም ላይ አልዋለም"
 }

@@ -43,6 +43,7 @@ final class InsightReport extends Report
             Insight::BusyHours => ['Weekday', ...array_map(fn (int $hour): string => sprintf('%02d:00', $hour), range(0, 23))],
             Insight::Members => ['Month', 'Active members', 'New members', 'Visit packs ended', 'Visits bought', 'Visits used', 'Packs with visits left'],
             Insight::Profit => ['Month', 'Taken', 'Spent', 'Profit', ...$this->categories()],
+            Insight::Discounts => ['Month', 'Given', 'Sales', 'Promo codes', 'Discount groups', 'Typed', 'Memberships', 'Training', 'Class passes'],
         };
     }
 
@@ -83,6 +84,20 @@ final class InsightReport extends Report
                     $month['spent']->toDecimal(),
                     $month['profit']->toDecimal(),
                     ...array_map(fn (string $category): string => isset($month['by_category'][$category]) ? $month['by_category'][$category]->toDecimal() : '0.00', $categories),
+                ];
+            }
+
+            return;
+        }
+
+        if ($this->insight === Insight::Discounts) {
+            foreach ($insights->discounts($this->organization, $this->months, $this->branchIds)['months'] as $month) {
+                yield [
+                    $month['month'],
+                    $month['amount']->toDecimal(),
+                    (string) $month['sales'],
+                    ...array_map(fn (Money $amount): string => $amount->toDecimal(), array_values($month['by_source'])),
+                    ...array_map(fn (Money $amount): string => $amount->toDecimal(), array_values($month['by_kind'])),
                 ];
             }
 
