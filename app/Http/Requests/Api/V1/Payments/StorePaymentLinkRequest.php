@@ -5,6 +5,7 @@ namespace App\Http\Requests\Api\V1\Payments;
 use App\Domains\Billing\Models\ChapaAccount;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\PaymentLink;
+use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Models\TrainingPack;
 use App\Http\Requests\Api\V1\Payments\Concerns\TakesMoneyForAMembership;
@@ -67,9 +68,11 @@ class StorePaymentLinkRequest extends FormRequest
                 }
 
                 $paidFor = $this->paidFor();
-                $refusal = $paidFor instanceof TrainingPack
-                    ? PaymentLink::refusalToOpenForTraining($paidFor, $this->amount())
-                    : PaymentLink::refusalToOpen($paidFor, $this->amount());
+                $refusal = match (true) {
+                    $paidFor instanceof TrainingPack => PaymentLink::refusalToOpenForTraining($paidFor, $this->amount()),
+                    $paidFor instanceof ClassPass => PaymentLink::refusalToOpenForClassPass($paidFor, $this->amount()),
+                    default => PaymentLink::refusalToOpen($paidFor, $this->amount()),
+                };
 
                 if ($refusal !== null) {
                     $validator->errors()->add($refusal->field, $refusal->getMessage());
