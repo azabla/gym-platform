@@ -193,6 +193,12 @@ class PromoCodeResource extends Resource
                     ->icon(fn (PromoCode $record): ?Heroicon => $record->isForOneMember() ? Heroicon::OutlinedUser : null)
                     ->description(fn (PromoCode $record): ?string => $record->note)
                     ->searchable(),
+                TextColumn::make('offer')->label(__('Offer'))
+                    ->badge()
+                    ->color('info')
+                    ->placeholder('—')
+                    ->searchable()
+                    ->toggleable(),
                 TextColumn::make('discount')->label(__('Discount'))->badge()->color('primary')->formatStateUsing(fn (string $state): string => __(':discount off', ['discount' => $state])),
                 TextColumn::make('status')->label(__('Status'))
                     ->badge()
@@ -250,6 +256,10 @@ class PromoCodeResource extends Resource
                             ->where('available_for_all_plans', true)
                             ->orWhereHas('plans', fn (Builder $plans): Builder => $plans->whereKey((int) $data['value'])))
                         : $query),
+                SelectFilter::make('offer')->label(__('Offer'))
+                    ->native(false)
+                    ->searchable()
+                    ->options(fn (): array => PromoCode::query()->withTrashed()->whereNotNull('offer')->distinct()->orderBy('offer')->pluck('offer', 'offer')->all()),
                 TernaryFilter::make('for_one_member')
                     ->label(__('Who can use it'))
                     ->native(false)

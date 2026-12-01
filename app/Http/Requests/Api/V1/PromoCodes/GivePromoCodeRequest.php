@@ -38,6 +38,7 @@ class GivePromoCodeRequest extends FormRequest
             'covers_training' => ['sometimes', 'boolean'],
             'covers_class_passes' => ['sometimes', 'boolean'],
             'note' => ['nullable', 'string', 'max:200'],
+            'offer' => ['nullable', 'string', 'max:60'],
         ];
     }
 

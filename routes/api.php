@@ -59,6 +59,7 @@ use App\Http\Controllers\Api\V1\Organizations\PaymentController;
 use App\Http\Controllers\Api\V1\Organizations\PaymentLinkController;
 use App\Http\Controllers\Api\V1\Organizations\PlanController;
 use App\Http\Controllers\Api\V1\Organizations\PromoCodeController;
+use App\Http\Controllers\Api\V1\Organizations\PromoCodeOfferController;
 use App\Http\Controllers\Api\V1\Organizations\RefundController;
 use App\Http\Controllers\Api\V1\Organizations\RepeatingExpenseController;
 use App\Http\Controllers\Api\V1\Organizations\ReportController;
@@ -268,6 +269,10 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                     ->name('members.discount-group.update');
                 Route::delete('members/{member}/discount-group', [MemberDiscountGroupController::class, 'destroy'])
                     ->name('members.discount-group.destroy');
+                // One offer to many members, each their own code (ADR 0062).
+                Route::post('promo-code-offers', [PromoCodeOfferController::class, 'store'])
+                    ->middleware('throttle:10,1')
+                    ->name('promo-code-offers.store');
                 // A promo code for one member only (ADR 0061).
                 Route::post('members/{member}/promo-codes', [MemberPromoCodeController::class, 'store'])
                     ->name('members.promo-codes.store');

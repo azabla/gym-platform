@@ -19,7 +19,7 @@ class PromoCodeController extends Controller
     /**
      * The gym's promo codes, archived ones included, newest first, each with
      * how many times it has been used. ?for_member= narrows to the codes
-     * given to that member (ADR 0061).
+     * given to that member (ADR 0061), ?offer= to an offer's (ADR 0062).
      */
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -28,6 +28,7 @@ class PromoCodeController extends Controller
         return PromoCodeResource::collection(
             PromoCode::query()->withTrashed()->with(['plans', 'member'])->withUsesCount()
                 ->when($request->filled('for_member'), fn (Builder $query): Builder => $query->where('member_id', $request->integer('for_member')))
+                ->when($request->filled('offer'), fn (Builder $query): Builder => $query->where('offer', $request->string('offer')->toString()))
                 ->latest('id')
                 ->get(),
         );

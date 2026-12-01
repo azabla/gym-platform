@@ -1594,5 +1594,17 @@
     "The discount": "ቅናሹ",
     "Type a percentage such as 20% or an amount such as 500.": "እንደ 20% ያለ መቶኛ ወይም እንደ 500 ያለ መጠን ይጻፉ።",
     "Who can use it": "ማን ሊጠቀምበት ይችላል",
-    "Why it was given": "የተሰጠበት ምክንያት"
+    "Why it was given": "የተሰጠበት ምክንያት",
+    "A name for the offer, so its codes are found and counted together.": "ለዘመቻው ስም፣ ኮዶቹ አብረው እንዲገኙና እንዲቆጠሩ።",
+    "An offer goes to at most :count members at once. Choose fewer.": "አንድ ዘመቻ በአንድ ጊዜ ቢበዛ ለ:count አባላት ይሰጣል። ያነሱ ይምረጡ።",
+    "Offer": "የቅናሽ ዘመቻ",
+    "One offer, a code for each member": "አንድ ዘመቻ፣ ለእያንዳንዱ አባል የራሱ ኮድ",
+    "Optional: a name its codes share, to find and count them together.": "አማራጭ፦ ኮዶቹ የሚጋሩት ስም፣ አብረው ለማግኘትና ለመቁጠር።",
+    "That is more than :count; choose fewer.": "ይህ ከ:count በላይ ነው፤ ያነሱ ይምረጡ።",
+    "Win back December": "የታህሳስ መመለሻ ዘመቻ",
+    "{0} No member gets a code.|{1} 1 member gets their own code.|[2,*] :count members get their own code.": "{0} ኮድ የሚያገኝ አባል የለም።|{1} 1 አባል የራሱን ኮድ ያገኛል።|[2,*] :count አባላት እያንዳንዳቸው የራሳቸውን ኮድ ያገኛሉ።",
+    "{1} 1 has no app and is told by SMS.|[2,*] :count have no app and are told by SMS.": "{1} 1 አባል መተግበሪያ የለውም፤ በኤስኤምኤስ ይነገረዋል።|[2,*] :count አባላት መተግበሪያ የላቸውም፤ በኤስኤምኤስ ይነገራቸዋል።",
+    "{1} 1 is skipped: archived, being erased or at another branch.|[2,*] :count are skipped: archived, being erased or at another branch.": "{1} 1 አባል ይዘለላል፦ በማህደር ያለ፣ እየጠፋ ያለ ወይም በሌላ ቅርንጫፍ ያለ።|[2,*] :count አባላት ይዘለላሉ፦ በማህደር ያሉ፣ እየጠፉ ያሉ ወይም በሌላ ቅርንጫፍ ያሉ።",
+    "{1} 1 member was given a code.|[2,*] :count members were given a code.": "{1} ለ1 አባል ኮድ ተሰጥቷል።|[2,*] ለ:count አባላት ኮድ ተሰጥቷል።",
+    "{1} 1 member was skipped.|[2,*] :count members were skipped.": "{1} 1 አባል ተዘሏል።|[2,*] :count አባላት ተዘለዋል።"
 }
