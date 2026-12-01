@@ -18,6 +18,9 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\Organizations\Trainers\BusyTime;
+use App\Domains\Organizations\Trainers\TrainerCalendar;
+use App\Domains\Shared\Dates\ReadableDate;
 use Carbon\CarbonImmutable;
 use Database\Factories\GroupClassFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -61,7 +64,9 @@ class GroupClass extends Model
      */
     public static function addOneOff(ClassType $classType, Branch $branch, ?Staff $trainer, CarbonImmutable $startsAt, int $minutes, int $capacity, ?string $room, CarbonImmutable $now): self
     {
-        $refusal = static::refusalToRun($classType, $branch, $trainer, $minutes, $capacity) ?? ($startsAt->lessThanOrEqualTo($now) ? ClassRefused::startsInThePast() : null);
+        $refusal = static::refusalToRun($classType, $branch, $trainer, $minutes, $capacity)
+            ?? ($startsAt->lessThanOrEqualTo($now) ? ClassRefused::startsInThePast() : null)
+            ?? static::refusalOfTheTrainer($trainer, $startsAt, $minutes);
 
         if ($refusal !== null) {
             throw $refusal;
@@ -99,6 +104,39 @@ class GroupClass extends Model
     }
 
     /**
+     * Why the trainer can't teach a class then (ADR 0056), or null when they
+     * can, or there is no trainer: not on their time off, nor over one of
+     * their personal training sessions or other classes. The things named by
+     * key are left out (the class being changed).
+     *
+     * @param  list<string>  $leavingOut
+     */
+    public static function refusalOfTheTrainer(?Staff $trainer, CarbonImmutable $startsAt, int $minutes, array $leavingOut = []): ?ClassRefused
+    {
+        if ($trainer === null) {
+            return null;
+        }
+
+        $calendar = app(TrainerCalendar::class);
+        $timezone = Organization::query()->findOrFail($trainer->organization_id)->timezone;
+        $local = $startsAt->setTimezone($timezone);
+
+        if ($calendar->isOff($trainer->id, CarbonImmutable::parse($local->toDateString()))) {
+            return ClassRefused::trainerOff(ReadableDate::short($local, app()->getLocale()));
+        }
+
+        $clash = $calendar->clashWith($trainer->id, $startsAt, $startsAt->addMinutes($minutes), $leavingOut);
+
+        if ($clash === null) {
+            return null;
+        }
+
+        $when = ReadableDate::shortWithTime($clash->startsAt->setTimezone($timezone), app()->getLocale());
+
+        return $clash->isAClass() ? ClassRefused::trainerTeachesAnotherClass($when) : ClassRefused::trainerHasASession($when);
+    }
+
+    /**
      * Change the class on its own: its trainer, time, length, places or room.
      * Its booked members are told when it moves or its trainer changes. It
      * can't have fewer places than members booked.
@@ -113,7 +151,10 @@ class GroupClass extends Model
             $this->starts_at->lessThanOrEqualTo($now) => ClassRefused::alreadyStarted(),
             default => static::refusalToRun($this->classType()->withTrashed()->firstOrFail(), $this->branch, $trainer, $minutes, $capacity)
                 ?? ($startsAt->lessThanOrEqualTo($now) ? ClassRefused::startsInThePast() : null)
-                ?? ($capacity < $booked ? ClassRefused::fewerPlacesThanBooked($booked) : null),
+                ?? ($capacity < $booked ? ClassRefused::fewerPlacesThanBooked($booked) : null)
+                ?? ($this->trainer_staff_id !== $trainer?->id || ! $this->starts_at->equalTo($startsAt) || $this->minutes !== $minutes
+                    ? static::refusalOfTheTrainer($trainer, $startsAt, $minutes, [BusyTime::GROUP_CLASS.':'.$this->id])
+                    : null),
         };
 
         if ($refusal !== null) {

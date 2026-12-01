@@ -99,6 +99,21 @@ final class ClassRefused extends DomainException
         return new self(__('Who came can be marked once the class has started.'), 'group_class');
     }
 
+    public static function trainerOff(string $day): self
+    {
+        return new self(__('The trainer is off on :day.', ['day' => $day]), 'trainer_staff_id');
+    }
+
+    public static function trainerHasASession(string $when): self
+    {
+        return new self(__('The trainer has a personal training session at :when.', ['when' => $when]), 'trainer_staff_id');
+    }
+
+    public static function trainerTeachesAnotherClass(string $when): self
+    {
+        return new self(__('The trainer teaches another class at :when.', ['when' => $when]), 'trainer_staff_id');
+    }
+
     public static function alreadyStopped(): self
     {
         return new self(__('This timetable slot is already stopped.'), 'class_schedule');
