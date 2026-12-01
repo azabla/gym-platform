@@ -35,6 +35,9 @@ Schedule::command('members:erase-due')->dailyAt('02:45')->withoutOverlapping();
 // Members hear before their membership ends, and the day after; each gym's go out from 09:00 its time (ADR 0012).
 Schedule::command('notifications:send-membership-reminders')->hourly()->withoutOverlapping();
 
+// Members hear when a training pack or class pass is running low, used up or ending, from 09:00 each gym's time (ADR 0059).
+Schedule::command('notifications:send-pack-reminders')->hourly()->withoutOverlapping();
+
 // Staff hear how many members to call, once a day from 08:00 each gym's time (ADR 0027).
 Schedule::command('notifications:send-staff-morning-list')->hourly()->withoutOverlapping();
 
