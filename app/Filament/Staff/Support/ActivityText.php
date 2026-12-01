@@ -66,7 +66,8 @@ final class ActivityText
                 ? __(':pass added at :to', ['pass' => $text('pass'), 'to' => $text('to')])
                 : __(':pass price changed from :from to :to', ['pass' => $text('pass'), 'from' => $text('from'), 'to' => $text('to')]),
             ActivityAction::ClassPassSold => __(':pass, :classes classes at :price, from :starts_on to :ends_on', ['pass' => $text('pass'), 'classes' => $text('classes'), 'price' => $text('price'), 'starts_on' => $date('starts_on'), 'ends_on' => $date('ends_on')])
-                .(($details['in_app'] ?? false) === true ? ' · '.__('in the app') : ''),
+                .(($details['in_app'] ?? false) === true ? ' · '.__('in the app') : '')
+                .self::discountOf($details, $text),
             ActivityAction::ClassPassCancelled => __(':pass at :price cancelled: :reason', ['pass' => $text('pass'), 'price' => $text('price'), 'reason' => $text('reason')]),
             ActivityAction::TrainerRateSet => $text('was') === ''
                 ? __(':trainer paid :rate a session', ['trainer' => $text('trainer'), 'rate' => $text('rate')])

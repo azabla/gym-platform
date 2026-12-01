@@ -1553,5 +1553,6 @@
     "This promo code takes more off than :name training costs.": "ይህ የቅናሽ ኮድ ከ:name ስልጠና ዋጋ በላይ ይቀንሳል።",
     "This promo code takes more off than the :name class pass costs.": "ይህ የቅናሽ ኮድ ከ:name ካርድ ዋጋ በላይ ይቀንሳል።",
     ":package sold, with :trainer, for :price.": ":package በ:price ተሽጧል፤ አሰልጣኝ :trainer።",
-    "(list price :list_price; :reason)": "(መደበኛ ዋጋ :list_price፤ :reason)"
+    "(list price :list_price; :reason)": "(መደበኛ ዋጋ :list_price፤ :reason)",
+    ":pass sold for :price.": ":pass በ:price ተሽጧል።"
 }

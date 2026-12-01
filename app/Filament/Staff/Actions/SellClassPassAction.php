@@ -8,6 +8,8 @@ use App\Domains\Classes\Exceptions\ClassRefused;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Classes\Models\ClassPassType;
 use App\Domains\Members\Models\Member;
+use App\Domains\Memberships\Enums\SaleKind;
+use App\Domains\Memberships\Pricing\Sale;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
@@ -22,6 +24,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Gate;
+use LogicException;
 
 /**
  * Sell a class pass to the member (ADR 0057): a pass on sale at the branch,
@@ -62,6 +65,7 @@ class SellClassPassAction extends Action
                         : [])
                     ->helperText(__('The passes on sale at the branch.'))
                     ->live(),
+                ...SaleDiscountFields::fields($record, fn (Get $get): ?Sale => self::saleOf($get('class_pass_type_id'))),
                 TextEntry::make('summary')
                     ->hiddenLabel()
                     ->icon(Heroicon::OutlinedInformationCircle)
@@ -72,14 +76,16 @@ class SellClassPassAction extends Action
                 $passType = ClassPassType::query()->findOrFail((int) $data['class_pass_type_id']);
                 $branch = Branch::query()->findOrFail((int) $data['branch_id']);
 
+                $salePrice = SaleDiscountFields::priceFrom($data, $record, self::saleOf($passType->id) ?? throw new LogicException('No pass type.'), $action);
+
                 try {
-                    $pass = ClassPass::sell($record, $passType, $branch, self::staff());
+                    $pass = ClassPass::sell($record, $passType, $branch, self::staff(), $salePrice);
                 } catch (ClassRefused $refusal) {
                     Refusals::halt($action, $refusal);
                 }
 
                 Notification::make()->success()
-                    ->title(__(':pass sold.', ['pass' => $passType->name]))
+                    ->title(__(':pass sold for :price.', ['pass' => $passType->name, 'price' => $salePrice->price->format()]))
                     ->body(__('Take the payment from its page.'))
                     ->send();
 
@@ -107,6 +113,16 @@ class SellClassPassAction extends Action
             'price' => $passType->price->format(),
             'last_day' => Dates::long($passType->endsOnFor(app(CurrentOrganization::class)->get()->today())),
         ]).' '.$covers;
+    }
+
+    /**
+     * The class pass chosen, as Pricing sees a sale (ADR 0058).
+     */
+    public static function saleOf(mixed $passTypeId): ?Sale
+    {
+        $passType = is_numeric($passTypeId) ? ClassPassType::query()->find((int) $passTypeId) : null;
+
+        return $passType === null ? null : new Sale(SaleKind::ClassPass, $passType->id, $passType->name, $passType->price);
     }
 
     private static function staff(): Staff

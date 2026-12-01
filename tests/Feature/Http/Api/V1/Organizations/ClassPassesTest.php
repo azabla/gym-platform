@@ -7,6 +7,8 @@ use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Classes\Models\ClassPassType;
 use App\Domains\Classes\Models\ClassType;
 use App\Domains\Members\Models\Member;
+use App\Domains\Memberships\Enums\Coverage;
+use App\Domains\Memberships\Models\PromoCode;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
@@ -91,4 +93,22 @@ it('shows trainers no class passes', function () {
     actingAsStaff($this->gym, StaffRole::Trainer);
 
     $this->getJson('/api/v1/organizations/demo-gym/class-passes')->assertForbidden();
+});
+
+it('sells a pass with a promo code through the staff API', function () {
+    actingAsStaff($this->gym, StaffRole::Receptionist);
+    $code = PromoCode::factory()->for($this->gym)->create(['code' => 'CLASS20', 'discount' => '20%']);
+
+    $sale = ['member_id' => $this->member->id, 'class_pass_type_id' => $this->passType->id, 'branch_id' => $this->main->id, 'promo_code' => 'CLASS20'];
+
+    $this->postJson('/api/v1/organizations/demo-gym/class-passes', $sale)
+        ->assertJsonValidationErrors(['promo_code' => 'This promo code isn\'t for the 10 classes class pass.']);
+
+    $code->coverClassPasses(Coverage::All);
+
+    $this->postJson('/api/v1/organizations/demo-gym/class-passes', $sale)
+        ->assertCreated()
+        ->assertJsonPath('data.price.amount_minor', 120000)
+        ->assertJsonPath('data.list_price.amount_minor', 150000)
+        ->assertJsonPath('data.discount_reason', 'Promo code CLASS20');
 });
