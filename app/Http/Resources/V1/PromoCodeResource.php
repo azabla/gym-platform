@@ -45,6 +45,7 @@ class PromoCodeResource extends JsonResource
             'class_pass_type_ids' => $this->class_passes_cover === Coverage::Chosen ? $this->classPassTypeIds() : [],
             'member' => $this->member_id === null ? null : ['id' => $this->member_id, 'name' => (string) $this->member?->full_name],
             'note' => $this->note,
+            'offer' => $this->offer,
             'archived' => $this->deleted_at !== null,
         ];
     }

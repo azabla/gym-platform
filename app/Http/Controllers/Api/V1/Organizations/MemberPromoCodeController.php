@@ -32,6 +32,7 @@ class MemberPromoCodeController extends Controller
             training: $request->boolean('covers_training', true) ? Coverage::All : Coverage::None,
             classPasses: $request->boolean('covers_class_passes', true) ? Coverage::All : Coverage::None,
             note: $request->filled('note') ? $request->string('note')->toString() : null,
+            offer: $request->filled('offer') ? $request->string('offer')->toString() : null,
         );
 
         return (new PromoCodeResource($promoCode->load(['plans', 'member'])))->response()->setStatusCode(201);
