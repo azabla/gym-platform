@@ -124,6 +124,12 @@ return [
         'body' => 'በ:gym፣ :branch ቦታ የያዙበት :class ዛሬ በ:at ይጀምራል።',
     ],
 
+    'promo_code_given' => [
+        'title' => 'ለእርስዎ የቅናሽ ኮድ',
+        'body' => ':gym የቅናሽ ኮድ ሰጥቶዎታል፦ :code :discount ይቀንሳል። እስከ :ends_on ድረስ በመተግበሪያው ወይም በመስተንግዶ ይጠቀሙበት።',
+        'sms' => ':gym፦ የቅናሽ ኮድዎ :code :discount ይቀንሳል። እስከ :ends_on ድረስ ይጠቀሙበት።',
+    ],
+
     'training_running_low' => [
         'title' => 'ስልጠናዎ ሊያልቅ ነው',
         'body' => 'በ:gym ያለዎት የ:package ስልጠና ሊያልቅ ነው። ስልጠናዎን ለመቀጠል በመተግበሪያው ተጨማሪ ይግዙ።',

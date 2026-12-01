@@ -14,6 +14,7 @@ use App\Domains\Classes\Events\GroupClassCancelled;
 use App\Domains\Classes\Events\GroupClassChanged;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Events\MembershipFrozen as MembershipWasFrozen;
+use App\Domains\Memberships\Events\PromoCodeGivenToMember;
 use App\Domains\Organizations\Events\BranchClosureScheduled;
 use App\Domains\Organizations\Events\BranchClosureTakenBack;
 use App\Domains\Organizations\Models\Branch;
@@ -30,6 +31,7 @@ use App\Notifications\ClassPlaceForYou;
 use App\Notifications\MembershipFrozen;
 use App\Notifications\PaymentLinkSent;
 use App\Notifications\PaymentSucceeded;
+use App\Notifications\PromoCodeGiven;
 use App\Notifications\TrainingSessionBookedForYou;
 use App\Notifications\TrainingSessionCancelledByTheGym;
 use App\Notifications\TrainingSessionDeclinedForYou;
@@ -65,6 +67,13 @@ final class TellTheMember
         }
 
         $this->atTheGym($payment->organization_id, fn () => $payment->member()->firstOrFail()->notify(PaymentSucceeded::for($payment)));
+    }
+
+    public function handlePromoCodeGivenToMember(PromoCodeGivenToMember $event): void
+    {
+        $promoCode = $event->promoCode;
+
+        $this->atTheGym($promoCode->organization_id, fn () => $promoCode->member()->firstOrFail()->notify(PromoCodeGiven::for($promoCode)));
     }
 
     public function handleMembershipFrozen(MembershipWasFrozen $event): void

@@ -9,6 +9,7 @@ use App\Domains\Activity\LogsMoneyChanges;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Enums\Coverage;
 use App\Domains\Memberships\Enums\SaleKind;
+use App\Domains\Memberships\Events\PromoCodeGivenToMember;
 use App\Domains\Memberships\Exceptions\PromoCodeRefused;
 use App\Domains\Memberships\Policies\PromoCodePolicy;
 use App\Domains\Memberships\Pricing\Sale;
@@ -80,7 +81,8 @@ class PromoCode extends Model
     /**
      * Give the member a code of their own (ADR 0061): used once, by them
      * only, from today until the last day (30 days on unless given), for
-     * plans and all training and class passes as chosen. Its text is made
+     * plans and all training and class passes as chosen, and the member is
+     * told (PromoCodeGivenToMember). Its text is made
      * up, such as GIFT-7K2QXM, so it never carries the member's name.
      *
      * @throws InvalidDiscount when the discount can't be read
@@ -117,6 +119,8 @@ class PromoCode extends Model
             $promoCode->save();
             $promoCode->coverTraining($training === Coverage::Chosen ? Coverage::None : $training);
             $promoCode->coverClassPasses($classPasses === Coverage::Chosen ? Coverage::None : $classPasses);
+
+            PromoCodeGivenToMember::dispatch($promoCode);
 
             return $promoCode;
         });
