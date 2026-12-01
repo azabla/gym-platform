@@ -170,7 +170,7 @@ return [
         'MEMBERSHIP_EXPIRED' => 'አባልነትዎ አብቅቷል።',
         'MEMBERSHIP_FROZEN' => 'አባልነትዎ ዛሬ ለጊዜው ቆሟል።',
         'BRANCH_NOT_ALLOWED' => 'አባልነትዎ በዚህ ቅርንጫፍ አይሰራም።',
-        'VISITS_USED_UP' => 'የአባልነትዎን ጉብኝቶች በሙሉ ተጠቅመዋል።',
+        'VISITS_USED_UP' => 'የአባልነትዎን ጉብኝቶች በሙሉ ተጠቅመዋል፣ ወይም የቀሩትን ለያዟቸው የቡድን ስልጠናዎች አስቀምጠዋል።',
         'ALREADY_CHECKED_IN' => 'ከ5 ደቂቃ በፊት ገብተዋል።',
     ],
 

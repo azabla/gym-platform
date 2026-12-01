@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Domains\Attendance\DoorList;
 
 use App\Domains\Attendance\Access\AccessEvaluator;
-use App\Domains\Attendance\Access\Visits;
 use App\Domains\Attendance\Credentials\Gq1;
 use App\Domains\Attendance\Models\AccessCredential;
 use App\Domains\Members\Photos\MemberPhoto;
 use App\Domains\Memberships\Models\Membership;
+use App\Domains\Memberships\Visits\Visits;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use Carbon\CarbonImmutable;
@@ -67,10 +67,9 @@ final class DoorList
             }
         }
 
-        $visitsUsed = $this->visits->usedOn($gym->timezone, ...array_values(array_filter(
-            $allMemberships,
-            fn (Membership $membership): bool => $membership->visit_limit !== null,
-        )));
+        $packs = array_values(array_filter($allMemberships, fn (Membership $membership): bool => $membership->visit_limit !== null));
+        $visitsFree = $this->visits->freeOn($gym->timezone, ...$packs);
+        $daysHeld = $this->visits->heldDaysOn($gym->timezone, ...$packs);
 
         return [
             'gym' => ['id' => $gym->id, 'slug' => $gym->slug, 'name' => $gym->name, 'timezone' => $gym->timezone],
@@ -92,7 +91,7 @@ final class DoorList
                     'full_name' => $credential->member->full_name,
                     'photo_url' => $this->memberPhoto->urlFor($credential->member),
                 ],
-                'days' => self::daysOf((int) $credential->member_id, $dates, $membershipsByDate, $visitsUsed),
+                'days' => self::daysOf((int) $credential->member_id, $dates, $membershipsByDate, $visitsFree, $daysHeld),
             ])->values()->all(),
         ];
     }
@@ -159,10 +158,11 @@ final class DoorList
      *
      * @param  list<CarbonImmutable>  $dates
      * @param  array<string, \Illuminate\Support\Collection<array-key, Membership>>  $membershipsByDate
-     * @param  array<int, int>  $visitsUsed
+     * @param  array<int, int|null>  $visitsFree
+     * @param  array<int, list<string>>  $daysHeld
      * @return array<string, array{allowed: bool, reason_code: string|null, membership: array{id: int, plan: string}|null, branch_ids: list<int>|null, visits_left: int|null}>
      */
-    private static function daysOf(int $memberId, array $dates, array $membershipsByDate, array $visitsUsed): array
+    private static function daysOf(int $memberId, array $dates, array $membershipsByDate, array $visitsFree, array $daysHeld): array
     {
         $days = [];
 
@@ -177,9 +177,10 @@ final class DoorList
                 'branch_ids' => $membership === null || $membership->valid_at_all_branches
                     ? null
                     : array_map(fn (mixed $id): int => (int) $id, $membership->branches->modelKeys()),
+                // Visits free, and on a day held for a booked class, that class's visit too (ADR 0063).
                 'visits_left' => $membership?->visit_limit === null
                     ? null
-                    : max(0, (int) $membership->visit_limit - ($visitsUsed[$membership->id] ?? 0)),
+                    : ($visitsFree[$membership->id] ?? 0) + (in_array($date->toDateString(), $daysHeld[$membership->id] ?? [], true) ? 1 : 0),
             ];
         }
 

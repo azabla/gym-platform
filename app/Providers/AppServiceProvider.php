@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Domains\Attendance\Access\CheckInsAsVisits;
 use App\Domains\Attendance\DoorList\DoorListSigner;
 use App\Domains\Billing\Models\CashCount;
 use App\Domains\Billing\Models\Expense;
@@ -11,6 +12,7 @@ use App\Domains\Billing\Models\RepeatingExpense;
 use App\Domains\Classes\Calendar\ClassesOnTheCalendar;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Classes\Models\ClassPassType;
+use App\Domains\Classes\Visits\ClassesAsVisits;
 use App\Domains\Identity\Models\User;
 use App\Domains\Identity\SignIns;
 use App\Domains\Members\Models\Member;
@@ -18,6 +20,7 @@ use App\Domains\Memberships\Models\DiscountGroup;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Models\Plan;
 use App\Domains\Memberships\Models\PromoCode;
+use App\Domains\Memberships\Visits\Visits;
 use App\Domains\Notifications\Push\FcmPushSender;
 use App\Domains\Notifications\Push\LogPushSender;
 use App\Domains\Notifications\Push\PushSender;
@@ -70,6 +73,12 @@ class AppServiceProvider extends ServiceProvider
      */
     private function putEverythingThatBooksTrainersOnTheirCalendar(): void
     {
+        // Visits of visit packs are counted from check-ins and classes (ADR 0063).
+        $this->app->bind(Visits::class, fn (): Visits => new Visits([
+            new CheckInsAsVisits,
+            new ClassesAsVisits,
+        ]));
+
         $this->app->bind(TrainerCalendar::class, fn (): TrainerCalendar => new TrainerCalendar([
             new TrainingOnTheCalendar,
             new ClassesOnTheCalendar,

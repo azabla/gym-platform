@@ -66,10 +66,12 @@ class MyMembershipResource extends JsonResource
             'balance_due' => $this->whenLoaded('balance', fn (MembershipBalance $balance) => $balance->balanceDue),
             'valid_at_all_branches' => $this->valid_at_all_branches,
             'branches' => BranchResource::collection($this->whenLoaded('branches')),
+            // Visits free: used ones and those held by booked classes taken away (ADR 0063).
             'visits_remaining' => $this->visit_limit === null ? null : $this->whenLoaded(
                 'visitsUsed',
-                fn (int $visitsUsed) => max(0, $this->visit_limit - $visitsUsed),
+                fn (int $visitsUsed) => max(0, $this->visit_limit - $visitsUsed - ($this->relationLoaded('visitsHeld') ? (int) $this->getRelation('visitsHeld') : 0)),
             ),
+            'visits_held' => $this->visit_limit === null ? null : $this->whenLoaded('visitsHeld'),
             'freeze_days_allowed' => $this->freeze_days_allowed,
             'freeze_days_used' => $this->whenLoaded('freezes', fn () => $this->freezeDaysUsed()),
             'freeze_days_left' => $this->whenLoaded('freezes', fn () => max(0, $this->freeze_days_allowed - $this->freezeDaysUsed())),

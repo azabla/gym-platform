@@ -10,6 +10,7 @@ use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Memberships\Enums\MembershipStatus;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Models\MembershipFreeze;
+use App\Domains\Memberships\Visits\Visits;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Filament\Staff\NavigationGroup;
@@ -118,7 +119,7 @@ class MembershipResource extends Resource
                         TextEntry::make('ends_on')->label(__('Ends'))->formatStateUsing(Dates::asDate()),
                         TextEntry::make('visit_limit')
                             ->label(__('Visits'))
-                            ->formatStateUsing(fn (?int $state): string => $state === null ? __('No limit') : __(':count visits', ['count' => $state]))
+                            ->formatStateUsing(fn (?int $state, Membership $record): string => $state === null ? __('No limit') : self::visitsOf($record))
                             ->placeholder(__('No limit')),
                     ]),
                 Section::make(__('Freezes'))
@@ -318,6 +319,21 @@ class MembershipResource extends Resource
             $membership->discount_group_id !== null => __('Group'),
             default => __('Typed'),
         };
+    }
+
+    /**
+     * "10 visits: 4 used, 2 held for booked classes", by check-ins and classes (ADR 0063).
+     */
+    private static function visitsOf(Membership $membership): string
+    {
+        $timezone = app(CurrentOrganization::class)->get()->timezone;
+        $visits = app(Visits::class);
+
+        return __(':count visits: :used used, :held held for booked classes', [
+            'count' => $membership->visit_limit,
+            'used' => $visits->usedOn($timezone, $membership)[$membership->id],
+            'held' => $visits->heldOn($timezone, $membership)[$membership->id],
+        ]);
     }
 
     private static function statusOf(Membership $membership): MembershipStatus

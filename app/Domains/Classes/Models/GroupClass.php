@@ -14,6 +14,7 @@ use App\Domains\Classes\Policies\GroupClassPolicy;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Enums\MembershipStatus;
 use App\Domains\Memberships\Models\Membership;
+use App\Domains\Memberships\Visits\Visits;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
@@ -286,7 +287,11 @@ class GroupClass extends Model
             $this->starts_at->lessThanOrEqualTo($now) => ClassRefused::alreadyStarted(),
             $member->trashed() => ClassRefused::memberArchived(),
             $this->bookings()->where('member_id', $member->id)->where('status', '<>', ClassBookingStatus::Cancelled)->exists() => ClassRefused::alreadyBooked(),
-            ! $this->canBeTakenBy($member) && $this->passFor($member) === null => $this->passesCovering($member)->isEmpty() ? ClassRefused::notInPlan() : ClassRefused::noClassesLeftOnPass(),
+            ! $this->canBeTakenBy($member) && $this->passFor($member) === null => match (true) {
+                $this->membershipIncludingItFor($member) !== null => ClassRefused::noVisitsLeft(),
+                $this->passesCovering($member)->isEmpty() => ClassRefused::notInPlan(),
+                default => ClassRefused::noClassesLeftOnPass(),
+            },
             ClassBooking::query()->where('member_id', $member->id)->whereIn('status', [ClassBookingStatus::Booked->value, ClassBookingStatus::Waiting->value])
                 ->whereHas('groupClass', fn (Builder $classes) => $classes->whereNull('cancelled_at')->whereKeyNot($this->id)
                     ->where('starts_at', '<', $this->endsAt())
@@ -299,20 +304,64 @@ class GroupClass extends Model
     /**
      * Whether the member's membership on the class's day lets them take it: a
      * membership active that day (not frozen), valid at the class's branch,
-     * of a plan the class is in.
+     * of a plan the class is in, and on a visit pack a visit for the day
+     * (ADR 0063).
      */
     public function canBeTakenBy(Member $member): bool
     {
-        $day = CarbonImmutable::parse($this->starts_at->setTimezone(Organization::query()->findOrFail($this->organization_id)->timezone)->toDateString());
+        $membership = $this->membershipIncludingItFor($member);
+
+        return $membership !== null && $this->hasAVisitOn($membership);
+    }
+
+    /**
+     * The member's membership on the class's day that includes it at its
+     * branch, its visits aside.
+     */
+    public function membershipIncludingItFor(Member $member): ?Membership
+    {
+        $day = $this->day();
         $classType = $this->classType()->firstOrFail();
 
         return Membership::query()->where('member_id', $member->id)->notCancelled()
             ->where('starts_on', '<=', $day->toDateString())->where('ends_on', '>=', $day->toDateString())
             ->with('branches')
             ->get()
-            ->contains(fn (Membership $membership): bool => $membership->statusOn($day) === MembershipStatus::Active
+            ->first(fn (Membership $membership): bool => $membership->statusOn($day) === MembershipStatus::Active
                 && ($membership->valid_at_all_branches || $membership->branches->contains('id', $this->branch_id))
                 && $classType->isInPlan($membership->plan_id));
+    }
+
+    /**
+     * Whether the membership has a visit for the class's day (ADR 0063): any
+     * membership without a visit limit; on a visit pack, a day already used
+     * or held (by another class that day), or else a visit free.
+     */
+    private function hasAVisitOn(Membership $membership): bool
+    {
+        if ($membership->visit_limit === null) {
+            return true;
+        }
+
+        $timezone = $this->gymTimezone();
+        $visits = app(Visits::class);
+
+        return $visits->usedOnDay($membership, $this->day(), $timezone)
+            || $visits->heldForDay($membership, $this->day(), $timezone)
+            || ($visits->freeOn($timezone, $membership)[$membership->id] ?? 0) > 0;
+    }
+
+    /**
+     * The class's day where the gym is.
+     */
+    private function day(): CarbonImmutable
+    {
+        return CarbonImmutable::parse($this->starts_at->setTimezone($this->gymTimezone())->toDateString());
+    }
+
+    private function gymTimezone(): string
+    {
+        return Organization::query()->findOrFail($this->organization_id)->timezone;
     }
 
     /**

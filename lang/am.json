@@ -1606,5 +1606,7 @@
     "{1} 1 has no app and is told by SMS.|[2,*] :count have no app and are told by SMS.": "{1} 1 አባል መተግበሪያ የለውም፤ በኤስኤምኤስ ይነገረዋል።|[2,*] :count አባላት መተግበሪያ የላቸውም፤ በኤስኤምኤስ ይነገራቸዋል።",
     "{1} 1 is skipped: archived, being erased or at another branch.|[2,*] :count are skipped: archived, being erased or at another branch.": "{1} 1 አባል ይዘለላል፦ በማህደር ያለ፣ እየጠፋ ያለ ወይም በሌላ ቅርንጫፍ ያለ።|[2,*] :count አባላት ይዘለላሉ፦ በማህደር ያሉ፣ እየጠፉ ያሉ ወይም በሌላ ቅርንጫፍ ያሉ።",
     "{1} 1 member was given a code.|[2,*] :count members were given a code.": "{1} ለ1 አባል ኮድ ተሰጥቷል።|[2,*] ለ:count አባላት ኮድ ተሰጥቷል።",
-    "{1} 1 member was skipped.|[2,*] :count members were skipped.": "{1} 1 አባል ተዘሏል።|[2,*] :count አባላት ተዘለዋል።"
+    "{1} 1 member was skipped.|[2,*] :count members were skipped.": "{1} 1 አባል ተዘሏል።|[2,*] :count አባላት ተዘለዋል።",
+    "No visits left on the member's visit pack, counting classes booked. Cancel one, sell a class pass, or renew.": "በአባሉ የጉብኝት ጥቅል ላይ የቀረ ጉብኝት የለም፤ የተያዙ የቡድን ስልጠናዎችም ተቆጥረዋል። አንዱን ይሰርዙ፣ ካርድ ይሽጡ ወይም ያድሱ።",
+    ":count visits: :used used, :held held for booked classes": ":count ጉብኝት፦ :used ተጠቅመዋል፣ :held ለተያዙ የቡድን ስልጠናዎች ተይዟል"
 }

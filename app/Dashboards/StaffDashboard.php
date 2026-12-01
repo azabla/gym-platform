@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Dashboards;
 
-use App\Domains\Attendance\Access\Visits;
 use App\Domains\Attendance\Enums\CheckInResult;
 use App\Domains\Attendance\Models\CheckIn;
 use App\Domains\Billing\Enums\PaymentLinkStatus;
@@ -14,6 +13,7 @@ use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Membership;
+use App\Domains\Memberships\Visits\Visits;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Shared\Money\Money;
@@ -277,10 +277,9 @@ final class StaffDashboard
 
         $endingSoon = $toCall()->where('ends_on', '<', $endOfWindow)->get();
         $packs = $toCall()->where('ends_on', '>=', $endOfWindow)->where('starts_on', '<=', $today->toDateString())->whereNotNull('visit_limit')->get();
-        $visitsUsed = $this->visits->usedOn($gym->timezone, ...$endingSoon->all(), ...$packs->all());
-        $visitsLeft = fn (Membership $membership): ?int => $membership->visit_limit === null
-            ? null
-            : max(0, $membership->visit_limit - $visitsUsed[$membership->id]);
+        // Visits free, those held by booked classes taken away (ADR 0063).
+        $visitsFree = $this->visits->freeOn($gym->timezone, ...$endingSoon->all(), ...$packs->all());
+        $visitsLeft = fn (Membership $membership): ?int => $visitsFree[$membership->id];
 
         $memberships = $endingSoon
             ->concat($packs->filter(fn (Membership $membership): bool => $visitsLeft($membership) <= 1))

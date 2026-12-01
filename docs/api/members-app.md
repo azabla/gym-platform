@@ -64,7 +64,7 @@ The membership has `visits_remaining` for a visit pack (ADR 0016). Volt's `grace
 | `GET /me/gyms/{gym}/payments` | Receipts, newest first |
 | `GET /me/gyms/{gym}/payments/{id}` | One receipt |
 
-**A membership:** `id`, `plan` (`id`, `name`), `status` (`upcoming`, `active`, `frozen`, `expired` or `cancelled`), `starts_on`, `ends_on` (both included), `price`, `amount_paid`, `balance_due`, `valid_at_all_branches`, `branches`, `visits_remaining` (visits left on a visit pack, or `null` when there is no limit), `freeze_days_allowed`, `freeze_days_used`, `freeze_days_left`, `freezes` (`id`, `starts_on`, `ends_on`, `days`, `frozen_in_app`), `cancelled_at`, `open_payment_link`. Offer **Freeze** when `freeze_days_left` is above 0 and the membership isn't cancelled or expired, and **End freeze** on a freeze whose `ends_on` is today or later.
+**A membership:** `id`, `plan` (`id`, `name`), `status` (`upcoming`, `active`, `frozen`, `expired` or `cancelled`), `starts_on`, `ends_on` (both included), `price`, `amount_paid`, `balance_due`, `valid_at_all_branches`, `branches`, `visits_remaining` (visits free on a visit pack, those held by booked classes taken away, or `null` when there is no limit), `visits_held` (visits held by classes booked through the plan; ADR 0063), `freeze_days_allowed`, `freeze_days_used`, `freeze_days_left`, `freezes` (`id`, `starts_on`, `ends_on`, `days`, `frozen_in_app`), `cancelled_at`, `open_payment_link`. Offer **Freeze** when `freeze_days_left` is above 0 and the membership isn't cancelled or expired, and **End freeze** on a freeze whose `ends_on` is today or later.
 
 **A receipt:** `id`, `receipt_number`, `type` (`payment` or `refund`), `amount`, `method` (`cash`, `telebirr`, `cbe_birr`, `bank_transfer`, `chapa`, or `brought_in` for money paid before the gym joined the platform, recorded when it imported its members: show it as "Paid before"), `reference`, `paid_on`, `branch`, `membership` (`id`, `plan`) or `null`, `training_pack` (`id`, `package` with `id` and `name`) or `null` (a payment is for one of the two, ADR 0052), `voided`.
 
@@ -388,6 +388,7 @@ The staff app registers its push token like the members app, with `"app": "staff
 - **Discount totals** (ADR 0060), for the roles that see money: the dashboard's `money` has `discounts` (`amount`, `sales`, `by_source` with `promo_code`, `discount_group` and `typed`, `by_kind` with `membership`, `training` and `class_pass`), what came off list prices in the period. `GET insights/discounts?months=3|6|12` gives the same for each month under `months`, and under `top` the five codes or groups that gave the most (`source`, `name`, `amount`, `sales`); `GET reports/insights/discounts` is its CSV.
 - **Codes for one member** (ADR 0061), for owners and managers at the member's home branch: `POST members/{member}/promo-codes` `{"discount", "ends_on"?, "covers_plans"?, "covers_training"?, "covers_class_passes"?, "note"?}` gives a code used once, by them only, ending in 30 days unless `ends_on` says otherwise, covering everything unless told not to; `201` with the code. Promo codes have `member` (`id`, `name`, or `null`) and `note`, and `GET promo-codes?for_member=` lists a member's.
 - **One offer to many members** (ADR 0062), for owners and managers: `POST promo-code-offers` `{"member_ids": [...], "offer", "discount", ...}` (the same terms, up to 500 members) gives each their own code under the offer's name; `201` with `given`, `skipped` (archived, being erased, at another branch or another gym's) and the codes. Promo codes have `offer`, `GET promo-codes?offer=` lists an offer's, and a single code takes `offer` too. In the discounts insight's `top`, an offer's codes count as one, with `source` `offer`.
+- **Classes on visit packs** (ADR 0063): memberships have `visits_held` beside `visits_used`. A class booked through a visit pack's plan holds its day's visit and uses it once marked; booking without a visit free, and no class pass to fall back on, is a `422` on `member_id`: "No visits left on the member's visit pack, counting classes booked…". The door list's `visits_left` leaves held visits out, with one more on a day a booked class holds.
 - **The platform's bill** isn't a topic staff choose: its messages always reach owners by inbox, push and SMS, waiting for 07:00 when sent at night, and they come even while the gym is paused.
 
 ### Reason codes
@@ -405,7 +406,7 @@ Checked in this order; the first that applies is the answer.
 | `MEMBERSHIP_EXPIRED` | The membership ended |
 | `MEMBERSHIP_FROZEN` | The membership is frozen today |
 | `BRANCH_NOT_ALLOWED` | The membership isn't valid at this branch |
-| `VISITS_USED_UP` | Every visit of the pack is used, and the member hasn't come in today |
+| `VISITS_USED_UP` | Every visit of the pack is used or held for booked classes, and the member hasn't come in today, or booked a class today |
 | `ALREADY_CHECKED_IN` | The member was let in less than 5 minutes ago |
 
 ## Not built yet

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Insights;
 
 use App\Dashboards\DiscountsGiven;
-use App\Domains\Attendance\Access\Visits;
 use App\Domains\Attendance\Enums\CheckInResult;
 use App\Domains\Attendance\Models\CheckIn;
 use App\Domains\Billing\Enums\PaymentMethod;
@@ -15,6 +14,7 @@ use App\Domains\Billing\Models\ExpenseCategory;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Membership;
+use App\Domains\Memberships\Visits\Visits;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Shared\Money\Currency;
 use App\Domains\Shared\Money\Money;
