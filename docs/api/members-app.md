@@ -246,6 +246,12 @@ A push has a `title` and `body`, safe for a lock screen, and `data`, every value
 | `training_session_declined` | the trainer can't take a session the member asked for | `training_pack_id`, `training_session_id` | that training |
 | `training_session_cancelled` | the gym cancelled the member's session | `training_pack_id`, `training_session_id` | that training |
 | `training_session_reminder` | about two hours before a booked session | `training_pack_id`, `training_session_id` | that training |
+| `training_running_low` | one session or fewer is left to book on a training pack (ADR 0059) | `training_pack_id`, `training_package_id` | that training, offering to buy the package again |
+| `training_used_up` | the pack's last session was used | `training_pack_id`, `training_package_id` | the same |
+| `training_ending` | 3 and 1 days before the pack ends, with sessions left to book | `training_pack_id`, `training_package_id` | the same |
+| `class_pass_running_low` | one class or fewer is left to book on a class pass (ADR 0059) | `class_pass_id`, `class_pass_type_id` | that pass, offering to buy the pass type again |
+| `class_pass_used_up` | the pass's last class was used | `class_pass_id`, `class_pass_type_id` | the same |
+| `class_pass_ending` | 3 and 1 days before the pass ends, with classes left to book | `class_pass_id`, `class_pass_type_id` | the same |
 
 Every push also has `notification_id` (mark it read when tapped), and `gym`, the gym's slug, to switch to the right gym first (ADR 0022). `organization_id`, the gym's number, is there too.
 

@@ -130,6 +130,37 @@ return [
         'body' => 'Your class, :class at :branch, :gym, starts at :at today.',
     ],
 
+    // A training pack or class pass running low, used up or ending (ADR 0059).
+    'training_running_low' => [
+        'title' => 'Training nearly used up',
+        'body' => 'Your :package training at :gym is nearly used up. Buy more in the app to keep training.',
+    ],
+
+    'training_used_up' => [
+        'title' => 'Training used up',
+        'body' => 'You have used every session of your :package training at :gym. Buy more in the app to keep training.',
+    ],
+
+    'training_ending' => [
+        'title' => 'Training ending soon',
+        'body' => '{1} Your :package training at :gym ends tomorrow, :ends_on. Sessions left to book: :left.|[2,*] Your :package training at :gym ends in :count days, on :ends_on. Sessions left to book: :left.',
+    ],
+
+    'class_pass_running_low' => [
+        'title' => 'Class pass nearly used up',
+        'body' => 'Your :pass class pass at :gym is nearly used up. Buy another in the app to keep coming to classes.',
+    ],
+
+    'class_pass_used_up' => [
+        'title' => 'Class pass used up',
+        'body' => 'You have used every class on your :pass class pass at :gym. Buy another in the app to keep coming to classes.',
+    ],
+
+    'class_pass_ending' => [
+        'title' => 'Class pass ending soon',
+        'body' => '{1} Your :pass class pass at :gym ends tomorrow, :ends_on. Classes left to book: :left.|[2,*] Your :pass class pass at :gym ends in :count days, on :ends_on. Classes left to book: :left.',
+    ],
+
     'reasons' => [
         'CREDENTIAL_INVALID' => 'the QR code wasn\'t recognised.',
         'CREDENTIAL_REVOKED' => 'this phone\'s QR code was replaced. Open the app to get a new one.',

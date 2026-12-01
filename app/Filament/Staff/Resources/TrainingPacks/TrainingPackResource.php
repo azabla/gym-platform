@@ -41,6 +41,7 @@ use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
@@ -190,6 +191,9 @@ class TrainingPackResource extends Resource
                     ->native(false)
                     ->options(Badges::options(TrainingPackStatus::class))
                     ->query(fn (Builder $query, array $data): Builder => self::withStatus($query, $data['value'] ?? null)),
+                Filter::make('running_low')->label(__('Running low or ending soon'))
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => self::runningLow($query)),
                 SelectFilter::make('trainer')->label(__('Trainer'))
                     ->native(false)
                     ->visible(fn (): bool => ! self::isTrainer())
@@ -338,6 +342,25 @@ class TrainingPackResource extends Resource
             TrainingPackStatus::Expired => $open($query)->where('ends_on', '<', $today),
             TrainingPackStatus::Active => $open($query)->where('starts_on', '<=', $today)->where('ends_on', '>=', $today),
         };
+    }
+
+    /**
+     * Narrow to active packs with one session or fewer left to book, or
+     * ending within a week, for the desk to follow up (ADR 0059).
+     *
+     * @param  Builder<TrainingPack>  $query
+     * @return Builder<TrainingPack>
+     */
+    private static function runningLow(Builder $query): Builder
+    {
+        $today = self::today();
+        $taken = '(SELECT COUNT(*) FROM training_sessions WHERE training_sessions.training_pack_id = training_packs.id AND training_sessions.status IN (?, ?, ?, ?))';
+        $takingStatuses = [...TrainingSessionStatus::using(), ...TrainingSessionStatus::holding()];
+
+        return self::withStatus($query, TrainingPackStatus::Active->value)
+            ->where(fn (Builder $query): Builder => $query
+                ->whereRaw("training_packs.sessions_count - {$taken} <= 1", $takingStatuses)
+                ->orWhere('ends_on', '<=', $today->addDays(7)->toDateString()));
     }
 
     /**

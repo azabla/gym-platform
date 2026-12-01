@@ -74,6 +74,7 @@ demo: ## Add two months of demo activity to Demo Gym, and the platform's bill to
 	$(EXEC) php artisan db:seed --class=DemoClassesSeeder
 	$(EXEC) php artisan db:seed --class=DemoClassPassesSeeder
 	$(EXEC) php artisan db:seed --class=DemoDiscountCoverageSeeder
+	$(EXEC) php artisan db:seed --class=DemoPackRemindersSeeder
 
 bucket: ## Create the local S3 bucket (once)
 	echo "s3.bucket.create -name gym-local" | $(DC) exec -T seaweedfs weed shell -master=localhost:9333

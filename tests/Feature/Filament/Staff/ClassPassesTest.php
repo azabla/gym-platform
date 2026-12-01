@@ -202,3 +202,16 @@ it('sells a pass at a group\'s price when the group applies to class passes, or 
         ->and($withCode->promo_code_id)->toBe($code->id)
         ->and($withCode->list_price)->toEqual(Money::of('1,500'));
 });
+
+it('filters the class passes running low or ending soon, for the desk to follow up', function () {
+    $plenty = ClassPass::factory()->for($this->member)->ofType($this->passType)->create();
+    $low = ClassPass::factory()->for($this->member)->ofType($this->passType)->create(['classes_count' => 1]);
+    $ending = ClassPass::factory()->for($this->member)->ofType($this->passType)->create(['starts_on' => '2026-11-01', 'ends_on' => '2026-12-06']);
+    $expired = ClassPass::factory()->for($this->member)->ofType($this->passType)->create(['classes_count' => 1, 'starts_on' => '2026-10-01', 'ends_on' => '2026-11-30']);
+    actingAsStaffInPanel($this->gym, StaffRole::Receptionist, $this->main);
+
+    Livewire::test(ListClassPasses::class)
+        ->filterTable('running_low')
+        ->assertCanSeeTableRecords([$low, $ending])
+        ->assertCanNotSeeTableRecords([$plenty, $expired]);
+});
