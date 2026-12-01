@@ -13,6 +13,8 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\Organizations\Trainers\BusyTime;
+use App\Domains\Organizations\Trainers\TrainerCalendar;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Enums\TrainingPackStatus;
 use App\Domains\Training\Enums\TrainingSessionStatus;
@@ -217,7 +219,8 @@ class TrainingPack extends Model
      * Why a session can't be booked so, or null when it can: the pack must
      * still take bookings, have a session not used or held, and run on the
      * session's day (in the gym's time); the length must be one offered, the
-     * trainer free then, and a member can't ask for a time already passed.
+     * trainer free then (no other session or class, ADR 0056), and a member
+     * can't ask for a time already passed.
      */
     public function refusalToBook(CarbonImmutable $startsAt, int $minutes, bool $byTheMember, CarbonImmutable $now): ?TrainingRefused
     {
@@ -231,7 +234,7 @@ class TrainingPack extends Model
             $day->lessThan($this->starts_on) || $day->greaterThan($this->ends_on) => TrainingRefused::outsideTheTrainingDays($this->starts_on->toDateString(), $this->ends_on->toDateString()),
             $byTheMember && $startsAt->lessThanOrEqualTo($now) => TrainingRefused::inThePast(),
             ($whenRefusal = $this->refusalOfTheTime($startsAt, $minutes, $gym->timezone)) !== null => $whenRefusal,
-            TrainingSession::query()->where('trainer_staff_id', $this->trainer_staff_id)->overlapping($startsAt, $startsAt->addMinutes($minutes))->exists() => TrainingRefused::trainerBusy(),
+            ($clash = app(TrainerCalendar::class)->clashWith($this->trainer_staff_id, $startsAt, $startsAt->addMinutes($minutes))) !== null => $clash->isAClass() ? TrainingRefused::trainerTeaching() : TrainingRefused::trainerBusy(),
             default => null,
         };
     }
@@ -294,7 +297,7 @@ class TrainingPack extends Model
     /**
      * The trainer's free start times on the day for a session so long (ADR
      * 0054), every 30 minutes, as moments in UTC: within their working
-     * windows, not clashing with another session, not already past, and only
+     * windows, clear of other sessions and classes, not already past, and only
      * while the pack can still be booked on that day.
      *
      * @return list<CarbonImmutable>
@@ -309,17 +312,14 @@ class TrainingPack extends Model
         }
 
         $midnight = CarbonImmutable::parse($day->toDateString(), $gym->timezone);
-        $busy = TrainingSession::query()
-            ->where('trainer_staff_id', $this->trainer_staff_id)
-            ->overlapping($midnight, $midnight->addDay()->addMinutes($minutes))
-            ->get();
+        $busy = app(TrainerCalendar::class)->busyBetween($this->trainer_staff_id, $midnight, $midnight->addDay()->addMinutes($minutes));
         $free = [];
 
         foreach ($this->workWindowsOn($day) as [$from, $until]) {
             for ($start = (int) (ceil($from / self::FREE_TIME_STEP) * self::FREE_TIME_STEP); $start + $minutes <= $until; $start += self::FREE_TIME_STEP) {
                 $startsAt = $midnight->addMinutes($start)->utc();
                 $endsAt = $startsAt->addMinutes($minutes);
-                $clashes = $busy->contains(fn (TrainingSession $session): bool => $session->starts_at->lessThan($endsAt) && $session->endsAt()->greaterThan($startsAt));
+                $clashes = collect($busy)->contains(fn (BusyTime $time): bool => $time->overlaps($startsAt, $endsAt));
 
                 if ($startsAt->greaterThan($now) && ! $clashes) {
                     $free[] = $startsAt;

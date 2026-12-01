@@ -1258,6 +1258,7 @@
     "Book a session between :from and :to, while the training runs.": "ስልጠናው በሚሰራበት ከ:from እስከ :to ባለው ጊዜ ክፍለ ጊዜ ይያዙ።",
     "Choose a time that hasn't passed.": "ያላለፈ ሰዓት ይምረጡ።",
     "The trainer already has a session then.": "አሰልጣኙ በዚያ ሰዓት ሌላ ክፍለ ጊዜ አለው።",
+    "The trainer is teaching a class then.": "አሰልጣኙ በዚያ ሰዓት የቡድን ስልጠና ያስተምራል።",
     "Choose a session length from the list.": "የክፍለ ጊዜውን ርዝመት ከዝርዝሩ ይምረጡ።",
     "This session isn't booked.": "ይህ ክፍለ ጊዜ አልተያዘም።",
     "A session can be marked once it has started.": "ክፍለ ጊዜ ምልክት የሚደረግበት ከጀመረ በኋላ ነው።",
