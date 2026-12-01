@@ -57,16 +57,19 @@ class MembershipResource extends JsonResource
     }
 
     /**
-     * Give each membership the visits used on it, from Attendance, in one
-     * query for all of them (ADR 0016). Looked up here, in the HTTP layer,
-     * because the Memberships domain doesn't depend on Attendance.
+     * Give each membership the visits used on it and those held by booked
+     * classes (ADR 0016, 0063), by check-ins and classes, for all of them at
+     * once.
      */
     public static function attachVisitsUsed(Membership ...$memberships): void
     {
-        $visitsUsed = app(Visits::class)->usedOn(app(CurrentOrganization::class)->get()->timezone, ...$memberships);
+        $timezone = app(CurrentOrganization::class)->get()->timezone;
+        $visitsUsed = app(Visits::class)->usedOn($timezone, ...$memberships);
+        $visitsHeld = app(Visits::class)->heldOn($timezone, ...$memberships);
 
         foreach ($memberships as $membership) {
             $membership->setRelation('visitsUsed', $visitsUsed[$membership->id]);
+            $membership->setRelation('visitsHeld', $visitsHeld[$membership->id]);
         }
     }
 
@@ -114,6 +117,7 @@ class MembershipResource extends JsonResource
             'branches' => BranchResource::collection($this->whenLoaded('branches')),
             'visit_limit' => $this->visit_limit,
             'visits_used' => $this->whenLoaded('visitsUsed'),
+            'visits_held' => $this->whenLoaded('visitsHeld'),
             'freeze_days_allowed' => $this->freeze_days_allowed,
             'freeze_days_used' => $this->whenLoaded('freezes', fn () => $this->freezeDaysUsed()),
             'freezes' => MembershipFreezeResource::collection($this->whenLoaded('freezes')),

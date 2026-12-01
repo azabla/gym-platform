@@ -277,10 +277,9 @@ final class StaffDashboard
 
         $endingSoon = $toCall()->where('ends_on', '<', $endOfWindow)->get();
         $packs = $toCall()->where('ends_on', '>=', $endOfWindow)->where('starts_on', '<=', $today->toDateString())->whereNotNull('visit_limit')->get();
-        $visitsUsed = $this->visits->usedOn($gym->timezone, ...$endingSoon->all(), ...$packs->all());
-        $visitsLeft = fn (Membership $membership): ?int => $membership->visit_limit === null
-            ? null
-            : max(0, $membership->visit_limit - $visitsUsed[$membership->id]);
+        // Visits free, those held by booked classes taken away (ADR 0063).
+        $visitsFree = $this->visits->freeOn($gym->timezone, ...$endingSoon->all(), ...$packs->all());
+        $visitsLeft = fn (Membership $membership): ?int => $visitsFree[$membership->id];
 
         $memberships = $endingSoon
             ->concat($packs->filter(fn (Membership $membership): bool => $visitsLeft($membership) <= 1))

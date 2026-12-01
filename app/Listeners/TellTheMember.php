@@ -10,11 +10,13 @@ use App\Domains\Billing\Events\PaymentLinkSentToMember;
 use App\Domains\Billing\Events\PaymentRecorded;
 use App\Domains\Classes\Enums\ClassBookingStatus;
 use App\Domains\Classes\Events\ClassPlaceGiven;
+use App\Domains\Classes\Events\ClassPlaceMarked;
 use App\Domains\Classes\Events\GroupClassCancelled;
 use App\Domains\Classes\Events\GroupClassChanged;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Events\MembershipFrozen as MembershipWasFrozen;
 use App\Domains\Memberships\Events\PromoCodeGivenToMember;
+use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Visits\Visits;
 use App\Domains\Organizations\Events\BranchClosureScheduled;
 use App\Domains\Organizations\Events\BranchClosureTakenBack;
@@ -124,10 +126,51 @@ final class TellTheMember
             $timezone = $membership->organization->timezone;
             $visitsLeft = $membership->visit_limit - $this->visits->usedOn($timezone, $membership)[$membership->id];
 
-            if ($visitsLeft === 1 && $this->checkIns->isFirstOfItsDay($checkIn, $timezone)) {
+            if ($visitsLeft === 1 && $this->checkIns->isFirstOfItsDay($checkIn, $timezone) && ! self::toldVisitsRunningLow($checkIn->member, $membership)) {
                 $checkIn->member->notify(VisitsRunningLow::for($membership));
             }
         });
+    }
+
+    /**
+     * A class marked came or no-show that leaves the visit pack it was
+     * booked through with one visit left (ADR 0063), unless the member heard
+     * already.
+     */
+    public function handleClassPlaceMarked(ClassPlaceMarked $event): void
+    {
+        $booking = $event->booking;
+
+        if ($booking->class_pass_id !== null) {
+            return;
+        }
+
+        $this->atTheGym($booking->organization_id, function () use ($booking): void {
+            $member = $booking->member;
+            $membership = $member === null ? null : $booking->groupClass?->membershipIncludingItFor($member);
+
+            if ($member === null || $membership?->visit_limit === null) {
+                return;
+            }
+
+            $visitsLeft = $membership->visit_limit - $this->visits->usedOn($membership->organization->timezone, $membership)[$membership->id];
+
+            if ($visitsLeft === 1 && ! self::toldVisitsRunningLow($member, $membership)) {
+                $member->notify(VisitsRunningLow::for($membership));
+            }
+        });
+    }
+
+    /**
+     * Whether the member was told the pack is running low already, so a
+     * check-in and a class the same day don't both tell them.
+     */
+    private static function toldVisitsRunningLow(Member $member, Membership $membership): bool
+    {
+        return $member->notifications()
+            ->where('type', 'visits_running_low')
+            ->where('data->data->membership_id', (string) $membership->id)
+            ->exists();
     }
 
     /**

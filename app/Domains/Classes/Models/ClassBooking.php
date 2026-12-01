@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Classes\Models;
 
 use App\Domains\Classes\Enums\ClassBookingStatus;
+use App\Domains\Classes\Events\ClassPlaceMarked;
 use App\Domains\Classes\Exceptions\ClassRefused;
 use App\Domains\Members\Models\Member;
 use App\Domains\Organizations\Models\Staff;
@@ -86,6 +87,8 @@ class ClassBooking extends Model
         }
 
         $this->forceFill(['status' => $status, 'marked_at' => $now->utc(), 'marked_by_staff_id' => $by->id])->save();
+
+        ClassPlaceMarked::dispatch($this);
     }
 
     /**

@@ -15,6 +15,7 @@ use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Models\Plan;
 use App\Domains\Memberships\Visits\Visits;
+use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
@@ -114,4 +115,22 @@ it('books with a class pass once the pack\'s visits are taken, and gives a waiti
 
     expect($waiting->refresh()->status)->toBe(ClassBookingStatus::Waiting)
         ->and(app(Visits::class)->heldOn('Africa/Addis_Ababa', $abebes)[$abebes->id])->toBe(1);
+});
+
+it('tells the member once when a class marked leaves one visit, and shows held visits in both apps', function () {
+    fakePushes();
+    ($this->checkIn)('2026-11-26 07:00');
+    $booking = ($this->class)('2026-11-30 18:00')->book($this->hana, $this->desk, CarbonImmutable::parse('2026-11-28 10:00'));
+    ($this->class)('2026-12-05 18:00')->book($this->hana, null, CarbonImmutable::now());
+
+    $booking->mark(ClassBookingStatus::Attended, $this->desk, CarbonImmutable::now());
+    $booking->mark(ClassBookingStatus::NoShow, $this->desk, CarbonImmutable::now());
+
+    expect($this->hana->notifications()->where('type', 'visits_running_low')->count())->toBe(1);
+
+    actingAsStaff($this->gym, StaffRole::Owner);
+    $this->getJson(route('api.v1.organizations.memberships.show', ['organization' => $this->gym->slug, 'membership' => $this->membership->id]))
+        ->assertOk()
+        ->assertJsonPath('data.visits_used', 2)
+        ->assertJsonPath('data.visits_held', 1);
 });
