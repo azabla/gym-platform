@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Memberships\Policies;
 
 use App\Domains\Identity\Models\User;
+use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Plan;
 use App\Domains\Memberships\Models\PromoCode;
 use App\Domains\Organizations\Enums\StaffRole;
@@ -16,7 +17,9 @@ use App\Domains\Organizations\Tenancy\CurrentStaff;
  * the ones who may discount at the desk. A manager limited to some branches
  * manages only codes whose plans are all sold only at their branches; a code
  * for every plan needs staff at all branches, as with plans (ADR 0023). Any
- * staff member who sells may use a code. See ADR 0030.
+ * staff member who sells may use a code. See ADR 0030. A code for one
+ * member is given, changed and archived by those who manage codes and work
+ * at the member's home branch (ADR 0061).
  */
 final class PromoCodePolicy
 {
@@ -52,8 +55,25 @@ final class PromoCodePolicy
         return $this->managesCodesFor($this->staffFor($user), $planIds);
     }
 
+    /**
+     * Give the member a code of their own (ADR 0061).
+     */
+    public function giveTo(User $user, Member $member): bool
+    {
+        $staff = $this->staffFor($user);
+
+        return $this->managesCodes($staff) && $staff !== null && $member->organization_id === $staff->organization_id
+            && $staff->worksAtEach([$member->home_branch_id]);
+    }
+
     public function update(User $user, PromoCode $promoCode): bool
     {
+        if ($promoCode->member_id !== null) {
+            $member = Member::query()->withTrashed()->find($promoCode->member_id);
+
+            return $member !== null && $this->staffFor($user, $promoCode) !== null && $this->giveTo($user, $member);
+        }
+
         return $this->managesCodesFor($this->staffFor($user, $promoCode), $promoCode->limitedToPlanIds());
     }
 

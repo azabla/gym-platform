@@ -31,6 +31,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -40,6 +41,7 @@ use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -76,6 +78,12 @@ class PromoCodeResource extends Resource
                     ->icon(Heroicon::OutlinedTicket)
                     ->columns(2)
                     ->schema([
+                        TextEntry::make('given_to')->label(__('Only for'))
+                            ->state(fn (?PromoCode $record): string => (string) $record?->member?->full_name)
+                            ->helperText(fn (?PromoCode $record): ?string => $record?->note)
+                            ->icon(Heroicon::OutlinedUser)
+                            ->visible(fn (?PromoCode $record): bool => $record?->isForOneMember() === true)
+                            ->columnSpanFull(),
                         TextInput::make('code')->label(__('Code'))
                             ->placeholder(__('NEWYEAR'))
                             ->prefixIcon(Heroicon::OutlinedHashtag)
@@ -171,7 +179,7 @@ class PromoCodeResource extends Resource
     {
         return Tables::standard($table, Heroicon::OutlinedTicket, __('No promo codes yet'), __('Make a code such as NEWYEAR for an offer, and share it with members.'))
             ->defaultSort('id', 'desc')
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('plans')->addSelect('promo_codes.*')->selectRaw(PromoCode::USES_SQL.' AS uses_count'))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['plans', 'member'])->addSelect('promo_codes.*')->selectRaw(PromoCode::USES_SQL.' AS uses_count'))
             ->searchPlaceholder(__('Code'))
             ->columns([
                 TextColumn::make('code')->label(__('Code'))
@@ -180,6 +188,11 @@ class PromoCodeResource extends Resource
                     ->fontFamily('mono')
                     ->copyable()
                     ->copyMessage(__('Copied')),
+                TextColumn::make('member.full_name')->label(__('For'))
+                    ->placeholder(__('Everyone'))
+                    ->icon(fn (PromoCode $record): ?Heroicon => $record->isForOneMember() ? Heroicon::OutlinedUser : null)
+                    ->description(fn (PromoCode $record): ?string => $record->note)
+                    ->searchable(),
                 TextColumn::make('discount')->label(__('Discount'))->badge()->color('primary')->formatStateUsing(fn (string $state): string => __(':discount off', ['discount' => $state])),
                 TextColumn::make('status')->label(__('Status'))
                     ->badge()
@@ -237,6 +250,17 @@ class PromoCodeResource extends Resource
                             ->where('available_for_all_plans', true)
                             ->orWhereHas('plans', fn (Builder $plans): Builder => $plans->whereKey((int) $data['value'])))
                         : $query),
+                TernaryFilter::make('for_one_member')
+                    ->label(__('Who can use it'))
+                    ->native(false)
+                    ->placeholder(__('Any code'))
+                    ->trueLabel(__('One member only'))
+                    ->falseLabel(__('Everyone'))
+                    ->queries(
+                        true: fn (Builder $query): Builder => $query->whereNotNull('member_id'),
+                        false: fn (Builder $query): Builder => $query->whereNull('member_id'),
+                        blank: fn (Builder $query): Builder => $query,
+                    ),
                 TrashedFilter::make()->label(__('Archived'))->native(false),
             ])
             ->recordActions([
