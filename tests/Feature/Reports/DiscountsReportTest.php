@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Domains\Classes\Models\ClassPass;
+use App\Domains\Classes\Models\ClassPassType;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\DiscountGroup;
 use App\Domains\Memberships\Models\Membership;
@@ -11,6 +13,7 @@ use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Shared\Money\Money;
+use App\Domains\Training\Models\TrainingPack;
 use App\Filament\Staff\Resources\Memberships\Pages\ListMemberships;
 use Carbon\CarbonImmutable;
 use Livewire\Livewire;
@@ -59,11 +62,11 @@ it('lists every membership sold below list price, with what came off and where i
         ->assertDownload('demo-gym-discounts-2026-12-01-to-2026-12-31.csv'));
 
     expect($rows)->toHaveCount(4)
-        ->and($rows[0][9])->toBe('Source')
-        ->and(array_map(fn (array $row): array => [$row[1], $row[7], $row[9], $row[10]], array_slice($rows, 1)))->toEqualCanonicalizing([
-            ['Hana Girma', '500.00', 'Promo code', 'NEWYEAR'],
-            ['Tigist Haile', '250.00', 'Discount group', 'Student'],
-            ['Abebe Kebede', '500.00', 'Typed', 'Loyal member'],
+        ->and($rows[0][10])->toBe('Source')
+        ->and(array_map(fn (array $row): array => [$row[1], $row[4], $row[8], $row[10], $row[11]], array_slice($rows, 1)))->toEqualCanonicalizing([
+            ['Hana Girma', 'Membership', '500.00', 'Promo code', 'NEWYEAR'],
+            ['Tigist Haile', 'Membership', '250.00', 'Discount group', 'Student'],
+            ['Abebe Kebede', 'Membership', '500.00', 'Typed', 'Loyal member'],
         ]);
 });
 
@@ -89,4 +92,22 @@ it('offers the discounts download on the memberships list', function () {
 
     Livewire::test(ListMemberships::class)
         ->assertActionHidden('downloadDiscounts');
+});
+
+it('adds training and class passes sold below list price at the branches', function () {
+    actingAsOrganization($this->gym);
+    $member = Member::factory()->for($this->main, 'homeBranch')->create(['full_name' => 'Selam Bekele']);
+    $soldOn = CarbonImmutable::parse('2026-12-11 09:00', 'Africa/Addis_Ababa');
+    TrainingPack::factory()->for($member)->create(['branch_id' => $this->main->id, 'list_price' => Money::of('6,000'), 'price' => Money::of('5,000'), 'discount_reason' => 'Loyal member', 'created_at' => $soldOn]);
+    ClassPass::factory()->for($member)->ofType(ClassPassType::factory()->for($this->gym)->create(['name' => '10 classes', 'price' => Money::of('1,500')]))
+        ->create(['branch_id' => $this->bole->id, 'list_price' => Money::of('1,500'), 'price' => Money::of('1,200'), 'discount_reason' => 'Promo code NEWYEAR', 'promo_code_id' => PromoCode::query()->where('code', 'NEWYEAR')->value('id'), 'created_at' => $soldOn]);
+    actingAsStaff($this->gym, StaffRole::Owner);
+
+    $rows = csvRowsOf($this->get(discountsReportUrl(['from' => '2026-12-01', 'to' => '2026-12-31']))->assertOk());
+    $selam = array_values(array_filter($rows, fn (array $row): bool => $row[1] === 'Selam Bekele'));
+
+    expect(array_map(fn (array $row): array => [$row[4], $row[5], $row[8], $row[10], $row[11]], $selam))->toBe([
+        ['Training', (string) TrainingPack::query()->sole()->package?->name, '1000.00', 'Typed', 'Loyal member'],
+        ['Class pass', '10 classes', '300.00', 'Promo code', 'NEWYEAR'],
+    ]);
 });
