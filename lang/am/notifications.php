@@ -124,6 +124,36 @@ return [
         'body' => 'በ:gym፣ :branch ቦታ የያዙበት :class ዛሬ በ:at ይጀምራል።',
     ],
 
+    'training_running_low' => [
+        'title' => 'ስልጠናዎ ሊያልቅ ነው',
+        'body' => 'በ:gym ያለዎት የ:package ስልጠና ሊያልቅ ነው። ስልጠናዎን ለመቀጠል በመተግበሪያው ተጨማሪ ይግዙ።',
+    ],
+
+    'training_used_up' => [
+        'title' => 'ስልጠናዎ አልቋል',
+        'body' => 'በ:gym ያለዎትን የ:package ስልጠና ክፍለ ጊዜዎች በሙሉ ተጠቅመዋል። ስልጠናዎን ለመቀጠል በመተግበሪያው ተጨማሪ ይግዙ።',
+    ],
+
+    'training_ending' => [
+        'title' => 'ስልጠናዎ በቅርቡ ያበቃል',
+        'body' => '{1} በ:gym ያለዎት የ:package ስልጠና ነገ፣ :ends_on፣ ያበቃል። ያልያዟቸው ክፍለ ጊዜዎች፦ :left።|[2,*] በ:gym ያለዎት የ:package ስልጠና በ:count ቀን ውስጥ፣ :ends_on፣ ያበቃል። ያልያዟቸው ክፍለ ጊዜዎች፦ :left።',
+    ],
+
+    'class_pass_running_low' => [
+        'title' => 'ካርድዎ ሊያልቅ ነው',
+        'body' => 'በ:gym ያለዎት የ:pass ካርድ ሊያልቅ ነው። በቡድን ስልጠና ለመቀጠል በመተግበሪያው ሌላ ካርድ ይግዙ።',
+    ],
+
+    'class_pass_used_up' => [
+        'title' => 'ካርድዎ አልቋል',
+        'body' => 'በ:gym ያለዎትን የ:pass ካርድ ስልጠናዎች በሙሉ ተጠቅመዋል። በቡድን ስልጠና ለመቀጠል በመተግበሪያው ሌላ ካርድ ይግዙ።',
+    ],
+
+    'class_pass_ending' => [
+        'title' => 'ካርድዎ በቅርቡ ያበቃል',
+        'body' => '{1} በ:gym ያለዎት የ:pass ካርድ ነገ፣ :ends_on፣ ያበቃል። ያልያዟቸው ስልጠናዎች፦ :left።|[2,*] በ:gym ያለዎት የ:pass ካርድ በ:count ቀን ውስጥ፣ :ends_on፣ ያበቃል። ያልያዟቸው ስልጠናዎች፦ :left።',
+    ],
+
     'reasons' => [
         'CREDENTIAL_INVALID' => 'QR ኮዱ አልታወቀም።',
         'CREDENTIAL_REVOKED' => 'የዚህ ስልክ QR ኮድ ተተክቷል። አዲስ ለማግኘት መተግበሪያውን ይክፈቱ።',
