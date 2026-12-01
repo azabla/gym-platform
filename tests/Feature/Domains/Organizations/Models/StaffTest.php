@@ -182,6 +182,7 @@ it('pushes every topic and texts none until the staff member chooses', function 
         'members_to_call' => ['push' => true, 'sms' => false],
         'turned_away' => ['push' => true, 'sms' => false],
         'training' => ['push' => true, 'sms' => false],
+        'classes' => ['push' => true, 'sms' => false],
     ]);
 
     $staff->chooseNotifications(['refunds' => ['sms' => true], 'members_to_call' => ['push' => false]]);

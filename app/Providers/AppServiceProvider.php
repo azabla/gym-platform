@@ -8,6 +8,7 @@ use App\Domains\Billing\Models\Expense;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Billing\Models\RepeatingExpense;
+use App\Domains\Classes\Calendar\ClassesOnTheCalendar;
 use App\Domains\Identity\Models\User;
 use App\Domains\Identity\SignIns;
 use App\Domains\Members\Models\Member;
@@ -24,8 +25,10 @@ use App\Domains\Notifications\Sms\SmsSender;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Organizations\Tenancy\CurrentSupportVisit;
+use App\Domains\Organizations\Trainers\TrainerCalendar;
 use App\Domains\Shared\PhoneNumber\Exceptions\InvalidPhoneNumber;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
+use App\Domains\Training\Calendar\TrainingOnTheCalendar;
 use App\Domains\Training\Models\TrainingPack;
 use App\Domains\Training\Models\TrainingPackage;
 use App\Filament\Staff\Support\SupportAccess;
@@ -56,6 +59,19 @@ class AppServiceProvider extends ServiceProvider
         $this->sendTextMessagesWithTheConfiguredDriver();
         $this->sendPushesWithTheConfiguredDriver();
         $this->signDoorListsWithTheConfiguredKey();
+        $this->putEverythingThatBooksTrainersOnTheirCalendar();
+    }
+
+    /**
+     * The trainer calendar hears from personal training and group classes,
+     * so neither books a trainer the other has taken. See ADR 0056.
+     */
+    private function putEverythingThatBooksTrainersOnTheirCalendar(): void
+    {
+        $this->app->bind(TrainerCalendar::class, fn (): TrainerCalendar => new TrainerCalendar([
+            new TrainingOnTheCalendar,
+            new ClassesOnTheCalendar,
+        ]));
     }
 
     /**

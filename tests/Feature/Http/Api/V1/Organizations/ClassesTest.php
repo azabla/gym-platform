@@ -89,3 +89,22 @@ it('lets the class\'s trainer take attendance, and nobody else\'s classes', func
 
     $this->postJson("/api/v1/organizations/demo-gym/group-classes/{$mine->id}/cancel", ['reason' => 'x'])->assertForbidden();
 });
+
+it('refuses a trainer taken then, naming the field', function () {
+    actingAsStaff($this->gym, StaffRole::Owner);
+    GroupClass::factory()->for($this->boxing, 'classType')->create(['branch_id' => $this->main->id, 'trainer_staff_id' => $this->selam->id, 'starts_at' => CarbonImmutable::parse('2026-12-05 09:00', 'Africa/Addis_Ababa')->utc()]);
+
+    $this->postJson('/api/v1/organizations/demo-gym/group-classes', [
+        'class_type_id' => $this->boxing->id, 'branch_id' => $this->main->id, 'trainer_staff_id' => $this->selam->id,
+        'starts_at' => '2026-12-05T09:30:00+03:00', 'minutes' => 60, 'capacity' => 10,
+    ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['trainer_staff_id' => 'The trainer teaches another class at 5 Dec 2026, 09:00.']);
+
+    $this->postJson('/api/v1/organizations/demo-gym/class-schedules', [
+        'class_type_id' => $this->boxing->id, 'branch_id' => $this->main->id, 'trainer_staff_id' => $this->selam->id,
+        'weekday' => 6, 'starts_at' => '09:00', 'minutes' => 60, 'capacity' => 20,
+    ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['trainer_staff_id' => 'The trainer is taken on 5 Dec 2026. Move what clashes, or choose another trainer.']);
+});

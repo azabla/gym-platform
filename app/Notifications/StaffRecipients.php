@@ -49,6 +49,17 @@ final class StaffRecipients
     }
 
     /**
+     * The branch's class timetable (ADR 0056): owners and managers who work
+     * there.
+     *
+     * @return Collection<int, Staff>
+     */
+    public static function forTheTimetableAt(Branch $branch): Collection
+    {
+        return self::withRolesAt(self::ROLES_FOR_THE_TIMETABLE, [$branch->getKey()]);
+    }
+
+    /**
      * Everyone who hears about members, at whatever branches they work: the
      * morning list is counted for each of them.
      *
@@ -84,6 +95,10 @@ final class StaffRecipients
             $topics[] = StaffNotificationTopic::TurnedAway;
         }
 
+        if (in_array($role, self::ROLES_FOR_THE_TIMETABLE, true)) {
+            $topics[] = StaffNotificationTopic::Classes;
+        }
+
         return $topics;
     }
 
@@ -92,6 +107,9 @@ final class StaffRecipients
 
     /** The roles that hear about members turned away at the door (ADR 0050). */
     private const ROLES_FOR_THE_DOOR = [StaffRole::Owner, StaffRole::Manager];
+
+    /** The roles that hear about the class timetable (ADR 0056). */
+    private const ROLES_FOR_THE_TIMETABLE = [StaffRole::Owner, StaffRole::Manager];
 
     /** The roles that hear about members. */
     private const ROLES_FOR_MEMBERS = [StaffRole::Owner, StaffRole::Manager, StaffRole::Receptionist];

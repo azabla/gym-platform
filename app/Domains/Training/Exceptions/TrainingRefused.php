@@ -69,6 +69,11 @@ final class TrainingRefused extends DomainException
         return new self(__('The trainer already has a session then.'), 'starts_at');
     }
 
+    public static function trainerTeaching(): self
+    {
+        return new self(__('The trainer is teaching a class then.'), 'starts_at');
+    }
+
     public static function unknownLength(): self
     {
         return new self(__('Choose a session length from the list.'), 'minutes');

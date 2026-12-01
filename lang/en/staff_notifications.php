@@ -126,4 +126,11 @@ return [
         'sms' => ':gym: platform support (:admin) opened your staff panel read-only until :until. Why: :reason',
     ],
 
+    // Group classes (ADR 0056): to owners and managers of the branch.
+    'staff_classes_need_a_trainer' => [
+        'title' => 'Classes need a trainer',
+        'body' => '{1} :trainer is off, so :class at :branch on :session_on at :at has no trainer. Put someone else on in Classes.|[2,*] :trainer is off, so :count classes at :branch have no trainer, the first :class on :session_on at :at. Put someone else on in Classes.',
+        'sms' => '{1} :gym: :trainer is off, so :class at :branch on :session_on at :at has no trainer.|[2,*] :gym: :trainer is off, so :count classes at :branch have no trainer, the first on :session_on at :at.',
+    ],
+
 ];
