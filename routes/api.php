@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\V1\Me\MyPaymentLinkController;
 use App\Http\Controllers\Api\V1\Me\MyPhotoController;
 use App\Http\Controllers\Api\V1\Me\MyPlanController;
 use App\Http\Controllers\Api\V1\Me\MyPlanPurchaseController;
+use App\Http\Controllers\Api\V1\Me\MyPromoCodesController;
 use App\Http\Controllers\Api\V1\Me\MyPushTokenController;
 use App\Http\Controllers\Api\V1\Me\MyTrainingController;
 use App\Http\Controllers\Api\V1\Me\MyTrainingPurchaseController;
@@ -48,6 +49,7 @@ use App\Http\Controllers\Api\V1\Organizations\MemberController;
 use App\Http\Controllers\Api\V1\Organizations\MemberDataController;
 use App\Http\Controllers\Api\V1\Organizations\MemberDiscountGroupController;
 use App\Http\Controllers\Api\V1\Organizations\MemberPhotoController;
+use App\Http\Controllers\Api\V1\Organizations\MemberPromoCodeController;
 use App\Http\Controllers\Api\V1\Organizations\MembershipCancellationController;
 use App\Http\Controllers\Api\V1\Organizations\MembershipController;
 use App\Http\Controllers\Api\V1\Organizations\MembershipFreezeController;
@@ -177,6 +179,8 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::post('class-bookings/{class_booking}/cancel', [MyClassesController::class, 'cancel'])
                     ->whereNumber('class_booking')
                     ->name('class-bookings.cancel');
+                // Promo codes given to the member alone (ADR 0061).
+                Route::get('promo-codes', [MyPromoCodesController::class, 'index'])->name('promo-codes.index');
                 // Class passes (ADR 0057).
                 Route::get('class-pass-types', [MyClassPassesController::class, 'types'])->name('class-pass-types.index');
                 Route::post('class-pass-types/{class_pass_type}/purchase', [MyClassPassesController::class, 'buy'])
@@ -264,6 +268,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                     ->name('members.discount-group.update');
                 Route::delete('members/{member}/discount-group', [MemberDiscountGroupController::class, 'destroy'])
                     ->name('members.discount-group.destroy');
+                // A promo code for one member only (ADR 0061).
+                Route::post('members/{member}/promo-codes', [MemberPromoCodeController::class, 'store'])
+                    ->name('members.promo-codes.store');
                 Route::put('members/{member}/photo', [MemberPhotoController::class, 'update'])
                     ->middleware('throttle:30,1')
                     ->name('members.photo.update');
