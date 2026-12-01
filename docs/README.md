@@ -121,6 +121,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Session | An hour or so of a member's training with their trainer, at a time in the gym's time zone: asked for in the app or booked by staff, then done, no-show (both use one up), cancelled or declined (ADR 0052). |
 | Class type | A group class a gym runs, such as Boxing, in every plan or only in chosen plans (ADR 0055). |
 | Timetable | The weekly class slots: a class at a branch on a weekday and time, with places, room and trainer. Each class is made two weeks ahead, never on a day the branch is closed, and can be changed or cancelled on its own (ADR 0055). |
+| Trainer calendar | When a trainer is taken: their sessions, classes, the timetable's classes not made yet, and time off. Nothing is booked over it (ADR 0056). |
 | Class booking | A member's place in a class: booked, or on the waiting list when full (the first waiting gets a freed place), then came or no-show, or cancelled. Allowed when their membership that day is active, valid at the branch and of a plan the class is in (ADR 0055). |
 | Trainer hours | When a trainer works: windows of a weekday at a branch, and time off (a day or days). Sessions are booked only then, at the free times offered; a trainer without hours whenever the branch is open (ADR 0054). |
 | Trainer pay | What a trainer earns for each session they give: a share of the training's price shared over its sessions, or a fixed amount, fixed on each session when it is marked. Recorded as a Salaries expense when paid (ADR 0052). |
@@ -192,6 +193,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0053](adr/0053-buying-training-in-the-app.md) | Buying training in the app: a package with a chosen trainer and branch through Chapa, and paying what is owed on training |
 | [0054](adr/0054-trainer-hours.md) | Trainers' working hours: weekly windows by branch, time off that cancels sessions, free times to book |
 | [0055](adr/0055-group-classes.md) | Group classes: class types in plans, a weekly timetable made two weeks ahead, booking with a waiting list, attendance |
+| [0056](adr/0056-trainer-clash-checks.md) | Trainer clash checks: a trainer calendar both classes and personal training report to; clashes refused, time off takes the trainer off their classes |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 

@@ -228,6 +228,7 @@ Ethiopian date first, with the Gregorian date beside it.
 | waiting list | ተጠባባቂ ዝርዝር | | | |
 | came, no-show | | | መጥቷል, አልመጣም | |
 | room | ክፍል | | | |
+| taken (a trainer, ADR 0056) | ሥራ አለው | | | "(taken then)" is (በዚያ ሰዓት ሥራ አለው) |
 
 ### The platform's bill to the gym
 

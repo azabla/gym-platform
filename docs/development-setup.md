@@ -598,6 +598,8 @@ Group classes (ADR 0055): `make demo` puts Boxing (every plan; Monday, Wednesday
 - **As the owner** (`0911000001`): **Classes > Class types** sets which plans include each class (also from a plan's form); **Timetable** adds weekly slots and takes them off; **Classes** lists the classes to come, with **Add a one-off class**. A class's page has **Change**, **Cancel class**, its members and waiting list, **Book a member**, and, once it starts, **Came**, **No-show** and **Mark the rest no-show**.
 - **Bookings** lists every place with who came; a member's page links to it as **Classes**, and the members list filters **Missed classes**.
 - **Trainers** see **My classes**.
+
+Trainer clash checks (ADR 0056): as the owner, open **Classes > Classes** and **Add a one-off class** at the time of a Boxing class: the demo trainer shows as "(taken then)" and choosing them is refused. Booking that trainer's personal training at 18:00 on a Boxing day is refused too, and the free times skip it. Add time off for the trainer over a Boxing day under **Trainer hours**: those classes lose their trainer, the **No trainer** filter finds them, and the owner gets **Classes need a trainer** in the inbox (as would Main's managers).
 - **Jobs.** `php artisan classes:make-ahead` (daily) puts the next two weeks' classes on the timetable, and `php artisan classes:remind` (every 15 minutes) reminds members about 2 hours before.
 - **The members app:** `GET /api/v1/me/gyms/demo-gym/classes`, `POST …/classes/{id}/book`, `POST …/class-bookings/{id}/cancel` and `GET …/class-bookings`. The staff API is under `/api/v1/organizations/demo-gym/class-types`, `class-schedules`, `group-classes` and `class-bookings`.
 
