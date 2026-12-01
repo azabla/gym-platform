@@ -13,6 +13,7 @@ use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Models\TrainingPack;
+use App\Filament\Staff\Resources\PromoCodes\Pages\ListPromoCodes;
 use App\Filament\Staff\Widgets\Insights\OfferResultsChart;
 use App\Filament\Staff\Widgets\Insights\OfferResultsTable;
 use App\Insights\OfferResults;
@@ -96,4 +97,20 @@ it('gives the insight and its CSV in the staff API to the roles that see money, 
         ->assertSeeInOrder(['Win back', 'Offer', '2 of 4 used (50%)', '1,700.00 ETB', '2,700.00 ETB'])
         ->assertSeeInOrder(['NEWYEAR', 'Promo code', 'Used once']);
     Livewire::test(OfferResultsChart::class, ['pageFilters' => ['months' => 3]])->assertSee('Offers and codes');
+});
+
+it('shows what each code\'s sales cost and took on the promo codes list and in the staff API', function () {
+    actingAsStaffInPanel($this->gym, StaffRole::Owner);
+
+    Livewire::test(ListPromoCodes::class)
+        ->toggleAllTableColumns()
+        ->assertTableColumnStateSet('taken', Money::of('1,000'), PromoCode::query()->where('code', 'NEWYEAR')->sole())
+        ->assertTableColumnStateSet('sold_for', Money::of('2,250'), PromoCode::query()->where('code', 'NEWYEAR')->sole());
+
+    actingAsStaff($this->gym, StaffRole::Owner);
+
+    $this->getJson(route('api.v1.organizations.promo-codes.index', ['organization' => 'demo-gym', 'offer' => 'Win back']))
+        ->assertOk()
+        ->assertJsonPath('data.3.taken.amount_minor', 170000)
+        ->assertJsonPath('data.3.sold_for.amount_minor', 200000);
 });

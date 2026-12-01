@@ -12,6 +12,7 @@ use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Discount\Discount;
 use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
+use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Models\TrainingPackage;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Resources\PromoCodes\Pages\CreatePromoCode;
@@ -24,6 +25,7 @@ use App\Filament\Staff\Support\Forms\DatePicker;
 use App\Filament\Staff\Support\Tables;
 use App\Filament\Staff\Support\TranslatesItsLabels;
 use App\Http\Requests\Api\V1\PromoCodes\StorePromoCodeRequest;
+use App\Insights\OfferResults;
 use BackedEnum;
 use Closure;
 use Filament\Actions\Action;
@@ -40,6 +42,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
@@ -68,6 +71,13 @@ class PromoCodeResource extends Resource
     protected static string|UnitEnum|null $navigationGroup = NavigationGroup::GymSetup;
 
     protected static ?int $navigationSort = 2;
+
+    /**
+     * The sales of the codes on the page, looked up once (ADR 0064).
+     *
+     * @var array{key: string, sales: array<int, array{used: int, discount: Money, sold_for: Money, taken: Money}>}|null
+     */
+    private static ?array $page = null;
 
     public static function form(Schema $schema): Schema
     {
@@ -242,6 +252,11 @@ class PromoCodeResource extends Resource
                         $record->training_cover === Coverage::None ? null : ($record->training_cover === Coverage::All ? __('All training') : __('Some training')),
                         $record->class_passes_cover === Coverage::None ? null : ($record->class_passes_cover === Coverage::All ? __('All class passes') : __('Some class passes')),
                     ]))),
+                // What the sales made with the code cost, and the money taken on them so far (ADR 0064).
+                Tables::money('sold_for', fn (PromoCode $record, HasTable $livewire): Money => self::pageSalesOf($record, $livewire)['sold_for'], __('Sold for'))
+                    ->toggleable(),
+                Tables::money('taken', fn (PromoCode $record, HasTable $livewire): Money => self::pageSalesOf($record, $livewire)['taken'], __('Taken so far'))
+                    ->toggleable(),
             ])
             ->filters([
                 SelectFilter::make('status')->label(__('Status'))
@@ -348,6 +363,28 @@ class PromoCodeResource extends Resource
 
             return $promoCode;
         });
+    }
+
+    /**
+     * The sales made with the code, at the staff member's branches, from one
+     * lookup for the page.
+     *
+     * @return array{used: int, discount: Money, sold_for: Money, taken: Money}
+     */
+    private static function pageSalesOf(PromoCode $promoCode, HasTable $livewire): array
+    {
+        $codes = array_values(array_filter(Tables::pageRecords($livewire), fn ($record): bool => $record instanceof PromoCode));
+        $key = implode(',', array_map(fn (PromoCode $code): int => $code->id, $codes));
+
+        if (self::$page === null || self::$page['key'] !== $key) {
+            self::$page = ['key' => $key, 'sales' => app(OfferResults::class)->salesOf(
+                app(CurrentOrganization::class)->get(),
+                array_map(fn (PromoCode $code): int => $code->id, $codes),
+                app(CurrentStaff::class)->get()->limitedToBranchIds(),
+            )];
+        }
+
+        return self::$page['sales'][$promoCode->id] ?? ['used' => 0, 'discount' => Money::zero(), 'sold_for' => Money::zero(), 'taken' => Money::zero()];
     }
 
     /**

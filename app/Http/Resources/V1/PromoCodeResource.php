@@ -5,6 +5,10 @@ namespace App\Http\Resources\V1;
 use App\Domains\Memberships\Enums\Coverage;
 use App\Domains\Memberships\Models\Plan;
 use App\Domains\Memberships\Models\PromoCode;
+use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Shared\Money\Money;
+use App\Insights\OfferResults;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -17,6 +21,23 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class PromoCodeResource extends JsonResource
 {
+    /**
+     * Give each code the sales made with it at the staff member's branches,
+     * for all of them at once (ADR 0064).
+     */
+    public static function attachSales(PromoCode ...$promoCodes): void
+    {
+        $sales = app(OfferResults::class)->salesOf(
+            app(CurrentOrganization::class)->get(),
+            array_values(array_map(fn (PromoCode $promoCode): int => $promoCode->id, $promoCodes)),
+            app(CurrentStaff::class)->get()->limitedToBranchIds(),
+        );
+
+        foreach ($promoCodes as $promoCode) {
+            $promoCode->setRelation('sales', $sales[$promoCode->id] ?? ['used' => 0, 'discount' => Money::zero(), 'sold_for' => Money::zero(), 'taken' => Money::zero()]);
+        }
+    }
+
     /**
      * Transform the resource into an array.
      *
@@ -46,6 +67,9 @@ class PromoCodeResource extends JsonResource
             'member' => $this->member_id === null ? null : ['id' => $this->member_id, 'name' => (string) $this->member?->full_name],
             'note' => $this->note,
             'offer' => $this->offer,
+            // What the sales made with it cost, and the money taken on them so far (ADR 0064).
+            'sold_for' => $this->whenLoaded('sales', fn (array $sales) => $sales['sold_for']),
+            'taken' => $this->whenLoaded('sales', fn (array $sales) => $sales['taken']),
             'archived' => $this->deleted_at !== null,
         ];
     }

@@ -25,13 +25,14 @@ class PromoCodeController extends Controller
     {
         Gate::authorize('viewAny', PromoCode::class);
 
-        return PromoCodeResource::collection(
-            PromoCode::query()->withTrashed()->with(['plans', 'member'])->withUsesCount()
-                ->when($request->filled('for_member'), fn (Builder $query): Builder => $query->where('member_id', $request->integer('for_member')))
-                ->when($request->filled('offer'), fn (Builder $query): Builder => $query->where('offer', $request->string('offer')->toString()))
-                ->latest('id')
-                ->get(),
-        );
+        $promoCodes = PromoCode::query()->withTrashed()->with(['plans', 'member'])->withUsesCount()
+            ->when($request->filled('for_member'), fn (Builder $query): Builder => $query->where('member_id', $request->integer('for_member')))
+            ->when($request->filled('offer'), fn (Builder $query): Builder => $query->where('offer', $request->string('offer')->toString()))
+            ->latest('id')
+            ->get();
+        PromoCodeResource::attachSales(...$promoCodes->all());
+
+        return PromoCodeResource::collection($promoCodes);
     }
 
     /**
@@ -58,6 +59,8 @@ class PromoCodeController extends Controller
     public function show(PromoCode $promoCode): PromoCodeResource
     {
         Gate::authorize('view', $promoCode);
+
+        PromoCodeResource::attachSales($promoCode);
 
         return new PromoCodeResource($promoCode->load('plans'));
     }
