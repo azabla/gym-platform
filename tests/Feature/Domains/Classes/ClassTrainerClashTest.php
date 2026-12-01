@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domains\Classes\Exceptions\ClassRefused;
+use App\Domains\Classes\Models\ClassSchedule;
 use App\Domains\Classes\Models\ClassType;
 use App\Domains\Classes\Models\GroupClass;
 use App\Domains\Members\Models\Member;
@@ -65,4 +66,30 @@ it('checks the trainer again only when a class\'s trainer or time changes', func
     $groupClass->change($this->trainer, $groupClass->starts_at, 60, 15, 'Studio 3', $this->now);
 
     expect($groupClass->refresh()->room)->toBe('Studio 3');
+});
+
+it('refuses a weekly slot whose coming days clash for the trainer, listing them', function () {
+    $this->pack->book(($this->at)('2026-12-16 18:30'), 60, $this->owner, $this->now);
+    TrainerTimeOff::add($this->trainer, CarbonImmutable::parse('2026-12-23'), CarbonImmutable::parse('2026-12-24'), null, $this->owner, $this->now);
+    $start = fn (string $time, ?string $endsOn = null): ClassSchedule => ClassSchedule::start($this->boxing, $this->main, $this->trainer, 3, $time, 60, 12, null, CarbonImmutable::parse('2026-12-01'), $endsOn === null ? null : CarbonImmutable::parse($endsOn), $this->owner, $this->now);
+
+    expect(fn () => $start('18:00'))->toThrow(ClassRefused::class, 'The trainer is taken on 16 Dec 2026, 23 Dec 2026. Move what clashes, or choose another trainer.')
+        ->and(ClassSchedule::query()->count())->toBe(0);
+
+    TrainerTimeOff::query()->delete();
+    $start('18:00', '2026-12-09');
+    $start('07:00');
+
+    expect(fn () => $start('07:30'))->toThrow(ClassRefused::class, 'The trainer is taken on 2 Dec 2026, 9 Dec 2026, 16 Dec 2026, 23 Dec 2026, 30 Dec 2026 and 48 more days. Move what clashes, or choose another trainer.')
+        ->and(ClassSchedule::query()->count())->toBe(2);
+});
+
+it('makes a timetable class without the trainer on their day off', function () {
+    $schedule = ClassSchedule::start($this->boxing, $this->main, $this->trainer, 3, '18:00', 60, 12, null, CarbonImmutable::parse('2026-12-01'), null, $this->owner, $this->now);
+    TrainerTimeOff::add($this->trainer, CarbonImmutable::parse('2026-12-16'), CarbonImmutable::parse('2026-12-16'), null, $this->owner, $this->now);
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 00:30', 'Africa/Addis_Ababa'));
+
+    $schedule->makeClassesAhead(CarbonImmutable::now());
+
+    expect($schedule->classes()->orderBy('starts_at')->pluck('trainer_staff_id')->all())->toBe([$this->trainer->id, $this->trainer->id, null, $this->trainer->id]);
 });

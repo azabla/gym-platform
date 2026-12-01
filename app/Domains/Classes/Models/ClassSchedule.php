@@ -10,6 +10,9 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\Organizations\Trainers\BusyTime;
+use App\Domains\Organizations\Trainers\TrainerCalendar;
+use App\Domains\Shared\Dates\ReadableDate;
 use Carbon\CarbonImmutable;
 use Database\Factories\ClassScheduleFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -45,6 +48,9 @@ class ClassSchedule extends Model
     /** How many days ahead classes are put on the timetable. */
     public const DAYS_AHEAD = 14;
 
+    /** How many days ahead a new slot's trainer is checked for clashes. */
+    public const CLASH_CHECK_DAYS = 366;
+
     /**
      * Put the class on the weekly timetable, and make its classes for the
      * next two weeks.
@@ -54,7 +60,8 @@ class ClassSchedule extends Model
     public static function start(ClassType $classType, Branch $branch, ?Staff $trainer, int $weekday, string $startsAt, int $minutes, int $capacity, ?string $room, CarbonImmutable $startsOn, ?CarbonImmutable $endsOn, Staff $createdBy, CarbonImmutable $now): self
     {
         $refusal = GroupClass::refusalToRun($classType, $branch, $trainer, $minutes, $capacity)
-            ?? ($endsOn !== null && $endsOn->lessThan($startsOn) ? ClassRefused::datesOutOfOrder() : null);
+            ?? ($endsOn !== null && $endsOn->lessThan($startsOn) ? ClassRefused::datesOutOfOrder() : null)
+            ?? static::refusalOfTheTrainer($branch, $trainer, $weekday, $startsAt, $minutes, $startsOn, $endsOn, $now);
 
         if ($refusal !== null) {
             throw $refusal;
@@ -84,6 +91,50 @@ class ClassSchedule extends Model
     }
 
     /**
+     * Why the trainer can't take the slot (ADR 0056), or null when they can or
+     * there is no trainer: on none of its days in the coming year may they
+     * have a session or another class then, or be off. The refusal lists the
+     * days.
+     */
+    public static function refusalOfTheTrainer(Branch $branch, ?Staff $trainer, int $weekday, string $startsAt, int $minutes, CarbonImmutable $startsOn, ?CarbonImmutable $endsOn, CarbonImmutable $now): ?ClassRefused
+    {
+        if ($trainer === null) {
+            return null;
+        }
+
+        $gym = Organization::query()->findOrFail($branch->organization_id);
+        $today = $gym->today();
+        $firstDay = $startsOn->greaterThan($today) ? CarbonImmutable::parse($startsOn->toDateString()) : $today;
+        $lastDay = $today->addDays(self::CLASH_CHECK_DAYS);
+        $lastDay = $endsOn !== null && $endsOn->lessThan($lastDay) ? CarbonImmutable::parse($endsOn->toDateString()) : $lastDay;
+
+        if ($lastDay->lessThan($firstDay)) {
+            return null;
+        }
+
+        $calendar = app(TrainerCalendar::class);
+        $daysOff = $calendar->daysOffBetween($trainer->id, $firstDay, $lastDay);
+        $busy = $calendar->busyBetween($trainer->id, CarbonImmutable::parse($firstDay->toDateString(), $gym->timezone), CarbonImmutable::parse($lastDay->addDay()->toDateString(), $gym->timezone));
+        $taken = [];
+
+        for ($day = $firstDay; $day->lessThanOrEqualTo($lastDay); $day = $day->addDay()) {
+            $classStarts = CarbonImmutable::parse("{$day->toDateString()} {$startsAt}", $gym->timezone);
+
+            if ($day->isoWeekday() !== $weekday || $classStarts->lessThanOrEqualTo($now) || $branch->windowOn($day) === null) {
+                continue;
+            }
+
+            $classEnds = $classStarts->addMinutes($minutes);
+
+            if (in_array($day->toDateString(), $daysOff, true) || collect($busy)->contains(fn (BusyTime $time): bool => $time->overlaps($classStarts, $classEnds))) {
+                $taken[] = ReadableDate::short($day, app()->getLocale());
+            }
+        }
+
+        return $taken === [] ? null : ClassRefused::trainerTakenOn($taken);
+    }
+
+    /**
      * Take the slot off the timetable: no more classes are made, and its
      * classes still to come are cancelled, telling their members.
      *
@@ -106,7 +157,9 @@ class ClassSchedule extends Model
     /**
      * Make the slot's classes for the days from today until two weeks ahead,
      * each once, from its first day to its last, never on a day the branch is
-     * closed or at a time already past. Returns how many were made.
+     * closed or at a time already past. A class falling on the trainer's day
+     * off, or over a session of theirs, is made without a trainer (ADR 0056).
+     * Returns how many were made.
      */
     public function makeClassesAhead(CarbonImmutable $now): int
     {
@@ -133,7 +186,7 @@ class ClassSchedule extends Model
                 'class_schedule_id' => $this->id,
                 'class_type_id' => $this->class_type_id,
                 'branch_id' => $this->branch_id,
-                'trainer_staff_id' => $this->trainer_staff_id,
+                'trainer_staff_id' => $this->trainerFreeFor($day, $startsAt) ? $this->trainer_staff_id : null,
                 'starts_at' => $startsAt,
                 'minutes' => $this->minutes,
                 'capacity' => $this->capacity,
@@ -143,6 +196,22 @@ class ClassSchedule extends Model
         }
 
         return $made;
+    }
+
+    /**
+     * Whether the slot's trainer can teach its class on the day: not off, and
+     * with nothing else then.
+     */
+    private function trainerFreeFor(CarbonImmutable $day, CarbonImmutable $startsAt): bool
+    {
+        if ($this->trainer_staff_id === null) {
+            return true;
+        }
+
+        $calendar = app(TrainerCalendar::class);
+
+        return ! $calendar->isOff($this->trainer_staff_id, $day)
+            && $calendar->clashWith($this->trainer_staff_id, $startsAt, $startsAt->addMinutes($this->minutes), [BusyTime::SLOT.':'.$this->id]) === null;
     }
 
     /**

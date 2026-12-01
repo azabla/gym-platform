@@ -1262,6 +1262,8 @@
     "The trainer is off on :day.": "አሰልጣኙ :day እረፍት ላይ ነው።",
     "The trainer has a personal training session at :when.": "አሰልጣኙ :when የግል ስልጠና ክፍለ ጊዜ አለው።",
     "The trainer teaches another class at :when.": "አሰልጣኙ :when ሌላ የቡድን ስልጠና ያስተምራል።",
+    "The trainer is taken on :days. Move what clashes, or choose another trainer.": "አሰልጣኙ :days ሌላ ሥራ አለው። የሚጋጨውን ያንቀሳቅሱ ወይም ሌላ አሰልጣኝ ይምረጡ።",
+    "The trainer is taken on :days and :more more days. Move what clashes, or choose another trainer.": "አሰልጣኙ :days እና ሌሎች :more ቀናት ሌላ ሥራ አለው። የሚጋጨውን ያንቀሳቅሱ ወይም ሌላ አሰልጣኝ ይምረጡ።",
     "Choose a session length from the list.": "የክፍለ ጊዜውን ርዝመት ከዝርዝሩ ይምረጡ።",
     "This session isn't booked.": "ይህ ክፍለ ጊዜ አልተያዘም።",
     "A session can be marked once it has started.": "ክፍለ ጊዜ ምልክት የሚደረግበት ከጀመረ በኋላ ነው።",
