@@ -186,6 +186,7 @@ This is how the project has been built so far; keep to it so any session, local 
 - Class passes (ADR 0057) live in `Classes`; Billing is the one domain that depends on Classes, to take payments for them. A booking uses the plan first, otherwise `GroupClass::passFor()` (the covering pass ending soonest with a class left); a booked place holds a class (`class_bookings.class_pass_id`), cancelled gives it back, came or no-show uses it, and a waiting place takes one only in `fillPlaces()`. What a pass covers and where follow its type; its classes, days and price are its own.
 - A trainer is in one place at a time (ADR 0056): `Organizations\Trainers\TrainerCalendar` gathers their sessions, classes, the timetable's classes not made yet and time off from sources wired in `AppServiceProvider` (`TrainingOnTheCalendar`, `ClassesOnTheCalendar`), so Training and Classes never use each other. Check a trainer's time through the calendar (`clashWith`, `busyBetween`, `isOff`), never one domain's tables; a new thing that books trainers adds a source. Time off announces `TrainerTimeOffAdded`, and a listener takes the trainer off their classes (`GroupClass::takeTheTrainerOff()`).
 - A promo code may be for one member (`member_id`, ADR 0061): `PromoCode::refusalFor()` refuses anyone else, so always check a code through it. Give one with `PromoCode::giveTo()`, which announces `PromoCodeGivenToMember` for the message.
+- Visits of visit packs are counted by `Memberships\Visits\Visits` from sources wired in `AppServiceProvider` (`CheckInsAsVisits`, `ClassesAsVisits`; ADR 0063): a class marked uses its day, a booked one holds it. Never count check-ins yourself; a new thing that uses visits adds a source.
 - One offer to many members (ADR 0062) goes through `PromoCode::giveToEach()` (up to 500, skipping who `mayReceive()` refuses); codes given together share `offer`, and discount figures count them as one.
 - Discount totals (ADR 0060) come from `App\Dashboards\DiscountsGiven` (dashboard, the Discounts insight and the API), counting branches as the Discounts CSV does; a new thing sold at a discount must join its query and the CSV together.
 - Running-low reminders (ADR 0059): `notifications:send-pack-reminders` tells members hourly, from 09:00 gym time, when a training pack or class pass is running low, used up or ending, each once (`sent_pack_reminders`). A new kind of thing members use up should join it rather than get its own job.
@@ -207,7 +208,7 @@ This is how the project has been built so far; keep to it so any session, local 
 ### Where to look
 
 - `docs/README.md`: where things live, conventions and the glossary.
-- `docs/adr/`: why things are the way they are (0001 to 0062 so far).
+- `docs/adr/`: why things are the way they are (0001 to 0063 so far).
 - `docs/api/members-app.md`: the contract with the members app.
 - `/docs/api`: the API docs Scramble generates from the code, for staff signed in to the panel (ADR 0021).
-- Not built yet: counting classes on visit packs (ADR 0055) and scheduling an offer for later (ADR 0062); the next piece is to be agreed. The real server (always on, separate worker and scheduler, Redis, a domain; ADR 0028) waits until a server is bought; until then everything runs on staging.
+- Not built yet: scheduling an offer for later (ADR 0062); the next piece is to be agreed. The real server (always on, separate worker and scheduler, Redis, a domain; ADR 0028) waits until a server is bought; until then everything runs on staging.
