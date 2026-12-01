@@ -6,6 +6,9 @@ use App\Domains\Attendance\Access\AccessEvaluator;
 use App\Domains\Attendance\Enums\CheckInDenial;
 use App\Domains\Attendance\Models\CheckIn;
 use App\Domains\Classes\Enums\ClassBookingStatus;
+use App\Domains\Classes\Exceptions\ClassRefused;
+use App\Domains\Classes\Models\ClassPass;
+use App\Domains\Classes\Models\ClassPassType;
 use App\Domains\Classes\Models\ClassType;
 use App\Domains\Classes\Models\GroupClass;
 use App\Domains\Members\Models\Member;
@@ -70,4 +73,45 @@ it('gives the visit back when the booking or the class is cancelled, and holds n
     $cancelledClass->cancel($this->desk, 'The trainer is ill', CarbonImmutable::now());
 
     expect(($this->visits)())->toBe(['used' => 0, 'held' => 0]);
+});
+
+it('refuses a booking with no visit free, but lets a second class share a day already held', function () {
+    ($this->checkIn)('2026-11-26 07:00');
+    ($this->class)('2026-12-02 07:00')->book($this->hana, null, CarbonImmutable::now());
+    ($this->class)('2026-12-03 07:00')->book($this->hana, null, CarbonImmutable::now());
+
+    expect(fn () => ($this->class)('2026-12-04 18:00')->book($this->hana, null, CarbonImmutable::now()))
+        ->toThrow(ClassRefused::class, 'No visits left on the member\'s visit pack, counting classes booked. Cancel one, sell a class pass, or renew.');
+
+    $sameDay = ($this->class)('2026-12-03 18:00')->book($this->hana, null, CarbonImmutable::now());
+
+    expect($sameDay->status)->toBe(ClassBookingStatus::Booked)
+        ->and($sameDay->class_pass_id)->toBeNull()
+        ->and(($this->visits)())->toBe(['used' => 1, 'held' => 2]);
+});
+
+it('books with a class pass once the pack\'s visits are taken, and gives a waiting place only to a member with a visit free', function () {
+    ($this->checkIn)('2026-11-26 07:00');
+    ($this->checkIn)('2026-11-27 07:00');
+    ($this->checkIn)('2026-11-28 07:00');
+    $pass = ClassPass::factory()->for($this->hana)->ofType(ClassPassType::factory()->for($this->gym)->create(['classes_count' => 5]))
+        ->create(['starts_on' => '2026-12-01', 'ends_on' => '2027-01-29']);
+
+    $withPass = ($this->class)('2026-12-02 18:00')->book($this->hana, null, CarbonImmutable::now());
+    expect($withPass->class_pass_id)->toBe($pass->id);
+
+    $abebe = Member::factory()->for($this->main, 'homeBranch')->create();
+    $abebes = Membership::factory()->for($abebe)->for($this->pack)->create(['starts_on' => '2026-11-25', 'ends_on' => '2026-12-24', 'visit_limit' => 1]);
+    $full = ($this->class)('2026-12-05 18:00')->forceFill(['capacity' => 1]);
+    $full->save();
+    $other = Member::factory()->for($this->main, 'homeBranch')->create();
+    Membership::factory()->for($other)->create(['starts_on' => '2026-11-25', 'ends_on' => '2026-12-24']);
+    $first = $full->book($other, null, CarbonImmutable::now());
+    $waiting = $full->book($abebe, null, CarbonImmutable::now());
+    ($this->class)('2026-12-04 18:00')->book($abebe, null, CarbonImmutable::now());
+
+    $first->cancel(null, CarbonImmutable::now());
+
+    expect($waiting->refresh()->status)->toBe(ClassBookingStatus::Waiting)
+        ->and(app(Visits::class)->heldOn('Africa/Addis_Ababa', $abebes)[$abebes->id])->toBe(1);
 });

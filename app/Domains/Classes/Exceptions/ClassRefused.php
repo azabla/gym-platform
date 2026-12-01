@@ -89,6 +89,15 @@ final class ClassRefused extends DomainException
         return new self(__('No valid membership or class pass that day includes this class at this branch.'), 'member_id');
     }
 
+    /**
+     * The member's visit pack includes the class but has no visit free for
+     * its day, booked classes counted (ADR 0063).
+     */
+    public static function noVisitsLeft(): self
+    {
+        return new self(__('No visits left on the member\'s visit pack, counting classes booked. Cancel one, sell a class pass, or renew.'), 'member_id');
+    }
+
     public static function noClassesLeftOnPass(): self
     {
         return new self(__('No class is left on the member\'s class pass. Sell another, or cancel a place booked with it.'), 'member_id');
