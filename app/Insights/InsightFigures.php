@@ -12,7 +12,7 @@ use App\Domains\Organizations\Models\Organization;
  */
 final class InsightFigures
 {
-    public function __construct(private GymInsights $insights) {}
+    public function __construct(private GymInsights $insights, private OfferResults $offerResults) {}
 
     /**
      * @param  list<int>|null  $branchIds
@@ -25,6 +25,7 @@ final class InsightFigures
             Insight::Profit => ['months' => $this->insights->profit($gym, $months, $branchIds, $andTheWholeGym), 'whole_gym_expenses' => $andTheWholeGym],
             Insight::Revenue => ['months' => $this->insights->revenue($gym, $months, $branchIds)],
             Insight::Discounts => $this->insights->discounts($gym, $months, $branchIds),
+            Insight::OfferResults => ['offers' => $this->offerResults->of($gym, $months, $branchIds)],
             Insight::Renewals => ['months' => $this->insights->renewals($gym, $months, $branchIds)],
             Insight::BusyHours => $this->insights->busyHours($gym, $months, $branchIds),
             Insight::Members => ['months' => $this->insights->members($gym, $months, $branchIds)],

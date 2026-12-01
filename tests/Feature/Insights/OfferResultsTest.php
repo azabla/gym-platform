@@ -13,9 +13,12 @@ use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Models\TrainingPack;
+use App\Filament\Staff\Widgets\Insights\OfferResultsChart;
+use App\Filament\Staff\Widgets\Insights\OfferResultsTable;
 use App\Insights\OfferResults;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Notification;
+use Livewire\Livewire;
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-12-20 10:00', 'Africa/Addis_Ababa'));
@@ -71,4 +74,26 @@ it('counts only a branch\'s sales and the codes given to its members', function 
     expect($atMain['Win back']['given'])->toBe(3)
         ->and($atMain['Win back']['used'])->toBe(1)
         ->and($atMain['Win back']['taken'])->toEqual(Money::of('1,700'));
+});
+
+it('gives the insight and its CSV in the staff API to the roles that see money, and shows it in the panel', function () {
+    actingAsStaff($this->gym, StaffRole::Accountant);
+
+    $this->getJson('/api/v1/organizations/demo-gym/insights/offer-results?months=3')
+        ->assertOk()
+        ->assertJsonPath('data.offers.1.name', 'Win back')
+        ->assertJsonPath('data.offers.1.taken.amount_minor', 270000);
+
+    $csv = $this->get('/api/v1/organizations/demo-gym/reports/insights/offer-results?months=3')->assertOk()->streamedContent();
+    expect($csv)->toContain('"Offer or code",Kind,"Made on","Codes given","Codes used",Sales,"Discount given","Sold for","Taken so far"')
+        ->toContain('"Win back",Offer,2026-12-20,4,2,2,1700.00,6800.00,2700.00');
+
+    actingAsStaff($this->gym, StaffRole::Receptionist);
+    $this->getJson('/api/v1/organizations/demo-gym/insights/offer-results')->assertForbidden();
+
+    actingAsStaffInPanel($this->gym, StaffRole::Owner);
+    Livewire::test(OfferResultsTable::class, ['pageFilters' => ['months' => 3]])
+        ->assertSeeInOrder(['Win back', 'Offer', '2 of 4 used (50%)', '1,700.00 ETB', '2,700.00 ETB'])
+        ->assertSeeInOrder(['NEWYEAR', 'Promo code', 'Used once']);
+    Livewire::test(OfferResultsChart::class, ['pageFilters' => ['months' => 3]])->assertSee('Offers and codes');
 });

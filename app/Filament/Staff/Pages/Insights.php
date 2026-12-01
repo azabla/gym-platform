@@ -14,6 +14,8 @@ use App\Filament\Staff\Widgets\Insights\DiscountsChart;
 use App\Filament\Staff\Widgets\Insights\DiscountsTable;
 use App\Filament\Staff\Widgets\Insights\MembersChart;
 use App\Filament\Staff\Widgets\Insights\MembersTable;
+use App\Filament\Staff\Widgets\Insights\OfferResultsChart;
+use App\Filament\Staff\Widgets\Insights\OfferResultsTable;
 use App\Filament\Staff\Widgets\Insights\ProfitChart;
 use App\Filament\Staff\Widgets\Insights\ProfitTable;
 use App\Filament\Staff\Widgets\Insights\RenewalsChart;
@@ -95,6 +97,8 @@ class Insights extends BaseDashboard
             DiscountsChart::class,
             DiscountsTable::class,
             TopDiscountsTable::class,
+            OfferResultsChart::class,
+            OfferResultsTable::class,
         ];
     }
 

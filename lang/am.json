@@ -1608,5 +1608,20 @@
     "{1} 1 member was given a code.|[2,*] :count members were given a code.": "{1} ለ1 አባል ኮድ ተሰጥቷል።|[2,*] ለ:count አባላት ኮድ ተሰጥቷል።",
     "{1} 1 member was skipped.|[2,*] :count members were skipped.": "{1} 1 አባል ተዘሏል።|[2,*] :count አባላት ተዘለዋል።",
     "No visits left on the member's visit pack, counting classes booked. Cancel one, sell a class pass, or renew.": "በአባሉ የጉብኝት ጥቅል ላይ የቀረ ጉብኝት የለም፤ የተያዙ የቡድን ስልጠናዎችም ተቆጥረዋል። አንዱን ይሰርዙ፣ ካርድ ይሽጡ ወይም ያድሱ።",
-    ":count visits: :used used, :held held for booked classes": ":count ጉብኝት፦ :used ተጠቅመዋል፣ :held ለተያዙ የቡድን ስልጠናዎች ተይዟል"
+    ":count visits: :used used, :held held for booked classes": ":count ጉብኝት፦ :used ተጠቅመዋል፣ :held ለተያዙ የቡድን ስልጠናዎች ተይዟል",
+    ":used of :given used (:percent%)": "ከ:given :used ጥቅም ላይ ውለዋል (:percent%)",
+    "For one member": "ለአንድ አባል",
+    "How each offer and code did": "እያንዳንዱ ዘመቻና ኮድ ያመጣው ውጤት",
+    "How each offer and promo code made in the period did: codes used, what came off and the money taken.": "በጊዜው የተሰራ እያንዳንዱ ዘመቻና የቅናሽ ኮድ ያመጣው ውጤት፦ የተጠቀሙ ኮዶች፣ የተቀነሰውና የተሰበሰበው ገንዘብ።",
+    "Made on": "የተሰራበት ቀን",
+    "Money taken on the sales made with each, against what came off.": "በእያንዳንዱ በተደረጉ ሽያጮች የተሰበሰበ ገንዘብ፣ ከተቀነሰው ጋር።",
+    "No offers or promo codes made in these months": "በእነዚህ ወራት የተሰራ ዘመቻ ወይም የቅናሽ ኮድ የለም",
+    "Offer or code": "ዘመቻ ወይም ኮድ",
+    "Offers and codes made in the months shown, with all their sales so far. Taken grows as members pay what they owe.": "በሚታዩት ወራት የተሰሩ ዘመቻዎችና ኮዶች፣ እስካሁን ካደረጓቸው ሽያጮች ሁሉ ጋር። አባላት ዕዳቸውን ሲከፍሉ የተሰበሰበው ይጨምራል።",
+    "Offers and codes": "ዘመቻዎችና ኮዶች",
+    "Sold for": "የተሸጠበት",
+    "Taken so far": "እስካሁን የተሰበሰበ",
+    "{0} Not used|{1} Used once|[2,*] Used :count times": "{0} ጥቅም ላይ አልዋለም|{1} አንድ ጊዜ ጥቅም ላይ ውሏል|[2,*] :count ጊዜ ጥቅም ላይ ውሏል",
+    "Given to one member": "ለአንድ አባል የተሰጡ",
+    "Used": "ጥቅም ላይ የዋለ"
 }

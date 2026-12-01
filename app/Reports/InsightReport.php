@@ -9,6 +9,7 @@ use App\Domains\Organizations\Models\Organization;
 use App\Domains\Shared\Money\Money;
 use App\Insights\GymInsights;
 use App\Insights\Insight;
+use App\Insights\OfferResults;
 
 /**
  * An insight as a CSV file: one row a month, or for busiest hours one row a
@@ -44,6 +45,7 @@ final class InsightReport extends Report
             Insight::Members => ['Month', 'Active members', 'New members', 'Visit packs ended', 'Visits bought', 'Visits used', 'Packs with visits left'],
             Insight::Profit => ['Month', 'Taken', 'Spent', 'Profit', ...$this->categories()],
             Insight::Discounts => ['Month', 'Given', 'Sales', 'Promo codes', 'Discount groups', 'Typed', 'Memberships', 'Training', 'Class passes'],
+            Insight::OfferResults => ['Offer or code', 'Kind', 'Made on', 'Codes given', 'Codes used', 'Sales', 'Discount given', 'Sold for', 'Taken so far'],
         };
     }
 
@@ -98,6 +100,28 @@ final class InsightReport extends Report
                     (string) $month['sales'],
                     ...array_map(fn (Money $amount): string => $amount->toDecimal(), array_values($month['by_source'])),
                     ...array_map(fn (Money $amount): string => $amount->toDecimal(), array_values($month['by_kind'])),
+                ];
+            }
+
+            return;
+        }
+
+        if ($this->insight === Insight::OfferResults) {
+            foreach (app(OfferResults::class)->of($this->organization, $this->months, $this->branchIds) as $offer) {
+                yield [
+                    $offer['name'],
+                    match ($offer['kind']) {
+                        'offer' => 'Offer',
+                        'one_member' => 'Codes for one member',
+                        default => 'Promo code',
+                    },
+                    $offer['made_on'],
+                    $offer['given'] === null ? '' : (string) $offer['given'],
+                    (string) $offer['codes_used'],
+                    (string) $offer['used'],
+                    $offer['discount']->toDecimal(),
+                    $offer['sold_for']->toDecimal(),
+                    $offer['taken']->toDecimal(),
                 ];
             }
 
