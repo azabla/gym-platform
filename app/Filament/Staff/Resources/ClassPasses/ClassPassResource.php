@@ -38,6 +38,7 @@ use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
@@ -187,6 +188,9 @@ class ClassPassResource extends Resource
                     ->native(false)
                     ->options(Badges::options(ClassPassStatus::class))
                     ->query(fn (Builder $query, array $data): Builder => self::withStatus($query, $data['value'] ?? null)),
+                Filter::make('running_low')->label(__('Running low or ending soon'))
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => self::runningLow($query)),
                 SelectFilter::make('pass_type')->label(__('Class pass'))
                     ->native(false)
                     ->relationship('passType', 'name', fn (Builder $query): Builder => $query->withoutGlobalScope(SoftDeletingScope::class)),
@@ -302,6 +306,25 @@ class ClassPassResource extends Resource
             ClassPassStatus::Expired => $open($query)->where('ends_on', '<', $today),
             ClassPassStatus::Active => $open($query)->where('ends_on', '>=', $today),
         };
+    }
+
+    /**
+     * Narrow to active passes with one class or fewer left to book, or
+     * ending within a week, for the desk to follow up (ADR 0059).
+     *
+     * @param  Builder<ClassPass>  $query
+     * @return Builder<ClassPass>
+     */
+    private static function runningLow(Builder $query): Builder
+    {
+        $today = self::today();
+        $taken = '(SELECT COUNT(*) FROM class_bookings WHERE class_bookings.class_pass_id = class_passes.id AND class_bookings.status IN (?, ?, ?))';
+        $takingStatuses = [ClassBookingStatus::Attended->value, ClassBookingStatus::NoShow->value, ClassBookingStatus::Booked->value];
+
+        return self::withStatus($query, ClassPassStatus::Active->value)
+            ->where(fn (Builder $query): Builder => $query
+                ->whereRaw("class_passes.classes_count - {$taken} <= 1", $takingStatuses)
+                ->orWhere('ends_on', '<=', $today->addDays(7)->toDateString()));
     }
 
     /**

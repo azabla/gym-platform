@@ -10,8 +10,10 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Shared\Money\Money;
+use App\Domains\Training\Enums\TrainingSessionStatus;
 use App\Domains\Training\Models\TrainingPack;
 use App\Domains\Training\Models\TrainingPackage;
+use App\Domains\Training\Models\TrainingSession;
 use App\Filament\Staff\Actions\RefundAction;
 use App\Filament\Staff\Actions\SellTrainingAction;
 use App\Filament\Staff\Actions\TakePaymentAction;
@@ -133,4 +135,19 @@ it('shows staff limited to a branch only the training sold there, filtered by st
         ->resetTableFilters()
         ->filterTable('trainer', $this->trainer->id)
         ->assertCanSeeTableRecords([$atMain, $upcoming]);
+});
+
+it('filters the training running low or ending soon, for the desk to follow up', function () {
+    $plenty = TrainingPack::factory()->for($this->member)->trainedBy($this->trainer)->create(['training_package_id' => $this->package->id, 'sessions_count' => 4]);
+    $low = TrainingPack::factory()->for($this->member)->trainedBy($this->trainer)->create(['training_package_id' => $this->package->id, 'sessions_count' => 2]);
+    TrainingSession::factory()->create(['training_pack_id' => $low->id, 'status' => TrainingSessionStatus::Booked]);
+    $ending = TrainingPack::factory()->for($this->member)->trainedBy($this->trainer)->create(['training_package_id' => $this->package->id, 'starts_on' => '2026-11-01', 'ends_on' => '2026-12-06']);
+    $usedUp = TrainingPack::factory()->for($this->member)->trainedBy($this->trainer)->create(['training_package_id' => $this->package->id, 'sessions_count' => 1]);
+    TrainingSession::factory()->create(['training_pack_id' => $usedUp->id, 'status' => TrainingSessionStatus::Done]);
+    actingAsStaffInPanel($this->gym, StaffRole::Receptionist, $this->main);
+
+    Livewire::test(ListTrainingPacks::class)
+        ->filterTable('running_low')
+        ->assertCanSeeTableRecords([$low, $ending])
+        ->assertCanNotSeeTableRecords([$plenty, $usedUp]);
 });
