@@ -1555,5 +1555,10 @@
     "This promo code takes more off than the :name class pass costs.": "ይህ የቅናሽ ኮድ ከ:name ካርድ ዋጋ በላይ ይቀንሳል።",
     ":package sold, with :trainer, for :price.": ":package በ:price ተሽጧል፤ አሰልጣኝ :trainer።",
     "(list price :list_price; :reason)": "(መደበኛ ዋጋ :list_price፤ :reason)",
-    ":pass sold for :price.": ":pass በ:price ተሽጧል።"
+    ":pass sold for :price.": ":pass በ:price ተሽጧል።",
+    "Discounts given": "የተሰጡ ቅናሾች",
+    "{1} On 1 sale, mostly by :source|[2,*] On :count sales, mostly by :source": "{1} በ1 ሽያጭ፣ በአብዛኛው በ:source|[2,*] በ:count ሽያጮች፣ በአብዛኛው በ:source",
+    "promo codes": "የቅናሽ ኮዶች",
+    "discount groups": "የቅናሽ ቡድኖች",
+    "typed discounts": "በመስተንግዶ የተሰጡ ቅናሾች"
 }

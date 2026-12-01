@@ -121,3 +121,15 @@ it('links to offline check-ins that need review, only when there are some', func
 
     Livewire::test(GymOverview::class)->assertSee('Check-ins to review');
 });
+
+it('shows the discounts given in the period, only once there are some', function () {
+    actingAsStaffInPanel($this->gym, StaffRole::Owner);
+
+    Livewire::test(MoneyOverview::class)->assertDontSee('Discounts given');
+
+    $sara = Member::factory()->for($this->mainBranch, 'homeBranch')->create();
+    Membership::factory()->for($sara)->create(['list_price' => Money::of('2,500'), 'price' => Money::of('2,000'), 'discount_reason' => 'Loyal member']);
+
+    Livewire::test(MoneyOverview::class)
+        ->assertSeeInOrder(['Discounts given', '500.00 ETB', 'On 1 sale, mostly by typed discounts']);
+});

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Widgets;
 
+use App\Dashboards\DiscountsGiven;
 use App\Dashboards\StaffDashboard;
 use App\Domains\Billing\Enums\PaymentLinkStatus;
 use App\Domains\Billing\Models\Expense;
@@ -13,6 +14,7 @@ use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Models\TrainingPackage;
 use App\Filament\Staff\Resources\Expenses\ExpenseResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
+use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Resources\PaymentLinks\PaymentLinkResource;
 use App\Filament\Staff\Resources\Payments\PaymentResource;
 use App\Filament\Staff\Widgets\Concerns\ReadsDashboardFilters;
@@ -117,6 +119,17 @@ class MoneyOverview extends StatsOverviewWidget
                 ->color($profit->isNegative() ? 'danger' : 'success');
         }
 
+        // What came off list prices in the period, when anything did (ADR 0060).
+        $discounts = app(DiscountsGiven::class)->between($this->gym(), $this->from(), $this->to(), $this->branchIds());
+
+        if ($discounts['sales'] > 0) {
+            $stats[] = Stat::make(__('Discounts given'), $discounts['amount']->format())
+                ->description(trans_choice('{1} On 1 sale, mostly by :source|[2,*] On :count sales, mostly by :source', $discounts['sales'], ['source' => self::biggestSourceOf($discounts['by_source'])]))
+                ->descriptionIcon(Heroicon::OutlinedReceiptPercent)
+                ->color('warning')
+                ->url(MembershipResource::getUrl('index'));
+        }
+
         // Money Chapa took when nothing was due, still to give back (ADR 0031).
         if ($refundsNeeded['count'] > 0) {
             $stats[] = Stat::make(__('Refunds to make'), $refundsNeeded['amount']->format())
@@ -127,6 +140,24 @@ class MoneyOverview extends StatsOverviewWidget
         }
 
         return $stats;
+    }
+
+    /**
+     * Where most of the discounts came from, in the reader's language.
+     *
+     * @param  array<string, Money>  $bySource
+     */
+    private static function biggestSourceOf(array $bySource): string
+    {
+        $minors = array_map(fn (Money $amount): int => $amount->minor, $bySource);
+        arsort($minors);
+        $biggest = (string) array_key_first($minors);
+
+        return match ($biggest) {
+            'promo_code' => __('promo codes'),
+            'discount_group' => __('discount groups'),
+            default => __('typed discounts'),
+        };
     }
 
     /**
