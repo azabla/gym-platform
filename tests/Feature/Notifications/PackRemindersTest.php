@@ -164,3 +164,11 @@ it('sends nothing for a paused gym, or a member who has left', function () {
     remindAboutPacksAt('2026-12-01 10:00');
     expect($this->tigist->notifications()->count())->toBe(0);
 });
+
+it('doesn\'t say a drop-in is running low when it is sold, only when it ends or is used', function () {
+    ($this->pass)(['classes_count' => 1, 'ends_on' => '2026-12-04']);
+
+    remindAboutPacksAt('2026-12-01 09:00');
+
+    expect(tigistsMessages())->toBe(['class_pass_ending']);
+});

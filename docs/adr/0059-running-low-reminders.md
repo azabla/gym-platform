@@ -15,7 +15,7 @@ Six messages, three for training packs (topic Training) and three for class pass
 
 | Type | When |
 |---|---|
-| `training_running_low`, `class_pass_running_low` | one session (or class) or fewer is left to book, and some are still unused |
+| `training_running_low`, `class_pass_running_low` | one session (or class) or fewer is left to book, and some are still unused; never for a pack or pass of one, such as a drop-in, which would be "nearly used up" as soon as it is sold |
 | `training_used_up`, `class_pass_used_up` | the last one has been used (done, attended or no-show) |
 | `training_ending`, `class_pass_ending` | 3 days and 1 day before it ends, while some are left to book; they say how many |
 

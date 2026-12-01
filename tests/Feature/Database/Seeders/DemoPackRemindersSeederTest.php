@@ -11,7 +11,7 @@ use Database\Seeders\DemoClassPassesSeeder;
 use Database\Seeders\DemoPackRemindersSeeder;
 use Illuminate\Support\Facades\Notification;
 
-it('sells Tigist a Yoga drop-in at Demo Gym once, so the reminders have a pass with one class left', function () {
+it('sells Tigist 10 classes at Demo Gym once, ending in 3 days, so the reminders have a pass ending soon', function () {
     $this->travelTo(CarbonImmutable::parse('2026-12-01 10:00', 'Africa/Addis_Ababa'));
     Notification::fake();
     $this->seed();
@@ -23,7 +23,8 @@ it('sells Tigist a Yoga drop-in at Demo Gym once, so the reminders have a pass w
 
     actingAsOrganization(Organization::query()->where('slug', 'demo-gym')->sole());
 
-    $dropIn = ClassPass::query()->withClassCounts()->whereHas('member', fn ($query) => $query->where('phone', '+251922345678'))->sole();
-    expect($dropIn->typeName())->toBe('Yoga drop-in')
-        ->and($dropIn->classesLeftToBook())->toBe(1);
+    $pass = ClassPass::query()->withClassCounts()->whereHas('member', fn ($query) => $query->where('phone', '+251922345678'))->sole();
+    expect($pass->typeName())->toBe('10 classes')
+        ->and($pass->ends_on->toDateString())->toBe('2026-12-04')
+        ->and($pass->classesLeftToBook())->toBe(10);
 });
