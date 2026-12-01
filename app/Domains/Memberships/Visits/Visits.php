@@ -111,6 +111,16 @@ final class Visits
     }
 
     /**
+     * The days each membership holds, earliest first, keyed by membership id.
+     *
+     * @return array<int, list<string>>
+     */
+    public function heldDaysOn(string $timezone, Membership ...$memberships): array
+    {
+        return $this->heldDaysOf($timezone, $memberships);
+    }
+
+    /**
      * Held days that aren't used days, from every source.
      *
      * @param  array<int, Membership>  $memberships

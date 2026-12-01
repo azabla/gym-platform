@@ -12,6 +12,7 @@ use App\Domains\Billing\Models\RepeatingExpense;
 use App\Domains\Classes\Calendar\ClassesOnTheCalendar;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Classes\Models\ClassPassType;
+use App\Domains\Classes\Visits\ClassesAsVisits;
 use App\Domains\Identity\Models\User;
 use App\Domains\Identity\SignIns;
 use App\Domains\Members\Models\Member;
@@ -75,6 +76,7 @@ class AppServiceProvider extends ServiceProvider
         // Visits of visit packs are counted from check-ins and classes (ADR 0063).
         $this->app->bind(Visits::class, fn (): Visits => new Visits([
             new CheckInsAsVisits,
+            new ClassesAsVisits,
         ]));
 
         $this->app->bind(TrainerCalendar::class, fn (): TrainerCalendar => new TrainerCalendar([

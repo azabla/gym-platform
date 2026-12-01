@@ -72,8 +72,10 @@ final class AccessEvaluator
     }
 
     /**
-     * A visit pack with every visit used lets the member in only on a day they
-     * already came in, which uses no new visit.
+     * A visit pack lets the member in on a day it was used already or holds
+     * for a booked class, which uses no new visit; on any other day only
+     * while a visit is free, the ones held for booked classes kept for them
+     * (ADR 0016, 0063).
      */
     private function denialForVisits(Membership $membership, CarbonImmutable $today): ?CheckInDenial
     {
@@ -82,9 +84,11 @@ final class AccessEvaluator
         }
 
         $timezone = $membership->organization->timezone;
-        $used = $this->visits->usedOn($timezone, $membership)[$membership->id];
+        if ($this->visits->usedOnDay($membership, $today, $timezone) || $this->visits->heldForDay($membership, $today, $timezone)) {
+            return null;
+        }
 
-        if ($used < $membership->visit_limit || $this->visits->usedOnDay($membership, $today, $timezone)) {
+        if (($this->visits->freeOn($timezone, $membership)[$membership->id] ?? 0) > 0) {
             return null;
         }
 
