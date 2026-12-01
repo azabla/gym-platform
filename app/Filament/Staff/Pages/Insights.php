@@ -10,6 +10,8 @@ use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Support\TranslatesItsTitle;
 use App\Filament\Staff\Widgets\Insights\BusyHoursByWeekdayChart;
 use App\Filament\Staff\Widgets\Insights\BusyHoursGrid;
+use App\Filament\Staff\Widgets\Insights\DiscountsChart;
+use App\Filament\Staff\Widgets\Insights\DiscountsTable;
 use App\Filament\Staff\Widgets\Insights\MembersChart;
 use App\Filament\Staff\Widgets\Insights\MembersTable;
 use App\Filament\Staff\Widgets\Insights\ProfitChart;
@@ -18,6 +20,7 @@ use App\Filament\Staff\Widgets\Insights\RenewalsChart;
 use App\Filament\Staff\Widgets\Insights\RenewalsTable;
 use App\Filament\Staff\Widgets\Insights\RevenueChart;
 use App\Filament\Staff\Widgets\Insights\RevenueTable;
+use App\Filament\Staff\Widgets\Insights\TopDiscountsTable;
 use App\Insights\Insight;
 use BackedEnum;
 use Filament\Forms\Components\Select;
@@ -89,6 +92,9 @@ class Insights extends BaseDashboard
             MembersTable::class,
             ProfitChart::class,
             ProfitTable::class,
+            DiscountsChart::class,
+            DiscountsTable::class,
+            TopDiscountsTable::class,
         ];
     }
 

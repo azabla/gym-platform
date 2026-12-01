@@ -135,3 +135,15 @@ it('refuses a period that ends before it starts, is over a year, or a branch the
     'not a date' => ['?from=yesterday', 'from'],
     'another branch' => ['?branch_id=OTHER', 'branch_id'],
 ]);
+
+it('gives the discounts given in the period with the money, by source and what was sold', function () {
+    $sara = Member::factory()->for($this->mainBranch, 'homeBranch')->create();
+    Membership::factory()->for($sara)->create(['list_price' => Money::of('2,500'), 'price' => Money::of('2,000'), 'discount_reason' => 'Loyal member']);
+    actingAsStaff($this->gym, StaffRole::Owner);
+
+    dashboard()->assertOk()
+        ->assertJsonPath('data.money.discounts.amount.amount_minor', 50000)
+        ->assertJsonPath('data.money.discounts.sales', 1)
+        ->assertJsonPath('data.money.discounts.by_source.typed.amount_minor', 50000)
+        ->assertJsonPath('data.money.discounts.by_kind.membership.amount_minor', 50000);
+});

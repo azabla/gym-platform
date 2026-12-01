@@ -57,7 +57,8 @@ class SendPackReminders extends Command
      * go out from 09:00 where the gym is, and each is sent once, however
      * often the command runs (sent_pack_reminders). "Running low" and "used
      * up" aren't sent to a member who has another pack (or pass) with
-     * something left to book. See ADR 0059.
+     * something left to book, nor "running low" about a single session or
+     * class, such as a drop-in. See ADR 0059.
      */
     public function handle(CurrentOrganization $currentOrganization): int
     {
@@ -110,7 +111,7 @@ class SendPackReminders extends Command
                 continue;
             }
 
-            if (! $hasAnother && $pack->sessionsLeftToBook() <= 1) {
+            if (! $hasAnother && $pack->sessions_count > 1 && $pack->sessionsLeftToBook() <= 1) {
                 $sent += $this->sendOnce($pack, 'training_running_low', 0, fn (): MemberNotification => TrainingPackReminder::runningLow($pack));
             }
 
@@ -158,7 +159,7 @@ class SendPackReminders extends Command
                 continue;
             }
 
-            if (! $hasAnother && $pass->classesLeftToBook() <= 1) {
+            if (! $hasAnother && $pass->classes_count > 1 && $pass->classesLeftToBook() <= 1) {
                 $sent += $this->sendOnce($pass, 'class_pass_running_low', 0, fn (): MemberNotification => ClassPassReminder::runningLow($pass));
             }
 

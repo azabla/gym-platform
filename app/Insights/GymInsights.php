@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Insights;
 
+use App\Dashboards\DiscountsGiven;
 use App\Domains\Attendance\Access\Visits;
 use App\Domains\Attendance\Enums\CheckInResult;
 use App\Domains\Attendance\Models\CheckIn;
@@ -29,7 +30,7 @@ use Illuminate\Database\Eloquent\Builder;
  */
 final class GymInsights
 {
-    public function __construct(private Visits $visits) {}
+    public function __construct(private Visits $visits, private DiscountsGiven $discountsGiven) {}
 
     /** How many months an insight may cover. */
     public const MONTHS = [3, 6, 12];
@@ -159,6 +160,24 @@ final class GymInsights
                 'by_category' => $spending,
             ];
         }, $this->revenue($gym, $months, $branchIds));
+    }
+
+    /**
+     * What came off list prices each month (ADR 0060), by source and by what
+     * was sold, and the promo codes and discount groups that gave the most
+     * over the months.
+     *
+     * @param  list<int>|null  $branchIds
+     * @return array{months: list<array{month: string, amount: Money, sales: int, by_source: array<string, Money>, by_kind: array<string, Money>}>, top: list<array{source: string, name: string, amount: Money, sales: int}>}
+     */
+    public function discounts(Organization $gym, int $months, ?array $branchIds): array
+    {
+        $covered = $this->months($gym, $months);
+
+        return [
+            'months' => $this->discountsGiven->byMonth($gym, $covered, $branchIds),
+            'top' => $this->discountsGiven->top($gym, $covered[0], $gym->today(), $branchIds),
+        ];
     }
 
     /**

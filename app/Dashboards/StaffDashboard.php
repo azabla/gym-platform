@@ -37,7 +37,7 @@ final class StaffDashboard
      */
     private const EXPIRING_DAYS = 7;
 
-    public function __construct(private Visits $visits) {}
+    public function __construct(private Visits $visits, private DiscountsGiven $discountsGiven) {}
 
     /**
      * Every section, leaving out the money ones for staff who don't see money.
@@ -49,7 +49,7 @@ final class StaffDashboard
     {
         return array_filter([
             'period' => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
-            'money' => $seesMoney ? $this->money($from, $to, $branchIds) : null,
+            'money' => $seesMoney ? [...$this->money($from, $to, $branchIds), 'discounts' => $this->discountsGiven->between($gym, $from, $to, $branchIds)] : null,
             'owed' => $seesMoney ? $this->owed($branchIds) : null,
             'check_ins' => $this->checkIns($gym, $from, $to, $branchIds),
             'inside_now' => $this->insideNow($branchIds),
