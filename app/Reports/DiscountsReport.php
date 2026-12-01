@@ -20,7 +20,8 @@ use Illuminate\Support\Collection;
  * app: memberships of members whose home branch is one of the branches, and
  * training and class passes sold at them (ADR 0058). For each, what the
  * discount took off and where it came from: a discount typed at the desk, a
- * promo code (ADR 0030) or a discount group (ADR 0032).
+ * promo code (ADR 0030), with its offer when it has one (ADR 0062), or a
+ * discount group (ADR 0032).
  */
 final class DiscountsReport extends Report
 {
@@ -42,7 +43,8 @@ final class DiscountsReport extends Report
     public function rows(): iterable
     {
         $sales = $this->sales();
-        $codes = PromoCode::query()->withTrashed()->whereKey($sales->pluck('promo_code_id')->filter()->unique()->all())->pluck('code', 'id');
+        $codes = PromoCode::query()->withTrashed()->whereKey($sales->pluck('promo_code_id')->filter()->unique()->all())->get(['id', 'code', 'offer'])
+            ->mapWithKeys(fn (PromoCode $code): array => [$code->id => $code->offer === null ? $code->code : "{$code->code} ({$code->offer})"]);
         $groups = DiscountGroup::query()->withTrashed()->whereKey($sales->pluck('discount_group_id')->filter()->unique()->all())->pluck('name', 'id');
 
         foreach ($sales as $sale) {

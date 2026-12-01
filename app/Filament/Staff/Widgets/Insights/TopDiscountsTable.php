@@ -12,8 +12,8 @@ use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
 
 /**
- * The five promo codes and discount groups that gave the most over the
- * months shown (ADR 0060).
+ * The five promo codes, offers and discount groups that gave the most over
+ * the months shown (ADR 0060); an offer's codes count together (ADR 0062).
  */
 class TopDiscountsTable extends TableWidget
 {
@@ -35,7 +35,11 @@ class TopDiscountsTable extends TableWidget
             ->description(__('Over the months shown, most first.'))
             ->records(fn (): array => array_map(fn (array $one): array => [
                 'name' => $one['name'],
-                'source' => $one['source'] === 'promo_code' ? __('Promo code') : __('Discount group'),
+                'source' => match ($one['source']) {
+                    'promo_code' => __('Promo code'),
+                    'offer' => __('Offer'),
+                    default => __('Discount group'),
+                },
                 'amount' => $one['amount'],
                 'sales' => $one['sales'],
             ], $this->insights()->discounts($this->gym(), $this->months(), $this->branchIds())['top']))

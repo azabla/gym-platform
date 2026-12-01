@@ -59,44 +59,44 @@ final class DiscountsGiven
     }
 
     /**
-     * The promo codes and discount groups that gave the most from the first
-     * day through the last, most first.
+     * The promo codes, offers and discount groups that gave the most from
+     * the first day through the last, most first. The codes of one offer
+     * (ADR 0062) count together under the offer's name, as source "offer".
      *
      * @param  list<int>|null  $branchIds
      * @return list<array{source: string, name: string, amount: Money, sales: int}>
      */
     public function top(Organization $gym, CarbonImmutable $from, CarbonImmutable $to, ?array $branchIds, int $count = 5): array
     {
-        /** @var array<string, array{source: string, id: int, amount: Money, sales: int}> $given */
+        $sums = array_values(array_filter($this->sums($gym, $from, $to, $branchIds), fn (array $sum): bool => $sum['source'] !== 'typed'));
+        $codeIds = array_values(array_unique(array_map(fn (array $sum): int => (int) $sum['id'], array_filter($sums, fn (array $sum): bool => $sum['source'] === 'promo_code'))));
+        $groupIds = array_values(array_unique(array_map(fn (array $sum): int => (int) $sum['id'], array_filter($sums, fn (array $sum): bool => $sum['source'] === 'discount_group'))));
+        $codes = PromoCode::query()->acrossOrganizations()->withTrashed()->whereKey($codeIds)->get(['id', 'code', 'offer'])->keyBy('id');
+        $groups = DiscountGroup::query()->acrossOrganizations()->withTrashed()->whereKey($groupIds)->pluck('name', 'id');
+
+        /** @var array<string, array{source: string, name: string, amount: Money, sales: int}> $given */
         $given = [];
 
-        foreach ($this->sums($gym, $from, $to, $branchIds) as $sum) {
-            if ($sum['source'] === 'typed') {
-                continue;
-            }
+        foreach ($sums as $sum) {
+            $code = $sum['source'] === 'promo_code' ? $codes->get((int) $sum['id']) : null;
+            [$source, $name] = match (true) {
+                $code instanceof PromoCode && $code->offer !== null => ['offer', $code->offer],
+                $code instanceof PromoCode => ['promo_code', $code->code],
+                default => ['discount_group', (string) ($groups[(int) $sum['id']] ?? '')],
+            };
+            $key = $source === 'offer' ? "offer:{$name}" : "{$sum['source']}:{$sum['id']}";
 
-            $key = "{$sum['source']}:{$sum['id']}";
             $given[$key] = [
-                'source' => $sum['source'],
-                'id' => (int) $sum['id'],
+                'source' => $source,
+                'name' => $name,
                 'amount' => (isset($given[$key]) ? $given[$key]['amount'] : Money::zero())->add($sum['amount']),
                 'sales' => (isset($given[$key]) ? $given[$key]['sales'] : 0) + $sum['sales'],
             ];
         }
 
         usort($given, fn (array $a, array $b): int => $b['amount']->minor <=> $a['amount']->minor ?: $b['sales'] <=> $a['sales']);
-        $given = array_slice($given, 0, $count);
 
-        $ids = fn (string $source): array => array_values(array_map(fn (array $one): int => $one['id'], array_filter($given, fn (array $one): bool => $one['source'] === $source)));
-        $codes = PromoCode::query()->acrossOrganizations()->withTrashed()->whereKey($ids('promo_code'))->pluck('code', 'id');
-        $groups = DiscountGroup::query()->acrossOrganizations()->withTrashed()->whereKey($ids('discount_group'))->pluck('name', 'id');
-
-        return array_map(fn (array $one): array => [
-            'source' => $one['source'],
-            'name' => (string) ($one['source'] === 'promo_code' ? ($codes[$one['id']] ?? '') : ($groups[$one['id']] ?? '')),
-            'amount' => $one['amount'],
-            'sales' => $one['sales'],
-        ], $given);
+        return array_slice($given, 0, $count);
     }
 
     /**
