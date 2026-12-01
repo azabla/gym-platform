@@ -203,6 +203,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0061](adr/0061-codes-for-one-member.md) | Promo codes for one member: given from the member's page, used once by them only, told by push or SMS, listed in the app |
 | [0062](adr/0062-one-offer-to-many-members.md) | One offer to many members: a bulk action on Members gives each their own code under the offer's name, counted together in the figures |
 | [0063](adr/0063-classes-on-visit-packs.md) | Classes on visit packs: a class marked uses its day's visit, a booked one holds it, and visits are counted from sources in Memberships |
+| [0064](adr/0064-offer-results.md) | Offer results: each offer and promo code's codes used, discount given, what the sales cost and money taken, in an insight and on the promo codes list |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 
