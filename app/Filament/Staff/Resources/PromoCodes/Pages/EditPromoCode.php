@@ -40,6 +40,11 @@ class EditPromoCode extends EditRecord
             'starts_on' => $promoCode->starts_on?->toDateString(),
             'ends_on' => $promoCode->ends_on?->toDateString(),
             'plan_ids' => $promoCode->limitedToPlanIds() ?? [],
+            'covers_plans' => $promoCode->covers_plans,
+            'training_cover' => $promoCode->training_cover->value,
+            'training_package_ids' => $promoCode->trainingPackageIds(),
+            'class_passes_cover' => $promoCode->class_passes_cover->value,
+            'class_pass_type_ids' => $promoCode->classPassTypeIds(),
         ];
     }
 

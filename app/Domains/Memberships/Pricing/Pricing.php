@@ -5,38 +5,40 @@ declare(strict_types=1);
 namespace App\Domains\Memberships\Pricing;
 
 use App\Domains\Members\Models\Member;
-use App\Domains\Memberships\Discount\Exceptions\InvalidDiscount;
 use App\Domains\Memberships\Models\MemberDiscount;
 use App\Domains\Memberships\Models\Plan;
 use App\Domains\Memberships\Models\PromoCode;
+use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
 use Carbon\CarbonImmutable;
 
 /**
- * What a member pays for a plan today: the plan's price, their discount
- * group's price, or a promo code's, whichever is lowest, never two together.
+ * What a member pays today for a plan, training or a class pass (ADR 0058):
+ * its list price, their discount group's price (when the group applies to
+ * that kind), or a promo code's, whichever is lowest, never two together.
  * A tie goes to the group, which leaves the code unused. A group that takes
- * more off than the plan costs doesn't apply to it. The code must already be
- * one the member may use (PromoCode::refusalToUse). See ADR 0032.
+ * more off than it costs doesn't apply to it. The code must already be one
+ * the member may use (PromoCode::refusalToUse). See ADR 0032.
  */
 final class Pricing
 {
-    public static function bestFor(Member $member, Plan $plan, CarbonImmutable $today, ?PromoCode $promoCode = null): PriceChoice
+    public static function bestFor(Member $member, Plan|Sale $sold, CarbonImmutable $today, ?PromoCode $promoCode = null): PriceChoice
     {
-        $choice = PriceChoice::full($plan->price);
+        $sale = $sold instanceof Plan ? Sale::ofPlan($sold) : $sold;
+        $choice = PriceChoice::full($sale->listPrice);
         $group = MemberDiscount::groupFor($member, $today);
 
-        if ($group !== null) {
+        if ($group !== null && $group->appliesTo($sale->kind)) {
             try {
-                $choice = PriceChoice::withGroup($plan->price, $group->discount()->appliedTo($plan->price), $group);
+                $choice = PriceChoice::withGroup($sale->listPrice, $group->discount()->appliedTo($sale->listPrice), $group);
             } catch (InvalidDiscount) {
-                // The group takes more off than this plan costs, so it doesn't apply to it.
+                // The group takes more off than this costs, so it doesn't apply to it.
             }
         }
 
-        $codePrice = $promoCode?->priceIfFor($plan);
+        $codePrice = $promoCode?->priceIfFor($sale);
 
         if ($promoCode !== null && $codePrice !== null && $codePrice->isLessThan($choice->price)) {
-            $choice = PriceChoice::withCode($plan->price, $codePrice, $promoCode);
+            $choice = PriceChoice::withCode($sale->listPrice, $codePrice, $promoCode);
         }
 
         return $choice;

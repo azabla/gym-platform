@@ -4,16 +4,22 @@ namespace App\Http\Controllers\Api\V1\Me;
 
 use App\Domains\Billing\Models\ChapaAccount;
 use App\Domains\Billing\Models\PaymentLink;
+use App\Domains\Members\CurrentMember;
+use App\Domains\Memberships\Enums\SaleKind;
+use App\Domains\Memberships\Pricing\Sale;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Training\Models\TrainingPackage;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Concerns\AppPricing;
 use App\Http\Requests\Api\V1\Me\BuyTrainingRequest;
 use App\Http\Resources\V1\Me\MyPaymentLinkResource;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Buying personal training in the members app (ADR 0053): the packages on
@@ -26,8 +32,11 @@ class MyTrainingPurchaseController extends Controller
      * is sold at and the trainers there; can_buy is false while the gym
      * doesn't take online payments.
      */
-    public function index(): JsonResponse
+    public function index(Request $request, CurrentMember $currentMember): JsonResponse
     {
+        $member = $currentMember->get();
+        $today = $member->organization->today();
+        $promoCode = AppPricing::codeFrom($request, $member, $today);
         $branches = Branch::query()->orderBy('name')->get();
         $trainers = Staff::query()->where('role', StaffRole::Trainer)->with(['user', 'branches'])->get()->sortBy(fn (Staff $staff): string => (string) $staff->user?->name);
         $trainersAt = $branches->mapWithKeys(fn (Branch $branch): array => [$branch->id => $trainers
@@ -46,6 +55,7 @@ class MyTrainingPurchaseController extends Controller
                 'valid_days' => $package->valid_days,
                 'price' => $package->price,
                 'price_per_session' => $package->pricePerSession(),
+                ...AppPricing::fieldsFor($member, self::saleOf($package), $today, $promoCode),
                 'branches' => ($package->available_at_all_branches ? $branches : $branches->whereIn('id', $package->branches->modelKeys()))
                     ->values()
                     ->map(fn (Branch $branch): array => ['id' => $branch->id, 'name' => $branch->name, 'trainers' => $trainersAt[$branch->id] ?? []])
@@ -70,20 +80,35 @@ class MyTrainingPurchaseController extends Controller
             abort(Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
-        if ($openPurchase !== null && $openPurchase->training_package_id === $request->package()->id && $openPurchase->trainer_staff_id === $trainer->id && $openPurchase->branch_id === $branch->id) {
+        $member = $request->member();
+        $today = $member->organization->today();
+        $promoCode = AppPricing::codeFrom($request, $member, $today);
+        $choice = AppPricing::choiceFor($member, self::saleOf($request->package()), $today, $promoCode);
+
+        if (! $choice->price->isPositive()) {
+            throw ValidationException::withMessages(['promo_code' => 'With this discount the training is free. Get it at the desk.']);
+        }
+
+        if ($openPurchase !== null && $openPurchase->training_package_id === $request->package()->id && $openPurchase->trainer_staff_id === $trainer->id
+            && $openPurchase->branch_id === $branch->id && $openPurchase->amount->equals($choice->price) && $openPurchase->promo_code_id === $choice->promoCode?->id) {
             return $this->answer($openPurchase);
         }
 
         $openPurchase?->cancelForAnotherPlan();
 
         try {
-            $paymentLink = PaymentLink::openToBuyTraining($request->member(), $request->package(), $trainer, $branch, $request->chapaAccount(), route('api.v1.chapa.callback'));
+            $paymentLink = PaymentLink::openToBuyTraining($member, $request->package(), $trainer, $branch, $request->chapaAccount(), route('api.v1.chapa.callback'), $choice);
         } catch (UniqueConstraintViolationException) {
             // A second tap opened the link first; a member buys one plan or training at a time.
             return $this->answer(PaymentLink::query()->whereBelongsTo($request->member())->purchases()->pending()->sole());
         }
 
         return $this->answer($paymentLink)->setStatusCode(Response::HTTP_CREATED);
+    }
+
+    private static function saleOf(TrainingPackage $package): Sale
+    {
+        return new Sale(SaleKind::Training, $package->id, $package->name, $package->price);
     }
 
     private function answer(PaymentLink $paymentLink): JsonResponse

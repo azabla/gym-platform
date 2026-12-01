@@ -6,7 +6,9 @@ namespace App\Filament\Staff\Actions;
 
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Enums\MembershipStatus;
+use App\Domains\Memberships\Enums\SaleKind;
 use App\Domains\Memberships\Models\Membership;
+use App\Domains\Memberships\Pricing\Sale;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
@@ -28,6 +30,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Gate;
+use LogicException;
 
 /**
  * Sell personal training to the member (ADR 0052): a package on sale at the
@@ -85,6 +88,7 @@ class SellTrainingAction extends Action
                     ->native(false)
                     ->options(fn (Get $get): array => self::trainersAt($get('branch_id')))
                     ->helperText(__('Trainers who work at the branch.')),
+                ...SaleDiscountFields::fields($record, fn (Get $get): ?Sale => self::saleOf($get('training_package_id'))),
                 TextEntry::make('summary')
                     ->hiddenLabel()
                     ->icon(Heroicon::OutlinedInformationCircle)
@@ -102,19 +106,31 @@ class SellTrainingAction extends Action
                 $trainer = Staff::query()->findOrFail((int) $data['trainer_staff_id']);
                 $branch = Branch::query()->findOrFail((int) $data['branch_id']);
 
+                $salePrice = SaleDiscountFields::priceFrom($data, $record, self::saleOf($package->id) ?? throw new LogicException('No package.'), $action);
+
                 try {
-                    $pack = TrainingPack::sell($record, $package, $trainer, $branch, CarbonImmutable::parse((string) $data['starts_on']), self::staff());
+                    $pack = TrainingPack::sell($record, $package, $trainer, $branch, CarbonImmutable::parse((string) $data['starts_on']), self::staff(), $salePrice);
                 } catch (TrainingRefused $refusal) {
                     Refusals::halt($action, $refusal);
                 }
 
                 Notification::make()->success()
-                    ->title(__(':package sold, with :trainer.', ['package' => $package->name, 'trainer' => $trainer->user->name]))
+                    ->title(__(':package sold, with :trainer, for :price.', ['package' => $package->name, 'trainer' => $trainer->user->name, 'price' => $salePrice->price->format()]))
                     ->body(__('Take the payment from its page.'))
                     ->send();
 
                 $action->redirect(TrainingPackResource::getUrl('view', ['record' => $pack]));
             });
+    }
+
+    /**
+     * The training package chosen, as Pricing sees a sale (ADR 0058).
+     */
+    public static function saleOf(mixed $packageId): ?Sale
+    {
+        $package = is_numeric($packageId) ? TrainingPackage::query()->find((int) $packageId) : null;
+
+        return $package === null ? null : new Sale(SaleKind::Training, $package->id, $package->name, $package->price);
     }
 
     /**

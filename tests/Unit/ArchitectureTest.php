@@ -28,7 +28,7 @@ arch('value objects are final and readonly')
     ->expect([
         'App\Domains\Shared\Money\Money',
         'App\Domains\Shared\PhoneNumber\PhoneNumber',
-        'App\Domains\Memberships\Discount\Discount',
+        'App\Domains\Shared\Discount\Discount',
         'App\Domains\Billing\Balances\MembershipBalance',
         'App\Domains\Billing\Chapa\ChapaTransaction',
         'App\Domains\Attendance\Access\AccessDecision',

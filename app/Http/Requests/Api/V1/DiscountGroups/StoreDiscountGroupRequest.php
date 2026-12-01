@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\Api\V1\DiscountGroups;
 
-use App\Domains\Memberships\Discount\Discount;
-use App\Domains\Memberships\Discount\Exceptions\InvalidDiscount;
 use App\Domains\Memberships\Models\DiscountGroup;
+use App\Domains\Shared\Discount\Discount;
+use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -29,17 +29,23 @@ class StoreDiscountGroupRequest extends FormRequest
         return [
             'name' => ['required', 'bail', 'string', 'max:100', $this->nameNoOtherGroupHas()],
             'discount' => ['required', 'bail', 'string', 'max:20', $this->readableDiscount()],
+            'applies_to_memberships' => ['sometimes', 'boolean'],
+            'applies_to_training' => ['sometimes', 'boolean'],
+            'applies_to_class_passes' => ['sometimes', 'boolean'],
         ];
     }
 
     /**
      * The validated details, tidied.
      *
-     * @return array{name?: string, discount?: string}
+     * @return array{name?: string, discount?: string, applies_to_memberships?: bool, applies_to_training?: bool, applies_to_class_passes?: bool}
      */
     public function groupDetails(): array
     {
-        return array_map(fn (mixed $value): string => trim((string) $value), $this->safe()->only(['name', 'discount']));
+        return [
+            ...array_map(fn (mixed $value): string => trim((string) $value), $this->safe()->only(['name', 'discount'])),
+            ...array_map(fn (mixed $value): bool => (bool) $value, $this->safe()->only(['applies_to_memberships', 'applies_to_training', 'applies_to_class_passes'])),
+        ];
     }
 
     /**

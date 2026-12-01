@@ -9,15 +9,20 @@ use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Classes\Models\ClassPassType;
 use App\Domains\Classes\Models\ClassType;
 use App\Domains\Members\CurrentMember;
+use App\Domains\Memberships\Enums\SaleKind;
+use App\Domains\Memberships\Pricing\Sale;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Concerns\AppPricing;
 use App\Http\Requests\Api\V1\Me\BuyClassPassRequest;
 use App\Http\Requests\Api\V1\Me\PayMyClassPassRequest;
 use App\Http\Resources\V1\Me\MyPaymentLinkResource;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Class passes in the members app (ADR 0057): the passes on sale, buying one
@@ -30,8 +35,11 @@ class MyClassPassesController extends Controller
      * it covers and the branches it is sold at; can_buy is false while the
      * gym doesn't take online payments.
      */
-    public function types(): JsonResponse
+    public function types(Request $request, CurrentMember $currentMember): JsonResponse
     {
+        $member = $currentMember->get();
+        $today = $member->organization->today();
+        $promoCode = AppPricing::codeFrom($request, $member, $today);
         $branches = Branch::query()->orderBy('name')->get();
 
         return response()->json([
@@ -44,6 +52,7 @@ class MyClassPassesController extends Controller
                 'valid_days' => $passType->valid_days,
                 'price' => $passType->price,
                 'price_per_class' => $passType->pricePerClass(),
+                ...AppPricing::fieldsFor($member, self::saleOf($passType), $today, $promoCode),
                 'covers_every_class' => $passType->covers_every_class,
                 'class_types' => $passType->covers_every_class ? [] : $passType->classTypes->sortBy('name')->map(fn (ClassType $classType): array => ['id' => $classType->id, 'name' => $classType->name])->values()->all(),
                 'branches' => ($passType->available_at_all_branches ? $branches : $branches->whereIn('id', $passType->branches->modelKeys()))
@@ -69,14 +78,24 @@ class MyClassPassesController extends Controller
             abort(Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
-        if ($openPurchase !== null && $openPurchase->class_pass_type_id === $request->passType()->id && $openPurchase->branch_id === $branch->id) {
+        $member = $request->member();
+        $today = $member->organization->today();
+        $promoCode = AppPricing::codeFrom($request, $member, $today);
+        $choice = AppPricing::choiceFor($member, self::saleOf($request->passType()), $today, $promoCode);
+
+        if (! $choice->price->isPositive()) {
+            throw ValidationException::withMessages(['promo_code' => 'With this discount the class pass is free. Get it at the desk.']);
+        }
+
+        if ($openPurchase !== null && $openPurchase->class_pass_type_id === $request->passType()->id && $openPurchase->branch_id === $branch->id
+            && $openPurchase->amount->equals($choice->price) && $openPurchase->promo_code_id === $choice->promoCode?->id) {
             return $this->answer($openPurchase);
         }
 
         $openPurchase?->cancelForAnotherPlan();
 
         try {
-            $paymentLink = PaymentLink::openToBuyClassPass($request->member(), $request->passType(), $branch, $request->chapaAccount(), route('api.v1.chapa.callback'));
+            $paymentLink = PaymentLink::openToBuyClassPass($member, $request->passType(), $branch, $request->chapaAccount(), route('api.v1.chapa.callback'), $choice);
         } catch (UniqueConstraintViolationException) {
             // A second tap opened the link first; a member buys one thing at a time.
             return $this->answer(PaymentLink::query()->whereBelongsTo($request->member())->purchases()->pending()->sole());
@@ -133,6 +152,11 @@ class MyClassPassesController extends Controller
         }
 
         return $this->answer($paymentLink)->setStatusCode(Response::HTTP_CREATED);
+    }
+
+    private static function saleOf(ClassPassType $passType): Sale
+    {
+        return new Sale(SaleKind::ClassPass, $passType->id, $passType->name, $passType->price);
     }
 
     private function answer(PaymentLink $paymentLink): JsonResponse

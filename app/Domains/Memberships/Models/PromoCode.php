@@ -7,18 +7,23 @@ namespace App\Domains\Memberships\Models;
 use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Activity\LogsMoneyChanges;
 use App\Domains\Members\Models\Member;
-use App\Domains\Memberships\Discount\Discount;
-use App\Domains\Memberships\Discount\Exceptions\InvalidDiscount;
+use App\Domains\Memberships\Enums\Coverage;
+use App\Domains\Memberships\Enums\SaleKind;
 use App\Domains\Memberships\Exceptions\PromoCodeRefused;
 use App\Domains\Memberships\Policies\PromoCodePolicy;
+use App\Domains\Memberships\Pricing\Sale;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\Shared\Discount\Discount;
+use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
 use App\Domains\Shared\Money\Money;
 use Carbon\CarbonImmutable;
 use Database\Factories\PromoCodeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -34,7 +39,10 @@ use Illuminate\Support\Facades\DB;
  * it ("20%" or "500"). A code may have first and last days (the gym's), a
  * total number of uses, a limit of one use per member, and a list of plans.
  * A use is a membership sold with the code. Archiving (a soft delete) stops
- * new uses. See ADR 0030.
+ * new uses. See ADR 0030. It also covers training and class passes as its
+ * coverage says (ADR 0058).
+ *
+ * @property int|null $uses_count Counted by withUsesCount().
  */
 #[Fillable(['code', 'discount', 'starts_on', 'ends_on', 'max_uses', 'once_per_member'])]
 #[UseFactory(PromoCodeFactory::class)]
@@ -55,6 +63,9 @@ class PromoCode extends Model
     protected $attributes = [
         'once_per_member' => true,
         'available_for_all_plans' => true,
+        'covers_plans' => true,
+        'training_cover' => 'none',
+        'class_passes_cover' => 'none',
     ];
 
     /**
@@ -94,22 +105,23 @@ class PromoCode extends Model
      * can. A code that would make the plan free is allowed here; only the app
      * refuses it, since Chapa can't take nothing.
      */
-    public function refusalToUse(Member $member, Plan $plan, CarbonImmutable $today): ?PromoCodeRefused
+    public function refusalToUse(Member $member, Plan|Sale $sold, CarbonImmutable $today): ?PromoCodeRefused
     {
+        $sale = self::saleOf($sold);
         $refusal = $this->refusalFor($member, $today);
 
         if ($refusal !== null) {
             return $refusal;
         }
 
-        if (! $this->isForPlan($plan)) {
-            return PromoCodeRefused::notForThePlan($plan);
+        if (! $this->isFor($sale)) {
+            return PromoCodeRefused::notFor($sale);
         }
 
         try {
-            $this->priceFor($plan);
+            $this->priceFor($sale);
         } catch (InvalidDiscount) {
-            return PromoCodeRefused::takesTooMuchOff($plan);
+            return PromoCodeRefused::takesTooMuchOffThe($sale);
         }
 
         return null;
@@ -133,7 +145,7 @@ class PromoCode extends Model
             return PromoCodeRefused::usedUp();
         }
 
-        if ($this->once_per_member && $this->memberships()->whereBelongsTo($member)->exists()) {
+        if ($this->once_per_member && $this->isUsedBy($member)) {
             return PromoCodeRefused::alreadyUsedByTheMember();
         }
 
@@ -144,14 +156,16 @@ class PromoCode extends Model
      * The plan's price with the code, or null when the code isn't for the
      * plan or takes more off than it costs.
      */
-    public function priceIfFor(Plan $plan): ?Money
+    public function priceIfFor(Plan|Sale $sold): ?Money
     {
-        if (! $this->isForPlan($plan)) {
+        $sale = self::saleOf($sold);
+
+        if (! $this->isFor($sale)) {
             return null;
         }
 
         try {
-            return $this->priceFor($plan);
+            return $this->priceFor($sale);
         } catch (InvalidDiscount) {
             return null;
         }
@@ -159,7 +173,101 @@ class PromoCode extends Model
 
     public function isForPlan(Plan $plan): bool
     {
-        return $this->available_for_all_plans || $this->plans()->whereKey($plan->getKey())->exists();
+        return $this->isFor(Sale::ofPlan($plan));
+    }
+
+    /**
+     * Whether the code covers what is being sold (ADR 0058): plans as before,
+     * training packages and class passes as their coverage says.
+     */
+    public function isFor(Sale $sale): bool
+    {
+        return match ($sale->kind) {
+            SaleKind::Plan => $this->covers_plans && ($this->available_for_all_plans || $this->plans()->whereKey($sale->id)->exists()),
+            SaleKind::Training => $this->training_cover === Coverage::All
+                || ($this->training_cover === Coverage::Chosen && in_array($sale->id, $this->trainingPackageIds(), true)),
+            SaleKind::ClassPass => $this->class_passes_cover === Coverage::All
+                || ($this->class_passes_cover === Coverage::Chosen && in_array($sale->id, $this->classPassTypeIds(), true)),
+        };
+    }
+
+    /**
+     * The training packages the code is limited to while its training
+     * coverage is chosen ones.
+     *
+     * @return list<int>
+     */
+    public function trainingPackageIds(): array
+    {
+        return array_map('intval', DB::table('promo_code_training_package')->where('promo_code_id', $this->id)->orderBy('training_package_id')->pluck('training_package_id')->all());
+    }
+
+    /**
+     * The class pass types the code is limited to while its class pass
+     * coverage is chosen ones.
+     *
+     * @return list<int>
+     */
+    public function classPassTypeIds(): array
+    {
+        return array_map('intval', DB::table('class_pass_type_promo_code')->where('promo_code_id', $this->id)->orderBy('class_pass_type_id')->pluck('class_pass_type_id')->all());
+    }
+
+    /**
+     * Say what the code covers of training (ADR 0058): none, all, or the
+     * training packages given.
+     *
+     * @param  list<int>  $trainingPackageIds
+     */
+    public function coverTraining(Coverage $coverage, array $trainingPackageIds = []): void
+    {
+        $this->cover('training_cover', 'promo_code_training_package', 'training_package_id', $coverage, $trainingPackageIds);
+    }
+
+    /**
+     * Say what the code covers of class passes (ADR 0058): none, all, or the
+     * class pass types given.
+     *
+     * @param  list<int>  $classPassTypeIds
+     */
+    public function coverClassPasses(Coverage $coverage, array $classPassTypeIds = []): void
+    {
+        $this->cover('class_passes_cover', 'class_pass_type_promo_code', 'class_pass_type_id', $coverage, $classPassTypeIds);
+    }
+
+    /**
+     * @param  list<int>  $ids
+     */
+    private function cover(string $column, string $table, string $idColumn, Coverage $coverage, array $ids): void
+    {
+        DB::transaction(function () use ($column, $table, $idColumn, $coverage, $ids): void {
+            $this->forceFill([$column => $coverage])->save();
+            DB::table($table)->where('promo_code_id', $this->id)->delete();
+
+            if ($coverage === Coverage::Chosen) {
+                DB::table($table)->insert(array_map(fn (int $id): array => [
+                    'organization_id' => $this->organization_id,
+                    'promo_code_id' => $this->id,
+                    $idColumn => $id,
+                ], array_values(array_unique($ids))));
+            }
+        });
+    }
+
+    /**
+     * Whether the member has bought anything with the code: a membership,
+     * training or a class pass (ADR 0058).
+     */
+    public function isUsedBy(Member $member): bool
+    {
+        return $this->memberships()->whereBelongsTo($member)->exists()
+            || DB::table('training_packs')->where('promo_code_id', $this->id)->where('member_id', $member->id)->exists()
+            || DB::table('class_passes')->where('promo_code_id', $this->id)->where('member_id', $member->id)->exists();
+    }
+
+    private static function saleOf(Plan|Sale $sold): Sale
+    {
+        return $sold instanceof Plan ? Sale::ofPlan($sold) : $sold;
     }
 
     /**
@@ -176,21 +284,45 @@ class PromoCode extends Model
     }
 
     /**
-     * The plan's price with the code.
+     * The price with the code of what is being sold.
      *
-     * @throws InvalidDiscount when the code takes more off than the plan costs
+     * @throws InvalidDiscount when the code takes more off than it costs
      */
-    public function priceFor(Plan $plan): Money
+    public function priceFor(Plan|Sale $sold): Money
     {
-        return $this->discount()->appliedTo($plan->price);
+        return $this->discount()->appliedTo(self::saleOf($sold)->listPrice);
     }
 
     /**
-     * How many memberships were sold with the code, cancelled ones included.
+     * How many memberships, training packs and class passes were sold with
+     * the code, cancelled ones included (ADR 0058).
      */
     public function usesCount(): int
     {
-        return $this->memberships()->count();
+        if ($this->uses_count !== null) {
+            return (int) $this->uses_count;
+        }
+
+        return $this->memberships()->count()
+            + DB::table('training_packs')->where('promo_code_id', $this->id)->count()
+            + DB::table('class_passes')->where('promo_code_id', $this->id)->count();
+    }
+
+    /**
+     * The SQL counting a code's uses: memberships, training packs and class
+     * passes sold with it (ADR 0058).
+     */
+    public const USES_SQL = '((SELECT count(*) FROM memberships WHERE memberships.promo_code_id = promo_codes.id) + (SELECT count(*) FROM training_packs WHERE training_packs.promo_code_id = promo_codes.id) + (SELECT count(*) FROM class_passes WHERE class_passes.promo_code_id = promo_codes.id))';
+
+    /**
+     * With its uses counted, so lists don't count per code.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function withUsesCount(Builder $query): void
+    {
+        $query->addSelect('promo_codes.*')->selectRaw(self::USES_SQL.' AS uses_count');
     }
 
     /**
@@ -298,6 +430,9 @@ class PromoCode extends Model
             'max_uses' => 'integer',
             'once_per_member' => 'boolean',
             'available_for_all_plans' => 'boolean',
+            'covers_plans' => 'boolean',
+            'training_cover' => Coverage::class,
+            'class_passes_cover' => Coverage::class,
         ];
     }
 }

@@ -60,6 +60,8 @@ class ClassPassResource extends JsonResource
             ],
             'sold_in_app' => $this->sold_in_app,
             'price' => $this->price,
+            'list_price' => $this->list_price,
+            'discount_reason' => $this->discount_reason,
             'amount_paid' => $this->whenLoaded('balance', fn (MembershipBalance $balance) => $balance->amountPaid),
             'balance_due' => $this->whenLoaded('balance', fn (MembershipBalance $balance) => $balance->balanceDue),
             'cancelled' => $this->cancelled_at === null ? null : ['at' => $this->cancelled_at->toIso8601String(), 'reason' => $this->cancel_reason],

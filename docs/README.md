@@ -121,6 +121,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Session | An hour or so of a member's training with their trainer, at a time in the gym's time zone: asked for in the app or booked by staff, then done, no-show (both use one up), cancelled or declined (ADR 0052). |
 | Class type | A group class a gym runs, such as Boxing, in every plan or only in chosen plans (ADR 0055). |
 | Timetable | The weekly class slots: a class at a branch on a weekday and time, with places, room and trainer. Each class is made two weeks ahead, never on a day the branch is closed, and can be changed or cancelled on its own (ADR 0055). |
+| Sale (pricing) | What a discount may apply to: a plan, a training package or a class pass, with its list price. Pricing gives the lowest of the list price, the member's group price (where the group applies) and a code's, never two together (ADR 0058). |
 | Class pass | So many group classes sold to a member for so many days, covering every class or chosen ones; a drop-in is a pass of one. A booking uses one when no plan that day includes the class: held while booked, given back when cancelled in time, used by came or no-show (ADR 0057). |
 | Trainer calendar | When a trainer is taken: their sessions, classes, the timetable's classes not made yet, and time off. Nothing is booked over it (ADR 0056). |
 | Class booking | A member's place in a class: booked, or on the waiting list when full (the first waiting gets a freed place), then came or no-show, or cancelled. Allowed when their membership that day is active, valid at the branch and of a plan the class is in (ADR 0055). |
@@ -196,6 +197,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0055](adr/0055-group-classes.md) | Group classes: class types in plans, a weekly timetable made two weeks ahead, booking with a waiting list, attendance |
 | [0056](adr/0056-trainer-clash-checks.md) | Trainer clash checks: a trainer calendar both classes and personal training report to; clashes refused, time off takes the trainer off their classes |
 | [0057](adr/0057-class-passes.md) | Class passes and drop-ins: passes of classes sold at the desk or in the app, booked with when no plan includes the class |
+| [0058](adr/0058-discounts-on-training-and-class-passes.md) | Discounts on training and class passes: codes and groups say what they cover, one pricing for every sale, typed discounts at the desk, the discounts report |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 

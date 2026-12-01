@@ -29,6 +29,7 @@ class BuyTrainingRequest extends FormRequest
     {
         return [
             'branch_id' => ['required', 'integer'],
+            'promo_code' => ['nullable', 'string', 'max:30'],
             'trainer_staff_id' => ['required', 'integer'],
         ];
     }

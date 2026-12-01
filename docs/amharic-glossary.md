@@ -232,6 +232,7 @@ Ethiopian date first, with the Gregorian date beside it.
 | class pass (ADR 0057) | የቡድን ስልጠና ካርድ (ካርዶች), ካርድ for short | ካርድ ሽጥ, ካርድ አክል | | a punch card of classes; a member's are የአባላት ካርዶች |
 | drop-in | የአንድ ጊዜ ካርድ | | | a pass of 1 class |
 | classes left | የቀሩ ስልጠናዎች | | | |
+| list price (ADR 0058) | መደበኛ ዋጋ | | | the price before a discount |
 
 ### The platform's bill to the gym
 

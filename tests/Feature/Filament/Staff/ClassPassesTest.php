@@ -13,9 +13,14 @@ use App\Domains\Classes\Models\ClassPassType;
 use App\Domains\Classes\Models\ClassType;
 use App\Domains\Classes\Models\GroupClass;
 use App\Domains\Members\Models\Member;
+use App\Domains\Memberships\Enums\Coverage;
+use App\Domains\Memberships\Models\DiscountGroup;
+use App\Domains\Memberships\Models\MemberDiscount;
+use App\Domains\Memberships\Models\PromoCode;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Models\Staff;
 use App\Domains\Shared\Money\Money;
 use App\Filament\Staff\Actions\CreatePaymentLinkAction;
 use App\Filament\Staff\Actions\RefundAction;
@@ -172,4 +177,28 @@ it('creates a Chapa payment link for what is owed on a pass', function () {
         ->assertCanSeeTableRecords([$link])
         ->filterTable('for', 'training')
         ->assertCanNotSeeTableRecords([$link]);
+});
+
+it('sells a pass at a group\'s price when the group applies to class passes, or a code\'s when lower', function () {
+    actingAsStaffInPanel($this->gym, StaffRole::Receptionist, $this->main);
+    $student = DiscountGroup::factory()->for($this->gym)->create(['name' => 'Student', 'discount' => '10%', 'applies_to_class_passes' => true]);
+    MemberDiscount::assign($this->member, $student, null, Staff::factory()->for($this->gym)->owner()->create());
+    $code = PromoCode::factory()->for($this->gym)->create(['code' => 'CLASS20', 'discount' => '20%']);
+    $code->coverClassPasses(Coverage::Chosen, [$this->passType->id]);
+
+    Livewire::test(ViewMember::class, ['record' => $this->member->getRouteKey()])
+        ->callAction(SellClassPassAction::class, ['branch_id' => $this->main->id, 'class_pass_type_id' => $this->passType->id])
+        ->assertHasNoActionErrors();
+
+    Livewire::test(ViewMember::class, ['record' => $this->member->getRouteKey()])
+        ->callAction(SellClassPassAction::class, ['branch_id' => $this->main->id, 'class_pass_type_id' => $this->passType->id, 'promo_code' => 'CLASS20'])
+        ->assertHasNoActionErrors();
+
+    [$withGroup, $withCode] = ClassPass::query()->orderBy('id')->get()->all();
+
+    expect($withGroup->price)->toEqual(Money::of('1,350'))
+        ->and($withGroup->discount_group_id)->toBe($student->id)
+        ->and($withCode->price)->toEqual(Money::of('1,200'))
+        ->and($withCode->promo_code_id)->toBe($code->id)
+        ->and($withCode->list_price)->toEqual(Money::of('1,500'));
 });

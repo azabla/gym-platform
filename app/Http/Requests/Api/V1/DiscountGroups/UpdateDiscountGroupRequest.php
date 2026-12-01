@@ -26,6 +26,9 @@ class UpdateDiscountGroupRequest extends StoreDiscountGroupRequest
         return [
             'name' => ['sometimes', 'bail', 'string', 'max:100', $this->nameNoOtherGroupHas()],
             'discount' => ['sometimes', 'bail', 'string', 'max:20', $this->readableDiscount()],
+            'applies_to_memberships' => ['sometimes', 'boolean'],
+            'applies_to_training' => ['sometimes', 'boolean'],
+            'applies_to_class_passes' => ['sometimes', 'boolean'],
         ];
     }
 

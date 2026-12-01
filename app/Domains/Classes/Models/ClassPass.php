@@ -16,6 +16,7 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\Shared\Discount\SalePrice;
 use App\Domains\Shared\Money\Money;
 use Carbon\CarbonImmutable;
 use Database\Factories\ClassPassFactory;
@@ -37,6 +38,8 @@ use Illuminate\Support\Facades\DB;
  * through Billing's payments, and a cancelled pass owes nothing more.
  *
  * @property Money $price Stored in the price_minor and currency columns.
+ * @property Money $list_price The price before any discount (list_price_minor and currency; ADR 0058).
+ * @property int|null $list_price_minor Filled from the price when none is given.
  * @property CarbonImmutable $starts_on
  * @property CarbonImmutable $ends_on
  * @property CarbonImmutable|null $cancelled_at
@@ -51,12 +54,24 @@ class ClassPass extends Model
     use BelongsToOrganization, HasFactory;
 
     /**
+     * Sold at its list price unless a discount was recorded (ADR 0058).
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (self $sold): void {
+            $sold->list_price_minor ??= $sold->price_minor;
+        });
+    }
+
+    /**
      * Sell a pass of the type to the member at the branch, from the gym's
-     * today. See refusalToSell().
+     * today, at its price or the price given (a discount worked out by
+     * Memberships' Pricing, or typed at the desk; ADR 0058). See
+     * refusalToSell().
      *
      * @throws ClassRefused
      */
-    public static function sell(Member $member, ClassPassType $passType, Branch $branch, Staff $soldBy): self
+    public static function sell(Member $member, ClassPassType $passType, Branch $branch, Staff $soldBy, ?SalePrice $salePrice = null): self
     {
         $refusal = static::refusalToSell($member, $passType, $branch);
 
@@ -64,7 +79,7 @@ class ClassPass extends Model
             throw $refusal;
         }
 
-        return self::record($member, $passType, $branch, $soldBy);
+        return self::record($member, $passType, $branch, $soldBy, $salePrice ?? SalePrice::full($passType->price));
     }
 
     /**
@@ -87,16 +102,16 @@ class ClassPass extends Model
      * type archived since is still sold: they paid for it. Null when the
      * member has left; the money is then refunded.
      */
-    public static function buyInApp(Member $member, ClassPassType $passType, Branch $branch): ?self
+    public static function buyInApp(Member $member, ClassPassType $passType, Branch $branch, ?SalePrice $salePrice = null): ?self
     {
-        return $member->trashed() ? null : self::record($member, $passType, $branch, null);
+        return $member->trashed() ? null : self::record($member, $passType, $branch, null, $salePrice ?? SalePrice::full($passType->price));
     }
 
-    private static function record(Member $member, ClassPassType $passType, Branch $branch, ?Staff $soldBy): self
+    private static function record(Member $member, ClassPassType $passType, Branch $branch, ?Staff $soldBy, SalePrice $salePrice): self
     {
         $today = Organization::query()->findOrFail($member->organization_id)->today();
 
-        return DB::transaction(function () use ($member, $passType, $branch, $soldBy, $today): self {
+        return DB::transaction(function () use ($member, $passType, $branch, $soldBy, $today, $salePrice): self {
             $pass = new self;
             $pass->organization()->associate($member->organization_id);
             $pass->member()->associate($member);
@@ -105,7 +120,11 @@ class ClassPass extends Model
             $pass->soldBy()->associate($soldBy);
             $pass->sold_in_app = $soldBy === null;
             $pass->classes_count = $passType->classes_count;
-            $pass->price = $passType->price;
+            $pass->list_price = $salePrice->listPrice;
+            $pass->price = $salePrice->price;
+            $pass->discount_reason = $salePrice->isDiscounted() ? $salePrice->reason : null;
+            $pass->promo_code_id = $salePrice->isDiscounted() ? $salePrice->promoCodeId : null;
+            $pass->discount_group_id = $salePrice->isDiscounted() ? $salePrice->discountGroupId : null;
             $pass->starts_on = $today;
             $pass->ends_on = $passType->endsOnFor($today);
             $pass->save();
@@ -117,6 +136,9 @@ class ClassPass extends Model
                 'starts_on' => $pass->starts_on,
                 'ends_on' => $pass->ends_on,
                 'in_app' => $soldBy === null,
+                'discounted' => $salePrice->isDiscounted(),
+                'list_price' => $salePrice->isDiscounted() ? $salePrice->listPrice : null,
+                'discount_reason' => $salePrice->isDiscounted() ? $salePrice->reason : null,
             ]);
 
             return $pass;
@@ -295,6 +317,7 @@ class ClassPass extends Model
     {
         return [
             'price' => AsMoney::class.':price_minor,currency',
+            'list_price' => AsMoney::class.':list_price_minor,currency',
             'classes_count' => 'integer',
             'sold_in_app' => 'boolean',
             'starts_on' => 'immutable_date',

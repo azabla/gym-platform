@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Domains\Memberships\Discount;
+namespace App\Domains\Shared\Discount;
 
-use App\Domains\Memberships\Discount\Exceptions\InvalidDiscount;
+use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
 use App\Domains\Shared\Money\Currency;
 use App\Domains\Shared\Money\Exceptions\InvalidMoneyAmount;
 use App\Domains\Shared\Money\Money;

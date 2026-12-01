@@ -3,8 +3,6 @@
 namespace App\Http\Requests\Api\V1\Memberships;
 
 use App\Domains\Members\Models\Member;
-use App\Domains\Memberships\Discount\Discount;
-use App\Domains\Memberships\Discount\Exceptions\InvalidDiscount;
 use App\Domains\Memberships\Exceptions\PromoCodeRefused;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Models\Plan;
@@ -12,6 +10,8 @@ use App\Domains\Memberships\Models\PromoCode;
 use App\Domains\Memberships\Pricing\PriceChoice;
 use App\Domains\Memberships\Pricing\Pricing;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Shared\Discount\Discount;
+use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;

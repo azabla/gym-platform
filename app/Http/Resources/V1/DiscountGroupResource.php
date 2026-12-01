@@ -24,6 +24,9 @@ class DiscountGroupResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'discount' => $this->discount,
+            'applies_to_memberships' => $this->applies_to_memberships,
+            'applies_to_training' => $this->applies_to_training,
+            'applies_to_class_passes' => $this->applies_to_class_passes,
             'members' => $this->member_discounts_count ?? $this->memberDiscounts()->count(),
             'archived' => $this->deleted_at !== null,
         ];

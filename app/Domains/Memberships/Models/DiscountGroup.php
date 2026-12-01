@@ -6,10 +6,11 @@ namespace App\Domains\Memberships\Models;
 
 use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Activity\LogsMoneyChanges;
-use App\Domains\Memberships\Discount\Discount;
+use App\Domains\Memberships\Enums\SaleKind;
 use App\Domains\Memberships\Policies\DiscountGroupPolicy;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\Shared\Discount\Discount;
 use App\Domains\Shared\Money\Money;
 use Carbon\CarbonImmutable;
 use Database\Factories\DiscountGroupFactory;
@@ -29,13 +30,24 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * lower still. Changing the discount changes future purchases only.
  * Archiving (a soft delete) stops it applying. See ADR 0032.
  */
-#[Fillable(['name', 'discount'])]
+#[Fillable(['name', 'discount', 'applies_to_memberships', 'applies_to_training', 'applies_to_class_passes'])]
 #[UseFactory(DiscountGroupFactory::class)]
 #[UsePolicy(DiscountGroupPolicy::class)]
 class DiscountGroup extends Model
 {
     /** @use HasFactory<DiscountGroupFactory> */
     use BelongsToOrganization, HasFactory, LogsMoneyChanges, SoftDeletes;
+
+    /**
+     * The same defaults as the database columns (ADR 0058).
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'applies_to_memberships' => true,
+        'applies_to_training' => false,
+        'applies_to_class_passes' => false,
+    ];
 
     /**
      * The gym's group that already has the name, ignoring capitals, if any.
@@ -89,6 +101,29 @@ class DiscountGroup extends Model
     }
 
     /**
+     * Whether the group's discount applies to this kind of sale (ADR 0058):
+     * memberships unless turned off, training and class passes when ticked.
+     */
+    public function appliesTo(SaleKind $kind): bool
+    {
+        return match ($kind) {
+            SaleKind::Plan => $this->applies_to_memberships,
+            SaleKind::Training => $this->applies_to_training,
+            SaleKind::ClassPass => $this->applies_to_class_passes,
+        };
+    }
+
+    /**
+     * The kinds of sale the group's discount applies to.
+     *
+     * @return list<SaleKind>
+     */
+    public function appliesToKinds(): array
+    {
+        return array_values(array_filter(SaleKind::cases(), fn (SaleKind $kind): bool => $this->appliesTo($kind)));
+    }
+
+    /**
      * The members in the group.
      *
      * @return HasMany<MemberDiscount, $this>
@@ -102,5 +137,17 @@ class DiscountGroup extends Model
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(Staff::class, 'created_by_staff_id')->withTrashed();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'applies_to_memberships' => 'boolean',
+            'applies_to_training' => 'boolean',
+            'applies_to_class_passes' => 'boolean',
+        ];
     }
 }

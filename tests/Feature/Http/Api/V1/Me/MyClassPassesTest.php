@@ -10,9 +10,12 @@ use App\Domains\Classes\Models\ClassPassType;
 use App\Domains\Classes\Models\ClassType;
 use App\Domains\Classes\Models\GroupClass;
 use App\Domains\Members\Models\Member;
+use App\Domains\Memberships\Models\DiscountGroup;
+use App\Domains\Memberships\Models\MemberDiscount;
 use App\Domains\Memberships\Models\Plan;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Models\Staff;
 use App\Domains\Shared\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Http;
@@ -137,4 +140,31 @@ it('pays what is owed on a pass sold at the desk', function () {
 
     $other = ClassPass::factory()->ofType($this->passType)->create(['member_id' => Member::factory()->for($this->main, 'homeBranch')]);
     $this->postJson(($this->url)('class-passes.payment-link.store', ['class_pass' => $other->id]))->assertNotFound();
+});
+
+it('shows the member\'s group price on passes and charges it, recorded on the pass once paid', function () {
+    $student = DiscountGroup::factory()->for($this->gym)->create(['name' => 'Student', 'discount' => '10%', 'applies_to_class_passes' => true]);
+    actingAsOrganization($this->gym);
+    MemberDiscount::assign($this->tigist, $student, null, Staff::factory()->for($this->gym)->owner()->create());
+    actingAsMember($this->tigist);
+    fakeChapaCheckout();
+
+    $this->getJson(($this->url)('class-pass-types.index'))
+        ->assertJsonPath('data.0.your_price.amount_minor', 135000)
+        ->assertJsonPath('data.0.your_discount', ['source' => 'discount_group', 'name' => 'Student'])
+        ->assertJsonPath('data.0.price_with_code', null);
+
+    $id = $this->postJson(($this->url)('class-pass-types.purchase.store', ['class_pass_type' => $this->passType->id]), ['branch_id' => $this->main->id])
+        ->assertCreated()
+        ->assertJsonPath('data.amount.amount_minor', 135000)
+        ->json('data.id');
+
+    fakeChapaPaid(PaymentLink::query()->acrossOrganizations()->findOrFail($id));
+    $this->postJson(($this->url)('payment-links.check', ['payment_link' => $id]))->assertJsonPath('data.status', 'paid');
+
+    $pass = ClassPass::query()->acrossOrganizations()->sole();
+
+    expect($pass->price)->toEqual(Money::of('1,350'))
+        ->and($pass->discount_group_id)->toBe($student->id)
+        ->and($pass->discount_reason)->toBe('Discount group Student');
 });

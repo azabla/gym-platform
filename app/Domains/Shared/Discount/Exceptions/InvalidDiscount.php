@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Domains\Memberships\Discount\Exceptions;
+namespace App\Domains\Shared\Discount\Exceptions;
 
 use App\Domains\Shared\Money\Money;
 use InvalidArgumentException;

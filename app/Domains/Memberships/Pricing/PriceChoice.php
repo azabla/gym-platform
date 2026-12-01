@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Domains\Memberships\Pricing;
 
-use App\Domains\Memberships\Discount\Discount;
 use App\Domains\Memberships\Models\DiscountGroup;
 use App\Domains\Memberships\Models\PromoCode;
+use App\Domains\Shared\Discount\Discount;
+use App\Domains\Shared\Discount\SalePrice;
 use App\Domains\Shared\Money\Money;
 
 /**
@@ -48,5 +49,19 @@ final readonly class PriceChoice
     public function discount(): ?Discount
     {
         return $this->promoCode?->discount() ?? $this->discountGroup?->discount();
+    }
+
+    /**
+     * The price as Training and Classes record it (ADR 0058).
+     */
+    public function toSalePrice(): SalePrice
+    {
+        return new SalePrice(
+            $this->listPrice,
+            $this->price,
+            $this->discount()?->reason,
+            $this->promoCode?->id,
+            $this->discountGroup?->id,
+        );
     }
 }

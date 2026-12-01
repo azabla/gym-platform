@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Filament\Staff\Actions;
 
 use App\Domains\Members\Models\Member;
-use App\Domains\Memberships\Discount\Discount;
-use App\Domains\Memberships\Discount\Exceptions\InvalidDiscount;
 use App\Domains\Memberships\Exceptions\PromoCodeRefused;
 use App\Domains\Memberships\Models\DiscountGroup;
 use App\Domains\Memberships\Models\MemberDiscount;
@@ -16,6 +14,8 @@ use App\Domains\Memberships\Models\PromoCode;
 use App\Domains\Memberships\Pricing\Pricing;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Shared\Discount\Discount;
+use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Support\Dates;
 use App\Filament\Staff\Support\Forms\DatePicker;

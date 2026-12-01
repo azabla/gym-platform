@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\V1\Organizations;
 
 use App\Domains\Members\Models\Member;
+use App\Domains\Memberships\Enums\SaleKind;
+use App\Domains\Memberships\Pricing\Sale;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
@@ -12,6 +14,7 @@ use App\Domains\Training\Models\TrainingPack;
 use App\Domains\Training\Models\TrainingPackage;
 use App\Domains\Training\Models\TrainingSession;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Concerns\SalePricing;
 use App\Http\Resources\V1\TrainingPackageResource;
 use App\Http\Resources\V1\TrainingPackResource;
 use Carbon\CarbonImmutable;
@@ -93,15 +96,20 @@ class TrainingController extends Controller
             'trainer_staff_id' => ['required', 'integer'],
             'branch_id' => ['required', 'integer', Rule::in($currentStaff->get()->branchesWorkedAt()->modelKeys())],
             'starts_on' => ['nullable', 'date_format:Y-m-d'],
+            ...SalePricing::rules(),
         ], ['branch_id.in' => 'Choose a branch you work at.']);
 
+        $member = Member::query()->findOrFail($request->integer('member_id'));
+        $package = TrainingPackage::query()->findOrFail($request->integer('training_package_id'));
+
         $pack = TrainingPack::sell(
-            Member::query()->findOrFail($request->integer('member_id')),
-            TrainingPackage::query()->findOrFail($request->integer('training_package_id')),
+            $member,
+            $package,
             Staff::query()->findOrFail($request->integer('trainer_staff_id')),
             Branch::query()->findOrFail($request->integer('branch_id')),
             $request->filled('starts_on') ? CarbonImmutable::parse($request->string('starts_on')->toString()) : $currentOrganization->get()->today(),
             $currentStaff->get(),
+            SalePricing::priceFor($request, $member, new Sale(SaleKind::Training, $package->id, $package->name, $package->price)),
         );
 
         TrainingPackResource::loadDetails($pack);

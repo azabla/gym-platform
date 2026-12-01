@@ -7,10 +7,13 @@ use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Classes\Models\ClassPassType;
 use App\Domains\Classes\Models\ClassType;
 use App\Domains\Members\Models\Member;
+use App\Domains\Memberships\Enums\SaleKind;
+use App\Domains\Memberships\Pricing\Sale;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Concerns\SalePricing;
 use App\Http\Resources\V1\ClassPassResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -96,13 +99,18 @@ class ClassPassController extends Controller
             'member_id' => ['required', 'integer'],
             'class_pass_type_id' => ['required', 'integer'],
             'branch_id' => ['required', 'integer', Rule::in($currentStaff->get()->branchesWorkedAt()->modelKeys())],
+            ...SalePricing::rules(),
         ], ['branch_id.in' => 'Choose a branch you work at.']);
 
+        $member = Member::query()->findOrFail($request->integer('member_id'));
+        $passType = ClassPassType::query()->withTrashed()->findOrFail($request->integer('class_pass_type_id'));
+
         $pass = ClassPass::sell(
-            Member::query()->findOrFail($request->integer('member_id')),
-            ClassPassType::query()->withTrashed()->findOrFail($request->integer('class_pass_type_id')),
+            $member,
+            $passType,
             Branch::query()->findOrFail($request->integer('branch_id')),
             $currentStaff->get(),
+            SalePricing::priceFor($request, $member, new Sale(SaleKind::ClassPass, $passType->id, $passType->name, $passType->price)),
         );
 
         ClassPassResource::loadDetails($pass);

@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Resources\PromoCodes;
 
-use App\Domains\Memberships\Discount\Discount;
-use App\Domains\Memberships\Discount\Exceptions\InvalidDiscount;
+use App\Domains\Classes\Models\ClassPassType;
+use App\Domains\Memberships\Enums\Coverage;
 use App\Domains\Memberships\Models\Plan;
 use App\Domains\Memberships\Models\PromoCode;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Shared\Discount\Discount;
+use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
+use App\Domains\Training\Models\TrainingPackage;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Resources\PromoCodes\Pages\CreatePromoCode;
 use App\Filament\Staff\Resources\PromoCodes\Pages\EditPromoCode;
@@ -113,15 +116,52 @@ class PromoCodeResource extends Resource
                             ->helperText(__('Each member can use it once.'))
                             ->default(true)
                             ->inline(false),
+                    ]),
+                Section::make(__('What it covers'))
+                    ->description(__('Memberships, personal training and class passes. Each sale takes the best price, never two discounts together.'))
+                    ->icon(Heroicon::OutlinedSquares2x2)
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        Toggle::make('covers_plans')
+                            ->label(__('Memberships'))
+                            ->default(true)
+                            ->live()
+                            ->inline(false),
                         Select::make('plan_ids')
                             ->label(__('Plans'))
                             ->multiple()
                             ->native(false)
-                            ->columnSpanFull()
+                            ->visible(fn (Get $get): bool => (bool) $get('covers_plans'))
                             ->options(fn (): array => self::plansTheyManage())
                             ->required(fn (): bool => ! app(CurrentStaff::class)->get()->works_at_all_branches)
                             ->placeholder(__('Every plan'))
                             ->helperText(__('Leave empty for every plan.')),
+                        Select::make('training_cover')
+                            ->label(__('Personal training'))
+                            ->native(false)
+                            ->default(Coverage::None->value)
+                            ->live()
+                            ->options(self::coverageOptions()),
+                        Select::make('training_package_ids')
+                            ->label(__('Training packages'))
+                            ->multiple()
+                            ->native(false)
+                            ->visible(fn (Get $get): bool => $get('training_cover') === Coverage::Chosen->value)
+                            ->required(fn (Get $get): bool => $get('training_cover') === Coverage::Chosen->value)
+                            ->options(fn (): array => TrainingPackage::query()->orderBy('name')->pluck('name', 'id')->all()),
+                        Select::make('class_passes_cover')
+                            ->label(__('Class passes'))
+                            ->native(false)
+                            ->default(Coverage::None->value)
+                            ->live()
+                            ->options(self::coverageOptions()),
+                        Select::make('class_pass_type_ids')
+                            ->label(__('Passes'))
+                            ->multiple()
+                            ->native(false)
+                            ->visible(fn (Get $get): bool => $get('class_passes_cover') === Coverage::Chosen->value)
+                            ->required(fn (Get $get): bool => $get('class_passes_cover') === Coverage::Chosen->value)
+                            ->options(fn (): array => ClassPassType::query()->orderBy('name')->pluck('name', 'id')->all()),
                     ]),
                 ActivityHistory::section(),
             ]);
@@ -131,7 +171,7 @@ class PromoCodeResource extends Resource
     {
         return Tables::standard($table, Heroicon::OutlinedTicket, __('No promo codes yet'), __('Make a code such as NEWYEAR for an offer, and share it with members.'))
             ->defaultSort('id', 'desc')
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('plans')->withCount('memberships'))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('plans')->addSelect('promo_codes.*')->selectRaw(PromoCode::USES_SQL.' AS uses_count'))
             ->searchPlaceholder(__('Code'))
             ->columns([
                 TextColumn::make('code')->label(__('Code'))
@@ -153,12 +193,12 @@ class PromoCodeResource extends Resource
                     ->alignEnd()
                     ->weight(FontWeight::Medium)
                     ->state(fn (PromoCode $record): string => $record->max_uses === null
-                        ? (string) $record->memberships_count
-                        : "{$record->memberships_count} of {$record->max_uses}")
+                        ? (string) $record->usesCount()
+                        : "{$record->usesCount()} of {$record->max_uses}")
                     ->color(fn (PromoCode $record): string => match (true) {
                         $record->max_uses === null => 'gray',
-                        $record->memberships_count >= $record->max_uses => 'danger',
-                        $record->memberships_count >= 0.8 * $record->max_uses => 'warning',
+                        $record->usesCount() >= $record->max_uses => 'danger',
+                        $record->usesCount() >= 0.8 * $record->max_uses => 'warning',
                         default => 'success',
                     }),
                 TextColumn::make('once_per_member')
@@ -168,8 +208,21 @@ class PromoCodeResource extends Resource
                 TextColumn::make('plans_list')
                     ->label(__('Plans'))
                     ->badge()
-                    ->color(fn (PromoCode $record): string => $record->available_for_all_plans ? 'primary' : 'gray')
-                    ->state(fn (PromoCode $record): array => $record->available_for_all_plans ? [__('All plans')] : $record->plans->sortBy('name')->pluck('name')->all()),
+                    ->color(fn (PromoCode $record): string => $record->covers_plans && $record->available_for_all_plans ? 'primary' : 'gray')
+                    ->state(fn (PromoCode $record): array => match (true) {
+                        ! $record->covers_plans => [__('No plans')],
+                        $record->available_for_all_plans => [__('All plans')],
+                        default => $record->plans->sortBy('name')->pluck('name')->all(),
+                    }),
+                TextColumn::make('also_covers')
+                    ->label(__('Also covers'))
+                    ->badge()
+                    ->color('info')
+                    ->placeholder(__('Memberships only'))
+                    ->state(fn (PromoCode $record): array => array_values(array_filter([
+                        $record->training_cover === Coverage::None ? null : ($record->training_cover === Coverage::All ? __('All training') : __('Some training')),
+                        $record->class_passes_cover === Coverage::None ? null : ($record->class_passes_cover === Coverage::All ? __('All class passes') : __('Some class passes')),
+                    ]))),
             ])
             ->filters([
                 SelectFilter::make('status')->label(__('Status'))
@@ -255,8 +308,24 @@ class PromoCodeResource extends Resource
                 $promoCode->makeAvailableOnlyFor(...Plan::query()->whereKey($planIds)->get()->all());
             }
 
+            $promoCode->forceFill(['covers_plans' => (bool) ($data['covers_plans'] ?? true)])->save();
+            $promoCode->coverTraining(Coverage::from((string) ($data['training_cover'] ?? Coverage::None->value)), array_values(array_map('intval', (array) ($data['training_package_ids'] ?? []))));
+            $promoCode->coverClassPasses(Coverage::from((string) ($data['class_passes_cover'] ?? Coverage::None->value)), array_values(array_map('intval', (array) ($data['class_pass_type_ids'] ?? []))));
+
             return $promoCode;
         });
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function coverageOptions(): array
+    {
+        return [
+            Coverage::None->value => __('None'),
+            Coverage::All->value => __('All'),
+            Coverage::Chosen->value => __('Chosen ones'),
+        ];
     }
 
     public static function archiveAction(): Action
@@ -292,7 +361,7 @@ class PromoCodeResource extends Resource
     public static function statusOf(PromoCode $promoCode): string
     {
         $today = app(CurrentOrganization::class)->get()->today();
-        $uses = $promoCode->memberships_count ?? $promoCode->usesCount();
+        $uses = $promoCode->usesCount();
 
         return match (true) {
             $promoCode->trashed() => 'Archived',
@@ -312,7 +381,7 @@ class PromoCodeResource extends Resource
     private static function withStatus(Builder $query, mixed $status): Builder
     {
         $today = app(CurrentOrganization::class)->get()->today()->toDateString();
-        $usedUp = 'max_uses IS NOT NULL AND max_uses <= (SELECT count(*) FROM memberships WHERE memberships.promo_code_id = promo_codes.id)';
+        $usedUp = 'max_uses IS NOT NULL AND max_uses <= '.PromoCode::USES_SQL;
 
         return match ($status) {
             'ended' => $query->where('ends_on', '<', $today),
