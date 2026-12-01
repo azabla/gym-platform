@@ -47,6 +47,14 @@ final class PromoCodeRefused extends DomainException
         return new self(__('This promo code has been used up.'));
     }
 
+    /**
+     * The code was given to another member (ADR 0061).
+     */
+    public static function forAnotherMember(): self
+    {
+        return new self(__('This promo code is for another member.'));
+    }
+
     public static function alreadyUsedByTheMember(): self
     {
         return new self(__('This promo code can be used once per member, and this member has used it.'));
