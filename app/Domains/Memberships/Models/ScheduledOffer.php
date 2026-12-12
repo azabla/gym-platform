@@ -9,6 +9,8 @@ use App\Domains\Memberships\Enums\Coverage;
 use App\Domains\Memberships\Enums\ScheduledOfferStatus;
 use App\Domains\Memberships\Events\ScheduledOfferGiven;
 use App\Domains\Memberships\Exceptions\ScheduledOfferRefused;
+use App\Domains\Memberships\Policies\ScheduledOfferPolicy;
+use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shared\Discount\Discount;
@@ -17,6 +19,7 @@ use Carbon\CarbonImmutable;
 use Database\Factories\ScheduledOfferFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -50,6 +53,7 @@ use Illuminate\Support\Facades\DB;
  * @property int|null $skipped_count
  */
 #[UseFactory(ScheduledOfferFactory::class)]
+#[UsePolicy(ScheduledOfferPolicy::class)]
 class ScheduledOffer extends Model
 {
     /** @use HasFactory<ScheduledOfferFactory> */
@@ -325,6 +329,17 @@ class ScheduledOffer extends Model
     public function givenOn(): CarbonImmutable
     {
         return CarbonImmutable::parse($this->send_at->setTimezone($this->organization->timezone)->toDateString());
+    }
+
+    /**
+     * Offers a manager sees: those they scheduled. Owners see every one.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function seenBy(Builder $query, Staff $staff): void
+    {
+        $query->when($staff->role !== StaffRole::Owner, fn (Builder $query): Builder => $query->where('scheduled_by_staff_id', $staff->id));
     }
 
     /**

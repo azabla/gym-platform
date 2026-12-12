@@ -16,6 +16,7 @@ use App\Domains\Classes\Enums\ClassPassStatus;
 use App\Domains\Imports\Enums\MemberImportRowOutcome;
 use App\Domains\Imports\Enums\MemberImportStatus;
 use App\Domains\Memberships\Enums\MembershipStatus;
+use App\Domains\Memberships\Enums\ScheduledOfferStatus;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Training\Enums\TrainingPackStatus;
 use App\Domains\Training\Enums\TrainingSessionStatus;
@@ -130,6 +131,11 @@ final class Badges
                 AnnouncementStatus::Sent => 'success',
                 AnnouncementStatus::Cancelled => 'gray',
             },
+            $value instanceof ScheduledOfferStatus => match ($value) {
+                ScheduledOfferStatus::Scheduled => 'warning',
+                ScheduledOfferStatus::Given => 'success',
+                ScheduledOfferStatus::Cancelled => 'gray',
+            },
             $value instanceof ChapaMode => $value === ChapaMode::Live ? 'success' : 'warning',
             $value instanceof CheckInMethod => $value === CheckInMethod::Qr ? 'info' : 'gray',
             $value instanceof MemberImportStatus => match ($value) {
@@ -191,6 +197,11 @@ final class Badges
                 AnnouncementStatus::Scheduled => Heroicon::OutlinedClock,
                 AnnouncementStatus::Sent => Heroicon::OutlinedPaperAirplane,
                 AnnouncementStatus::Cancelled => Heroicon::OutlinedXCircle,
+            },
+            $value instanceof ScheduledOfferStatus => match ($value) {
+                ScheduledOfferStatus::Scheduled => Heroicon::OutlinedClock,
+                ScheduledOfferStatus::Given => Heroicon::OutlinedGift,
+                ScheduledOfferStatus::Cancelled => Heroicon::OutlinedXCircle,
             },
             $value instanceof CheckInMethod => $value === CheckInMethod::Qr ? Heroicon::OutlinedQrCode : Heroicon::OutlinedComputerDesktop,
             $value instanceof MemberImportStatus => match ($value) {

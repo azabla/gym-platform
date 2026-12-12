@@ -7,15 +7,23 @@ namespace App\Filament\Staff\Actions;
 use App\Domains\Identity\Models\User;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Enums\Coverage;
+use App\Domains\Memberships\Exceptions\ScheduledOfferRefused;
 use App\Domains\Memberships\Models\PromoCode;
+use App\Domains\Memberships\Models\ScheduledOffer;
 use App\Domains\Notifications\Enums\PushApp;
 use App\Domains\Notifications\Models\PushToken;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Filament\Staff\Resources\ScheduledOffers\ScheduledOfferResource;
+use App\Filament\Staff\Support\Dates;
 use Carbon\CarbonImmutable;
 use Filament\Actions\BulkAction;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -23,7 +31,8 @@ use Illuminate\Support\Facades\Gate;
  * on the same terms, under the offer's name, and each told theirs. Up to
  * 500 at once; members being erased, archived or at branches the staff
  * member doesn't work at are skipped. Filter the members list first, such
- * as To win back, then choose them.
+ * as To win back, then choose them. With Give now off, it is scheduled for
+ * the time chosen instead (ADR 0064).
  */
 class GiveOfferAction extends BulkAction
 {
@@ -43,8 +52,21 @@ class GiveOfferAction extends BulkAction
             ->modalDescription(fn (BulkAction $action): string => self::summaryOf(self::membersIn($action->getSelectedRecordsQuery()->get())))
             ->visible(fn (): bool => Gate::allows('create', PromoCode::class))
             ->deselectRecordsAfterCompletion()
-            ->fillForm(fn (): array => GivePromoCodeAction::defaults())
-            ->schema(GivePromoCodeAction::fields(offerRequired: true))
+            ->fillForm(fn (): array => [...GivePromoCodeAction::defaults(), 'give_now' => true])
+            ->schema([
+                ...GivePromoCodeAction::fields(offerRequired: true),
+                Section::make(__('When'))
+                    ->description(__('Now, or at a time you choose; until then it can be changed or cancelled under Scheduled offers.'))
+                    ->icon(Heroicon::OutlinedClock)
+                    ->schema([
+                        Toggle::make('give_now')->label(__('Give now'))
+                            ->helperText(__('Turn off to choose a time.'))
+                            ->live(),
+                        ScheduledOfferResource::giveAtField()
+                            ->required(fn (Get $get): bool => ! $get('give_now'))
+                            ->visible(fn (Get $get): bool => ! $get('give_now')),
+                    ])->columns(2),
+            ])
             ->action(function (array $data, Collection $records, BulkAction $action): void {
                 if ($records->count() > PromoCode::MOST_MEMBERS_AT_ONCE) {
                     Notification::make()->danger()->title(__('An offer goes to at most :count members at once. Choose fewer.', ['count' => PromoCode::MOST_MEMBERS_AT_ONCE]))->send();
@@ -54,6 +76,12 @@ class GiveOfferAction extends BulkAction
                 }
 
                 GivePromoCodeAction::haltUnlessItCoversSomething($data, $action);
+
+                if (! (bool) ($data['give_now'] ?? true)) {
+                    self::schedule($data, $records, $action);
+
+                    return;
+                }
 
                 $result = PromoCode::giveToEach(
                     self::membersIn($records),
@@ -73,6 +101,39 @@ class GiveOfferAction extends BulkAction
                     ->body($result['skipped'] > 0 ? trans_choice('{1} 1 member was skipped.|[2,*] :count members were skipped.', $result['skipped']) : null)
                     ->send();
             });
+    }
+
+    /**
+     * Schedule the offer for the time chosen, for the members ticked.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  Collection<int, Model>  $records
+     */
+    private static function schedule(array $data, Collection $records, BulkAction $action): void
+    {
+        try {
+            $scheduled = ScheduledOffer::schedule(
+                app(CurrentStaff::class)->get(),
+                self::membersIn($records),
+                ScheduledOfferResource::sendAtIn($data),
+                (string) $data['offer'],
+                (string) $data['discount'],
+                CarbonImmutable::parse((string) $data['ends_on']),
+                coversPlans: (bool) $data['covers_plans'],
+                coversTraining: (bool) $data['covers_training'],
+                coversClassPasses: (bool) $data['covers_class_passes'],
+                note: filled($data['note'] ?? null) ? (string) $data['note'] : null,
+            );
+        } catch (ScheduledOfferRefused $refusal) {
+            Refusals::halt($action, $refusal);
+        }
+
+        Notification::make()->success()
+            ->title(trans_choice('{1} Scheduled: 1 member gets a code at :when.|[2,*] Scheduled: :count members get a code at :when.', count(self::membersIn($records)), [
+                'when' => Dates::asDateTime($scheduled->organization->timezone)($scheduled->send_at),
+            ]))
+            ->body(__('Change or cancel it under Scheduled offers until then.'))
+            ->send();
     }
 
     /**
