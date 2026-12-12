@@ -143,3 +143,7 @@ arch('dashboards serve the API and the staff panel alike, depending on neither')
 arch('reports serve the API and the staff panel alike, depending on neither')
     ->expect('App\Reports')
     ->not->toUse(['App\Http', 'App\Filament']);
+
+arch('audiences serve the API, the staff panel and jobs alike, depending on neither (ADR 0065)')
+    ->expect('App\Audiences')
+    ->not->toUse(['App\Http', 'App\Filament']);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Organizations;
 
+use App\Audiences\AudienceMembers;
 use App\Domains\Memberships\Enums\ScheduledOfferStatus;
 use App\Domains\Memberships\Exceptions\ScheduledOfferRefused;
 use App\Domains\Memberships\Models\PromoCode;
@@ -36,9 +37,10 @@ class ScheduledOfferController extends Controller
         $page = ScheduledOffer::query()
             ->seenBy($currentStaff->get())
             ->when($request->filled('status'), fn ($query) => match (ScheduledOfferStatus::from($request->string('status')->toString())) {
-                ScheduledOfferStatus::Scheduled => $query->whereNull('sent_at')->whereNull('cancelled_at'),
+                ScheduledOfferStatus::Scheduled => $query->whereNull('sent_at')->whereNull('cancelled_at')->whereNull('not_given_at'),
                 ScheduledOfferStatus::Given => $query->whereNotNull('sent_at'),
                 ScheduledOfferStatus::Cancelled => $query->whereNotNull('cancelled_at'),
+                ScheduledOfferStatus::NotGiven => $query->whereNotNull('not_given_at'),
             })
             ->withCount('members')
             ->with(ScheduledOfferResource::RELATIONS)
@@ -52,27 +54,48 @@ class ScheduledOfferController extends Controller
     /**
      * Schedule one offer for many members (ADR 0064): the same fields as
      * giving it now (POST promo-code-offers), and send_at, a time in the
-     * future. Members not of this gym are left out; those not allowed a code
-     * when it goes are skipped then. With no ends_on, codes last 30 days
-     * from the day it goes.
+     * future, for member_ids or a saved audience_id (ADR 0065), whose members
+     * are worked out when it goes; one over 500 members now is refused.
+     * Members not of this gym are left out; those not allowed a code when it
+     * goes are skipped then. With no ends_on, codes last 30 days from the
+     * day it goes.
      */
     public function store(StoreScheduledOfferRequest $request, CurrentStaff $currentStaff, CurrentOrganization $currentOrganization): JsonResponse
     {
         $sendAt = $request->sendAt();
         $givenOn = CarbonImmutable::parse($sendAt->setTimezone($currentOrganization->get()->timezone)->toDateString());
 
-        $scheduled = ScheduledOffer::schedule(
-            $currentStaff->get(),
-            $request->members(),
-            $sendAt,
-            $request->string('offer')->toString(),
-            $request->string('discount')->toString(),
-            $request->endsOn() ?? $givenOn->addDays(PromoCode::GIVEN_FOR_DAYS),
-            coversPlans: $request->boolean('covers_plans', true),
-            coversTraining: $request->boolean('covers_training', true),
-            coversClassPasses: $request->boolean('covers_class_passes', true),
-            note: $request->filled('note') ? $request->string('note')->toString() : null,
-        );
+        $staff = $currentStaff->get();
+        $endsOn = $request->endsOn() ?? $givenOn->addDays(PromoCode::GIVEN_FOR_DAYS);
+        $note = $request->filled('note') ? $request->string('note')->toString() : null;
+        $audience = $request->audience();
+
+        $scheduled = $audience === null
+            ? ScheduledOffer::schedule(
+                $staff,
+                $request->members(),
+                $sendAt,
+                $request->string('offer')->toString(),
+                $request->string('discount')->toString(),
+                $endsOn,
+                coversPlans: $request->boolean('covers_plans', true),
+                coversTraining: $request->boolean('covers_training', true),
+                coversClassPasses: $request->boolean('covers_class_passes', true),
+                note: $note,
+            )
+            : ScheduledOffer::scheduleFor(
+                $staff,
+                $audience,
+                AudienceMembers::of($audience, $staff)->count(),
+                $sendAt,
+                $request->string('offer')->toString(),
+                $request->string('discount')->toString(),
+                $endsOn,
+                coversPlans: $request->boolean('covers_plans', true),
+                coversTraining: $request->boolean('covers_training', true),
+                coversClassPasses: $request->boolean('covers_class_passes', true),
+                note: $note,
+            );
 
         return (new ScheduledOfferResource($scheduled->load([...ScheduledOfferResource::RELATIONS, 'members'])))
             ->response()

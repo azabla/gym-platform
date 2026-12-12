@@ -7,6 +7,7 @@ namespace App\Filament\Staff\Resources\Announcements;
 use App\Domains\Announcements\Enums\AnnouncementStatus;
 use App\Domains\Announcements\Exceptions\AnnouncementRefused;
 use App\Domains\Announcements\Models\Announcement;
+use App\Domains\Members\Models\Audience;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Filament\Staff\Actions\Refusals;
@@ -90,16 +91,32 @@ class AnnouncementResource extends Resource
                     ->icon(Heroicon::OutlinedUserGroup)
                     ->columns(2)
                     ->schema([
+                        Toggle::make('to_an_audience')
+                            ->label(__('To a saved audience'))
+                            ->helperText(__('Who is in it is worked out when it goes.'))
+                            ->live()
+                            ->inline(false)
+                            ->visible(fn (): bool => Gate::allows('viewAny', Audience::class))
+                            ->columnSpanFull(),
+                        Select::make('audience_id')
+                            ->label(__('Audience'))
+                            ->native(false)
+                            ->options(fn (): array => Audience::query()->orderBy('name')->pluck('name', 'id')->all())
+                            ->required(fn (Get $get): bool => (bool) $get('to_an_audience'))
+                            ->visible(fn (Get $get): bool => (bool) $get('to_an_audience'))
+                            ->columnSpanFull(),
                         Select::make('branch_id')
                             ->label(__('Send to'))
+                            ->visible(fn (Get $get): bool => ! $get('to_an_audience'))
                             ->native(false)
                             ->options(fn (): array => app(CurrentStaff::class)->get()->branchesWorkedAt()->mapWithKeys(
                                 fn (Branch $branch): array => [$branch->id => __('Members of :branch', ['branch' => $branch->name])],
                             )->all())
                             ->placeholder(__('Every member of the gym'))
                             ->helperText(fn (): ?string => app(CurrentStaff::class)->get()->works_at_all_branches ? null : __('You speak to the members of one of your branches.'))
-                            ->required(fn (): bool => ! app(CurrentStaff::class)->get()->works_at_all_branches),
+                            ->required(fn (Get $get): bool => ! $get('to_an_audience') && ! app(CurrentStaff::class)->get()->works_at_all_branches),
                         Toggle::make('include_recently_expired')
+                            ->visible(fn (Get $get): bool => ! $get('to_an_audience'))
                             ->label(__('Also recent members'))
                             ->helperText(__('Members whose membership ended in the last :count days, to win them back.', ['count' => Announcement::RECENTLY_EXPIRED_DAYS]))
                             ->inline(false),
@@ -129,7 +146,7 @@ class AnnouncementResource extends Resource
     {
         return Tables::standard($table, Heroicon::OutlinedMegaphone, __('No announcements yet'), __('Tell members about closures, classes or offers, now or at a time you choose.'))
             ->defaultSort('send_at', 'desc')
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['branch', 'postedBy.user']))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['branch', 'savedAudience', 'postedBy.user']))
             ->searchPlaceholder(__('Title'))
             ->columns([
                 TextColumn::make('title')->label(__('Title'))
@@ -140,8 +157,12 @@ class AnnouncementResource extends Resource
                 TextColumn::make('audience')
                     ->label(__('To'))
                     ->badge()
-                    ->color(fn (Announcement $record): string => $record->branch === null ? 'primary' : 'gray')
-                    ->state(fn (Announcement $record): string => $record->branch === null ? __('Whole gym') : $record->branch->name),
+                    ->color(fn (Announcement $record): string => $record->branch === null && $record->audience_id === null ? 'primary' : 'gray')
+                    ->state(fn (Announcement $record): string => match (true) {
+                        $record->savedAudience !== null => __('Audience: :audience', ['audience' => $record->savedAudience->name]),
+                        $record->branch !== null => $record->branch->name,
+                        default => __('Whole gym'),
+                    }),
                 Tables::badge('status')
                     ->state(fn (Announcement $record): AnnouncementStatus => $record->status()),
                 TextColumn::make('send_at')
@@ -210,6 +231,16 @@ class AnnouncementResource extends Resource
     public static function branchIn(array $data): ?Branch
     {
         return filled($data['branch_id'] ?? null) ? Branch::query()->findOrFail((int) $data['branch_id']) : null;
+    }
+
+    /**
+     * The saved audience chosen on the form, or null for a branch or the whole gym.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function audienceIn(array $data): ?Audience
+    {
+        return ($data['to_an_audience'] ?? false) && filled($data['audience_id'] ?? null) ? Audience::query()->withTrashed()->findOrFail((int) $data['audience_id']) : null;
     }
 
     /**

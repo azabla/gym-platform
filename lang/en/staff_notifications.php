@@ -133,6 +133,13 @@ return [
         'sms' => '{1} :gym: :trainer is off, so :class at :branch on :session_on at :at has no trainer.|[2,*] :gym: :trainer is off, so :count classes at :branch have no trainer, the first on :session_on at :at.',
     ],
 
+    // Offers for an audience past 500 members (ADR 0065): to who scheduled it.
+    'staff_offer_not_given' => [
+        'title' => 'Offer not given: :offer',
+        'body' => ':offer wasn\'t given: :audience holds :count members now, and an offer goes to at most 500. Narrow the audience and schedule it again.',
+        'sms' => ':gym: :offer wasn\'t given: :audience holds :count members, more than 500.',
+    ],
+
     // Scheduled offers (ADR 0064): to the staff member who scheduled it.
     'staff_offer_given' => [
         'title' => 'Offer given: :offer',

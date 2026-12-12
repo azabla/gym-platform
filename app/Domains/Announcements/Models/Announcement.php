@@ -7,6 +7,7 @@ namespace App\Domains\Announcements\Models;
 use App\Domains\Announcements\Enums\AnnouncementStatus;
 use App\Domains\Announcements\Exceptions\AnnouncementRefused;
 use App\Domains\Announcements\Policies\AnnouncementPolicy;
+use App\Domains\Members\Models\Audience;
 use App\Domains\Members\Models\Member;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
@@ -27,6 +28,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * those whose membership ended in the last 30 days. It goes now or at
  * send_at, and can be edited or cancelled until it goes. Those changes go by
  * its own key, so they work with or without a current gym. See ADR 0015.
+ * It may go to a saved audience instead (ADR 0065), whose members are
+ * worked out when it goes, outside this domain.
  */
 #[UseFactory(AnnouncementFactory::class)]
 #[UsePolicy(AnnouncementPolicy::class)]
@@ -54,12 +57,18 @@ class Announcement extends Model
      * Why the staff member can't send an announcement to the branch (every
      * branch when none) at that time (now when none), or null when they can.
      * Staff limited to some branches speak only to one of their branches,
-     * never to the whole gym, and a set time must be in the future.
+     * never to the whole gym, and a set time must be in the future. To a
+     * saved audience, their members are only ever those of their branches,
+     * so any staff member who posts may use one, if it isn't archived.
      */
-    public static function refusalToPost(Staff $postedBy, ?Branch $branch, ?CarbonImmutable $sendAt): ?AnnouncementRefused
+    public static function refusalToPost(Staff $postedBy, ?Branch $branch, ?CarbonImmutable $sendAt, ?Audience $audience = null): ?AnnouncementRefused
     {
         if ($sendAt !== null && ! $sendAt->isFuture()) {
             return AnnouncementRefused::notInTheFuture();
+        }
+
+        if ($audience !== null) {
+            return $audience->trashed() ? AnnouncementRefused::audienceArchived() : null;
         }
 
         $toTheirBranch = $branch === null ? $postedBy->works_at_all_branches : $postedBy->worksAt($branch);
@@ -78,15 +87,17 @@ class Announcement extends Model
         ?Branch $branch = null,
         bool $includeRecentlyExpired = false,
         ?CarbonImmutable $sendAt = null,
+        ?Audience $audience = null,
     ): self {
         $announcement = new self;
         $announcement->forceFill([
             'organization_id' => $postedBy->organization_id,
-            'branch_id' => $branch?->id,
+            'branch_id' => $audience === null ? $branch?->id : null,
+            'audience_id' => $audience?->id,
             'posted_by_staff_id' => $postedBy->id,
             'title' => $title,
             'body' => $body,
-            'include_recently_expired' => $includeRecentlyExpired,
+            'include_recently_expired' => $audience === null && $includeRecentlyExpired,
             'send_at' => ($sendAt ?? CarbonImmutable::now())->utc(),
         ])->save();
 
@@ -98,12 +109,19 @@ class Announcement extends Model
      * Returns false, changing nothing, if it has gone out or been cancelled
      * in the meantime. Times are kept in UTC, whatever offset they come with.
      *
-     * @param  array{title?: string, body?: string, branch_id?: int|null, include_recently_expired?: bool, send_at?: CarbonImmutable}  $changes
+     * @param  array{title?: string, body?: string, branch_id?: int|null, audience_id?: int|null, include_recently_expired?: bool, send_at?: CarbonImmutable}  $changes
      */
     public function edit(array $changes): bool
     {
         if (isset($changes['send_at'])) {
             $changes['send_at'] = $changes['send_at']->utc();
+        }
+
+        if (($changes['audience_id'] ?? null) !== null) {
+            $changes['branch_id'] = null;
+            $changes['include_recently_expired'] = false;
+        } elseif (array_key_exists('branch_id', $changes)) {
+            $changes['audience_id'] = null;
         }
 
         $edited = $this->newQueryWithoutScopes()
@@ -202,6 +220,17 @@ class Announcement extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
+    }
+
+    /**
+     * The saved audience it goes to, archived or not, or none for a branch
+     * or the whole gym.
+     *
+     * @return BelongsTo<Audience, $this>
+     */
+    public function savedAudience(): BelongsTo
+    {
+        return $this->belongsTo(Audience::class, 'audience_id')->withTrashed();
     }
 
     /** @return BelongsTo<Staff, $this> */

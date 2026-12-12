@@ -50,6 +50,16 @@ final class ScheduledOfferRefused extends DomainException
         return new self(__('An offer goes to at most :count members at once. Choose fewer.', ['count' => $most]), 'member_ids');
     }
 
+    public static function audienceTooLarge(int $members, int $most): self
+    {
+        return new self(__('This audience holds :count members now; an offer goes to at most :most. Narrow it, or choose members.', ['count' => $members, 'most' => $most]), 'audience_id');
+    }
+
+    public static function audienceArchived(): self
+    {
+        return new self(__('This audience is archived. Choose another.'), 'audience_id');
+    }
+
     public static function alreadyGoneOut(): self
     {
         return new self(__('Only an offer that hasn\'t been given or cancelled can be changed.'), 'scheduled_offer');

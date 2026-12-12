@@ -7,6 +7,7 @@ namespace App\Filament\Staff\Resources\Members\Pages;
 use App\Domains\Imports\Models\MemberImport;
 use App\Domains\Members\Models\Member;
 use App\Filament\Staff\Actions\DownloadReportAction;
+use App\Filament\Staff\Actions\SaveAudienceAction;
 use App\Filament\Staff\Actions\WalkInAction;
 use App\Filament\Staff\Resources\MemberImports\MemberImportResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
@@ -34,6 +35,7 @@ class ListMembers extends ListRecords
                 ->color('gray')
                 ->visible(fn (): bool => Gate::allows('viewAny', MemberImport::class))
                 ->url(fn (): string => MemberImportResource::getUrl('index')),
+            SaveAudienceAction::make(),
             WalkInAction::make()->color('gray'),
             CreateAction::make()->label(__('Register member')),
         ];

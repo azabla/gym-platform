@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Resources\Announcements\Pages;
 
+use App\Audiences\AudienceMembers;
 use App\Domains\Announcements\Models\Announcement;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Filament\Staff\Resources\Announcements\AnnouncementResource;
@@ -25,9 +26,10 @@ class CreateAnnouncement extends CreateRecord
     protected function handleRecordCreation(array $data): Announcement
     {
         $staff = app(CurrentStaff::class)->get();
-        $branch = AnnouncementResource::branchIn($data);
+        $audience = AnnouncementResource::audienceIn($data);
+        $branch = $audience === null ? AnnouncementResource::branchIn($data) : null;
         $sendAt = ($data['send_now'] ?? false) ? null : AnnouncementResource::sendAtIn($data);
-        $refusal = Announcement::refusalToPost($staff, $branch, $sendAt);
+        $refusal = Announcement::refusalToPost($staff, $branch, $sendAt, $audience);
 
         if ($refusal !== null) {
             throw AnnouncementResource::refusalOnTheForm($refusal);
@@ -40,8 +42,9 @@ class CreateAnnouncement extends CreateRecord
             branch: $branch,
             includeRecentlyExpired: (bool) ($data['include_recently_expired'] ?? false),
             sendAt: $sendAt,
+            audience: $audience,
         );
-        $this->audienceCount = $announcement->audience()->count();
+        $this->audienceCount = AudienceMembers::ofAnnouncement($announcement)->count();
 
         if ($sendAt === null) {
             SendAnnouncement::dispatch($announcement);

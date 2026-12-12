@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Resources\Members;
 
+use App\Audiences\AudienceMembers;
 use App\Domains\Attendance\Enums\CheckInResult;
 use App\Domains\Attendance\Models\CheckIn;
 use App\Domains\Billing\Models\Payment;
-use App\Domains\Classes\Enums\ClassBookingStatus;
-use App\Domains\Classes\Models\ClassBooking;
 use App\Domains\Members\Enums\Gender;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Enums\MembershipStatus;
@@ -32,6 +31,7 @@ use App\Filament\Staff\Resources\Members\Pages\EditMember;
 use App\Filament\Staff\Resources\Members\Pages\ListMembers;
 use App\Filament\Staff\Resources\Members\Pages\ViewMember;
 use App\Filament\Staff\Support\ActivityHistory;
+use App\Filament\Staff\Support\AudienceFilters;
 use App\Filament\Staff\Support\Badges;
 use App\Filament\Staff\Support\Dates;
 use App\Filament\Staff\Support\Forms\DatePicker;
@@ -39,8 +39,6 @@ use App\Filament\Staff\Support\Languages;
 use App\Filament\Staff\Support\Photos;
 use App\Filament\Staff\Support\Tables;
 use App\Filament\Staff\Support\TranslatesItsLabels;
-use App\Reports\LapsedMembersReport;
-use App\Reports\MembersWhoOweReport;
 use App\Rules\ValidPhoneNumber;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -317,19 +315,14 @@ class MemberResource extends Resource
                 SelectFilter::make('membership_today')
                     ->label(__('Membership today'))
                     ->native(false)
-                    ->options([
-                        'active' => __('Has a valid membership'),
-                        'ending' => __('Ending in the next 7 days'),
-                        'expired' => __('Expired, nothing since'),
-                        'never' => __('Never had one'),
-                    ])
+                    ->options(AudienceFilters::membershipTodayOptions())
                     ->query(fn (Builder $query, array $data): Builder => self::withMembershipToday($query, $data['value'] ?? null)),
                 SelectFilter::make('discount_group')
                     ->label(__('Discount group'))
                     ->native(false)
                     ->options(fn (): array => DiscountGroup::query()->orderBy('name')->pluck('name', 'id')->all())
                     ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null)
-                        ? $query->whereIn('id', MemberDiscount::query()->select('member_id')->where('discount_group_id', (int) $data['value']))
+                        ? AudienceMembers::inDiscountGroup($query, (int) $data['value'])
                         : $query),
                 SelectFilter::make('gender')->label(__('Gender'))->native(false)->options(Badges::options(Gender::class)),
                 Tables::dateRange('registered', 'created_at', __('Registered'), isMoment: true),
@@ -337,20 +330,15 @@ class MemberResource extends Resource
                     ->label(__('Owes money'))
                     ->toggle()
                     ->visible(fn (): bool => app(CurrentStaff::class)->get()->role->seesMoney())
-                    ->query(fn (Builder $query): Builder => $query->whereKey(array_keys(MembersWhoOweReport::owing(null)))),
+                    ->query(fn (Builder $query): Builder => AudienceMembers::owing($query)),
                 Filter::make('lapsed')
                     ->label(__('To win back'))
                     ->toggle()
-                    ->query(fn (Builder $query): Builder => $query->whereKey(array_keys(LapsedMembersReport::lapsed(null, app(CurrentOrganization::class)->get()->today())))),
+                    ->query(fn (Builder $query): Builder => AudienceMembers::toWinBack($query, self::today())),
                 Filter::make('missed_classes')
                     ->label(__('Missed classes'))
                     ->toggle()
-                    ->query(fn (Builder $query): Builder => $query->whereIn('id', ClassBooking::query()
-                        ->where('status', ClassBookingStatus::NoShow)
-                        ->where('marked_at', '>=', CarbonImmutable::now()->subDays(30))
-                        ->groupBy('member_id')
-                        ->havingRaw('COUNT(*) >= 2')
-                        ->select('member_id'))),
+                    ->query(fn (Builder $query): Builder => AudienceMembers::missedClasses($query)),
                 Filter::make('being_erased')
                     ->label(__('Being erased'))
                     ->toggle()
@@ -428,19 +416,7 @@ class MemberResource extends Resource
      */
     private static function withMembershipToday(Builder $query, mixed $value): Builder
     {
-        $today = self::today()->toDateString();
-        $running = Membership::query()->select('member_id')->notCancelled()->where('starts_on', '<=', $today)->where('ends_on', '>=', $today);
-        $comingOrRunning = Membership::query()->select('member_id')->notCancelled()->where('ends_on', '>=', $today);
-        $any = Membership::query()->select('member_id')->notCancelled();
-
-        return match ($value) {
-            'active' => $query->whereIn('id', $running),
-            'ending' => $query->whereIn('id', (clone $running)->where('ends_on', '<=', self::today()->addDays(7)->toDateString()))
-                ->whereNotIn('id', Membership::query()->select('member_id')->notCancelled()->where('starts_on', '>', $today)),
-            'expired' => $query->whereIn('id', $any)->whereNotIn('id', $comingOrRunning),
-            'never' => $query->whereNotIn('id', $any),
-            default => $query,
-        };
+        return AudienceMembers::withMembershipToday($query, is_string($value) ? $value : null, self::today());
     }
 
     /**

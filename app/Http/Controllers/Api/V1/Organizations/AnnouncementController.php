@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Organizations;
 
+use App\Audiences\AudienceMembers;
 use App\Domains\Announcements\Models\Announcement;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Http\Controllers\Controller;
@@ -47,8 +48,9 @@ class AnnouncementController extends Controller
             branch: $request->chosenBranch(),
             includeRecentlyExpired: $request->boolean('include_recently_expired'),
             sendAt: $request->sendAt(),
+            audience: $request->chosenAudience(),
         );
-        $audienceCount = $announcement->audience()->count();
+        $audienceCount = AudienceMembers::ofAnnouncement($announcement)->count();
 
         if ($request->sendAt() === null) {
             SendAnnouncement::dispatch($announcement);

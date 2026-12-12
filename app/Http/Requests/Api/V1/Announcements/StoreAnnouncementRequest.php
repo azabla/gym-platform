@@ -3,12 +3,14 @@
 namespace App\Http\Requests\Api\V1\Announcements;
 
 use App\Domains\Announcements\Models\Announcement;
+use App\Domains\Members\Models\Audience;
 use App\Domains\Organizations\Models\Branch;
 use App\Http\Requests\Api\V1\Concerns\AtABranchTheStaffMemberWorksAt;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class StoreAnnouncementRequest extends FormRequest
@@ -25,7 +27,8 @@ class StoreAnnouncementRequest extends FormRequest
 
     /**
      * Get the validation rules that apply to the request. Without send_at it
-     * goes now; without branch_id it goes to every branch.
+     * goes now; without branch_id it goes to every branch; with audience_id
+     * to a saved audience's members (ADR 0065), and not to a branch.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -65,7 +68,7 @@ class StoreAnnouncementRequest extends FormRequest
                     return;
                 }
 
-                $refusal = Announcement::refusalToPost($this->staff(), $this->chosenBranch(), $this->sendAt());
+                $refusal = Announcement::refusalToPost($this->staff(), $this->chosenBranch(), $this->sendAt(), $this->chosenAudience());
 
                 if ($refusal !== null) {
                     $validator->errors()->add($refusal->field, $refusal->getMessage());
@@ -80,6 +83,14 @@ class StoreAnnouncementRequest extends FormRequest
     public function chosenBranch(): ?Branch
     {
         return $this->filled('branch_id') ? $this->branch() : null;
+    }
+
+    /**
+     * The saved audience it goes to (ADR 0065), or null for a branch or the whole gym.
+     */
+    public function chosenAudience(): ?Audience
+    {
+        return $this->filled('audience_id') ? Audience::query()->withTrashed()->findOrFail($this->integer('audience_id')) : null;
     }
 
     /**
@@ -99,7 +110,8 @@ class StoreAnnouncementRequest extends FormRequest
     protected function audienceRules(): array
     {
         return [
-            'branch_id' => [$this->staff()->works_at_all_branches ? 'nullable' : 'required', 'bail', 'integer', $this->branchTheStaffMemberWorksAt()],
+            'branch_id' => [$this->staff()->works_at_all_branches ? 'nullable' : 'required_without:audience_id', 'prohibits:audience_id', 'bail', 'integer', $this->branchTheStaffMemberWorksAt()],
+            'audience_id' => ['nullable', 'integer', Rule::exists('audiences', 'id')->where('organization_id', $this->staff()->organization_id)],
             'include_recently_expired' => ['sometimes', $this->trueOrFalse()],
         ];
     }

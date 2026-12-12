@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Domains\Memberships\Models;
 
+use App\Domains\Members\Models\Audience;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Enums\Coverage;
 use App\Domains\Memberships\Enums\ScheduledOfferStatus;
 use App\Domains\Memberships\Events\ScheduledOfferGiven;
+use App\Domains\Memberships\Events\ScheduledOfferNotGiven;
 use App\Domains\Memberships\Exceptions\ScheduledOfferRefused;
 use App\Domains\Memberships\Policies\ScheduledOfferPolicy;
 use App\Domains\Organizations\Enums\StaffRole;
@@ -26,6 +28,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 
 /**
  * One offer to many members (ADR 0062), scheduled to be given later (ADR
@@ -34,7 +37,9 @@ use Illuminate\Support\Facades\DB;
  * that day until the last day, given in the name of the staff member who
  * scheduled it. Until then its terms and time can be changed, or it can be
  * cancelled. Those changes go by its own key, so they work with or without
- * a current gym.
+ * a current gym. It may go to a saved audience instead (ADR 0065): its
+ * members are worked out when it goes, outside this domain, and passed to
+ * give(); an audience past 500 members then means it isn't given.
  *
  * @property int $id
  * @property int $organization_id
@@ -51,6 +56,9 @@ use Illuminate\Support\Facades\DB;
  * @property CarbonImmutable|null $cancelled_at
  * @property int|null $given_count
  * @property int|null $skipped_count
+ * @property int|null $audience_id
+ * @property CarbonImmutable|null $not_given_at
+ * @property int|null $not_given_count
  */
 #[UseFactory(ScheduledOfferFactory::class)]
 #[UsePolicy(ScheduledOfferPolicy::class)]
@@ -71,14 +79,15 @@ class ScheduledOffer extends Model
     ];
 
     /**
-     * Why an offer to that many members, on these terms, can't be given at
-     * that time, or null when it can: up to 500 members, a time in the
+     * Why an offer to that many members (null when they are worked out
+     * later, for an audience), on these terms, can't be given at that time,
+     * or null when it can: up to 500 members, a time in the
      * future, a discount that reads, a last day no earlier than the gym's
      * day it is given, and something covered.
      */
     public static function refusalToSchedule(
         Staff $scheduledBy,
-        int $members,
+        ?int $members,
         CarbonImmutable $sendAt,
         string $discount,
         CarbonImmutable $endsOn,
@@ -90,7 +99,7 @@ class ScheduledOffer extends Model
             return ScheduledOfferRefused::noMembers();
         }
 
-        if ($members > PromoCode::MOST_MEMBERS_AT_ONCE) {
+        if ($members !== null && $members > PromoCode::MOST_MEMBERS_AT_ONCE) {
             return ScheduledOfferRefused::tooManyMembers(PromoCode::MOST_MEMBERS_AT_ONCE);
         }
 
@@ -170,6 +179,58 @@ class ScheduledOffer extends Model
     }
 
     /**
+     * Schedule the offer for a saved audience at the staff member's gym
+     * (ADR 0065), whose members are worked out when it goes. $membersNow is
+     * how many it holds now for the staff member: over 500 is refused.
+     *
+     * @throws ScheduledOfferRefused when refused, or the audience is archived
+     */
+    public static function scheduleFor(
+        Staff $scheduledBy,
+        Audience $audience,
+        int $membersNow,
+        CarbonImmutable $sendAt,
+        string $offer,
+        string $discount,
+        CarbonImmutable $endsOn,
+        bool $coversPlans = true,
+        bool $coversTraining = true,
+        bool $coversClassPasses = true,
+        ?string $note = null,
+    ): self {
+        if ($audience->trashed()) {
+            throw ScheduledOfferRefused::audienceArchived();
+        }
+
+        if ($membersNow > PromoCode::MOST_MEMBERS_AT_ONCE) {
+            throw ScheduledOfferRefused::audienceTooLarge($membersNow, PromoCode::MOST_MEMBERS_AT_ONCE);
+        }
+
+        $refusal = self::refusalToSchedule($scheduledBy, null, $sendAt, $discount, $endsOn, $coversPlans, $coversTraining, $coversClassPasses);
+
+        if ($refusal !== null) {
+            throw $refusal;
+        }
+
+        $scheduled = new self;
+        $scheduled->forceFill([
+            'organization_id' => $scheduledBy->organization_id,
+            'scheduled_by_staff_id' => $scheduledBy->id,
+            'audience_id' => $audience->id,
+            'offer' => trim($offer),
+            'discount' => trim($discount),
+            'ends_on' => $endsOn->toDateString(),
+            'covers_plans' => $coversPlans,
+            'covers_training' => $coversTraining,
+            'covers_class_passes' => $coversClassPasses,
+            'note' => filled($note) ? trim((string) $note) : null,
+            'send_at' => $sendAt->utc(),
+        ])->save();
+
+        return $scheduled;
+    }
+
+    /**
      * Change the offer's terms or time while it is still scheduled. The
      * members stay as chosen. Times are kept in UTC.
      *
@@ -187,7 +248,7 @@ class ScheduledOffer extends Model
         $endsOn = $changes['ends_on'] ?? $this->ends_on;
         $refusal = self::refusalToSchedule(
             $this->scheduledBy,
-            $this->members()->count(),
+            $this->audience_id === null ? $this->members()->count() : null,
             $sendAt,
             $changes['discount'] ?? $this->discount,
             $endsOn,
@@ -218,6 +279,7 @@ class ScheduledOffer extends Model
             ->whereKey($this->id)
             ->whereNull('sent_at')
             ->whereNull('cancelled_at')
+            ->whereNull('not_given_at')
             ->update($values) === 1;
 
         $this->refresh();
@@ -236,6 +298,7 @@ class ScheduledOffer extends Model
             ->whereKey($this->id)
             ->whereNull('sent_at')
             ->whereNull('cancelled_at')
+            ->whereNull('not_given_at')
             ->update(['cancelled_at' => CarbonImmutable::now()]) === 1;
 
         $this->refresh();
@@ -249,8 +312,16 @@ class ScheduledOffer extends Model
      * gym's day it is given. An offer whose last day has passed by then (the
      * gym was paused) is cancelled instead. Run it at the offer's gym.
      * Returns whether this call gave it.
+     *
+     * An offer for an audience takes its members as worked out now, at the
+     * scheduler's branches (App\Audiences\AudienceMembers); more than 500
+     * and it isn't given (ScheduledOfferNotGiven).
+     *
+     * @param  iterable<Member>|null  $audienceMembers
+     *
+     * @throws LogicException for an audience's offer given without its members
      */
-    public function give(): bool
+    public function give(?iterable $audienceMembers = null): bool
     {
         if (! $this->isScheduled() || $this->send_at->isFuture()) {
             return false;
@@ -264,7 +335,17 @@ class ScheduledOffer extends Model
             return false;
         }
 
-        $given = DB::transaction(function () use ($today): bool {
+        if ($this->audience_id !== null && $audienceMembers === null) {
+            throw new LogicException('An offer for an audience is given with the audience\'s members.');
+        }
+
+        $audience = $audienceMembers === null ? null : (is_array($audienceMembers) ? array_values($audienceMembers) : iterator_to_array($audienceMembers, false));
+
+        if ($audience !== null && count($audience) > PromoCode::MOST_MEMBERS_AT_ONCE) {
+            return $this->markNotGiven(count($audience));
+        }
+
+        $given = DB::transaction(function () use ($today, $audience): bool {
             $claimed = $this->newQueryWithoutScopes()
                 ->whereKey($this->id)
                 ->due()
@@ -274,7 +355,7 @@ class ScheduledOffer extends Model
                 return false;
             }
 
-            $members = Member::query()->withTrashed()
+            $members = $audience ?? Member::query()->withTrashed()
                 ->whereIn('id', $this->members()->select('members.id'))
                 ->orderBy('id')
                 ->get();
@@ -312,6 +393,7 @@ class ScheduledOffer extends Model
     public function status(): ScheduledOfferStatus
     {
         return match (true) {
+            $this->not_given_at !== null => ScheduledOfferStatus::NotGiven,
             $this->cancelled_at !== null => ScheduledOfferStatus::Cancelled,
             $this->sent_at !== null => ScheduledOfferStatus::Given,
             default => ScheduledOfferStatus::Scheduled,
@@ -352,6 +434,16 @@ class ScheduledOffer extends Model
         return $this->belongsToMany(Member::class, 'scheduled_offer_members')->withTrashed();
     }
 
+    /**
+     * The saved audience it goes to, archived or not, or none for members chosen.
+     *
+     * @return BelongsTo<Audience, $this>
+     */
+    public function audience(): BelongsTo
+    {
+        return $this->belongsTo(Audience::class)->withTrashed();
+    }
+
     /** @return BelongsTo<Staff, $this> */
     public function scheduledBy(): BelongsTo
     {
@@ -368,6 +460,7 @@ class ScheduledOffer extends Model
     {
         $query->whereNull('sent_at')
             ->whereNull('cancelled_at')
+            ->whereNull('not_given_at')
             ->where('send_at', '<=', CarbonImmutable::now());
     }
 
@@ -386,9 +479,34 @@ class ScheduledOffer extends Model
             'send_at' => 'immutable_datetime',
             'sent_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
+            'not_given_at' => 'immutable_datetime',
+            'not_given_count' => 'integer',
             'given_count' => 'integer',
             'skipped_count' => 'integer',
         ];
+    }
+
+    /**
+     * Mark a due offer not given, its audience having that many members, if
+     * nothing else gave, cancelled or marked it first.
+     */
+    private function markNotGiven(int $members): bool
+    {
+        DB::transaction(function () use ($members): void {
+            $marked = $this->newQueryWithoutScopes()
+                ->whereKey($this->id)
+                ->due()
+                ->update(['not_given_at' => CarbonImmutable::now(), 'not_given_count' => $members]) === 1;
+
+            if ($marked) {
+                $this->refresh();
+                ScheduledOfferNotGiven::dispatch($this);
+            }
+        });
+
+        $this->refresh();
+
+        return false;
     }
 
     /**

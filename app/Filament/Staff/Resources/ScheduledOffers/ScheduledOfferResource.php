@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Resources\ScheduledOffers;
 
+use App\Audiences\AudienceMembers;
 use App\Domains\Memberships\Enums\ScheduledOfferStatus;
 use App\Domains\Memberships\Exceptions\ScheduledOfferRefused;
+use App\Domains\Memberships\Models\PromoCode;
 use App\Domains\Memberships\Models\ScheduledOffer;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Filament\Staff\Actions\GivePromoCodeAction;
@@ -15,6 +17,7 @@ use App\Filament\Staff\Resources\Concerns\ShowsGymTime;
 use App\Filament\Staff\Resources\ScheduledOffers\Pages\EditScheduledOffer;
 use App\Filament\Staff\Resources\ScheduledOffers\Pages\ListScheduledOffers;
 use App\Filament\Staff\Resources\ScheduledOffers\Pages\ViewScheduledOffer;
+use App\Filament\Staff\Support\AudienceFilters;
 use App\Filament\Staff\Support\Badges;
 use App\Filament\Staff\Support\Dates;
 use App\Filament\Staff\Support\Tables;
@@ -108,12 +111,15 @@ class ScheduledOfferResource extends Resource
                     TextEntry::make('discount')->label(__('Discount')),
                     TextEntry::make('ends_on')->label(__('Last day'))->formatStateUsing(Dates::asDate()),
                     TextEntry::make('covers')->label(__('What it covers'))->state(fn (ScheduledOffer $record): string => self::coversOf($record)),
-                    TextEntry::make('outcome')->label(__('Members'))->state(fn (ScheduledOffer $record): string => self::outcomeOf($record)),
+                    TextEntry::make('audience.name')->label(__('Audience'))->placeholder(__('Members chosen'))
+                        ->url(fn (ScheduledOffer $record): ?string => $record->audience === null ? null : AudienceFilters::membersUrl($record->audience->audienceRules())),
+                    TextEntry::make('outcome')->label(__('Members'))->state(fn (ScheduledOffer $record): string => self::outcomeOf($record, countTheAudience: true)),
                     TextEntry::make('scheduledBy.user.name')->label(__('Scheduled by')),
                     TextEntry::make('note')->label(__('Why it was given'))->placeholder(__('None')),
                 ]),
             Section::make(__('Members chosen'))
                 ->icon(Heroicon::OutlinedUsers)
+                ->visible(fn (ScheduledOffer $record): bool => $record->audience_id === null)
                 ->schema([
                     TextEntry::make('members.full_name')->hiddenLabel()->badge()->color('gray'),
                 ]),
@@ -124,7 +130,7 @@ class ScheduledOfferResource extends Resource
     {
         return Tables::standard($table, Heroicon::OutlinedGift, __('No scheduled offers'), __('On the Members list, tick members, choose Give a promo code and turn off Give now.'))
             ->defaultSort('send_at', 'desc')
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->withCount('members')->with('scheduledBy.user'))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->withCount('members')->with(['scheduledBy.user', 'audience']))
             ->searchPlaceholder(__('Offer'))
             ->columns([
                 TextColumn::make('offer')->label(__('Offer'))
@@ -149,9 +155,10 @@ class ScheduledOfferResource extends Resource
                     ->native(false)
                     ->options(Badges::options(ScheduledOfferStatus::class))
                     ->query(fn (Builder $query, array $data): Builder => match (ScheduledOfferStatus::tryFrom((string) ($data['value'] ?? ''))) {
-                        ScheduledOfferStatus::Scheduled => $query->whereNull('sent_at')->whereNull('cancelled_at'),
+                        ScheduledOfferStatus::Scheduled => $query->whereNull('sent_at')->whereNull('cancelled_at')->whereNull('not_given_at'),
                         ScheduledOfferStatus::Given => $query->whereNotNull('sent_at'),
                         ScheduledOfferStatus::Cancelled => $query->whereNotNull('cancelled_at'),
+                        ScheduledOfferStatus::NotGiven => $query->whereNotNull('not_given_at'),
                         null => $query,
                     }),
                 Tables::dateRange('given_at', 'send_at', __('Given at'), isMoment: true),
@@ -251,10 +258,27 @@ class ScheduledOfferResource extends Resource
     }
 
     /**
-     * "120 chosen" while scheduled, "118 given, 2 skipped" once given.
+     * "120 chosen" or the audience while scheduled (its count on the
+     * offer's own page only), "118 given, 2 skipped" once given.
      */
-    private static function outcomeOf(ScheduledOffer $record): string
+    private static function outcomeOf(ScheduledOffer $record, bool $countTheAudience = false): string
     {
+        if ($record->not_given_at !== null) {
+            return __(':count in the audience, more than :most', ['count' => (int) $record->not_given_count, 'most' => PromoCode::MOST_MEMBERS_AT_ONCE]);
+        }
+
+        if ($record->audience_id !== null && $record->sent_at === null) {
+            $audience = $record->audience;
+
+            if ($audience === null) {
+                return '—';
+            }
+
+            return $countTheAudience
+                ? __(':count in :audience now', ['count' => AudienceMembers::of($audience, app(CurrentStaff::class)->get())->count(), 'audience' => $audience->name])
+                : __('Audience: :audience', ['audience' => $audience->name]);
+        }
+
         if ($record->sent_at !== null) {
             return __(':given given, :skipped skipped', ['given' => (int) $record->given_count, 'skipped' => (int) $record->skipped_count]);
         }

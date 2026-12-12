@@ -69,6 +69,7 @@ class UpdateAnnouncementRequest extends StoreAnnouncementRequest
                     $this->staff(),
                     $this->has('branch_id') ? $this->chosenBranch() : $this->announcement()->branch,
                     $this->has('send_at') ? $this->sendAt() : null,
+                    $this->chosenAudience() ?? ($this->has('branch_id') ? null : $this->announcement()->savedAudience),
                 );
 
                 if ($refusal !== null) {
@@ -81,7 +82,7 @@ class UpdateAnnouncementRequest extends StoreAnnouncementRequest
     /**
      * The changes, as the announcement keeps them.
      *
-     * @return array{title?: string, body?: string, branch_id?: int|null, include_recently_expired?: bool, send_at?: CarbonImmutable}
+     * @return array{title?: string, body?: string, branch_id?: int|null, audience_id?: int|null, include_recently_expired?: bool, send_at?: CarbonImmutable}
      */
     public function changes(): array
     {
@@ -95,6 +96,10 @@ class UpdateAnnouncementRequest extends StoreAnnouncementRequest
 
         if ($this->has('branch_id')) {
             $changes['branch_id'] = $this->chosenBranch()?->id;
+        }
+
+        if ($this->filled('audience_id')) {
+            $changes['audience_id'] = $this->integer('audience_id');
         }
 
         if ($this->has('include_recently_expired')) {

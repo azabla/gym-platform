@@ -10,6 +10,7 @@ use App\Domains\Classes\Events\GroupClassesNeedATrainer;
 use App\Domains\Memberships\Events\MembershipFreezeEnded;
 use App\Domains\Memberships\Events\MembershipFrozen;
 use App\Domains\Memberships\Events\ScheduledOfferGiven;
+use App\Domains\Memberships\Events\ScheduledOfferNotGiven;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
@@ -23,6 +24,7 @@ use App\Notifications\MemberEndedFreeze;
 use App\Notifications\MemberFroze;
 use App\Notifications\NewTrainingClient;
 use App\Notifications\OfferGivenToMembers;
+use App\Notifications\OfferNotGiven;
 use App\Notifications\OnlinePaymentReceived;
 use App\Notifications\RefundNeeded;
 use App\Notifications\StaffRecipients;
@@ -200,6 +202,17 @@ final class TellTheStaff
         $offer = $event->scheduledOffer;
 
         $this->atTheGym($offer->organization_id, fn () => Staff::query()->find($offer->scheduled_by_staff_id)?->notify(OfferGivenToMembers::for($offer)));
+    }
+
+    /**
+     * An offer for an audience wasn't given, its audience past 500 members
+     * (ADR 0065): the staff member who scheduled it, to narrow it.
+     */
+    public function handleScheduledOfferNotGiven(ScheduledOfferNotGiven $event): void
+    {
+        $offer = $event->scheduledOffer;
+
+        $this->atTheGym($offer->organization_id, fn () => Staff::query()->find($offer->scheduled_by_staff_id)?->notify(OfferNotGiven::for($offer)));
     }
 
     /**

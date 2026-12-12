@@ -28,6 +28,7 @@ app/Filament/Staff/        The staff panel at /staff (Filament): its user, tenan
 app/Filament/Admin/        The admin panel at /admin, for platform admins: every gym, its figures, opening, pausing and closing gyms, support visits; signed in with an authenticator app (English)
 app/Filament/Concerns/     What both panels share, such as signing in with a phone
 app/Dashboards/            Figures drawn from several domains, shared by the API and the staff panel
+app/Audiences/             Who is in a saved audience: its rules as a query on members, at a staff member's branches (ADR 0065)
 app/Reports/               CSV reports of payments, expenses, memberships, check-ins, members, takings by staff, trainer pay, members who owe, lapsed members and the daily closing, shared by the API and the staff panel
 app/Providers/Filament/    The staff and admin panels' configuration
 app/Console/Commands/      Artisan commands, such as gyms:create, platform:admins and the check of open payment links
@@ -116,6 +117,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Discount group | A group of members the gym prices lower, such as Student 10%, until a day if given. Its members pay its price in the app and at the desk, or a promo code's when lower, never both (ADR 0032). |
 | Promo code | A code the gym shares, such as NEWYEAR, worth a discount on a plan in the app or at the desk, with optional dates, a total, once per member and some plans only. A use is a membership sold with it (ADR 0030). |
 | Scheduled offer | One offer to many members set to be given at a time staff choose: the members are chosen when it is scheduled, and each still allowed gets their own code when it goes. It can be changed or cancelled until then (ADR 0064). |
+| Audience | A saved set of the Members list's filters under a name, such as To win back at Main. Its members are worked out each time it is used, at the staff member's branches, for a scheduled offer or an announcement (ADR 0065). |
 | Payment | Money a member paid towards a membership or training, by cash, Telebirr, CBE Birr or bank transfer, or online through Chapa. Either can be paid in parts (ADR 0052, ADR 0053). |
 | Training package | Personal training a gym sells: a number of sessions, the days they must be used in and a price, such as 10 sessions in 60 days for 6,000 ETB (ADR 0052). |
 | Training (pack) | A training package sold to a member with a trainer at a branch. It keeps its sessions and price as sold; sessions not used by its last day are lost (ADR 0052). |
@@ -205,6 +207,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0062](adr/0062-one-offer-to-many-members.md) | One offer to many members: a bulk action on Members gives each their own code under the offer's name, counted together in the figures |
 | [0063](adr/0063-classes-on-visit-packs.md) | Classes on visit packs: a class marked uses its day's visit, a booked one holds it, and visits are counted from sources in Memberships |
 | [0064](adr/0064-scheduled-offers.md) | Offers scheduled for later: the members chosen now, given once when due by `offers:give-due`, changed or cancelled until then |
+| [0065](adr/0065-saved-audiences.md) | Saved audiences: the Members list's filters under a name, worked out each time, for scheduled offers and announcements |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 
