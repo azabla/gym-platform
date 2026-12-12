@@ -188,6 +188,7 @@ This is how the project has been built so far; keep to it so any session, local 
 - A promo code may be for one member (`member_id`, ADR 0061): `PromoCode::refusalFor()` refuses anyone else, so always check a code through it. Give one with `PromoCode::giveTo()`, which announces `PromoCodeGivenToMember` for the message.
 - Visits of visit packs are counted by `Memberships\Visits\Visits` from sources wired in `AppServiceProvider` (`CheckInsAsVisits`, `ClassesAsVisits`; ADR 0063): a class marked uses its day, a booked one holds it. Never count check-ins yourself; a new thing that uses visits adds a source.
 - One offer to many members (ADR 0062) goes through `PromoCode::giveToEach()` (up to 500, skipping who `mayReceive()` refuses); codes given together share `offer`, and discount figures count them as one.
+- An offer for later (ADR 0064) is a `ScheduledOffer`: members fixed when scheduled, changed or cancelled only while scheduled, and given once by `offers:give-due` through `give()`, which claims it and calls `giveToEach()`; never give its codes another way.
 - Discount totals (ADR 0060) come from `App\Dashboards\DiscountsGiven` (dashboard, the Discounts insight and the API), counting branches as the Discounts CSV does; a new thing sold at a discount must join its query and the CSV together.
 - Running-low reminders (ADR 0059): `notifications:send-pack-reminders` tells members hourly, from 09:00 gym time, when a training pack or class pass is running low, used up or ending, each once (`sent_pack_reminders`). A new kind of thing members use up should join it rather than get its own job.
 - The platform bills gyms in `PlatformBilling`, which depends on Organizations only (ADR 0045). `platform-billing:run` is the one scheduled job that includes paused gyms; bill messages to owners extend `GymBillNotification`, which a pause never holds back. A pause for an unpaid bill (`SuspensionCause::UnpaidBill`) reopens on payment; an admin's never does. SQL for "today" uses `GymBills::gymTodaySql()` (the app's clock), never the database's `now()`.
@@ -208,7 +209,7 @@ This is how the project has been built so far; keep to it so any session, local 
 ### Where to look
 
 - `docs/README.md`: where things live, conventions and the glossary.
-- `docs/adr/`: why things are the way they are (0001 to 0063 so far).
+- `docs/adr/`: why things are the way they are (0001 to 0064 so far).
 - `docs/api/members-app.md`: the contract with the members app.
 - `/docs/api`: the API docs Scramble generates from the code, for staff signed in to the panel (ADR 0021).
-- Not built yet: scheduling an offer for later (ADR 0062); the next piece is to be agreed. The real server (always on, separate worker and scheduler, Redis, a domain; ADR 0028) waits until a server is bought; until then everything runs on staging.
+- Not built yet: choosing an offer's members by a saved audience (ADR 0062, 0064); the next piece is to be agreed. The real server (always on, separate worker and scheduler, Redis, a domain; ADR 0028) waits until a server is bought; until then everything runs on staging.
