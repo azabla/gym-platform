@@ -144,6 +144,7 @@ class MyNotifications extends Page
             StaffNotificationTopic::TurnedAway => __('Turned away at the door'),
             StaffNotificationTopic::Training => __('Personal training'),
             StaffNotificationTopic::Classes => __('Group classes'),
+            StaffNotificationTopic::Offers => __('Scheduled offers'),
         };
     }
 
@@ -159,6 +160,7 @@ class MyNotifications extends Page
             StaffNotificationTopic::PlatformSupport => __('The platform\'s admins opening the gym\'s panel to help, for owners: always by push and SMS.'),
             StaffNotificationTopic::Training => __('For trainers: a member buys training with you, asks for a session in the app, or cancels one.'),
             StaffNotificationTopic::Classes => __('Classes at your branches left without a trainer, who is off.'),
+            StaffNotificationTopic::Offers => __('An offer you scheduled for later was given to its members.'),
         };
     }
 

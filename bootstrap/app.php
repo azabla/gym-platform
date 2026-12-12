@@ -10,6 +10,7 @@ use App\Domains\Classes\Exceptions\ClassRefused;
 use App\Domains\Members\Exceptions\MemberPhotoRefused;
 use App\Domains\Memberships\Exceptions\MembershipRefused;
 use App\Domains\Memberships\Exceptions\PromoCodeRefused;
+use App\Domains\Memberships\Exceptions\ScheduledOfferRefused;
 use App\Domains\Organizations\Exceptions\BranchClosureRefused;
 use App\Domains\Organizations\Exceptions\GymSuspended;
 use App\Domains\Organizations\Exceptions\StaffRefused;
@@ -72,6 +73,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // A cash count that can't be closed or checked (ADR 0046).
         $exceptions->map(fn (CashCountRefused $exception) => ValidationException::withMessages([
+            $exception->field => $exception->getMessage(),
+        ]));
+
+        // An offer for later that can't be scheduled or changed as asked (ADR 0064).
+        $exceptions->map(fn (ScheduledOfferRefused $exception) => ValidationException::withMessages([
             $exception->field => $exception->getMessage(),
         ]));
 

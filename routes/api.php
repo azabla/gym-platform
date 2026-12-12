@@ -63,6 +63,7 @@ use App\Http\Controllers\Api\V1\Organizations\PromoCodeOfferController;
 use App\Http\Controllers\Api\V1\Organizations\RefundController;
 use App\Http\Controllers\Api\V1\Organizations\RepeatingExpenseController;
 use App\Http\Controllers\Api\V1\Organizations\ReportController;
+use App\Http\Controllers\Api\V1\Organizations\ScheduledOfferController;
 use App\Http\Controllers\Api\V1\Organizations\StaffController;
 use App\Http\Controllers\Api\V1\Organizations\StaffNotificationController;
 use App\Http\Controllers\Api\V1\Organizations\StaffNotificationPreferenceController;
@@ -273,6 +274,10 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::post('promo-code-offers', [PromoCodeOfferController::class, 'store'])
                     ->middleware('throttle:10,1')
                     ->name('promo-code-offers.store');
+                // An offer to many members scheduled for later (ADR 0064).
+                Route::apiResource('scheduled-offers', ScheduledOfferController::class)->only(['index', 'store', 'show', 'update']);
+                Route::post('scheduled-offers/{scheduled_offer}/cancel', [ScheduledOfferController::class, 'cancel'])
+                    ->name('scheduled-offers.cancel');
                 // A promo code for one member only (ADR 0061).
                 Route::post('members/{member}/promo-codes', [MemberPromoCodeController::class, 'store'])
                     ->name('members.promo-codes.store');

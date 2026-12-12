@@ -3,13 +3,14 @@
 declare(strict_types=1);
 
 use App\Domains\Memberships\Models\PromoCode;
+use App\Domains\Memberships\Models\ScheduledOffer;
 use App\Domains\Organizations\Models\Organization;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DemoActivitySeeder;
 use Database\Seeders\DemoOfferSeeder;
 use Illuminate\Support\Facades\Notification;
 
-it('gives Demo Gym\'s members to win back one offer once, each their own code', function () {
+it('gives Demo Gym\'s members to win back one offer once, each their own code, and schedules the New Year offer once', function () {
     $this->travelTo(CarbonImmutable::parse('2026-12-01 10:00', 'Africa/Addis_Ababa'));
     Notification::fake();
     $this->seed();
@@ -23,4 +24,10 @@ it('gives Demo Gym\'s members to win back one offer once, each their own code', 
     expect($given)->toBeGreaterThan(0)
         ->and(PromoCode::query()->where('offer', 'Win back')->count())->toBe($given)
         ->and(PromoCode::query()->where('offer', 'Win back')->distinct()->count('member_id'))->toBe($given);
+
+    $scheduled = ScheduledOffer::query()->sole();
+    expect($scheduled->offer)->toBe('New Year')
+        ->and($scheduled->isScheduled())->toBeTrue()
+        ->and($scheduled->givenOn()->toDateString())->toBe('2026-12-07')
+        ->and($scheduled->members()->count())->toBeGreaterThan(0);
 });

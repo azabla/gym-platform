@@ -14,7 +14,7 @@ app/Domains/Shared/        Small, framework-free building blocks used by every d
 app/Domains/Identity/      Users: identities that can log in, independent of any gym; sign-in codes and password links
 app/Domains/Organizations/ Gyms, branches and staff (who manages whom, archiving); Tenancy/ keeps each gym's data separate
 app/Domains/Members/       Gym customers: registering, finding, editing and archiving members
-app/Domains/Memberships/   Plans a gym sells, and the memberships staff sell from them
+app/Domains/Memberships/   Plans a gym sells, and the memberships staff sell from them; promo codes, discount groups and offers, now or scheduled
 app/Domains/Classes/       Group classes: class types and the plans they are in, the weekly timetable and its classes, bookings with a waiting list, and attendance
 app/Domains/Training/      Personal training: packages a gym sells, members' training with a trainer, sessions booked and marked, and trainers' pay a session
 app/Domains/Billing/       Payments and refunds for memberships and training, receipts and balances; what the gym spends (expenses, categories, repeating expenses); Chapa/ talks to each gym's Chapa account
@@ -115,6 +115,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Discount | A reduction of a plan's price at sale, as an amount or a percentage, with a reason. Only owners and managers can type one; anyone who sells can use a promo code. |
 | Discount group | A group of members the gym prices lower, such as Student 10%, until a day if given. Its members pay its price in the app and at the desk, or a promo code's when lower, never both (ADR 0032). |
 | Promo code | A code the gym shares, such as NEWYEAR, worth a discount on a plan in the app or at the desk, with optional dates, a total, once per member and some plans only. A use is a membership sold with it (ADR 0030). |
+| Scheduled offer | One offer to many members set to be given at a time staff choose: the members are chosen when it is scheduled, and each still allowed gets their own code when it goes. It can be changed or cancelled until then (ADR 0064). |
 | Payment | Money a member paid towards a membership or training, by cash, Telebirr, CBE Birr or bank transfer, or online through Chapa. Either can be paid in parts (ADR 0052, ADR 0053). |
 | Training package | Personal training a gym sells: a number of sessions, the days they must be used in and a price, such as 10 sessions in 60 days for 6,000 ETB (ADR 0052). |
 | Training (pack) | A training package sold to a member with a trainer at a branch. It keeps its sessions and price as sold; sessions not used by its last day are lost (ADR 0052). |
@@ -203,6 +204,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0061](adr/0061-codes-for-one-member.md) | Promo codes for one member: given from the member's page, used once by them only, told by push or SMS, listed in the app |
 | [0062](adr/0062-one-offer-to-many-members.md) | One offer to many members: a bulk action on Members gives each their own code under the offer's name, counted together in the figures |
 | [0063](adr/0063-classes-on-visit-packs.md) | Classes on visit packs: a class marked uses its day's visit, a booked one holds it, and visits are counted from sources in Memberships |
+| [0064](adr/0064-scheduled-offers.md) | Offers scheduled for later: the members chosen now, given once when due by `offers:give-due`, changed or cancelled until then |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 

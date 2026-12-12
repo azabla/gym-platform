@@ -132,4 +132,10 @@ return [
         'sms' => '{1} :gym፦ :trainer እረፍት ላይ ስለሆኑ በ:branch :session_on በ:at ያለው :class አሰልጣኝ የለውም።|[2,*] :gym፦ :trainer እረፍት ላይ ስለሆኑ በ:branch :count የቡድን ስልጠናዎች አሰልጣኝ የላቸውም፤ የመጀመሪያው :session_on በ:at ነው።',
     ],
 
+    'staff_offer_given' => [
+        'title' => 'የቅናሽ ዘመቻ ተሰጥቷል፦ :offer',
+        'body' => '{0} የ:offer ጊዜ ደርሶ ነበር፣ ግን ኮድ ሊሰጠው የሚችል አባል አልነበረም (:skipped ታልፈዋል)።|{1} :offer ተሰጥቷል፦ 1 አባል የራሱን ኮድ አግኝቷል፣ :skipped ታልፈዋል።|[2,*] :offer ተሰጥቷል፦ :count አባላት የራሳቸውን ኮድ አግኝተዋል፣ :skipped ታልፈዋል።',
+        'sms' => '{0} :gym፦ የ:offer ጊዜ ደርሶ ነበር፣ ግን ኮድ ሊሰጠው የሚችል አባል አልነበረም።|{1} :gym፦ :offer ለ1 አባል ተሰጥቷል።|[2,*] :gym፦ :offer ለ:count አባላት ተሰጥቷል።',
+    ],
+
 ];
