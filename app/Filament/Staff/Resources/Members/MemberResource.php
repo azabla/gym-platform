@@ -31,6 +31,7 @@ use App\Filament\Staff\Resources\Members\Pages\EditMember;
 use App\Filament\Staff\Resources\Members\Pages\ListMembers;
 use App\Filament\Staff\Resources\Members\Pages\ViewMember;
 use App\Filament\Staff\Support\ActivityHistory;
+use App\Filament\Staff\Support\AudienceFilters;
 use App\Filament\Staff\Support\Badges;
 use App\Filament\Staff\Support\Dates;
 use App\Filament\Staff\Support\Forms\DatePicker;
@@ -314,12 +315,7 @@ class MemberResource extends Resource
                 SelectFilter::make('membership_today')
                     ->label(__('Membership today'))
                     ->native(false)
-                    ->options([
-                        'active' => __('Has a valid membership'),
-                        'ending' => __('Ending in the next 7 days'),
-                        'expired' => __('Expired, nothing since'),
-                        'never' => __('Never had one'),
-                    ])
+                    ->options(AudienceFilters::membershipTodayOptions())
                     ->query(fn (Builder $query, array $data): Builder => self::withMembershipToday($query, $data['value'] ?? null)),
                 SelectFilter::make('discount_group')
                     ->label(__('Discount group'))
