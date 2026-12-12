@@ -10,7 +10,8 @@ namespace App\Domains\Notifications\Enums;
  * by SMS (off until turned on); the inbox gets every message. See ADR 0035.
  * The platform's bill to the gym goes to its owners by every way, and isn't
  * theirs to choose (ADR 0045), and so does the platform's support opening
- * the gym's panel (ADR 0048).
+ * the gym's panel (ADR 0048). Offers tells staff an offer they scheduled
+ * was given (ADR 0064).
  */
 enum StaffNotificationTopic: string
 {
@@ -23,6 +24,7 @@ enum StaffNotificationTopic: string
     case TurnedAway = 'turned_away';
     case Training = 'training';
     case Classes = 'classes';
+    case Offers = 'offers';
 
     /**
      * The topics staff choose push and SMS for.
@@ -31,6 +33,6 @@ enum StaffNotificationTopic: string
      */
     public static function chosenByStaff(): array
     {
-        return [self::OnlinePayments, self::Refunds, self::AppFreezes, self::MembersToCall, self::TurnedAway, self::Training, self::Classes];
+        return [self::OnlinePayments, self::Refunds, self::AppFreezes, self::MembersToCall, self::TurnedAway, self::Training, self::Classes, self::Offers];
     }
 }

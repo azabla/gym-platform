@@ -133,4 +133,11 @@ return [
         'sms' => '{1} :gym: :trainer is off, so :class at :branch on :session_on at :at has no trainer.|[2,*] :gym: :trainer is off, so :count classes at :branch have no trainer, the first on :session_on at :at.',
     ],
 
+    // Scheduled offers (ADR 0064): to the staff member who scheduled it.
+    'staff_offer_given' => [
+        'title' => 'Offer given: :offer',
+        'body' => '{0} :offer was due, but no member could get a code (:skipped skipped).|{1} :offer was given: 1 member got their own code, :skipped skipped.|[2,*] :offer was given: :count members got their own code, :skipped skipped.',
+        'sms' => '{0} :gym: :offer was due, but no member could get a code.|{1} :gym: :offer was given to 1 member.|[2,*] :gym: :offer was given to :count members.',
+    ],
+
 ];

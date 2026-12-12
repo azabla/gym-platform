@@ -23,6 +23,7 @@ it('shows a staff member their push and SMS choices at the gym, push on and SMS 
             'turned_away' => ['push' => true, 'sms' => false],
             'training' => ['push' => true, 'sms' => false],
             'classes' => ['push' => true, 'sms' => false],
+            'offers' => ['push' => true, 'sms' => false],
         ]]);
 });
 

@@ -9,6 +9,7 @@ use App\Domains\Billing\Events\PaymentRecorded;
 use App\Domains\Classes\Events\GroupClassesNeedATrainer;
 use App\Domains\Memberships\Events\MembershipFreezeEnded;
 use App\Domains\Memberships\Events\MembershipFrozen;
+use App\Domains\Memberships\Events\ScheduledOfferGiven;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
@@ -21,6 +22,7 @@ use App\Notifications\MemberCancelledSession;
 use App\Notifications\MemberEndedFreeze;
 use App\Notifications\MemberFroze;
 use App\Notifications\NewTrainingClient;
+use App\Notifications\OfferGivenToMembers;
 use App\Notifications\OnlinePaymentReceived;
 use App\Notifications\RefundNeeded;
 use App\Notifications\StaffRecipients;
@@ -187,6 +189,17 @@ final class TellTheStaff
                 }
             }
         });
+    }
+
+    /**
+     * An offer scheduled for later was given (ADR 0064): the staff member who
+     * scheduled it, if they still work at the gym.
+     */
+    public function handleScheduledOfferGiven(ScheduledOfferGiven $event): void
+    {
+        $offer = $event->scheduledOffer;
+
+        $this->atTheGym($offer->organization_id, fn () => Staff::query()->find($offer->scheduled_by_staff_id)?->notify(OfferGivenToMembers::for($offer)));
     }
 
     /**
