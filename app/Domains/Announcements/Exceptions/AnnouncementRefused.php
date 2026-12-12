@@ -28,6 +28,11 @@ final class AnnouncementRefused extends DomainException
         return new self(__('Choose a branch of this gym that you work at.'), 'branch_id');
     }
 
+    public static function audienceArchived(): self
+    {
+        return new self(__('This audience is archived. Choose another.'), 'audience_id');
+    }
+
     public static function alreadyGoneOut(): self
     {
         return new self(__('Only an announcement that hasn\'t gone out can be changed.'), 'announcement');

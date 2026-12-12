@@ -32,9 +32,10 @@ class EditAnnouncement extends EditRecord
      */
     protected function handleRecordUpdate(Model $record, array $data): Announcement
     {
-        $branch = AnnouncementResource::branchIn($data);
+        $audience = AnnouncementResource::audienceIn($data);
+        $branch = $audience === null ? AnnouncementResource::branchIn($data) : null;
         $sendAt = AnnouncementResource::sendAtIn($data);
-        $refusal = Announcement::refusalToPost(app(CurrentStaff::class)->get(), $branch, $sendAt);
+        $refusal = Announcement::refusalToPost(app(CurrentStaff::class)->get(), $branch, $sendAt, $audience);
 
         if ($refusal !== null) {
             throw AnnouncementResource::refusalOnTheForm($refusal);
@@ -43,8 +44,8 @@ class EditAnnouncement extends EditRecord
         $edited = $record->edit([
             'title' => (string) $data['title'],
             'body' => (string) $data['body'],
-            'branch_id' => $branch?->id,
-            'include_recently_expired' => (bool) ($data['include_recently_expired'] ?? false),
+            ...($audience === null ? ['branch_id' => $branch?->id] : ['audience_id' => $audience->id]),
+            'include_recently_expired' => $audience === null && (bool) ($data['include_recently_expired'] ?? false),
             ...($sendAt === null ? [] : ['send_at' => $sendAt]),
         ]);
 
@@ -53,6 +54,15 @@ class EditAnnouncement extends EditRecord
         }
 
         return $record;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        return [...$data, 'to_an_audience' => ($data['audience_id'] ?? null) !== null];
     }
 
     protected function getRedirectUrl(): string

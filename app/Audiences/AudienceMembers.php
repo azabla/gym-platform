@@ -2,6 +2,7 @@
 
 namespace App\Audiences;
 
+use App\Domains\Announcements\Models\Announcement;
 use App\Domains\Classes\Enums\ClassBookingStatus;
 use App\Domains\Classes\Models\ClassBooking;
 use App\Domains\Members\Audiences\AudienceRules;
@@ -39,6 +40,25 @@ final class AudienceMembers
     public static function of(Audience $audience, Staff $for): Builder
     {
         return self::matching($audience->audienceRules(), $for);
+    }
+
+    /**
+     * Who an announcement goes to, worked out now: its saved audience's
+     * members at the poster's branches, or its branch's members with a
+     * membership valid today (Announcement::audience()).
+     *
+     * @return Builder<Member>
+     */
+    public static function ofAnnouncement(Announcement $announcement): Builder
+    {
+        if ($announcement->audience_id === null) {
+            return $announcement->audience();
+        }
+
+        $audience = $announcement->savedAudience()->firstOrFail();
+        $postedBy = Staff::query()->withTrashed()->findOrFail($announcement->posted_by_staff_id);
+
+        return self::of($audience, $postedBy);
     }
 
     /**

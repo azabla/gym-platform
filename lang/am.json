@@ -1221,6 +1221,8 @@
     "This audience holds :count members now; an offer goes to at most :most. Narrow it, or choose members.": "ይህ የአባላት ምድብ አሁን :count አባላት አሉት፤ አንድ የቅናሽ ዘመቻ ቢበዛ ለ:most ይሰጣል። ምድቡን ያጥብቡ ወይም አባላትን ይምረጡ።",
     "This audience is archived. Choose another.": "ይህ የአባላት ምድብ በማህደር ውስጥ ነው። ሌላ ይምረጡ።",
     "Not given: too many": "አልተሰጠም፦ አባላቱ በዝተዋል",
+    "To a saved audience": "ለተቀመጠ የአባላት ምድብ",
+    "Who is in it is worked out when it goes.": "ማን እንደሚገባበት በሚላክበት ጊዜ ይሰላል።",
     "Choose a time in the future, or give the offer now.": "ወደፊት ያለ ሰዓት ይምረጡ፤ ወይም የቅናሽ ዘመቻውን አሁን ይስጡ።",
     "The last day can't be before the day it is given, :date.": "የመጨረሻው ቀን ከሚሰጥበት ቀን (:date) በፊት ሊሆን አይችልም።",
     "Choose at least one member.": "ቢያንስ አንድ አባል ይምረጡ።",

@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Audiences\AudienceMembers;
 use App\Domains\Announcements\Models\Announcement;
 use App\Domains\Members\Models\Member;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
@@ -14,7 +15,8 @@ use Illuminate\Support\Facades\Notification;
 /**
  * Sends a due announcement to its audience, at its gym, in chunks. It claims
  * the announcement first, so it goes out once even if this job runs twice or
- * the announcement was cancelled while it waited. See ADR 0015.
+ * the announcement was cancelled while it waited. See ADR 0015. One for a
+ * saved audience goes to its members as they are now (ADR 0065).
  */
 class SendAnnouncement implements ShouldQueueAfterCommit
 {
@@ -44,7 +46,7 @@ class SendAnnouncement implements ShouldQueueAfterCommit
             $notification = AnnouncementMade::for($announcement);
             $recipients = 0;
 
-            $announcement->audience()->chunkById(self::CHUNK_SIZE, function (Collection $members) use ($notification, &$recipients): void {
+            AudienceMembers::ofAnnouncement($announcement)->chunkById(self::CHUNK_SIZE, function (Collection $members) use ($notification, &$recipients): void {
                 /** @var Collection<int, Member> $members */
                 Notification::send($members, $notification);
                 $recipients += $members->count();

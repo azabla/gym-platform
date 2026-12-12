@@ -18,7 +18,7 @@ class AnnouncementResource extends JsonResource
     /**
      * The relations an announcement response shows.
      */
-    public const RELATIONS = ['branch', 'postedBy.user'];
+    public const RELATIONS = ['branch', 'savedAudience', 'postedBy.user'];
 
     /**
      * Transform the resource into an array.
@@ -33,6 +33,7 @@ class AnnouncementResource extends JsonResource
             'title' => $this->title,
             'body' => $this->body,
             'branch' => new BranchResource($this->whenLoaded('branch')),
+            'audience' => $this->whenLoaded('savedAudience', fn () => $this->savedAudience === null ? null : ['id' => $this->savedAudience->id, 'name' => $this->savedAudience->name]),
             'include_recently_expired' => $this->include_recently_expired,
             'send_at' => $this->send_at->toIso8601String(),
             'sent_at' => $this->sent_at?->toIso8601String(),
