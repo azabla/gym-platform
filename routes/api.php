@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\V1\Me\MyTrainingController;
 use App\Http\Controllers\Api\V1\Me\MyTrainingPurchaseController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\Organizations\AnnouncementController;
+use App\Http\Controllers\Api\V1\Organizations\AudienceController;
 use App\Http\Controllers\Api\V1\Organizations\BranchClosureController;
 use App\Http\Controllers\Api\V1\Organizations\BranchController;
 use App\Http\Controllers\Api\V1\Organizations\BranchOpeningHoursController;
@@ -274,6 +275,13 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::post('promo-code-offers', [PromoCodeOfferController::class, 'store'])
                     ->middleware('throttle:10,1')
                     ->name('promo-code-offers.store');
+                // Saved audiences, the Members list's filters under a name (ADR 0065).
+                Route::apiResource('audiences', AudienceController::class)->only(['index', 'store', 'show', 'update'])->withTrashed(['show']);
+                Route::post('audiences/{audience}/archive', [AudienceController::class, 'archive'])
+                    ->name('audiences.archive');
+                Route::post('audiences/{audience}/restore', [AudienceController::class, 'restore'])
+                    ->withTrashed()
+                    ->name('audiences.restore');
                 // An offer to many members scheduled for later (ADR 0064).
                 Route::apiResource('scheduled-offers', ScheduledOfferController::class)->only(['index', 'store', 'show', 'update']);
                 Route::post('scheduled-offers/{scheduled_offer}/cancel', [ScheduledOfferController::class, 'cancel'])
