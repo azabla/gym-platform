@@ -58,6 +58,7 @@ final class Badges
             $value instanceof ClassBookingStatus && $value === ClassBookingStatus::NoShow => 'No-show',
             $value instanceof ClassBookingStatus && $value === ClassBookingStatus::Attended => 'Came',
             $value instanceof ClassBookingStatus && $value === ClassBookingStatus::Waiting => 'Waiting list',
+            $value instanceof ScheduledOfferStatus && $value === ScheduledOfferStatus::NotGiven => 'Not given: too many',
             $value instanceof TrainingSessionStatus && $value === TrainingSessionStatus::Done => 'Completed',
             $value instanceof TrainingSessionStatus && $value === TrainingSessionStatus::Requested => 'Asked for',
             default => Str::ucfirst(str_replace('_', ' ', (string) $value->value)),
@@ -135,6 +136,7 @@ final class Badges
                 ScheduledOfferStatus::Scheduled => 'warning',
                 ScheduledOfferStatus::Given => 'success',
                 ScheduledOfferStatus::Cancelled => 'gray',
+                ScheduledOfferStatus::NotGiven => 'danger',
             },
             $value instanceof ChapaMode => $value === ChapaMode::Live ? 'success' : 'warning',
             $value instanceof CheckInMethod => $value === CheckInMethod::Qr ? 'info' : 'gray',
@@ -202,6 +204,7 @@ final class Badges
                 ScheduledOfferStatus::Scheduled => Heroicon::OutlinedClock,
                 ScheduledOfferStatus::Given => Heroicon::OutlinedGift,
                 ScheduledOfferStatus::Cancelled => Heroicon::OutlinedXCircle,
+                ScheduledOfferStatus::NotGiven => Heroicon::OutlinedExclamationTriangle,
             },
             $value instanceof CheckInMethod => $value === CheckInMethod::Qr ? Heroicon::OutlinedQrCode : Heroicon::OutlinedComputerDesktop,
             $value instanceof MemberImportStatus => match ($value) {

@@ -20,7 +20,7 @@ class ScheduledOfferResource extends JsonResource
     /**
      * The relations a scheduled offer response shows.
      */
-    public const RELATIONS = ['scheduledBy.user'];
+    public const RELATIONS = ['scheduledBy.user', 'audience'];
 
     /**
      * Transform the resource into an array.
@@ -45,6 +45,9 @@ class ScheduledOfferResource extends JsonResource
             'members_count' => $this->members_count ?? $this->members()->count(),
             'given_count' => $this->given_count,
             'skipped_count' => $this->skipped_count,
+            'audience' => $this->whenLoaded('audience', fn () => $this->audience === null ? null : ['id' => $this->audience->id, 'name' => $this->audience->name]),
+            'not_given_at' => $this->not_given_at?->toIso8601String(),
+            'not_given_count' => $this->not_given_count,
             'members' => $this->whenLoaded('members', fn () => $this->members->map(fn (Member $member): array => [
                 'id' => $member->id,
                 'name' => $member->full_name,
