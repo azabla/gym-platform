@@ -14,6 +14,7 @@ use App\Filament\Staff\Actions\GivePromoCodeAction;
 use App\Filament\Staff\Actions\Refusals;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Resources\Concerns\ShowsGymTime;
+use App\Filament\Staff\Resources\RepeatingOffers\RepeatingOfferResource;
 use App\Filament\Staff\Resources\ScheduledOffers\Pages\EditScheduledOffer;
 use App\Filament\Staff\Resources\ScheduledOffers\Pages\ListScheduledOffers;
 use App\Filament\Staff\Resources\ScheduledOffers\Pages\ViewScheduledOffer;
@@ -111,6 +112,9 @@ class ScheduledOfferResource extends Resource
                     TextEntry::make('discount')->label(__('Discount')),
                     TextEntry::make('ends_on')->label(__('Last day'))->formatStateUsing(Dates::asDate()),
                     TextEntry::make('covers')->label(__('What it covers'))->state(fn (ScheduledOffer $record): string => self::coversOf($record)),
+                    TextEntry::make('repeatingOffer.offer')->label(__('Repeating offer'))
+                        ->visible(fn (ScheduledOffer $record): bool => $record->repeating_offer_id !== null)
+                        ->url(fn (ScheduledOffer $record): ?string => $record->repeating_offer_id === null ? null : RepeatingOfferResource::getUrl('view', ['record' => $record->repeating_offer_id])),
                     TextEntry::make('audience.name')->label(__('Audience'))->placeholder(__('Members chosen'))
                         ->url(fn (ScheduledOffer $record): ?string => $record->audience === null ? null : AudienceFilters::membersUrl($record->audience->audienceRules())),
                     TextEntry::make('outcome')->label(__('Members'))->state(fn (ScheduledOffer $record): string => self::outcomeOf($record, countTheAudience: true)),

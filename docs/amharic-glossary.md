@@ -234,6 +234,7 @@ Ethiopian date first, with the Gregorian date beside it.
 | classes left | የቀሩ ስልጠናዎች | | | |
 | list price (ADR 0058) | መደበኛ ዋጋ | | | the price before a discount |
 | offer (ADR 0062) | የቅናሽ ዘመቻ | | | codes given to many members together; not ቅናሽ alone, which is the discount |
+| repeating offer, announcement (ADR 0066) | የሚደጋገም የቅናሽ ዘመቻ, የሚደጋገም ማስታወቂያ | | | as repeating expenses; a run is ዙር |
 | audience (ADR 0065) | የአባላት ምድብ (ምድቦች) | እንደ የአባላት ምድብ አስቀምጥ | | saved Members list filters; not ቡድን, which is a discount group or a group class |
 | a code for one member (ADR 0061) | ለአንድ አባል ብቻ የተሰጠ የቅናሽ ኮድ | የቅናሽ ኮድ ስጥ | | |
 | running low (ADR 0059) | ሊያልቅ የተቃረበ | | | a member is told ሊያልቅ ነው; used up is አልቋል |

@@ -59,6 +59,7 @@ use LogicException;
  * @property int|null $audience_id
  * @property CarbonImmutable|null $not_given_at
  * @property int|null $not_given_count
+ * @property int|null $repeating_offer_id
  */
 #[UseFactory(ScheduledOfferFactory::class)]
 #[UsePolicy(ScheduledOfferPolicy::class)]
@@ -231,6 +232,34 @@ class ScheduledOffer extends Model
     }
 
     /**
+     * A run of a repeating offer (ADR 0066): for its audience, on its terms
+     * now, given at that time, its codes lasting its days from that day.
+     * Whether the audience is too large is decided when it is given.
+     */
+    public static function runOf(RepeatingOffer $repeating, CarbonImmutable $sendAt): self
+    {
+        $givenOn = self::gymDayOf($sendAt, Staff::query()->withTrashed()->findOrFail($repeating->created_by_staff_id));
+
+        $run = new self;
+        $run->forceFill([
+            'organization_id' => $repeating->organization_id,
+            'scheduled_by_staff_id' => $repeating->created_by_staff_id,
+            'audience_id' => $repeating->audience_id,
+            'repeating_offer_id' => $repeating->id,
+            'offer' => $repeating->offer,
+            'discount' => $repeating->discount,
+            'ends_on' => $givenOn->addDays($repeating->valid_days - 1)->toDateString(),
+            'covers_plans' => $repeating->covers_plans,
+            'covers_training' => $repeating->covers_training,
+            'covers_class_passes' => $repeating->covers_class_passes,
+            'note' => $repeating->note,
+            'send_at' => $sendAt->utc(),
+        ])->save();
+
+        return $run;
+    }
+
+    /**
      * Change the offer's terms or time while it is still scheduled. The
      * members stay as chosen. Times are kept in UTC.
      *
@@ -359,6 +388,12 @@ class ScheduledOffer extends Model
                 ->whereIn('id', $this->members()->select('members.id'))
                 ->orderBy('id')
                 ->get();
+            $holdingLiveCodes = $this->membersHoldingLiveCodes($today);
+            $offered = count($members);
+            $members = array_values(array_filter(
+                is_array($members) ? $members : $members->all(),
+                fn (Member $member): bool => ! in_array($member->id, $holdingLiveCodes, true),
+            ));
             $givenBy = Staff::query()->withTrashed()->findOrFail($this->scheduled_by_staff_id);
 
             $result = PromoCode::giveToEach(
@@ -372,11 +407,12 @@ class ScheduledOffer extends Model
                 training: $this->covers_training ? Coverage::All : Coverage::None,
                 classPasses: $this->covers_class_passes ? Coverage::All : Coverage::None,
                 note: $this->note,
+                scheduledOfferId: $this->id,
             );
 
             $this->newQueryWithoutScopes()->whereKey($this->id)->update([
                 'given_count' => count($result['given']),
-                'skipped_count' => $result['skipped'],
+                'skipped_count' => $result['skipped'] + $offered - count($members),
             ]);
             $this->refresh();
 
@@ -435,6 +471,16 @@ class ScheduledOffer extends Model
     }
 
     /**
+     * The repeating offer it is a run of, if any (ADR 0066).
+     *
+     * @return BelongsTo<RepeatingOffer, $this>
+     */
+    public function repeatingOffer(): BelongsTo
+    {
+        return $this->belongsTo(RepeatingOffer::class);
+    }
+
+    /**
      * The saved audience it goes to, archived or not, or none for members chosen.
      *
      * @return BelongsTo<Audience, $this>
@@ -484,6 +530,28 @@ class ScheduledOffer extends Model
             'given_count' => 'integer',
             'skipped_count' => 'integer',
         ];
+    }
+
+    /**
+     * For a run of a repeating offer, the members who still hold a code
+     * from an earlier run that is unused and not past its last day (ADR
+     * 0066): they are skipped, so nobody holds two at once.
+     *
+     * @return list<int>
+     */
+    private function membersHoldingLiveCodes(CarbonImmutable $today): array
+    {
+        if ($this->repeating_offer_id === null) {
+            return [];
+        }
+
+        return array_map('intval', PromoCode::query()
+            ->whereIn('scheduled_offer_id', self::query()->select('id')->where('repeating_offer_id', $this->repeating_offer_id)->whereKeyNot($this->id))
+            ->whereNotNull('member_id')
+            ->where('ends_on', '>=', $today->toDateString())
+            ->whereRaw(PromoCode::USES_SQL.' = 0')
+            ->pluck('member_id')
+            ->all());
     }
 
     /**

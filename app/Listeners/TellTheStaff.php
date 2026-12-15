@@ -2,6 +2,7 @@
 
 namespace App\Listeners;
 
+use App\Domains\Announcements\Events\RepeatingAnnouncementStopped;
 use App\Domains\Attendance\Events\CheckInDenied;
 use App\Domains\Billing\Enums\PaymentType;
 use App\Domains\Billing\Events\PaymentLinkNeedsRefund;
@@ -9,6 +10,7 @@ use App\Domains\Billing\Events\PaymentRecorded;
 use App\Domains\Classes\Events\GroupClassesNeedATrainer;
 use App\Domains\Memberships\Events\MembershipFreezeEnded;
 use App\Domains\Memberships\Events\MembershipFrozen;
+use App\Domains\Memberships\Events\RepeatingOfferStopped;
 use App\Domains\Memberships\Events\ScheduledOfferGiven;
 use App\Domains\Memberships\Events\ScheduledOfferNotGiven;
 use App\Domains\Organizations\Models\Organization;
@@ -27,6 +29,7 @@ use App\Notifications\OfferGivenToMembers;
 use App\Notifications\OfferNotGiven;
 use App\Notifications\OnlinePaymentReceived;
 use App\Notifications\RefundNeeded;
+use App\Notifications\RepeatStopped;
 use App\Notifications\StaffRecipients;
 use App\Notifications\TurnedAwayAtTheDoor;
 use Closure;
@@ -213,6 +216,28 @@ final class TellTheStaff
         $offer = $event->scheduledOffer;
 
         $this->atTheGym($offer->organization_id, fn () => Staff::query()->find($offer->scheduled_by_staff_id)?->notify(OfferNotGiven::for($offer)));
+    }
+
+    /**
+     * A repeating offer stopped by itself, its audience archived (ADR
+     * 0066): the staff member who made it.
+     */
+    public function handleRepeatingOfferStopped(RepeatingOfferStopped $event): void
+    {
+        $repeating = $event->repeatingOffer;
+
+        $this->atTheGym($repeating->organization_id, fn () => Staff::query()->find($repeating->created_by_staff_id)?->notify(RepeatStopped::forOffer($repeating)));
+    }
+
+    /**
+     * A repeating announcement stopped by itself, its audience archived
+     * (ADR 0066): the staff member who made it.
+     */
+    public function handleRepeatingAnnouncementStopped(RepeatingAnnouncementStopped $event): void
+    {
+        $repeating = $event->repeatingAnnouncement;
+
+        $this->atTheGym($repeating->organization_id, fn () => Staff::query()->find($repeating->created_by_staff_id)?->notify(RepeatStopped::forAnnouncement($repeating)));
     }
 
     /**

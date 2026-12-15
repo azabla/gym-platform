@@ -48,6 +48,7 @@ class ScheduledOfferResource extends JsonResource
             'audience' => $this->whenLoaded('audience', fn () => $this->audience === null ? null : ['id' => $this->audience->id, 'name' => $this->audience->name]),
             'not_given_at' => $this->not_given_at?->toIso8601String(),
             'not_given_count' => $this->not_given_count,
+            'repeating_offer_id' => $this->repeating_offer_id,
             'members' => $this->whenLoaded('members', fn () => $this->members->map(fn (Member $member): array => [
                 'id' => $member->id,
                 'name' => $member->full_name,

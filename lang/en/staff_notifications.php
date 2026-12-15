@@ -133,6 +133,13 @@ return [
         'sms' => '{1} :gym: :trainer is off, so :class at :branch on :session_on at :at has no trainer.|[2,*] :gym: :trainer is off, so :count classes at :branch have no trainer, the first on :session_on at :at.',
     ],
 
+    // Repeats whose audience was archived (ADR 0066): to who made them.
+    'staff_repeat_stopped' => [
+        'title' => 'Repeat stopped: :name',
+        'body' => ':name stopped repeating because its audience, :audience, was archived. Start it again with another audience.',
+        'sms' => ':gym: :name stopped repeating: its audience :audience was archived.',
+    ],
+
     // Offers for an audience past 500 members (ADR 0065): to who scheduled it.
     'staff_offer_not_given' => [
         'title' => 'Offer not given: :offer',

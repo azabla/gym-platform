@@ -233,6 +233,16 @@ class Announcement extends Model
         return $this->belongsTo(Audience::class, 'audience_id')->withTrashed();
     }
 
+    /**
+     * The repeating announcement it is a run of, if any (ADR 0066).
+     *
+     * @return BelongsTo<RepeatingAnnouncement, $this>
+     */
+    public function repeatingAnnouncement(): BelongsTo
+    {
+        return $this->belongsTo(RepeatingAnnouncement::class);
+    }
+
     /** @return BelongsTo<Staff, $this> */
     public function postedBy(): BelongsTo
     {

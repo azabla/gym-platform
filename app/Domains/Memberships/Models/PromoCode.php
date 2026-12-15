@@ -49,6 +49,7 @@ use InvalidArgumentException;
  * @property int|null $member_id
  * @property string|null $note
  * @property string|null $offer The name codes given together share (ADR 0062).
+ * @property int|null $scheduled_offer_id The scheduled offer that gave it (ADR 0066).
  */
 #[Fillable(['code', 'discount', 'starts_on', 'ends_on', 'max_uses', 'once_per_member'])]
 #[UseFactory(PromoCodeFactory::class)]
@@ -103,10 +104,11 @@ class PromoCode extends Model
         Coverage $classPasses = Coverage::All,
         ?string $note = null,
         ?string $offer = null,
+        ?int $scheduledOfferId = null,
     ): self {
         Discount::parse(trim($discount), '');
 
-        return DB::transaction(function () use ($member, $discount, $givenBy, $today, $endsOn, $coversPlans, $training, $classPasses, $note, $offer): self {
+        return DB::transaction(function () use ($member, $discount, $givenBy, $today, $endsOn, $coversPlans, $training, $classPasses, $note, $offer, $scheduledOfferId): self {
             $promoCode = new self([
                 'code' => self::newGivenCode(),
                 'discount' => trim($discount),
@@ -122,6 +124,7 @@ class PromoCode extends Model
                 'covers_plans' => $coversPlans,
                 'note' => filled($note) ? trim((string) $note) : null,
                 'offer' => filled($offer) ? trim((string) $offer) : null,
+                'scheduled_offer_id' => $scheduledOfferId,
             ]);
             $promoCode->save();
             $promoCode->coverTraining($training === Coverage::Chosen ? Coverage::None : $training);
@@ -156,6 +159,7 @@ class PromoCode extends Model
         Coverage $training = Coverage::All,
         Coverage $classPasses = Coverage::All,
         ?string $note = null,
+        ?int $scheduledOfferId = null,
     ): array {
         $members = is_array($members) ? array_values($members) : iterator_to_array($members, false);
 
@@ -167,7 +171,7 @@ class PromoCode extends Model
         $receiving = array_values(array_filter($members, fn (Member $member): bool => self::mayReceive($member, $givenBy)));
 
         $given = DB::transaction(fn (): array => array_map(fn (Member $member): self => self::giveTo(
-            $member, $discount, $givenBy, $today, $endsOn, $coversPlans, $training, $classPasses, $note, $offer,
+            $member, $discount, $givenBy, $today, $endsOn, $coversPlans, $training, $classPasses, $note, $offer, $scheduledOfferId,
         ), $receiving));
 
         return ['given' => $given, 'skipped' => count($members) - count($receiving)];

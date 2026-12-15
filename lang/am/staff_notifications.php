@@ -132,6 +132,12 @@ return [
         'sms' => '{1} :gym፦ :trainer እረፍት ላይ ስለሆኑ በ:branch :session_on በ:at ያለው :class አሰልጣኝ የለውም።|[2,*] :gym፦ :trainer እረፍት ላይ ስለሆኑ በ:branch :count የቡድን ስልጠናዎች አሰልጣኝ የላቸውም፤ የመጀመሪያው :session_on በ:at ነው።',
     ],
 
+    'staff_repeat_stopped' => [
+        'title' => 'መደጋገሙ ቆሟል፦ :name',
+        'body' => 'የአባላት ምድቡ :audience ወደ ማህደር ስለገባ :name መደጋገሙን አቁሟል። በሌላ የአባላት ምድብ እንደገና ይጀምሩት።',
+        'sms' => ':gym፦ :name መደጋገሙን አቁሟል፤ የአባላት ምድቡ :audience ወደ ማህደር ገብቷል።',
+    ],
+
     'staff_offer_not_given' => [
         'title' => 'የቅናሽ ዘመቻው አልተሰጠም፦ :offer',
         'body' => ':offer አልተሰጠም፦ :audience አሁን :count አባላት አሉት፤ አንድ የቅናሽ ዘመቻ ቢበዛ ለ500 ይሰጣል። የአባላት ምድቡን አጥብበው እንደገና ያቅዱት።',

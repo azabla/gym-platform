@@ -27,6 +27,7 @@ arch('the Shared kernel is plain PHP with no framework dependency')
 arch('value objects are final and readonly')
     ->expect([
         'App\Domains\Shared\Money\Money',
+        'App\Domains\Shared\Repeats\Repetition',
         'App\Domains\Shared\PhoneNumber\PhoneNumber',
         'App\Domains\Shared\Discount\Discount',
         'App\Domains\Billing\Balances\MembershipBalance',
