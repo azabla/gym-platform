@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domains\Billing\Models\Expense;
 use App\Domains\Billing\Models\RepeatingExpense;
+use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DemoActivitySeeder;
@@ -23,7 +24,9 @@ it('records two months of expenses with rent and salaries repeating, and adds no
     // Catching up at most 2 months: rent on 1 October and 1 November, two salaries on 28 September, October and November.
     expect(RepeatingExpense::query()->running()->count())->toBe(3)
         ->and(Expense::query()->whereNotNull('repeating_expense_id')->count())->toBe(8)
-        ->and(Expense::query()->whereNull('repeating_expense_id')->count())->toBe(9)
+        ->and(Expense::query()->whereNull('repeating_expense_id')->count())->toBe(10)
+        ->and(Expense::query()->where('from_drawer', true)->count())->toBe(1)
+        ->and(Branch::query()->where('code', 'MAIN')->sole()->cashFloat()->format())->toBe('500.00 ETB')
         ->and(Expense::query()->whereNotNull('voided_at')->count())->toBe(1)
         ->and(Expense::query()->whereNull('branch_id')->count())->toBeGreaterThan(0);
 });

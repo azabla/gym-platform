@@ -119,6 +119,8 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Scheduled offer | One offer to many members set to be given at a time staff choose: the members are chosen when it is scheduled, and each still allowed gets their own code when it goes. It can be changed or cancelled until then (ADR 0064). |
 | Audience | A saved set of the Members list's filters under a name, such as To win back at Main. Its members are worked out each time it is used, at the staff member's branches, for a scheduled offer or an announcement (ADR 0065). |
 | Repeating offer | An offer to a saved audience that repeats monthly or weekly; each run is a scheduled offer made a day ahead, and members still holding an unused code from it are skipped. Announcements repeat the same way (ADR 0066). |
+| Opening float | The change a branch's drawer starts with, set by owners; every cash count there expects it on top of the cash taken (ADR 0067). |
+| Paid from the drawer | A cash expense at a branch paid out of the recorder's drawer; it comes off their next cash count there (ADR 0067). |
 | Payment | Money a member paid towards a membership or training, by cash, Telebirr, CBE Birr or bank transfer, or online through Chapa. Either can be paid in parts (ADR 0052, ADR 0053). |
 | Training package | Personal training a gym sells: a number of sessions, the days they must be used in and a price, such as 10 sessions in 60 days for 6,000 ETB (ADR 0052). |
 | Training (pack) | A training package sold to a member with a trainer at a branch. It keeps its sessions and price as sold; sessions not used by its last day are lost (ADR 0052). |
@@ -210,6 +212,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0064](adr/0064-scheduled-offers.md) | Offers scheduled for later: the members chosen now, given once when due by `offers:give-due`, changed or cancelled until then |
 | [0065](adr/0065-saved-audiences.md) | Saved audiences: the Members list's filters under a name, worked out each time, for scheduled offers and announcements |
 | [0066](adr/0066-repeating-offers-and-announcements.md) | Repeating offers and announcements: monthly or weekly to a saved audience, each run made a day ahead as an ordinary one, nobody holding two codes from one repeat |
+| [0067](adr/0067-cash-paid-out-and-the-opening-float.md) | Cash paid out and the opening float: cash expenses paid from the drawer and each branch's float are part of what a cash count expects |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 
