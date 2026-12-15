@@ -1,0 +1,45 @@
+<?php
+
+namespace Database\Factories;
+
+use App\Domains\Announcements\Models\RepeatingAnnouncement;
+use App\Domains\Members\Models\Audience;
+use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Models\Staff;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Factories\Factory;
+
+/**
+ * @extends Factory<RepeatingAnnouncement>
+ */
+class RepeatingAnnouncementFactory extends Factory
+{
+    protected $model = RepeatingAnnouncement::class;
+
+    /**
+     * Define the model's default state.
+     *
+     * A note on the 1st of each month at 09:00 to an audience of its gym,
+     * running from today.
+     *
+     * @return array<string, mixed>
+     */
+    public function definition(): array
+    {
+        return [
+            'organization_id' => Organization::factory(),
+            'created_by_staff_id' => fn (array $attributes) => Staff::factory()->state(['organization_id' => $attributes['organization_id']]),
+            'audience_id' => fn (array $attributes) => Audience::factory()->state([
+                'organization_id' => $attributes['organization_id'],
+                'created_by_staff_id' => $attributes['created_by_staff_id'],
+            ]),
+            'title' => 'We miss you',
+            'body' => 'Come back this week; the first visit is on us.',
+            'frequency' => 'monthly',
+            'day' => 1,
+            'time' => '09:00',
+            'starts_on' => CarbonImmutable::now()->toDateString(),
+            'next_run_at' => null,
+        ];
+    }
+}

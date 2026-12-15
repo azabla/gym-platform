@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Domains\Announcements\Models\RepeatingAnnouncement;
 use App\Domains\Memberships\Models\RepeatingOffer;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
@@ -33,7 +34,7 @@ class MakeDueRepeats extends Command
         $made = 0;
 
         Organization::query()->active()->orderBy('id')->each(function (Organization $gym) use ($currentOrganization, &$made): void {
-            $made += $currentOrganization->run($gym, fn (): int => RepeatingOffer::makeDue($gym));
+            $made += $currentOrganization->run($gym, fn (): int => RepeatingOffer::makeDue($gym) + RepeatingAnnouncement::makeDue($gym));
         });
 
         $this->info("Made {$made} ".Str::plural('run', $made).'.');

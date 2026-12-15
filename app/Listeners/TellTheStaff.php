@@ -2,6 +2,7 @@
 
 namespace App\Listeners;
 
+use App\Domains\Announcements\Events\RepeatingAnnouncementStopped;
 use App\Domains\Attendance\Events\CheckInDenied;
 use App\Domains\Billing\Enums\PaymentType;
 use App\Domains\Billing\Events\PaymentLinkNeedsRefund;
@@ -226,6 +227,17 @@ final class TellTheStaff
         $repeating = $event->repeatingOffer;
 
         $this->atTheGym($repeating->organization_id, fn () => Staff::query()->find($repeating->created_by_staff_id)?->notify(RepeatStopped::forOffer($repeating)));
+    }
+
+    /**
+     * A repeating announcement stopped by itself, its audience archived
+     * (ADR 0066): the staff member who made it.
+     */
+    public function handleRepeatingAnnouncementStopped(RepeatingAnnouncementStopped $event): void
+    {
+        $repeating = $event->repeatingAnnouncement;
+
+        $this->atTheGym($repeating->organization_id, fn () => Staff::query()->find($repeating->created_by_staff_id)?->notify(RepeatStopped::forAnnouncement($repeating)));
     }
 
     /**

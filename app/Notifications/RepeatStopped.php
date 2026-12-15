@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Domains\Announcements\Models\RepeatingAnnouncement;
 use App\Domains\Memberships\Models\RepeatingOffer;
 use App\Domains\Notifications\Enums\StaffNotificationTopic;
 
@@ -16,6 +17,14 @@ final class RepeatStopped extends StaffNotification
         return new self(
             details: ['name' => $repeating->offer, 'audience' => (string) $repeating->audience?->name],
             data: ['repeating_offer_id' => (string) $repeating->id],
+        );
+    }
+
+    public static function forAnnouncement(RepeatingAnnouncement $repeating): self
+    {
+        return new self(
+            details: ['name' => $repeating->title, 'audience' => (string) $repeating->audience?->name],
+            data: ['repeating_announcement_id' => (string) $repeating->id],
         );
     }
 
