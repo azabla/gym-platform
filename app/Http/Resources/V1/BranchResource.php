@@ -26,6 +26,7 @@ class BranchResource extends JsonResource
             'code' => $this->code,
             'name' => $this->name,
             'address' => $this->address,
+            'cash_float' => $this->cashFloat(),
             'opening_hours' => $this->whenLoaded('openingHours', fn () => OpeningHoursResource::collection($this->openingHours)),
             'closures' => $this->whenLoaded('closures', fn () => BranchClosureResource::collection($this->closures)),
         ];
