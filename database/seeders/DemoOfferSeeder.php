@@ -7,10 +7,12 @@ use App\Domains\Members\Audiences\AudienceRules;
 use App\Domains\Members\Models\Audience;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\PromoCode;
+use App\Domains\Memberships\Models\RepeatingOffer;
 use App\Domains\Memberships\Models\ScheduledOffer;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Shared\Repeats\Repetition;
 use App\Reports\LapsedMembersReport;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
@@ -21,7 +23,8 @@ use Illuminate\Database\Seeder;
  * "Win back", each their own code. It also schedules a "New Year" offer,
  * 20% off, for next Monday at 09:00, for five members who aren't lapsed
  * (ADR 0064), and saves the audience "To win back at Main" with a "Come
- * back" offer for it next Monday at 10:00 (ADR 0065). Run it after
+ * back" offer for it next Monday at 10:00 (ADR 0065), repeating on the 1st
+ * of each month (ADR 0066). Run it after
  * DemoActivitySeeder, as `make demo` does; it adds
  * nothing the second time.
  */
@@ -74,6 +77,13 @@ class DemoOfferSeeder extends Seeder
                 $at = $nextMonday->setTime(10, 0);
                 ScheduledOffer::scheduleFor($owner, $audience, AudienceMembers::of($audience, $owner)->count(), $at, self::AUDIENCE_OFFER, '30%', $at->addDays(PromoCode::GIVEN_FOR_DAYS));
                 $this->command?->info("The Come back offer is scheduled for the audience To win back at Main on {$at->toDateString()} at 10:00.");
+            }
+
+            $toWinBackAtMain = Audience::query()->where('name', self::AUDIENCE)->first();
+
+            if ($toWinBackAtMain !== null && ! RepeatingOffer::query()->exists()) {
+                RepeatingOffer::start($owner, $toWinBackAtMain, new Repetition(Repetition::MONTHLY, 1, '09:00', $gym->timezone, $gym->today()->toDateString()), self::AUDIENCE_OFFER, '25%');
+                $this->command?->info('Come back repeats on the 1st of each month at 09:00 to To win back at Main.');
             }
 
             return true;
