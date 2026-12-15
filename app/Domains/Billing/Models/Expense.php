@@ -31,13 +31,17 @@ use Illuminate\Support\Facades\DB;
  * Money the gym spent (ADR 0047): on a category, at a branch or for the whole
  * gym, on the gym's date it was paid, how and to whom. A mistake is voided
  * with a reason and stays listed, no longer counted. Profit is money taken
- * less what was spent, each by the day it was paid.
+ * less what was spent, each by the day it was paid. A cash expense at a
+ * branch may be paid from the drawer (ADR 0067): it then comes off the cash
+ * count of the staff member who recorded it there.
  *
  * @property int|null $branch_id
  * @property int $expense_category_id
  * @property Money $amount
  * @property CarbonImmutable $paid_on
  * @property PaymentMethod $method
+ * @property bool $from_drawer
+ * @property int|null $cash_count_id
  * @property string|null $payee
  * @property string|null $reference
  * @property string|null $note
@@ -78,15 +82,18 @@ class Expense extends Model
         ?string $payee = null,
         ?string $reference = null,
         ?string $note = null,
+        bool $fromDrawer = false,
     ): self {
         $today = Organization::query()->findOrFail($by->organization_id)->today();
-        $refusal = self::refusalToRecord($by, $category, $amount, $method, $branch) ?? ($paidOn->greaterThan($today) ? ExpenseRefused::paidInTheFuture() : null);
+        $refusal = self::refusalToRecord($by, $category, $amount, $method, $branch)
+            ?? ($paidOn->greaterThan($today) ? ExpenseRefused::paidInTheFuture() : null)
+            ?? ($fromDrawer && ($method !== PaymentMethod::Cash || $branch === null) ? ExpenseRefused::drawerNeedsCashAtABranch() : null);
 
         if ($refusal !== null) {
             throw $refusal;
         }
 
-        return DB::transaction(fn (): self => self::store($by, null, $category, $amount, $paidOn, $method, $branch?->getKey(), $payee, $reference, $note, $paidOn->lessThan($today)));
+        return DB::transaction(fn (): self => self::store($by, null, $category, $amount, $paidOn, $method, $branch?->getKey(), $payee, $reference, $note, $paidOn->lessThan($today), $fromDrawer));
     }
 
     /**
@@ -116,7 +123,7 @@ class Expense extends Model
     /**
      * Save the expense and its money log record, in the caller's transaction.
      */
-    private static function store(?Staff $by, ?RepeatingExpense $repeating, ExpenseCategory $category, Money $amount, CarbonImmutable $paidOn, PaymentMethod $method, ?int $branchId, ?string $payee, ?string $reference, ?string $note, bool $backdated): self
+    private static function store(?Staff $by, ?RepeatingExpense $repeating, ExpenseCategory $category, Money $amount, CarbonImmutable $paidOn, PaymentMethod $method, ?int $branchId, ?string $payee, ?string $reference, ?string $note, bool $backdated, bool $fromDrawer = false): self
     {
         $expense = new self;
         $expense->forceFill([
@@ -126,6 +133,7 @@ class Expense extends Model
             'amount' => $amount,
             'paid_on' => $paidOn,
             'method' => $method,
+            'from_drawer' => $fromDrawer,
             'payee' => self::tidy($payee),
             'reference' => self::tidy($reference),
             'note' => self::tidy($note),
@@ -141,6 +149,7 @@ class Expense extends Model
             'paid_on' => $paidOn,
             'backdated' => $backdated,
             'repeating' => $repeating !== null,
+            'from_drawer' => $fromDrawer,
         ], flagged: $backdated);
 
         return $expense;
@@ -312,6 +321,7 @@ class Expense extends Model
     protected function casts(): array
     {
         return [
+            'from_drawer' => 'boolean',
             'branch_id' => 'integer',
             'expense_category_id' => 'integer',
             'amount' => AsMoney::class.':amount_minor,currency',

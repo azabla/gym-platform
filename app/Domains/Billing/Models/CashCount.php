@@ -27,8 +27,9 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * A staff member's cash count at a branch (ADR 0046): the cash they took
- * there since their last count, what they counted, and a note when the two
- * differ. An owner or manager marks it checked. A cash payment counted once
+ * there since their last count, with the branch's opening float and less
+ * the cash they paid out for expenses (ADR 0067), what they counted, and a
+ * note when the two differ. An owner or manager marks it checked. A cash payment counted once
  * stays with its count; voiding it later leaves the count as it was, and the
  * log shows the void.
  *
@@ -56,7 +57,23 @@ class CashCount extends Model
      */
     public static function expectedFor(Staff $staff, Branch $branch): Money
     {
-        return self::sumOf(self::uncounted($staff, $branch));
+        return self::breakdownFor($staff, $branch)['expected'];
+    }
+
+    /**
+     * What the staff member's drawer at the branch should hold (ADR 0067):
+     * the branch's opening float, plus the cash they took since their last
+     * count, less the cash they paid out of it for expenses.
+     *
+     * @return array{float: Money, taken: Money, paid_out: Money, expected: Money}
+     */
+    public static function breakdownFor(Staff $staff, Branch $branch): array
+    {
+        $float = $branch->cashFloat();
+        $taken = self::sumOf(self::uncounted($staff, $branch));
+        $paidOut = self::paidOutOf(self::uncountedPaidOut($staff, $branch));
+
+        return ['float' => $float, 'taken' => $taken, 'paid_out' => $paidOut, 'expected' => $float->add($taken)->subtract($paidOut)];
     }
 
     /**
@@ -73,12 +90,15 @@ class CashCount extends Model
 
         return DB::transaction(function () use ($staff, $branch, $counted, $note): self {
             $payments = self::uncounted($staff, $branch)->lockForUpdate()->get();
+            $paidOut = self::uncountedPaidOut($staff, $branch)->lockForUpdate()->get();
 
-            if ($payments->isEmpty()) {
+            if ($payments->isEmpty() && $paidOut->isEmpty()) {
                 throw CashCountRefused::nothingToCount();
             }
 
-            $expected = self::sumOf(Payment::query()->whereKey($payments->modelKeys()));
+            $float = $branch->cashFloat();
+            $paidOutSum = self::paidOutOf(Expense::query()->whereKey($paidOut->modelKeys()));
+            $expected = $float->add(self::sumOf(Payment::query()->whereKey($payments->modelKeys())))->subtract($paidOutSum);
             $difference = $counted->subtract($expected);
 
             if (! $difference->isZero() && $note === null) {
@@ -92,17 +112,22 @@ class CashCount extends Model
                 'staff_id' => $staff->getKey(),
                 'expected' => $expected,
                 'counted' => $counted,
+                'float_minor' => $float->minor,
+                'paid_out_minor' => $paidOutSum->minor,
                 'note' => $note,
                 'closed_at' => CarbonImmutable::now(),
             ])->save();
 
             Payment::query()->whereKey($payments->modelKeys())->update(['cash_count_id' => $count->getKey()]);
+            Expense::query()->whereKey($paidOut->modelKeys())->update(['cash_count_id' => $count->getKey()]);
 
             Activity::record(ActivityAction::CashCounted, $count, $staff, $branch->getKey(), [
                 'expected' => $expected,
                 'counted' => $counted,
                 'difference' => $difference,
                 'payments' => $payments->count(),
+                'float' => $float,
+                'paid_out' => $paidOutSum,
                 'note' => $note,
             ], flagged: ! $difference->isZero());
 
@@ -170,10 +195,32 @@ class CashCount extends Model
             ->selectRaw('received_by_staff_id, branch_id, SUM(CASE WHEN type = ? THEN -amount_minor ELSE amount_minor END) AS amount', [PaymentType::Refund->value])
             ->toBase()
             ->get();
-        $waiting = [];
+        $paidOut = Expense::query()
+            ->where('from_drawer', true)
+            ->whereNull('voided_at')
+            ->whereNull('cash_count_id')
+            ->whereNotNull('recorded_by_staff_id')
+            ->when($branchIds !== null, fn (Builder $query) => $query->whereIn('branch_id', $branchIds))
+            ->groupBy('recorded_by_staff_id', 'branch_id')
+            ->selectRaw('recorded_by_staff_id, branch_id, SUM(amount_minor) AS amount')
+            ->toBase()
+            ->get();
+        $amounts = [];
 
         foreach ($rows as $row) {
-            $waiting[] = ['staff_id' => (int) $row->received_by_staff_id, 'branch_id' => (int) $row->branch_id, 'amount' => Money::ofMinor((int) $row->amount)];
+            $amounts[$row->received_by_staff_id.'|'.$row->branch_id] = (int) $row->amount;
+        }
+
+        foreach ($paidOut as $row) {
+            $key = $row->recorded_by_staff_id.'|'.$row->branch_id;
+            $amounts[$key] = ($amounts[$key] ?? 0) - (int) $row->amount;
+        }
+
+        $waiting = [];
+
+        foreach ($amounts as $key => $minor) {
+            [$staffId, $branchId] = array_map('intval', explode('|', (string) $key));
+            $waiting[] = ['staff_id' => $staffId, 'branch_id' => $branchId, 'amount' => Money::ofMinor($minor)];
         }
 
         return $waiting;
@@ -228,6 +275,46 @@ class CashCount extends Model
             ->where('branch_id', $branch->getKey())
             ->whereNull('voided_at')
             ->whereNull('cash_count_id');
+    }
+
+    /**
+     * The staff member's cash expenses paid from the drawer at the branch,
+     * not voided and not yet counted (ADR 0067).
+     *
+     * @return Builder<Expense>
+     */
+    private static function uncountedPaidOut(Staff $staff, Branch $branch): Builder
+    {
+        return Expense::query()
+            ->where('from_drawer', true)
+            ->where('recorded_by_staff_id', $staff->getKey())
+            ->where('branch_id', $branch->getKey())
+            ->whereNull('voided_at')
+            ->whereNull('cash_count_id');
+    }
+
+    /**
+     * @param  Builder<Expense>  $expenses
+     */
+    private static function paidOutOf(Builder $expenses): Money
+    {
+        return Money::ofMinor((int) $expenses->toBase()->selectRaw('COALESCE(SUM(amount_minor), 0) AS total')->value('total'));
+    }
+
+    /**
+     * The opening float this count expected (ADR 0067).
+     */
+    public function float(): Money
+    {
+        return Money::ofMinor((int) $this->getAttribute('float_minor'));
+    }
+
+    /**
+     * The cash paid out of the drawer for expenses this count took off.
+     */
+    public function paidOut(): Money
+    {
+        return Money::ofMinor((int) $this->getAttribute('paid_out_minor'));
     }
 
     /**

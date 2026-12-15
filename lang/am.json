@@ -199,6 +199,7 @@
     "Opening float at :branch set to :float": "በ:branch የመነሻ ዝርዝር ገንዘብ :float ሆኗል",
     "Opening float at :branch changed from :was to :float": "በ:branch የመነሻ ዝርዝር ገንዘብ ከ:was ወደ :float ተቀይሯል",
     "Opening float set": "የመነሻ ዝርዝር ገንዘብ ተቀምጧል",
+    "Only cash paid at a branch you work at comes from the drawer.": "ከገንዘብ መሳቢያው የሚወጣው በሚሰሩበት ቅርንጫፍ በጥሬ ገንዘብ የተከፈለ ብቻ ነው።",
     "Cash not yet counted": "ገና ያልተቆጠረ ጥሬ ገንዘብ",
     "Category": "ዓይነት",
     "Category archived.": "የወጪ ዓይነቱ ወደ ማህደር ገብቷል።",
