@@ -62,7 +62,9 @@ use App\Http\Controllers\Api\V1\Organizations\PlanController;
 use App\Http\Controllers\Api\V1\Organizations\PromoCodeController;
 use App\Http\Controllers\Api\V1\Organizations\PromoCodeOfferController;
 use App\Http\Controllers\Api\V1\Organizations\RefundController;
+use App\Http\Controllers\Api\V1\Organizations\RepeatingAnnouncementController;
 use App\Http\Controllers\Api\V1\Organizations\RepeatingExpenseController;
+use App\Http\Controllers\Api\V1\Organizations\RepeatingOfferController;
 use App\Http\Controllers\Api\V1\Organizations\ReportController;
 use App\Http\Controllers\Api\V1\Organizations\ScheduledOfferController;
 use App\Http\Controllers\Api\V1\Organizations\StaffController;
@@ -282,6 +284,13 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::post('audiences/{audience}/restore', [AudienceController::class, 'restore'])
                     ->withTrashed()
                     ->name('audiences.restore');
+                // Offers and announcements repeating to a saved audience (ADR 0066).
+                Route::apiResource('repeating-offers', RepeatingOfferController::class)->only(['index', 'store', 'show', 'update']);
+                Route::post('repeating-offers/{repeating_offer}/stop', [RepeatingOfferController::class, 'stop'])
+                    ->name('repeating-offers.stop');
+                Route::apiResource('repeating-announcements', RepeatingAnnouncementController::class)->only(['index', 'store', 'show', 'update']);
+                Route::post('repeating-announcements/{repeating_announcement}/stop', [RepeatingAnnouncementController::class, 'stop'])
+                    ->name('repeating-announcements.stop');
                 // An offer to many members scheduled for later (ADR 0064).
                 Route::apiResource('scheduled-offers', ScheduledOfferController::class)->only(['index', 'store', 'show', 'update']);
                 Route::post('scheduled-offers/{scheduled_offer}/cancel', [ScheduledOfferController::class, 'cancel'])

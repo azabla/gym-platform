@@ -35,6 +35,7 @@ class AnnouncementResource extends JsonResource
             'branch' => new BranchResource($this->whenLoaded('branch')),
             'audience' => $this->whenLoaded('savedAudience', fn () => $this->savedAudience === null ? null : ['id' => $this->savedAudience->id, 'name' => $this->savedAudience->name]),
             'include_recently_expired' => $this->include_recently_expired,
+            'repeating_announcement_id' => $this->repeating_announcement_id,
             'send_at' => $this->send_at->toIso8601String(),
             'sent_at' => $this->sent_at?->toIso8601String(),
             'cancelled_at' => $this->cancelled_at?->toIso8601String(),
