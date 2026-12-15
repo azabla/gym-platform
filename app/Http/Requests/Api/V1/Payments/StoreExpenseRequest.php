@@ -41,7 +41,19 @@ class StoreExpenseRequest extends FormRequest
             'reference' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:1000'],
             'receipt' => ['nullable', 'file', 'max:'.intdiv(ExpenseReceipt::MAX_BYTES, 1024)],
+            'from_drawer' => ['sometimes', 'boolean'],
         ];
+    }
+
+    /**
+     * Whether it was paid from the drawer (ADR 0067): as sent, or by
+     * default for cash at a branch.
+     */
+    public function fromDrawer(): bool
+    {
+        $cashAtABranch = $this->input('method') === PaymentMethod::Cash->value && $this->filled('branch_id');
+
+        return $this->has('from_drawer') ? $this->boolean('from_drawer') : $cashAtABranch;
     }
 
     public function category(): ExpenseCategory

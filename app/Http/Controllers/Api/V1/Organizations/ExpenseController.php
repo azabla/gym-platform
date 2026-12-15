@@ -68,7 +68,9 @@ class ExpenseController extends Controller
 
     /**
      * Record an expense, with its receipt (a photo or PDF up to 5 MB) when
-     * one is sent. What the staff member may not record is a 422.
+     * one is sent. Cash at a branch is paid from the recorder's drawer
+     * unless from_drawer is false (ADR 0067). What the staff member may not
+     * record is a 422.
      */
     public function store(StoreExpenseRequest $request, CurrentStaff $currentStaff, CurrentOrganization $currentOrganization, ExpenseReceipt $receipts): JsonResponse
     {
@@ -83,6 +85,7 @@ class ExpenseController extends Controller
                 $request->input('payee'),
                 $request->input('reference'),
                 $request->input('note'),
+                fromDrawer: $request->fromDrawer(),
             );
 
             $receipt = $request->file('receipt');
