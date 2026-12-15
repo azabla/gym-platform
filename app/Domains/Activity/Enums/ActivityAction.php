@@ -26,6 +26,7 @@ enum ActivityAction: string
     case DiscountGroupSaved = 'discount_group_saved';
     case CashCounted = 'cash_counted';
     case CashCountChecked = 'cash_count_checked';
+    case CashFloatSet = 'cash_float_set';
     case ExpenseRecorded = 'expense_recorded';
     case ExpenseVoided = 'expense_voided';
     case RepeatingExpenseStarted = 'repeating_expense_started';
@@ -59,6 +60,7 @@ enum ActivityAction: string
             self::DiscountGroupSaved => 'Discount group saved',
             self::CashCounted => 'Cash counted',
             self::CashCountChecked => 'Cash count checked',
+            self::CashFloatSet => 'Opening float set',
             self::ExpenseRecorded => 'Expense recorded',
             self::ExpenseVoided => 'Expense voided',
             self::RepeatingExpenseStarted => 'Repeating expense started',

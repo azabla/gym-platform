@@ -79,7 +79,9 @@ class CashCountResource extends Resource
                 TextColumn::make('closed_at')->label(__('Closed'))->formatStateUsing(Dates::asDateTime(self::gymTimezone()))->sortable(),
                 TextColumn::make('staff.user.name')->label(__('Counted by'))->weight('semibold'),
                 TextColumn::make('branch.name')->label(__('Branch'))->badge()->color('gray'),
-                Tables::money('expected', fn (CashCount $record): Money => $record->expected, __('Should have')),
+                Tables::money('expected', fn (CashCount $record): Money => $record->expected, __('Should have'))
+                    ->description(fn (CashCount $record): ?string => $record->float()->isZero() && $record->paidOut()->isZero() ? null : __('Float :float, paid out :paid_out', ['float' => $record->float()->format(), 'paid_out' => $record->paidOut()->format()])),
+                Tables::money('paid_out', fn (CashCount $record): Money => $record->paidOut(), __('Paid out'))->toggleable(isToggledHiddenByDefault: true),
                 Tables::money('counted', fn (CashCount $record): Money => $record->counted, __('Counted')),
                 Tables::money('difference', fn (CashCount $record): Money => $record->difference(), __('Difference'))
                     ->color(fn (CashCount $record): string => match (true) {
@@ -176,6 +178,7 @@ class CashCountResource extends Resource
                 TextEntry::make('expected')
                     ->label(__('You should have'))
                     ->state(fn (Get $get): string => self::expectedAt($get)->format())
+                    ->helperText(fn (Get $get): ?string => self::breakdownLine($get))
                     ->weight('bold'),
                 TextInput::make('counted')
                     ->label(__('You counted'))
@@ -264,6 +267,27 @@ class CashCountResource extends Resource
         $branch = is_numeric($get('branch_id')) ? Branch::query()->find((int) $get('branch_id')) : null;
 
         return $branch === null ? Money::zero() : CashCount::expectedFor(self::me(), $branch);
+    }
+
+    /**
+     * "Float 500.00 ETB + taken 1,500.00 ETB − paid out 200.00 ETB" (ADR
+     * 0067), when there is a float or anything paid out to explain.
+     */
+    private static function breakdownLine(Get $get): ?string
+    {
+        $branch = is_numeric($get('branch_id')) ? Branch::query()->find((int) $get('branch_id')) : null;
+
+        if ($branch === null) {
+            return null;
+        }
+
+        $breakdown = CashCount::breakdownFor(self::me(), $branch);
+
+        if ($breakdown['float']->isZero() && $breakdown['paid_out']->isZero()) {
+            return null;
+        }
+
+        return __('Float :float + taken :taken − paid out :paid_out', ['float' => $breakdown['float']->format(), 'taken' => $breakdown['taken']->format(), 'paid_out' => $breakdown['paid_out']->format()]);
     }
 
     private static function differenceLine(Get $get): string

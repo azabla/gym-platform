@@ -27,6 +27,7 @@ use App\Domains\Notifications\Push\PushSender;
 use App\Domains\Notifications\Sms\AfroMessageSmsSender;
 use App\Domains\Notifications\Sms\LogSmsSender;
 use App\Domains\Notifications\Sms\SmsSender;
+use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Organizations\Tenancy\CurrentSupportVisit;
@@ -232,6 +233,7 @@ class AppServiceProvider extends ServiceProvider
             'promo_code' => PromoCode::class,
             'discount_group' => DiscountGroup::class,
             'cash_count' => CashCount::class,
+            'branch' => Branch::class,
             'expense' => Expense::class,
             'repeating_expense' => RepeatingExpense::class,
             'training_package' => TrainingPackage::class,

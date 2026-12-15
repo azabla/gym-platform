@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Resources\Branches;
 
+use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\BranchOpeningHour;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Shared\Money\Money;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Resources\BranchClosures\BranchClosureResource;
 use App\Filament\Staff\Resources\Branches\Pages\CreateBranch;
@@ -14,6 +16,7 @@ use App\Filament\Staff\Resources\Branches\Pages\EditBranch;
 use App\Filament\Staff\Resources\Branches\Pages\ListBranches;
 use App\Filament\Staff\Support\Tables;
 use App\Filament\Staff\Support\TranslatesItsLabels;
+use App\Rules\ValidMoneyAmount;
 use BackedEnum;
 use Closure;
 use Filament\Actions\EditAction;
@@ -83,6 +86,13 @@ class BranchResource extends Resource
                             ->placeholder(__('Bole Road, near Edna Mall'))
                             ->prefixIcon(Heroicon::OutlinedMapPin)
                             ->maxLength(255),
+                        TextInput::make('cash_float_amount')->label(__('Opening float'))
+                            ->prefix('ETB')
+                            ->placeholder('500')
+                            ->default('0')
+                            ->helperText(__('The change the drawer starts with. Each cash count here expects it on top of the cash taken.'))
+                            ->rules(fn (): array => [new ValidMoneyAmount])
+                            ->visible(fn (?Branch $record): bool => app(CurrentStaff::class)->get()->role === StaffRole::Owner),
                     ]),
                 Section::make(__('Opening hours'))
                     ->description(__('In the gym\'s time zone. With no hours the branch is always open; once it has some, a day without hours is closed, and check-ins outside them are turned away. Holidays go under Closures.'))
@@ -180,6 +190,10 @@ class BranchResource extends Resource
     {
         return DB::transaction(function () use ($branch, $data): Branch {
             $branch->fill(Arr::only($data, ['name', 'code', 'address']))->save();
+
+            if (array_key_exists('cash_float_amount', $data) && app(CurrentStaff::class)->get()->role === StaffRole::Owner) {
+                $branch->setCashFloat(Money::of(filled($data['cash_float_amount']) ? (string) $data['cash_float_amount'] : '0'));
+            }
 
             /** @var list<array{weekday: int|string, opens_at: string, closes_at: string}> $hours */
             $hours = array_values((array) ($data['hours'] ?? []));

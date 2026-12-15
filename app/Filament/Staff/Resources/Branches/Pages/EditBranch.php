@@ -23,7 +23,7 @@ class EditBranch extends EditRecord
 
         assert($branch instanceof Branch);
 
-        return [...$data, 'hours' => BranchResource::weekOf($branch)];
+        return [...$data, 'hours' => BranchResource::weekOf($branch), 'cash_float_amount' => $branch->cashFloat()->toDecimal()];
     }
 
     /**

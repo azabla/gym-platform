@@ -57,7 +57,14 @@ class CashCountController extends Controller
         $branches = [];
 
         foreach ($staff->branchesWorkedAt() as $branch) {
-            $branches[] = ['branch' => ['id' => $branch->id, 'name' => $branch->name], 'expected' => CashCount::expectedFor($staff, $branch)];
+            $breakdown = CashCount::breakdownFor($staff, $branch);
+            $branches[] = [
+                'branch' => ['id' => $branch->id, 'name' => $branch->name],
+                'expected' => $breakdown['expected'],
+                'float' => $breakdown['float'],
+                'taken' => $breakdown['taken'],
+                'paid_out' => $breakdown['paid_out'],
+            ];
         }
 
         return response()->json(['data' => $branches]);

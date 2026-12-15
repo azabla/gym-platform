@@ -7,6 +7,7 @@ namespace App\Filament\Staff\Support;
 use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Billing\Enums\PaymentMethod;
+use App\Filament\Staff\Resources\Branches\BranchResource;
 use App\Filament\Staff\Resources\CashCounts\CashCountResource;
 use App\Filament\Staff\Resources\ClassPasses\ClassPassResource;
 use App\Filament\Staff\Resources\ClassPassTypes\ClassPassTypeResource;
@@ -76,6 +77,9 @@ final class ActivityText
             ActivityAction::DiscountGroupSaved => self::changed($details, __('Discount group :group', ['group' => $text('group')]), $text('discount'), $text('was_discount')),
             ActivityAction::CashCounted => __('Counted :counted, should have had :expected', ['counted' => $text('counted'), 'expected' => $text('expected')])
                 .($text('note') === '' ? '' : ': '.$text('note')),
+            ActivityAction::CashFloatSet => $text('was_float') === ''
+                ? __('Opening float at :branch set to :float', ['branch' => $text('branch'), 'float' => $text('float')])
+                : __('Opening float at :branch changed from :was to :float', ['branch' => $text('branch'), 'was' => $text('was_float'), 'float' => $text('float')]),
             ActivityAction::CashCountChecked => __('Checked a count of :counted', ['counted' => $text('counted')])
                 .($text('note') === '' ? '' : ': '.$text('note')),
             ActivityAction::ExpenseRecorded => __(':category: :amount by :method, paid on :paid_on', ['category' => $text('category'), 'amount' => $text('amount'), 'method' => $method(), 'paid_on' => $date('paid_on')])
@@ -119,6 +123,7 @@ final class ActivityText
             'promo_code' => PromoCodeResource::getUrl('edit', ['record' => $record->subject_id]),
             'discount_group' => DiscountGroupResource::getUrl('edit', ['record' => $record->subject_id]),
             'cash_count' => CashCountResource::getUrl('index'),
+            'branch' => BranchResource::getUrl('edit', ['record' => $record->subject_id]),
             'expense' => ExpenseResource::getUrl('view', ['record' => $record->subject_id]),
             'repeating_expense' => RepeatingExpenseResource::getUrl('index'),
             'training_pack' => TrainingPackResource::getUrl('view', ['record' => $record->subject_id]),

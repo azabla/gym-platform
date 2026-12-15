@@ -29,6 +29,7 @@ class ExpenseResource extends JsonResource
             'amount' => $this->amount,
             'paid_on' => $this->paid_on->toDateString(),
             'method' => $this->method->value,
+            'from_drawer' => $this->from_drawer,
             'branch' => $this->branch === null ? null : ['id' => $this->branch->id, 'name' => $this->branch->name],
             'payee' => $this->payee,
             'reference' => $this->reference,

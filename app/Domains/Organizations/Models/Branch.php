@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace App\Domains\Organizations\Models;
 
+use App\Casts\AsMoney;
+use App\Domains\Activity\Enums\ActivityAction;
+use App\Domains\Activity\LogsMoneyChanges;
 use App\Domains\Organizations\Hours\OpeningWindow;
 use App\Domains\Organizations\Policies\BranchPolicy;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\Shared\Money\Money;
 use Carbon\CarbonImmutable;
 use Closure;
 use Database\Factories\BranchFactory;
@@ -27,7 +31,7 @@ use Illuminate\Support\Facades\DB;
 class Branch extends Model
 {
     /** @use HasFactory<BranchFactory> */
-    use BelongsToOrganization, HasFactory;
+    use BelongsToOrganization, HasFactory, LogsMoneyChanges;
 
     /**
      * A branch code as it is stored: 2 to 20 capital letters, digits or
@@ -166,5 +170,58 @@ class Branch extends Model
         });
 
         $this->unsetRelation('openingHours');
+    }
+
+    /**
+     * The change its drawer starts with (ADR 0067), which every cash count
+     * there expects on top of the cash taken.
+     */
+    public function cashFloat(): Money
+    {
+        return $this->getAttribute('cash_float') ?? Money::zero();
+    }
+
+    /**
+     * Set the opening float, as owners do. Logged as a money change.
+     */
+    public function setCashFloat(Money $float): void
+    {
+        $this->forceFill(['cash_float' => $float])->save();
+    }
+
+    protected function moneyChangeAction(): ActivityAction
+    {
+        return ActivityAction::CashFloatSet;
+    }
+
+    /**
+     * A change to the opening float (ADR 0067); a new branch with none
+     * logs nothing.
+     *
+     * @return array<string, scalar|Money|CarbonImmutable|null>|null
+     */
+    protected function moneyChangeDetails(bool $created): ?array
+    {
+        if ($created ? $this->cashFloat()->isZero() : ! $this->wasChanged('cash_float_minor')) {
+            return null;
+        }
+
+        return [
+            'branch' => $this->name,
+            'float' => $this->cashFloat(),
+            'was_float' => $created ? null : Money::ofMinor((int) $this->getRawOriginal('cash_float_minor'))->format(),
+        ];
+    }
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'cash_float' => AsMoney::class.':cash_float_minor,cash_float_currency',
+        ];
     }
 }

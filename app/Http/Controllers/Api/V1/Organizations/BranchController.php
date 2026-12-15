@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Api\V1\Organizations;
 
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Shared\Money\Money;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Branches\StoreBranchRequest;
 use App\Http\Requests\Api\V1\Branches\UpdateBranchRequest;
 use App\Http\Resources\V1\BranchResource;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 
 class BranchController extends Controller
@@ -40,7 +42,11 @@ class BranchController extends Controller
      */
     public function update(UpdateBranchRequest $request, Branch $branch): BranchResource
     {
-        $branch->update($request->validated());
+        $branch->update(Arr::except($request->validated(), ['cash_float']));
+
+        if ($request->has('cash_float')) {
+            $branch->setCashFloat(Money::of($request->string('cash_float')->toString()));
+        }
 
         return new BranchResource($branch->load('openingHours'));
     }

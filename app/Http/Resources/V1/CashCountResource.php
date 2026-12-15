@@ -27,6 +27,8 @@ class CashCountResource extends JsonResource
             'branch' => $this->whenLoaded('branch', fn () => ['id' => $this->branch->id, 'name' => $this->branch->name]),
             'staff' => $this->whenLoaded('staff', fn () => ['id' => $this->staff->id, 'name' => $this->staff->user->name]),
             'expected' => $this->expected,
+            'float' => $this->float(),
+            'paid_out' => $this->paidOut(),
             'counted' => $this->counted,
             'difference' => $this->difference(),
             'note' => $this->note,

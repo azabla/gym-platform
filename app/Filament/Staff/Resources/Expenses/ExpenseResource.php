@@ -6,6 +6,7 @@ namespace App\Filament\Staff\Resources\Expenses;
 
 use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Exceptions\ExpenseRefused;
+use App\Domains\Billing\Models\CashCount;
 use App\Domains\Billing\Models\Expense;
 use App\Domains\Billing\Models\ExpenseCategory;
 use App\Domains\Billing\Receipts\ExpenseReceipt;
@@ -33,6 +34,7 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -50,6 +52,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Throwable;
 use UnitEnum;
 
 /**
@@ -104,6 +107,7 @@ class ExpenseResource extends Resource
                     ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy('amount_minor', $direction)),
                 TextColumn::make('branch.name')->label(__('Branch'))->badge()->color('gray')->placeholder(__('The whole gym')),
                 Tables::badge('method'),
+                IconColumn::make('from_drawer')->label(__('From the drawer'))->boolean()->trueIcon(Heroicon::OutlinedInboxArrowDown)->falseIcon(null)->toggleable(),
                 TextColumn::make('payee')->label(__('Paid to'))->placeholder(__('None'))->searchable(['payee', 'reference', 'note']),
                 IconColumn::make('receipt_path')->label(__('Receipt'))->boolean()->state(fn (Expense $record): bool => $record->receipt_path !== null)->toggleable(),
                 TextColumn::make('recordedBy.user.name')->label(__('Recorded by'))->placeholder(__('Repeating'))->toggleable(isToggledHiddenByDefault: true),
@@ -125,6 +129,7 @@ class ExpenseResource extends Resource
                 SelectFilter::make('recorded_by')->label(__('Recorded by'))->native(false)
                     ->options(fn (): array => Staff::query()->withTrashed()->with('user')->get()->mapWithKeys(fn (Staff $staff): array => [$staff->id => (string) $staff->user?->name])->sort()->all())
                     ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null) ? $query->where('recorded_by_staff_id', (int) $data['value']) : $query),
+                TernaryFilter::make('from_drawer')->label(__('From the drawer'))->native(false),
                 TernaryFilter::make('voided')->label(__('Voided'))->native(false)
                     ->attribute('voided_at')
                     ->nullable()
@@ -201,6 +206,7 @@ class ExpenseResource extends Resource
                 'paid_on' => app(CurrentOrganization::class)->get()->today()->toDateString(),
                 'method' => PaymentMethod::Cash->value,
                 'branch' => self::defaultBranch(),
+                'from_drawer' => true,
             ])
             ->schema([
                 Section::make()->columns(['default' => 1, 'md' => 2])->schema([
@@ -209,7 +215,12 @@ class ExpenseResource extends Resource
                     Select::make('branch')->label(__('Branch'))->options(fn (): array => self::branchOptions())->native(false)->required()->live(),
                     DatePicker::make('paid_on')->label(__('Paid on'))->hint(Dates::otherCalendarHint())->native(false)->displayFormat('j M Y')->required()
                         ->maxDate(fn (): string => app(CurrentOrganization::class)->get()->today()->toDateString()),
-                    Select::make('method')->label(__('Paid by'))->options(fn (): array => collect(PaymentMethod::forTheDesk())->mapWithKeys(fn (PaymentMethod $method): array => [$method->value => Badges::label($method)])->all())->native(false)->required(),
+                    Select::make('method')->label(__('Paid by'))->options(fn (): array => collect(PaymentMethod::forTheDesk())->mapWithKeys(fn (PaymentMethod $method): array => [$method->value => Badges::label($method)])->all())->native(false)->required()->live(),
+                    Toggle::make('from_drawer')->label(__('Paid from the drawer'))
+                        ->helperText(fn (Get $get): ?string => self::drawerLineOf($get))
+                        ->visible(fn (Get $get): bool => self::mayComeFromTheDrawer($get))
+                        ->live()
+                        ->columnSpanFull(),
                     TextInput::make('payee')->label(__('Paid to'))->placeholder(__('Ethiopian Electric Utility'))->maxLength(255),
                     TextInput::make('reference')->label(__('Reference'))->placeholder('FT26332ABCDE')->maxLength(100),
                     Textarea::make('note')->label(__('Note'))->rows(2)->maxLength(1000),
@@ -236,6 +247,7 @@ class ExpenseResource extends Resource
                         isset($data['payee']) ? (string) $data['payee'] : null,
                         isset($data['reference']) ? (string) $data['reference'] : null,
                         isset($data['note']) ? (string) $data['note'] : null,
+                        fromDrawer: ($data['from_drawer'] ?? false) === true && $data['method'] === PaymentMethod::Cash->value && $data['branch'] !== 'gym',
                     );
 
                     if (($data['receipt'] ?? null) instanceof TemporaryUploadedFile) {
@@ -248,6 +260,43 @@ class ExpenseResource extends Resource
 
                 Notification::make()->success()->title(__('Expense recorded.'))->send();
             });
+    }
+
+    /**
+     * Whether the expense on the form can be paid from the drawer: cash at
+     * a branch (ADR 0067).
+     */
+    private static function mayComeFromTheDrawer(Get $get): bool
+    {
+        return $get('method') === PaymentMethod::Cash->value && filled($get('branch')) && $get('branch') !== 'gym';
+    }
+
+    /**
+     * "Your drawer at Main should hold 2,300.00 ETB now.", with a warning
+     * when the expense is more than that.
+     */
+    private static function drawerLineOf(Get $get): ?string
+    {
+        if (! self::mayComeFromTheDrawer($get) || ! $get('from_drawer')) {
+            return null;
+        }
+
+        $branch = Branch::query()->find((int) $get('branch'));
+
+        if ($branch === null) {
+            return null;
+        }
+
+        $holds = CashCount::expectedFor(app(CurrentStaff::class)->get(), $branch);
+        $line = __('Your drawer at :branch should hold :amount now.', ['branch' => $branch->name, 'amount' => $holds->format()]);
+
+        try {
+            $amount = Money::of((string) $get('amount'));
+        } catch (Throwable) {
+            return $line;
+        }
+
+        return $amount->isGreaterThan($holds) ? $line.' '.__('This is more than that; the count will show it short.') : $line;
     }
 
     public static function voidAction(): Action

@@ -57,6 +57,11 @@ final class ExpenseRefused extends DomainException
         return new self(__('It can\'t end before it starts.'), 'ends_on');
     }
 
+    public static function drawerNeedsCashAtABranch(): self
+    {
+        return new self(__('Only cash paid at a branch you work at comes from the drawer.'), 'from_drawer');
+    }
+
     public static function receiptTooLarge(): self
     {
         return new self(__('The receipt is too large: up to 5 MB.'), 'receipt');
