@@ -56,6 +56,9 @@ Schedule::command('announcements:send-due')->everyMinute()->withoutOverlapping()
 // Offers scheduled for later are given within a minute of their time (ADR 0064).
 Schedule::command('offers:give-due')->everyMinute()->withoutOverlapping();
 
+// Runs of repeating offers and announcements are made a day ahead (ADR 0066).
+Schedule::command('repeats:make-due')->everyFifteenMinutes()->withoutOverlapping();
+
 // // Each weekly class is put on the timetable two weeks ahead (ADR 0055).
 Schedule::command('classes:make-ahead')->dailyAt('00:30')->withoutOverlapping();
 
