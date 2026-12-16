@@ -1797,5 +1797,11 @@
     "The due date can't be before today.": "የመክፈያ ቀኑ ከዛሬ በፊት መሆን አይችልም።",
     "Something is paid on this invoice. Void the payments first.": "በዚህ የክፍያ መጠየቂያ ላይ የተከፈለ አለ። መጀመሪያ ክፍያዎቹን ውድቅ ያድርጉ።",
     "This invoice is already cancelled.": "ይህ የክፍያ መጠየቂያ ቀድሞ ተሰርዟል።",
-    "Say why the invoice is cancelled.": "የክፍያ መጠየቂያው ለምን እንደተሰረዘ ይግለጹ።"
+    "Say why the invoice is cancelled.": "የክፍያ መጠየቂያው ለምን እንደተሰረዘ ይግለጹ።",
+    "Invoice :invoice": "የክፍያ መጠየቂያ :invoice",
+    "Taken on invoices": "በክፍያ መጠየቂያዎች የተሰበሰበ",
+    "Of what was taken, on invoices": "ከተሰበሰበው ገንዘብ በክፍያ መጠየቂያዎች የተከፈለ",
+    "Invoices raised": "የተላኩ የክፍያ መጠየቂያዎች",
+    "This invoice is cancelled, so nothing is due on it.": "ይህ የክፍያ መጠየቂያ ተሰርዟል፤ ስለዚህ የሚከፈል ነገር የለም።",
+    "Only a cancelled invoice can be refunded. Cancel it first.": "ገንዘብ የሚመለሰው ለተሰረዘ የክፍያ መጠየቂያ ብቻ ነው። መጀመሪያ ይሰርዙት።"
 }

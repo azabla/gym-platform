@@ -210,6 +210,16 @@ class Invoice extends Model
         return $this->belongsTo(Staff::class, 'issued_by_staff_id')->withTrashed();
     }
 
+    /**
+     * The payments taken on it, voided ones too.
+     *
+     * @return HasMany<Payment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
     /** @return HasMany<InvoiceLine, $this> */
     public function lines(): HasMany
     {

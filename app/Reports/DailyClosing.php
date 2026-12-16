@@ -8,6 +8,7 @@ use App\Domains\Attendance\Enums\CheckInResult;
 use App\Domains\Attendance\Models\CheckIn;
 use App\Domains\Billing\Models\CashCount;
 use App\Domains\Billing\Models\Expense;
+use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Members\Models\Member;
@@ -47,7 +48,9 @@ final readonly class DailyClosing
      *     training_sold: int,
      *     training_taken: Money,
      *     class_passes_sold: int,
-     *     class_passes_taken: Money
+     *     class_passes_taken: Money,
+     *     invoices_raised: int,
+     *     invoices_taken: Money
      * }
      */
     public function figures(): array
@@ -112,6 +115,9 @@ final readonly class DailyClosing
                 ->where('created_at', '<', $this->startOf($this->day->addDay()))
                 ->count(),
             'class_passes_taken' => Payment::totalsOf((clone $payments)->whereNotNull('class_pass_id'))['net'],
+            // Invoices raised at the branch that day, and what was taken on invoices (ADR 0071).
+            'invoices_raised' => Invoice::query()->where('branch_id', $this->branch->getKey())->where('issued_on', $day)->count(),
+            'invoices_taken' => Payment::totalsOf((clone $payments)->whereNotNull('invoice_id'))['net'],
         ];
     }
 

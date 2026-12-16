@@ -21,7 +21,7 @@ class MyPaymentResource extends JsonResource
     /**
      * The relations the response shows.
      */
-    public const RELATIONS = ['branch', 'membership.plan', 'trainingPack.package', 'classPass'];
+    public const RELATIONS = ['branch', 'membership.plan', 'trainingPack.package', 'classPass', 'invoice'];
 
     /**
      * Transform the resource into an array, with the relations above loaded.
@@ -51,6 +51,7 @@ class MyPaymentResource extends JsonResource
                 'package' => ['id' => $pack->training_package_id, 'name' => (string) $pack->package?->name],
             ]),
             'class_pass' => $this->class_pass_id === null ? null : ['id' => $this->class_pass_id, 'name' => (string) $this->classPass?->typeName()],
+            'invoice' => $this->invoice_id === null ? null : ['id' => $this->invoice_id, 'number' => $this->invoice?->label()],
             'voided' => $this->voided_at !== null,
         ];
     }

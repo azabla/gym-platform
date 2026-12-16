@@ -47,6 +47,16 @@ final class PaymentRefused extends DomainException
         return new self(__('Only a cancelled class pass can be refunded. Cancel it first.'), 'class_pass');
     }
 
+    public static function invoiceCancelled(): self
+    {
+        return new self(__('This invoice is cancelled, so nothing is due on it.'), 'invoice');
+    }
+
+    public static function invoiceNotCancelled(): self
+    {
+        return new self(__('Only a cancelled invoice can be refunded. Cancel it first.'), 'invoice');
+    }
+
     public static function trainingNotCancelled(): self
     {
         return new self(__('Only cancelled training can be refunded. Cancel it first.'), 'training_pack');
