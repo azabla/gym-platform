@@ -35,6 +35,7 @@ use App\Http\Controllers\Api\V1\Organizations\BranchClosureController;
 use App\Http\Controllers\Api\V1\Organizations\BranchController;
 use App\Http\Controllers\Api\V1\Organizations\BranchOpeningHoursController;
 use App\Http\Controllers\Api\V1\Organizations\CashCountController;
+use App\Http\Controllers\Api\V1\Organizations\CashHandoverController;
 use App\Http\Controllers\Api\V1\Organizations\ChapaAccountController;
 use App\Http\Controllers\Api\V1\Organizations\CheckInController;
 use App\Http\Controllers\Api\V1\Organizations\ClassesController;
@@ -338,6 +339,10 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 // End-of-shift cash counts (ADR 0046).
                 Route::get('cash-counts/expected', [CashCountController::class, 'expected'])->name('cash-counts.expected');
                 Route::apiResource('cash-counts', CashCountController::class)->only(['index', 'store']);
+                // Cash handed over from a drawer or banked (ADR 0070).
+                Route::apiResource('cash-handovers', CashHandoverController::class)->only(['index', 'store', 'show']);
+                Route::post('cash-handovers/{cash_handover}/confirm', [CashHandoverController::class, 'confirm'])->name('cash-handovers.confirm');
+                Route::post('cash-handovers/{cash_handover}/cancel', [CashHandoverController::class, 'cancel'])->name('cash-handovers.cancel');
                 Route::post('cash-counts/{cash_count}/check', [CashCountController::class, 'check'])->name('cash-counts.check');
                 // What the gym spends (ADR 0047).
                 // Group classes (ADR 0055).

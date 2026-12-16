@@ -29,6 +29,7 @@ class CashCountResource extends JsonResource
             'expected' => $this->expected,
             'float' => $this->float(),
             'paid_out' => $this->paidOut(),
+            'handed_over' => $this->handedOver(),
             'counted' => $this->counted,
             'difference' => $this->difference(),
             'note' => $this->note,

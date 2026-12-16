@@ -64,6 +64,7 @@ class CashCountController extends Controller
                 'float' => $breakdown['float'],
                 'taken' => $breakdown['taken'],
                 'paid_out' => $breakdown['paid_out'],
+                'handed_over' => $breakdown['handed_over'],
             ];
         }
 
