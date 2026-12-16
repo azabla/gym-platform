@@ -79,6 +79,10 @@ final class MoneyLogText
                 .($text('cost') === '' ? '' : ' · '.__('costs :cost', ['cost' => $text('cost')])),
             ActivityAction::StockCounted => __('Counted :counted :product at :branch, should have had :expected', ['counted' => $text('counted'), 'product' => $text('product'), 'branch' => $text('branch'), 'expected' => $text('expected')])
                 .($text('note') === '' ? '' : ': '.$text('note')),
+            ActivityAction::ShopSaleRecorded => $text('member') === ''
+                ? trans_choice('{1} Sale :sale of :total to a walk-in, 1 item|[2,*] Sale :sale of :total to a walk-in, :count items', (int) $text('items'), ['sale' => $text('sale'), 'total' => $text('total')])
+                : trans_choice('{1} Sale :sale of :total to :member, 1 item|[2,*] Sale :sale of :total to :member, :count items', (int) $text('items'), ['sale' => $text('sale'), 'total' => $text('total'), 'member' => $text('member')]),
+            ActivityAction::ShopSaleVoided => __('Sale :sale of :total voided: :reason', ['sale' => $text('sale'), 'total' => $text('total'), 'reason' => $text('reason')]),
             ActivityAction::InvoiceRaised => trans_choice('{1} Invoice :invoice of :total to :member, 1 line|[2,*] Invoice :invoice of :total to :member, :count lines', (int) $text('lines'), ['invoice' => $text('invoice'), 'total' => $text('total'), 'member' => $text('member')]),
             ActivityAction::RepeatingInvoiceStarted => __('Repeating invoice of :total to :member, :repeats', ['total' => $text('total'), 'member' => $text('member'), 'repeats' => $repeats()]),
             ActivityAction::RepeatingInvoiceChanged => __('Repeating invoice to :member changed: :total, :repeats', ['total' => $text('total'), 'member' => $text('member'), 'repeats' => $repeats()]),

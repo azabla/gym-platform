@@ -71,7 +71,7 @@ final class GymInsights
             ->where('paid_on', '>=', $covered[0]->toDateString())
             ->where('paid_on', '<=', $gym->today()->toDateString())
             ->selectRaw("to_char(paid_on, 'YYYY-MM') AS month")
-            ->selectRaw('COALESCE((SELECT plans.name FROM memberships JOIN plans ON plans.id = memberships.plan_id WHERE memberships.id = payments.membership_id), (SELECT training_packages.name FROM training_packs JOIN training_packages ON training_packages.id = training_packs.training_package_id WHERE training_packs.id = payments.training_pack_id), (SELECT class_pass_types.name FROM class_passes JOIN class_pass_types ON class_pass_types.id = class_passes.class_pass_type_id WHERE class_passes.id = payments.class_pass_id), (SELECT \'INV-\' || invoices.number FROM invoices WHERE invoices.id = payments.invoice_id)) AS plan')
+            ->selectRaw('COALESCE((SELECT plans.name FROM memberships JOIN plans ON plans.id = memberships.plan_id WHERE memberships.id = payments.membership_id), (SELECT training_packages.name FROM training_packs JOIN training_packages ON training_packages.id = training_packs.training_package_id WHERE training_packs.id = payments.training_pack_id), (SELECT class_pass_types.name FROM class_passes JOIN class_pass_types ON class_pass_types.id = class_passes.class_pass_type_id WHERE class_passes.id = payments.class_pass_id), (SELECT \'INV-\' || invoices.number FROM invoices WHERE invoices.id = payments.invoice_id), (SELECT \'SALE-\' || shop_sales.number FROM shop_sales WHERE shop_sales.id = payments.shop_sale_id)) AS plan')
             ->selectRaw('method, type, currency, SUM(amount_minor) AS total_minor')
             ->groupByRaw('1, 2, method, type, currency')
             ->toBase()

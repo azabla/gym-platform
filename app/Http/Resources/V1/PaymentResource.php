@@ -24,7 +24,7 @@ class PaymentResource extends JsonResource
      * voided the money. The membership's freezes give its status without a
      * query per receipt.
      */
-    private const RELATIONS = ['branch', 'member', 'membership.plan', 'membership.member', 'membership.freezes', 'trainingPack.package', 'classPass.passType', 'invoice', 'receivedBy.user', 'voidedBy.user'];
+    private const RELATIONS = ['branch', 'member', 'membership.plan', 'membership.member', 'membership.freezes', 'trainingPack.package', 'classPass.passType', 'invoice', 'shopSale', 'receivedBy.user', 'voidedBy.user'];
 
     /**
      * Load everything a receipt shows: the relations above and the balance of
@@ -67,6 +67,7 @@ class PaymentResource extends JsonResource
             ]),
             'class_pass' => $this->class_pass_id === null ? null : ['id' => $this->class_pass_id, 'name' => (string) $this->classPass?->typeName()],
             'invoice' => $this->invoice_id === null ? null : ['id' => $this->invoice_id, 'number' => $this->invoice?->label()],
+            'shop_sale' => $this->shop_sale_id === null ? null : ['id' => $this->shop_sale_id, 'number' => $this->shopSale?->label()],
             'received_by' => $this->whenLoaded('receivedBy', fn (Staff $staff) => $this->staffMember($staff)),
             'recorded_at' => $this->created_at?->toIso8601String(),
             'void' => $this->voided_at === null ? null : [

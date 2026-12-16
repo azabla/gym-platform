@@ -60,6 +60,7 @@ class Payment extends Model
                 $payment->membership_id !== null => Membership::query()->acrossOrganizations()->whereKey($payment->membership_id)->value('member_id'),
                 $payment->training_pack_id !== null => TrainingPack::query()->acrossOrganizations()->whereKey($payment->training_pack_id)->value('member_id'),
                 $payment->class_pass_id !== null => ClassPass::query()->acrossOrganizations()->whereKey($payment->class_pass_id)->value('member_id'),
+                $payment->shop_sale_id !== null => ShopSale::query()->acrossOrganizations()->whereKey($payment->shop_sale_id)->value('member_id'),
                 default => Invoice::query()->acrossOrganizations()->whereKey($payment->invoice_id)->value('member_id'),
             };
         });
@@ -72,7 +73,7 @@ class Payment extends Model
      * locked first, so two desks can't both take its last payment. See
      * refusalToReceive().
      */
-    public static function receive(Membership|TrainingPack|ClassPass|Invoice $paidFor, Money $amount, PaymentMethod $method, ?string $reference, Branch $branch, CarbonImmutable $paidOn, ?Staff $receivedBy): self
+    public static function receive(Membership|TrainingPack|ClassPass|Invoice|ShopSale $paidFor, Money $amount, PaymentMethod $method, ?string $reference, Branch $branch, CarbonImmutable $paidOn, ?Staff $receivedBy): self
     {
         return DB::transaction(function () use ($paidFor, $amount, $method, $reference, $branch, $paidOn, $receivedBy): self {
             $refusal = static::refusalToReceive(self::lock($paidFor), $amount);
@@ -119,9 +120,13 @@ class Payment extends Model
      * pack, or null when they can: a cancelled one owes nothing more, and a
      * payment can't be more than the balance due.
      */
-    public static function refusalToReceive(Membership|TrainingPack|ClassPass|Invoice $paidFor, Money $amount): ?PaymentRefused
+    public static function refusalToReceive(Membership|TrainingPack|ClassPass|Invoice|ShopSale $paidFor, Money $amount): ?PaymentRefused
     {
-        if ($paidFor->cancelled_at !== null) {
+        if ($paidFor instanceof ShopSale && $paidFor->voided_at !== null) {
+            return PaymentRefused::saleVoided();
+        }
+
+        if (! $paidFor instanceof ShopSale && $paidFor->cancelled_at !== null) {
             return match (true) {
                 $paidFor instanceof TrainingPack => PaymentRefused::trainingCancelled(),
                 $paidFor instanceof ClassPass => PaymentRefused::classPassCancelled(),
@@ -159,12 +164,13 @@ class Payment extends Model
     /**
      * Where the membership or training pack stands with its money. See MembershipBalance.
      */
-    public static function balanceOf(Membership|TrainingPack|ClassPass|Invoice $paidFor): MembershipBalance
+    public static function balanceOf(Membership|TrainingPack|ClassPass|Invoice|ShopSale $paidFor): MembershipBalance
     {
         return match (true) {
             $paidFor instanceof TrainingPack => static::balancesOfTraining([$paidFor])[$paidFor->id],
             $paidFor instanceof ClassPass => static::balancesOfClassPasses([$paidFor])[$paidFor->id],
             $paidFor instanceof Invoice => static::balancesOfInvoices([$paidFor])[$paidFor->id],
+            $paidFor instanceof ShopSale => static::balancesOfShopSales([$paidFor])[$paidFor->id],
             default => static::balancesOf([$paidFor])[$paidFor->id],
         };
     }
@@ -261,6 +267,35 @@ class Payment extends Model
                 $pass,
                 Money::ofMinor((int) ($amountsPaidMinor[$pass->id] ?? 0), $pass->price->currency),
             );
+        }
+
+        return $balances;
+    }
+
+    /**
+     * Where each of the desk shop sales stands with its money, keyed by sale
+     * id (ADR 0073): paid in full when sold, nothing due once voided.
+     *
+     * @param  array<int, ShopSale>  $sales
+     * @return array<int, MembershipBalance>
+     */
+    public static function balancesOfShopSales(array $sales): array
+    {
+        if ($sales === []) {
+            return [];
+        }
+
+        $amountsPaidMinor = static::query()
+            ->whereIn('shop_sale_id', array_map(fn (ShopSale $sale): int => $sale->id, $sales))
+            ->counted()
+            ->groupBy('shop_sale_id')
+            ->selectRaw('shop_sale_id, SUM(CASE WHEN type = ? THEN -amount_minor ELSE amount_minor END) AS amount_paid_minor', [PaymentType::Refund->value])
+            ->pluck('amount_paid_minor', 'shop_sale_id');
+
+        $balances = [];
+
+        foreach ($sales as $sale) {
+            $balances[$sale->id] = MembershipBalance::of($sale, Money::ofMinor((int) ($amountsPaidMinor[$sale->id] ?? 0), $sale->total->currency));
         }
 
         return $balances;
@@ -455,6 +490,7 @@ class Payment extends Model
     public function canTextReceipt(): bool
     {
         return $this->type === PaymentType::Payment
+            && $this->member_id !== null
             && $this->voided_at === null
             && ($this->receipt_texted_at === null || $this->receipt_texted_at->addSeconds(self::RECEIPT_TEXT_EVERY_SECONDS)->isPast());
     }
@@ -507,6 +543,11 @@ class Payment extends Model
             return PaymentRefused::alreadyVoided();
         }
 
+        // A sale's payment is voided with the sale, so its stock goes back (ADR 0073).
+        if ($this->shop_sale_id !== null && $this->shopSale?->voided_at === null) {
+            return PaymentRefused::voidTheSale();
+        }
+
         if ($this->type === PaymentType::Payment && $this->amount->isGreaterThan(static::balanceOf($this->paidFor())->amountPaid)) {
             return PaymentRefused::voidLeavesMoreRefundedThanPaid();
         }
@@ -555,12 +596,22 @@ class Payment extends Model
     }
 
     /**
-     * What the payment was for: a membership, a training pack, a class pass
-     * or an invoice, exactly one.
+     * The desk shop sale paid, if it paid one (ADR 0073).
+     *
+     * @return BelongsTo<ShopSale, $this>
      */
-    public function paidFor(): Membership|TrainingPack|ClassPass|Invoice
+    public function shopSale(): BelongsTo
     {
-        $paidFor = $this->membership ?? $this->trainingPack ?? $this->classPass ?? $this->invoice;
+        return $this->belongsTo(ShopSale::class);
+    }
+
+    /**
+     * What the payment was for: a membership, a training pack, a class pass,
+     * an invoice or a desk shop sale, exactly one.
+     */
+    public function paidFor(): Membership|TrainingPack|ClassPass|Invoice|ShopSale
+    {
+        $paidFor = $this->membership ?? $this->trainingPack ?? $this->classPass ?? $this->invoice ?? $this->shopSale;
 
         if ($paidFor === null) {
             throw new LogicException("Payment {$this->id} pays for nothing.");
@@ -581,6 +632,7 @@ class Payment extends Model
             $paidFor instanceof TrainingPack => (string) $paidFor->package?->name,
             $paidFor instanceof ClassPass => $paidFor->typeName(),
             $paidFor instanceof Invoice => __('Invoice :invoice', ['invoice' => $paidFor->label()]),
+            $paidFor instanceof ShopSale => __('Sale :sale', ['sale' => $paidFor->label()]),
             default => (string) $paidFor->plan?->name,
         };
     }
@@ -658,7 +710,7 @@ class Payment extends Model
     /**
      * The membership or training pack as it is now, locked until the transaction ends.
      */
-    private static function lock(Membership|TrainingPack|ClassPass|Invoice $paidFor): Membership|TrainingPack|ClassPass|Invoice
+    private static function lock(Membership|TrainingPack|ClassPass|Invoice|ShopSale $paidFor): Membership|TrainingPack|ClassPass|Invoice|ShopSale
     {
         return $paidFor::query()->whereKey($paidFor->id)->lockForUpdate()->firstOrFail();
     }
@@ -668,7 +720,7 @@ class Payment extends Model
      * transaction number is tidied; an online provider's reference is kept
      * exactly as it was given.
      */
-    private static function record(PaymentType $type, Membership|TrainingPack|ClassPass|Invoice $paidFor, Money $amount, PaymentMethod $method, ?string $reference, Branch $branch, CarbonImmutable $paidOn, ?Staff $receivedBy): self
+    private static function record(PaymentType $type, Membership|TrainingPack|ClassPass|Invoice|ShopSale $paidFor, Money $amount, PaymentMethod $method, ?string $reference, Branch $branch, CarbonImmutable $paidOn, ?Staff $receivedBy): self
     {
         $payment = new self;
         $payment->organization()->associate($paidFor->organization_id);
@@ -678,6 +730,7 @@ class Payment extends Model
             $paidFor instanceof TrainingPack => $payment->trainingPack()->associate($paidFor),
             $paidFor instanceof ClassPass => $payment->classPass()->associate($paidFor),
             $paidFor instanceof Invoice => $payment->invoice()->associate($paidFor),
+            $paidFor instanceof ShopSale => $payment->shopSale()->associate($paidFor),
             default => $payment->membership()->associate($paidFor),
         };
         $payment->member_id = $paidFor->member_id;

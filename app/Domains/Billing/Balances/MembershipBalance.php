@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Billing\Balances;
 
 use App\Domains\Billing\Models\Invoice;
+use App\Domains\Billing\Models\ShopSale;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Shared\Money\Money;
@@ -27,10 +28,10 @@ final readonly class MembershipBalance
      * The balance of the membership or training pack, given what has been paid
      * towards it after refunds.
      */
-    public static function of(Membership|TrainingPack|ClassPass|Invoice $sold, Money $amountPaid): self
+    public static function of(Membership|TrainingPack|ClassPass|Invoice|ShopSale $sold, Money $amountPaid): self
     {
-        $price = $sold instanceof Invoice ? $sold->total : $sold->price;
-        $balanceDue = $sold->cancelled_at === null
+        $price = $sold instanceof Invoice || $sold instanceof ShopSale ? $sold->total : $sold->price;
+        $balanceDue = ($sold instanceof ShopSale ? $sold->voided_at : $sold->cancelled_at) === null
             ? $price->subtract($amountPaid)
             : Money::zero($price->currency);
 

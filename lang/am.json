@@ -1932,5 +1932,13 @@
     ":product price changed from :from to :to": "የ:product ዋጋ ከ:from ወደ :to ተቀይሯል",
     "costs :cost": "የተገዛበት :cost",
     "Counted :counted :product at :branch, should have had :expected": "በ:branch :counted :product ተቆጥሯል፣ :expected መሆን ነበረበት",
-    "products": "ዕቃዎች"
+    "products": "ዕቃዎች",
+    "Shop sale": "የሱቅ ሽያጭ",
+    "Shop sales": "የሱቅ ሽያጮች",
+    "Shop sale voided": "የሱቅ ሽያጭ ውድቅ ተደርጓል",
+    "This sale is voided, so nothing is due on it.": "ይህ ሽያጭ ውድቅ ተደርጓል፤ ስለዚህ የሚከፈል ነገር የለም።",
+    "This pays for a shop sale. Void the sale instead, so its stock goes back.": "ይህ ለሱቅ ሽያጭ የተከፈለ ነው። ክምችቱ እንዲመለስ በምትኩ ሽያጩን ውድቅ ያድርጉ።",
+    "Add at least one product.": "ቢያንስ አንድ ዕቃ ያክሉ።",
+    "Take it in cash, Telebirr, CBE Birr or by bank transfer.": "በጥሬ ገንዘብ፣ በቴሌብር፣ በሲቢኢ ብር ወይም በባንክ ዝውውር ይቀበሉ።",
+    "This sale is already voided.": "ይህ ሽያጭ አስቀድሞ ውድቅ ተደርጓል።"
 }

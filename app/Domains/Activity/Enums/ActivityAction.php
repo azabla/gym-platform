@@ -35,6 +35,8 @@ enum ActivityAction: string
     case RepeatingInvoiceStopped = 'repeating_invoice_stopped';
     case ProductPriced = 'product_priced';
     case StockCounted = 'stock_counted';
+    case ShopSaleRecorded = 'shop_sale_recorded';
+    case ShopSaleVoided = 'shop_sale_voided';
     case CashHandedOver = 'cash_handed_over';
     case CashBanked = 'cash_banked';
     case CashHandoverConfirmed = 'cash_handover_confirmed';
@@ -82,6 +84,8 @@ enum ActivityAction: string
             self::RepeatingInvoiceStopped => 'Repeating invoice stopped',
             self::ProductPriced => 'Product price set',
             self::StockCounted => 'Stock counted',
+            self::ShopSaleRecorded => 'Shop sale',
+            self::ShopSaleVoided => 'Shop sale voided',
             self::CashHandedOver => 'Cash handed over',
             self::CashBanked => 'Cash banked',
             self::CashHandoverConfirmed => 'Cash handover confirmed',

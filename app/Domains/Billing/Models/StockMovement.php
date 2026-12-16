@@ -33,6 +33,7 @@ use Illuminate\Support\Facades\DB;
  * @property int $change
  * @property int|null $counted
  * @property int|null $staff_id
+ * @property int|null $shop_sale_id
  * @property string|null $note
  * @property CarbonImmutable $moved_at
  */
@@ -166,7 +167,7 @@ class StockMovement extends Model
     /**
      * Write one change; callers lock the product first.
      */
-    public static function move(Product $product, Branch $branch, string $kind, int $change, ?Staff $by, ?string $note = null, ?int $counted = null): self
+    public static function move(Product $product, Branch $branch, string $kind, int $change, ?Staff $by, ?string $note = null, ?int $counted = null, ?ShopSale $sale = null): self
     {
         $movement = new self;
         $movement->forceFill([
@@ -177,6 +178,7 @@ class StockMovement extends Model
             'change' => $change,
             'counted' => $counted,
             'staff_id' => $by?->getKey(),
+            'shop_sale_id' => $sale?->id,
             'note' => filled($note) ? trim((string) $note) : null,
             'moved_at' => CarbonImmutable::now(),
         ])->save();
@@ -208,6 +210,12 @@ class StockMovement extends Model
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
+    }
+
+    /** @return BelongsTo<ShopSale, $this> */
+    public function sale(): BelongsTo
+    {
+        return $this->belongsTo(ShopSale::class, 'shop_sale_id');
     }
 
     /** @return BelongsTo<Staff, $this> */

@@ -74,6 +74,16 @@ final class PaymentRefused extends DomainException
             : __('Nothing has been paid towards this membership.'), 'amount');
     }
 
+    public static function saleVoided(): self
+    {
+        return new self(__('This sale is voided, so nothing is due on it.'), 'sale');
+    }
+
+    public static function voidTheSale(): self
+    {
+        return new self(__('This pays for a shop sale. Void the sale instead, so its stock goes back.'), 'payment');
+    }
+
     public static function alreadyVoided(): self
     {
         return new self(__('This payment is already voided.'), 'payment');
