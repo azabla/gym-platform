@@ -12,8 +12,10 @@ use App\Domains\Organizations\Tenancy\CurrentStaff;
 
 /**
  * Owners and accountants record and see every expense; managers record and
- * see their branches'; receptionists and trainers don't see expenses or
- * profit. See ADR 0047.
+ * see their branches'; trainers don't see expenses or profit. See ADR 0047.
+ * Receptionists record only cash paid from their own drawer, see only
+ * those, and void one only until it is counted (ADR 0068); they never see
+ * profit or reports.
  */
 final class ExpensePolicy
 {
@@ -23,19 +25,19 @@ final class ExpensePolicy
 
     public function viewAny(User $user): bool
     {
-        return $this->spends($this->staffFor($user));
+        return $this->spendsOrPaysFromTheDrawer($this->staffFor($user));
     }
 
     public function view(User $user, Expense $expense): bool
     {
         $staff = $this->staffFor($user);
 
-        return $this->spends($staff) && $staff !== null && $expense->organization_id === $staff->organization_id && Expense::query()->seenBy($staff)->whereKey($expense->getKey())->exists();
+        return $this->spendsOrPaysFromTheDrawer($staff) && $staff !== null && $expense->organization_id === $staff->organization_id && Expense::query()->seenBy($staff)->whereKey($expense->getKey())->exists();
     }
 
     public function create(User $user): bool
     {
-        return $this->spends($this->staffFor($user));
+        return $this->spendsOrPaysFromTheDrawer($this->staffFor($user));
     }
 
     /**
@@ -48,6 +50,12 @@ final class ExpensePolicy
 
     public function void(User $user, Expense $expense): bool
     {
+        $staff = $this->staffFor($user);
+
+        if ($staff !== null && $staff->role === StaffRole::Receptionist) {
+            return $this->view($user, $expense) && $expense->cash_count_id === null;
+        }
+
         return $this->view($user, $expense);
     }
 
@@ -56,6 +64,11 @@ final class ExpensePolicy
         $staff = $this->currentStaff->get();
 
         return $staff->user()->is($user) ? $staff : null;
+    }
+
+    private function spendsOrPaysFromTheDrawer(?Staff $staff): bool
+    {
+        return $this->spends($staff) || ($staff !== null && $staff->role === StaffRole::Receptionist);
     }
 
     private function spends(?Staff $staff): bool

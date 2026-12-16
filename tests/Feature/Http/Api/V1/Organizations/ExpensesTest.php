@@ -81,7 +81,7 @@ it('refuses what the domain refuses, as a 422 on the field', function () {
     expect(Expense::query()->count())->toBe(0);
 });
 
-it('keeps managers to their branches, and receptionists out', function () {
+it('keeps managers to their branches, and receptionists to their own drawer', function () {
     $atBole = Expense::factory()->for($this->gym)->for($this->bole)->create();
     $wholeGym = Expense::factory()->for($this->gym)->create(['branch_id' => null]);
 
@@ -98,8 +98,9 @@ it('keeps managers to their branches, and receptionists out', function () {
 
     actingAsStaff($this->gym, StaffRole::Receptionist);
 
-    $this->getJson('/api/v1/organizations/demo-gym/expenses')->assertForbidden();
-    $this->getJson('/api/v1/organizations/demo-gym/expense-categories')->assertForbidden();
+    $this->getJson('/api/v1/organizations/demo-gym/expenses')->assertOk()->assertJsonCount(0, 'data');
+    $this->getJson("/api/v1/organizations/demo-gym/expenses/{$atBole->id}")->assertForbidden();
+    $this->getJson('/api/v1/organizations/demo-gym/expense-categories')->assertOk();
     $this->getJson('/api/v1/organizations/demo-gym/repeating-expenses')->assertForbidden();
 });
 

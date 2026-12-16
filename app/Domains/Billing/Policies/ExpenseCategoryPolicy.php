@@ -27,6 +27,17 @@ final class ExpenseCategoryPolicy
         return $this->hasRole($this->staffFor($user), self::ROLES_THAT_SEE);
     }
 
+    /**
+     * Choose a category when recording an expense: those who see them, and
+     * receptionists paying from the drawer (ADR 0068).
+     */
+    public function choose(User $user): bool
+    {
+        $staff = $this->staffFor($user);
+
+        return $this->hasRole($staff, self::ROLES_THAT_SEE) || $this->hasRole($staff, [StaffRole::Receptionist]);
+    }
+
     public function create(User $user): bool
     {
         return $this->hasRole($this->staffFor($user), self::ROLES_THAT_MANAGE);
