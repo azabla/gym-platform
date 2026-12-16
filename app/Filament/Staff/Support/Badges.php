@@ -9,6 +9,7 @@ use App\Domains\Attendance\Enums\CheckInMethod;
 use App\Domains\Attendance\Enums\CheckInResult;
 use App\Domains\Billing\Enums\CashHandoverStatus;
 use App\Domains\Billing\Enums\ChapaMode;
+use App\Domains\Billing\Enums\InvoiceStatus;
 use App\Domains\Billing\Enums\PaymentLinkStatus;
 use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Enums\PaymentType;
@@ -72,6 +73,12 @@ final class Badges
     public static function color(?BackedEnum $value): string
     {
         return match (true) {
+            $value instanceof InvoiceStatus => match ($value) {
+                InvoiceStatus::Open => 'warning',
+                InvoiceStatus::PartPaid => 'info',
+                InvoiceStatus::Paid => 'success',
+                InvoiceStatus::Cancelled => 'gray',
+            },
             $value instanceof ClassBookingStatus => match ($value) {
                 ClassBookingStatus::Booked => 'info',
                 ClassBookingStatus::Waiting => 'warning',
@@ -165,6 +172,12 @@ final class Badges
     public static function icon(?BackedEnum $value): ?Heroicon
     {
         return match (true) {
+            $value instanceof InvoiceStatus => match ($value) {
+                InvoiceStatus::Open => Heroicon::OutlinedClock,
+                InvoiceStatus::PartPaid => Heroicon::OutlinedAdjustmentsHorizontal,
+                InvoiceStatus::Paid => Heroicon::OutlinedCheckCircle,
+                InvoiceStatus::Cancelled => Heroicon::OutlinedXCircle,
+            },
             $value instanceof TrainingSessionStatus => match ($value) {
                 TrainingSessionStatus::Requested => Heroicon::OutlinedQuestionMarkCircle,
                 TrainingSessionStatus::Booked => Heroicon::OutlinedCalendarDays,

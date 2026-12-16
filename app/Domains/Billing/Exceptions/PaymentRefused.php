@@ -47,6 +47,16 @@ final class PaymentRefused extends DomainException
         return new self(__('Only a cancelled class pass can be refunded. Cancel it first.'), 'class_pass');
     }
 
+    public static function invoiceCancelled(): self
+    {
+        return new self(__('This invoice is cancelled, so nothing is due on it.'), 'invoice');
+    }
+
+    public static function invoiceNotCancelled(): self
+    {
+        return new self(__('Only a cancelled invoice can be refunded. Cancel it first.'), 'invoice');
+    }
+
     public static function trainingNotCancelled(): self
     {
         return new self(__('Only cancelled training can be refunded. Cancel it first.'), 'training_pack');
@@ -92,6 +102,16 @@ final class PaymentRefused extends DomainException
     public static function nothingDueOnClassPass(): self
     {
         return new self(__('Nothing is due on this class pass.'), 'amount');
+    }
+
+    public static function invoiceLinkAlreadyOpen(): self
+    {
+        return new self(__('This invoice already has an open payment link. Cancel it to create a new one.'), 'invoice');
+    }
+
+    public static function nothingDueOnInvoice(): self
+    {
+        return new self(__('Nothing is due on this invoice.'), 'amount');
     }
 
     public static function nothingDueOnTraining(): self

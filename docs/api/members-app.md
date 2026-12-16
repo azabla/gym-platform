@@ -109,6 +109,7 @@ While a link is `pending` it also has `return_url`: Chapa sends the member there
 - **One purchase at a time:** choosing another plan, or another code or none, or buying training, cancels the unpaid link and opens a new one.
 - **Payment links for training** (ADR 0053) also have `training_pack_id`, `training_package` (`id`, `name`) and `trainer` (`id`, `name`), each `null` when not for training.
 - **Payment links for class passes** (ADR 0057) also have `class_pass_id` and `class_pass_type` (`id`, `name`), each `null` when not for a pass.
+- **Payment links for invoices** (ADR 0071) have `invoice_id`, `null` when not for an invoice.
 - **Promo codes (ADR 0030):** let the member type a code on the plans screen, show `price_with_code` beside `price`, and send the same code when buying. Codes ignore capitals and spaces. A code that ends while the member is paying is still honoured.
 - **Codes for one member (ADR 0061):** `GET /me/gyms/{gym}/promo-codes` lists the codes the gym gave this member that they can still use, soonest ending first: `id`, `code`, `discount`, `starts_on`, `ends_on`, `covers_plans`, `training_cover`, `class_passes_cover`. Offer them on the buying screens; they are sent as `promo_code` like any code. Anyone else typing one gets a `422` on `promo_code`: "This promo code is for another member."
 - **Discount groups (ADR 0032):** a member the gym puts in a group (such as Student) pays less. Show `your_price` beside `price` when it isn't null, with `your_discount.name` ("Student", or the code); `your_discount.source` is `discount_group` or `promo_code`. With a code, `your_price` is the better of the code and the group, never both. Buying charges `your_price`. A plan the group makes free is a `422` on `plan` ("Get it at the desk").
@@ -193,6 +194,18 @@ Classes bought without a plan that includes them (ADR 0057). A pass of one class
 | `GET /me/gyms/{gym}/class-passes` | The member's passes, newest first: `id`, `name`, `status` (`active`, `used_up`, `expired`, `cancelled`), `classes_count`, `classes_left`, `classes_booked` (held by places still to come), `starts_on`, `ends_on`, `covers_every_class`, `class_types`, `branch`, `price`, `amount_paid`, `balance_due` |
 | `POST /me/gyms/{gym}/class-passes/{id}/payment-link` | Pay what is owed on a pass sold at the desk: the open link (`200`) or a new one (`201`). `422` on `chapa_account` or `class_pass` (nothing due, or an open link for more than is due). |
 
+## Invoices
+
+What the gym charges the member for besides plans, training and passes: a locker, a towel, a lost key (ADR 0071). Staff raise them; the member is told (`invoice_raised`) and pays at the desk or here.
+
+| Request | Answer |
+|---|---|
+| `GET /me/gyms/{gym}/invoices` | The member's invoices, newest first: `id`, `number` (`INV-7`), `status` (`open`, `part_paid`, `paid`, `cancelled`), `issued_on`, `due_on` (or `null`), `overdue`, `branch`, `lines` (`description`, `quantity`, `unit_price`, `amount`), `note`, `total`, `amount_paid`, `balance_due`, `cancelled` |
+| `GET /me/gyms/{gym}/invoices/{id}` | One of them; another member's is a `404` |
+| `POST /me/gyms/{gym}/invoices/{id}/payment-link` | Pay what is owed on it: the open link (`200`) or a new one (`201`), with `invoice_id`. `422` on `chapa_account` or `invoice` (cancelled, nothing due, or an open link for more than is due). |
+
+Payments in `GET /me/gyms/{gym}/payments` have `invoice` (`id`, `number`) when they pay one, and the member's `balance_due` counts what is owed on invoices.
+
 **Discounts** (ADR 0058): `GET class-pass-types` and `GET training-packages` also give `price_with_code` (with `?promo_code=`), `your_price` and `your_discount` as plans do, and both purchases take `promo_code` and charge `your_price`; the payment link has `list_amount` when discounted. A code the member can't use is a `422` on `promo_code`, as is one that makes it free ("Get it at the desk").
 
 Booking a class uses the plan first, otherwise the pass ending soonest that covers it; a booked place holds one of its classes, given back when cancelled in time and used by came or no-show. A place on the waiting list takes a class only when it is given the place.
@@ -232,7 +245,8 @@ A push has a `title` and `body`, safe for a lock screen, and `data`, every value
 | `membership_frozen` | the gym freezes it (not when the member freezes it in the app) | `membership_id` | that membership |
 | `membership_extended_for_pause` | the gym was paused, and the membership got the paused days back (ADR 0048) | `membership_id` | that membership |
 | `member_erasure_scheduled` | an owner asked for the member's data to be erased, on `erase_on`; also by SMS (ADR 0049) | none | the inbox |
-| `payment_succeeded` | a payment is recorded | `payment_id`, and `membership_id` or `training_pack_id` | that receipt |
+| `payment_succeeded` | a payment is recorded | `payment_id`, and `membership_id`, `training_pack_id`, `class_pass_id` or `invoice_id` | that receipt |
+| `invoice_raised` | the gym raised an invoice to the member (ADR 0071); also by SMS when no phone has the app | `invoice_id` | that invoice, offering to pay it |
 | `visit_denied` | a check-in is turned away | `check_in_id`, `reason_code` | visits |
 | `visits_running_low` | a visit pack has one visit left | `membership_id` | that membership |
 | `branch_closed` | the member's home branch will be closed all day: when a closure within 14 days is added, and at 09:00 the day before | `branch_id` | the branches, with its closures |
@@ -337,7 +351,7 @@ The staff app registers its push token like the members app, with `"app": "staff
 
 | `type` | When | Other `data` | Open |
 |---|---|---|---|
-| `staff_online_payment` | a member paid online | `payment_id`, `membership_id` | that payment |
+| `staff_online_payment` | a member paid online | `payment_id`, and `membership_id`, `training_pack_id`, `class_pass_id` or `invoice_id` | that payment |
 | `staff_refund_needed` | Chapa took money that isn't due | `payment_link_id`, `member_id` | that payment link |
 | `staff_member_froze` | a member froze in the app | `membership_id` | that membership |
 | `staff_member_ended_freeze` | a member ended a freeze early in the app | `membership_id` | that membership |
@@ -389,6 +403,7 @@ The staff app registers its push token like the members app, with `"app": "staff
 - **Codes for one member** (ADR 0061), for owners and managers at the member's home branch: `POST members/{member}/promo-codes` `{"discount", "ends_on"?, "covers_plans"?, "covers_training"?, "covers_class_passes"?, "note"?}` gives a code used once, by them only, ending in 30 days unless `ends_on` says otherwise, covering everything unless told not to; `201` with the code. Promo codes have `member` (`id`, `name`, or `null`) and `note`, and `GET promo-codes?for_member=` lists a member's.
 - **One offer to many members** (ADR 0062), for owners and managers: `POST promo-code-offers` `{"member_ids": [...], "offer", "discount", ...}` (the same terms, up to 500 members) gives each their own code under the offer's name; `201` with `given`, `skipped` (archived, being erased, at another branch or another gym's) and the codes. Promo codes have `offer`, `GET promo-codes?offer=` lists an offer's, and a single code takes `offer` too. In the discounts insight's `top`, an offer's codes count as one, with `source` `offer`.
 - **Classes on visit packs** (ADR 0063): memberships have `visits_held` beside `visits_used`. A class booked through a visit pack's plan holds its day's visit and uses it once marked; booking without a visit free, and no class pass to fall back on, is a `422` on `member_id`: "No visits left on the member's visit pack, counting classes booked…". The door list's `visits_left` leaves held visits out, with one more on a day a booked class holds.
+- **Invoices** (ADR 0071): `GET charges` gives the price list (`id`, `name`, `price`) to anyone who raises invoices or takes their payments. Owners, managers and receptionists raise them: `POST invoices` `{"member_id", "branch_id", "lines": [{"charge_id"?, "description"?, "quantity"?, "unit_price"?}], "due_on"?, "note"?}`, a line from the price list taking the charge's name and price unless given, a typed one needing `description` and `unit_price`, quantity 1 to 99 (1 when left out), up to 20 lines. `GET invoices` (`?member_id=&status=open|part_paid|paid|cancelled&overdue=1`, 50 a page) and `GET invoices/{id}` for them and accountants, at their branches; `POST invoices/{id}/cancel` `{"reason"}` for owners and managers, a `422` on `invoice` once something is paid on it (void the payment first); its open link is cancelled with it. Money as for a pass: `POST invoices/{id}/payments` and `/payment-link`. An invoice answers with `number`, `member`, `branch`, `status`, `issued_on`, `due_on`, `overdue`, `lines` (`charge_id`, `description`, `quantity`, `unit_price`, `amount`), `total`, `amount_paid`, `balance_due`, `note`, `issued_by`, `cancelled`. Payments and payment links have `invoice` (`id`, `number`) when they pay one; members' balances, Members who owe and the "Owes money" filter count invoices; the dashboard's money has `invoices_net`.
 - **The platform's bill** isn't a topic staff choose: its messages always reach owners by inbox, push and SMS, waiting for 07:00 when sent at night, and they come even while the gym is paused.
 
 ### Reason codes

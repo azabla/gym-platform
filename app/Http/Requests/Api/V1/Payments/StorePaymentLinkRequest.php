@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api\V1\Payments;
 
 use App\Domains\Billing\Models\ChapaAccount;
+use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Classes\Models\ClassPass;
@@ -71,6 +72,7 @@ class StorePaymentLinkRequest extends FormRequest
                 $refusal = match (true) {
                     $paidFor instanceof TrainingPack => PaymentLink::refusalToOpenForTraining($paidFor, $this->amount()),
                     $paidFor instanceof ClassPass => PaymentLink::refusalToOpenForClassPass($paidFor, $this->amount()),
+                    $paidFor instanceof Invoice => PaymentLink::refusalToOpenForInvoice($paidFor, $this->amount()),
                     default => PaymentLink::refusalToOpen($paidFor, $this->amount()),
                 };
 
@@ -87,7 +89,7 @@ class StorePaymentLinkRequest extends FormRequest
     public function amount(): Money
     {
         if ($this->filled('amount')) {
-            return Money::of($this->string('amount')->toString(), $this->paidFor()->price->currency);
+            return Money::of($this->string('amount')->toString(), $this->currencyOfPaidFor());
         }
 
         return Payment::balanceOf($this->paidFor())->balanceDue;

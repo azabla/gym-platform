@@ -6,6 +6,7 @@ use App\Domains\Billing\Chapa\Exceptions\ChapaRequestFailed;
 use App\Domains\Billing\Exceptions\CashCountRefused;
 use App\Domains\Billing\Exceptions\CashHandoverRefused;
 use App\Domains\Billing\Exceptions\ExpenseRefused;
+use App\Domains\Billing\Exceptions\InvoiceRefused;
 use App\Domains\Billing\Exceptions\PaymentRefused;
 use App\Domains\Classes\Exceptions\ClassRefused;
 use App\Domains\Members\Exceptions\MemberPhotoRefused;
@@ -124,6 +125,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Training a sale, booking or session change refuses (ADR 0052).
         $exceptions->map(fn (TrainingRefused $exception) => ValidationException::withMessages([
+            $exception->field => $exception->getMessage(),
+        ]));
+
+        // An invoice raised or cancelled against its rules (ADR 0071).
+        $exceptions->map(fn (InvoiceRefused $exception) => ValidationException::withMessages([
             $exception->field => $exception->getMessage(),
         ]));
 

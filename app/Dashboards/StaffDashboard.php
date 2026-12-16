@@ -112,6 +112,8 @@ final class StaffDashboard
             'training_net' => Payment::totalsOf((clone $payments)->whereNotNull('training_pack_id'))['net'],
             // And what was taken for class passes (ADR 0057).
             'class_passes_net' => Payment::totalsOf((clone $payments)->whereNotNull('class_pass_id'))['net'],
+            // And what was taken on invoices (ADR 0071).
+            'invoices_net' => Payment::totalsOf((clone $payments)->whereNotNull('invoice_id'))['net'],
             'open_payment_links' => [
                 'count' => (clone $openLinks)->count(),
                 'amount' => Money::ofMinor((int) (clone $openLinks)->sum('amount_minor')),

@@ -194,6 +194,46 @@ class PaymentLink extends Model
     }
 
     /**
+     * Ask Chapa for a payment page for the amount owed on the invoice
+     * (ADR 0071), as openForClassPass() does for a class pass: by staff, or
+     * by the member in their app (no staff member then).
+     */
+    public static function openForInvoice(Invoice $invoice, Money $amount, Branch $branch, ?Staff $createdBy, ChapaAccount $chapaAccount, string $callbackUrl): self
+    {
+        $link = new self;
+        $link->organization()->associate($invoice->organization_id);
+        $link->member()->associate($invoice->member_id);
+        $link->invoice()->associate($invoice);
+        $link->branch()->associate($branch);
+        $link->createdBy()->associate($createdBy);
+        $link->amount = $amount;
+        $link->tx_ref = 'GP-'.Str::ulid();
+        $link->status = PaymentLinkStatus::Pending;
+        $link->checkout_url = app(ChapaClient::class)->startCheckout($link, $chapaAccount->secret_key, $callbackUrl);
+        $link->save();
+
+        return $link;
+    }
+
+    /**
+     * Why a link for this amount can't be opened on the invoice, or null
+     * when it can, as refusalToOpenForClassPass() does for a class pass.
+     */
+    public static function refusalToOpenForInvoice(Invoice $invoice, Money $amount): ?PaymentRefused
+    {
+        if (! ChapaAccount::query()->exists()) {
+            return PaymentRefused::noChapaAccount();
+        }
+
+        if (static::query()->whereBelongsTo($invoice)->pending()->exists()) {
+            return PaymentRefused::invoiceLinkAlreadyOpen();
+        }
+
+        return Payment::refusalToReceive($invoice, $amount)
+            ?? ($amount->isPositive() ? null : PaymentRefused::nothingDueOnInvoice());
+    }
+
+    /**
      * Ask Chapa for a payment page to buy the class pass type at the branch
      * (ADR 0057), at its price. The pass is created once Chapa confirms the
      * payment, from that day.
@@ -400,6 +440,7 @@ class PaymentLink extends Model
     public function description(): string
     {
         return match (true) {
+            $this->invoice_id !== null => $this->planName(),
             $this->isForTraining() => "{$this->planName()} training",
             $this->isForClassPass() => "{$this->planName()} class pass",
             default => "{$this->planName()} membership",
@@ -419,6 +460,10 @@ class PaymentLink extends Model
      */
     public function planName(): string
     {
+        if ($this->invoice_id !== null) {
+            return 'Invoice '.$this->invoice?->label();
+        }
+
         if ($this->isForClassPass()) {
             $passType = $this->classPassType ?? $this->classPass?->passType;
 
@@ -586,6 +631,7 @@ class PaymentLink extends Model
                 $paymentLink->training_pack_id !== null => $paymentLink->trainingPack,
                 $paymentLink->isToBuyClassPass() => $paymentLink->classPass ?? $paymentLink->buyTheClassPass(),
                 $paymentLink->class_pass_id !== null => $paymentLink->classPass,
+                $paymentLink->invoice_id !== null => $paymentLink->invoice,
                 default => $paymentLink->membership ?? $paymentLink->buyThePlan(),
             };
 
@@ -765,6 +811,16 @@ class PaymentLink extends Model
     public function payment(): BelongsTo
     {
         return $this->belongsTo(Payment::class);
+    }
+
+    /**
+     * The invoice the link pays, if it pays one (ADR 0071).
+     *
+     * @return BelongsTo<Invoice, $this>
+     */
+    public function invoice(): BelongsTo
+    {
+        return $this->belongsTo(Invoice::class);
     }
 
     /**

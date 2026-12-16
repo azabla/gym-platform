@@ -13,6 +13,7 @@ use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Resources\ClassPasses\ClassPassResource;
 use App\Filament\Staff\Resources\Concerns\LimitsToTheStaffMembersBranches;
 use App\Filament\Staff\Resources\Concerns\ShowsGymTime;
+use App\Filament\Staff\Resources\Invoices\InvoiceResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Resources\Payments\Pages\ListPayments;
@@ -99,6 +100,7 @@ class PaymentResource extends Resource
                             ->label(fn (Payment $record): string => match (true) {
                                 $record->training_pack_id !== null => __('Personal training'),
                                 $record->class_pass_id !== null => __('Class pass'),
+                                $record->invoice_id !== null => __('Invoice'),
                                 default => __('Membership'),
                             })
                             ->state(fn (Payment $record): string => $record->paidForName())
@@ -107,6 +109,7 @@ class PaymentResource extends Resource
                             ->url(fn (Payment $record): string => match (true) {
                                 $record->training_pack_id !== null => TrainingPackResource::getUrl('view', ['record' => $record->training_pack_id]),
                                 $record->class_pass_id !== null => ClassPassResource::getUrl('view', ['record' => $record->class_pass_id]),
+                                $record->invoice_id !== null => InvoiceResource::getUrl('view', ['record' => $record->invoice_id]),
                                 default => MembershipResource::getUrl('view', ['record' => $record->membership_id]),
                             }),
                         TextEntry::make('method')->label(__('Method'))
@@ -130,7 +133,7 @@ class PaymentResource extends Resource
     {
         return Tables::standard($table, Heroicon::OutlinedBanknotes, __('No payments here'), __('Take a payment from a membership\'s page, or change the filters.'))
             ->defaultSort('paid_on', 'desc')
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['member', 'membership.plan', 'trainingPack.package', 'classPass', 'branch', 'receivedBy.user']))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['member', 'membership.plan', 'trainingPack.package', 'classPass', 'invoice', 'branch', 'receivedBy.user']))
             ->description(fn (HasTable $livewire): string => self::totalsOf($livewire->getFilteredTableQuery()))
             ->searchPlaceholder(__('Receipt, transaction number or member'))
             ->columns([
@@ -171,11 +174,12 @@ class PaymentResource extends Resource
                 SelectFilter::make('type')->label(__('Type'))->native(false)->options(Badges::options(PaymentType::class)),
                 SelectFilter::make('paid_for')->label(__('Paid for'))
                     ->native(false)
-                    ->options(['membership' => __('Memberships'), 'training' => __('Personal training'), 'class_pass' => __('Class passes')])
+                    ->options(['membership' => __('Memberships'), 'training' => __('Personal training'), 'class_pass' => __('Class passes'), 'invoice' => __('Invoices')])
                     ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
                         'membership' => $query->whereNotNull('membership_id'),
                         'training' => $query->whereNotNull('training_pack_id'),
                         'class_pass' => $query->whereNotNull('class_pass_id'),
+                        'invoice' => $query->whereNotNull('invoice_id'),
                         default => $query,
                     }),
                 TernaryFilter::make('voided')->label(__('Voided'))

@@ -7,6 +7,8 @@ namespace App\Reports;
 use App\Domains\Attendance\Enums\CheckInResult;
 use App\Domains\Attendance\Models\CheckIn;
 use App\Domains\Billing\Enums\PaymentType;
+use App\Domains\Billing\Models\Invoice;
+use App\Domains\Billing\Models\InvoiceLine;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Members\Models\Member;
 use App\Domains\Members\Photos\MemberPhoto;
@@ -58,6 +60,7 @@ final class MemberData
         $zip->addFromString('details.csv', Csv::text(...$this->details()));
         $zip->addFromString('memberships.csv', Csv::text(...$this->memberships()));
         $zip->addFromString('payments.csv', Csv::text(...$this->payments()));
+        $zip->addFromString('invoices.csv', Csv::text(...$this->invoices()));
         $zip->addFromString('visits.csv', Csv::text(...$this->visits()));
         $zip->addFromString('messages.csv', Csv::text(...$this->messages($language)));
 
@@ -131,7 +134,7 @@ final class MemberData
         $rows = [];
         $payments = Payment::query()
             ->where('member_id', $this->member->getKey())
-            ->with(['membership.plan', 'trainingPack.package', 'classPass.passType', 'branch'])
+            ->with(['membership.plan', 'trainingPack.package', 'classPass.passType', 'invoice', 'branch'])
             ->orderBy('paid_on')
             ->orderBy('receipt_number')
             ->get();
@@ -152,6 +155,32 @@ final class MemberData
         }
 
         return [['Receipt', 'Paid on', 'Type', 'Plan', 'Amount', 'Currency', 'Method', 'Branch', 'Voided at'], $rows];
+    }
+
+    /**
+     * The invoices raised to the member, one row each with its lines (ADR 0071).
+     *
+     * @return array{0: list<string>, 1: list<list<string>>}
+     */
+    private function invoices(): array
+    {
+        $rows = [];
+
+        foreach (Invoice::query()->where('member_id', $this->member->getKey())->with(['lines', 'branch'])->orderBy('number')->get() as $invoice) {
+            $rows[] = [
+                $invoice->label(),
+                $invoice->issued_on->format('Y-m-d'),
+                $invoice->due_on?->format('Y-m-d') ?? '',
+                implode('; ', $invoice->lines->map(fn (InvoiceLine $line): string => "{$line->quantity} x {$line->description} at {$line->unit_price->toDecimal()}")->all()),
+                $invoice->total->toDecimal(),
+                $invoice->total->currency->value,
+                (string) $invoice->note,
+                $invoice->branch->name,
+                $this->moment($invoice->cancelled_at),
+            ];
+        }
+
+        return [['Invoice', 'Raised on', 'Due by', 'Lines', 'Total', 'Currency', 'Note', 'Branch', 'Cancelled at'], $rows];
     }
 
     /**

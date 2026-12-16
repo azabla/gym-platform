@@ -8,10 +8,12 @@ use App\Domains\Activity\Models\ActivityRecord;
 use App\Filament\Staff\Resources\Branches\BranchResource;
 use App\Filament\Staff\Resources\CashCounts\CashCountResource;
 use App\Filament\Staff\Resources\CashHandovers\CashHandoverResource;
+use App\Filament\Staff\Resources\Charges\ChargeResource;
 use App\Filament\Staff\Resources\ClassPasses\ClassPassResource;
 use App\Filament\Staff\Resources\ClassPassTypes\ClassPassTypeResource;
 use App\Filament\Staff\Resources\DiscountGroups\DiscountGroupResource;
 use App\Filament\Staff\Resources\Expenses\ExpenseResource;
+use App\Filament\Staff\Resources\Invoices\InvoiceResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Resources\PaymentLinks\PaymentLinkResource;
@@ -57,6 +59,8 @@ final class ActivityText
             'training_package' => TrainingPackageResource::getUrl('edit', ['record' => $record->subject_id]),
             'class_pass_type' => ClassPassTypeResource::getUrl('edit', ['record' => $record->subject_id]),
             'class_pass' => ClassPassResource::getUrl('view', ['record' => $record->subject_id]),
+            'charge' => ChargeResource::getUrl('index'),
+            'invoice' => InvoiceResource::getUrl('view', ['record' => $record->subject_id]),
             default => null,
         };
     }

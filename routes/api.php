@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\Me\MyDataController;
 use App\Http\Controllers\Api\V1\Me\MyDeviceController;
 use App\Http\Controllers\Api\V1\Me\MyFreezeController;
 use App\Http\Controllers\Api\V1\Me\MyGymController;
+use App\Http\Controllers\Api\V1\Me\MyInvoicesController;
 use App\Http\Controllers\Api\V1\Me\MyLanguageController;
 use App\Http\Controllers\Api\V1\Me\MyMembershipController;
 use App\Http\Controllers\Api\V1\Me\MyNotificationController;
@@ -37,6 +38,7 @@ use App\Http\Controllers\Api\V1\Organizations\BranchOpeningHoursController;
 use App\Http\Controllers\Api\V1\Organizations\CashCountController;
 use App\Http\Controllers\Api\V1\Organizations\CashHandoverController;
 use App\Http\Controllers\Api\V1\Organizations\ChapaAccountController;
+use App\Http\Controllers\Api\V1\Organizations\ChargeController;
 use App\Http\Controllers\Api\V1\Organizations\CheckInController;
 use App\Http\Controllers\Api\V1\Organizations\ClassesController;
 use App\Http\Controllers\Api\V1\Organizations\ClassPassController;
@@ -47,6 +49,7 @@ use App\Http\Controllers\Api\V1\Organizations\ExpenseCategoryController;
 use App\Http\Controllers\Api\V1\Organizations\ExpenseController;
 use App\Http\Controllers\Api\V1\Organizations\HolidayController;
 use App\Http\Controllers\Api\V1\Organizations\InsightController;
+use App\Http\Controllers\Api\V1\Organizations\InvoiceController;
 use App\Http\Controllers\Api\V1\Organizations\MemberController;
 use App\Http\Controllers\Api\V1\Organizations\MemberDataController;
 use App\Http\Controllers\Api\V1\Organizations\MemberDiscountGroupController;
@@ -188,6 +191,14 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                     ->name('class-bookings.cancel');
                 // Promo codes given to the member alone (ADR 0061).
                 Route::get('promo-codes', [MyPromoCodesController::class, 'index'])->name('promo-codes.index');
+                // Invoices the gym raised to the member (ADR 0071).
+                Route::get('invoices', [MyInvoicesController::class, 'index'])->name('invoices.index');
+                Route::get('invoices/{invoice}', [MyInvoicesController::class, 'show'])
+                    ->whereNumber('invoice')
+                    ->name('invoices.show');
+                Route::post('invoices/{invoice}/payment-link', [MyInvoicesController::class, 'pay'])
+                    ->whereNumber('invoice')
+                    ->name('invoices.payment-link.store');
                 // Class passes (ADR 0057).
                 Route::get('class-pass-types', [MyClassPassesController::class, 'types'])->name('class-pass-types.index');
                 Route::post('class-pass-types/{class_pass_type}/purchase', [MyClassPassesController::class, 'buy'])
@@ -339,6 +350,15 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 // End-of-shift cash counts (ADR 0046).
                 Route::get('cash-counts/expected', [CashCountController::class, 'expected'])->name('cash-counts.expected');
                 Route::apiResource('cash-counts', CashCountController::class)->only(['index', 'store']);
+                // The price list of charges for invoices (ADR 0071).
+                Route::get('charges', [ChargeController::class, 'index'])->name('charges.index');
+                // Invoices raised to members, and their payments and links (ADR 0071).
+                Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
+                Route::post('invoices', [InvoiceController::class, 'store'])->name('invoices.store');
+                Route::get('invoices/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
+                Route::post('invoices/{invoice}/cancel', [InvoiceController::class, 'cancel'])->name('invoices.cancel');
+                Route::post('invoices/{invoice}/payments', [PaymentController::class, 'storeForInvoice'])->name('invoices.payments.store');
+                Route::post('invoices/{invoice}/payment-link', [PaymentLinkController::class, 'storeForInvoice'])->name('invoices.payment-link.store');
                 // Cash handed over from a drawer or banked (ADR 0070).
                 Route::apiResource('cash-handovers', CashHandoverController::class)->only(['index', 'store', 'show']);
                 Route::post('cash-handovers/{cash_handover}/confirm', [CashHandoverController::class, 'confirm'])->name('cash-handovers.confirm');

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Organizations;
 
+use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Memberships\Models\Membership;
@@ -96,6 +97,27 @@ class PaymentController extends Controller
 
         $payment = Payment::receive(
             paidFor: $classPass,
+            amount: $request->amount(),
+            method: $request->paymentMethod(),
+            reference: $request->reference(),
+            branch: $request->branch(),
+            paidOn: $request->paidOn(),
+            receivedBy: $currentStaff->get(),
+        );
+        PaymentResource::loadDetails($payment);
+
+        return (new PaymentResource($payment))->response()->setStatusCode(Response::HTTP_CREATED);
+    }
+
+    /**
+     * Record a payment towards an invoice (ADR 0071). Responds with its receipt.
+     */
+    public function storeForInvoice(StorePaymentRequest $request, Invoice $invoice, CurrentStaff $currentStaff): JsonResponse
+    {
+        Gate::authorize('pay', $invoice);
+
+        $payment = Payment::receive(
+            paidFor: $invoice,
             amount: $request->amount(),
             method: $request->paymentMethod(),
             reference: $request->reference(),

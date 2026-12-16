@@ -6,7 +6,9 @@ use App\Domains\Attendance\Access\CheckInsAsVisits;
 use App\Domains\Attendance\DoorList\DoorListSigner;
 use App\Domains\Billing\Models\CashCount;
 use App\Domains\Billing\Models\CashHandover;
+use App\Domains\Billing\Models\Charge;
 use App\Domains\Billing\Models\Expense;
+use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Billing\Models\RepeatingExpense;
@@ -235,6 +237,8 @@ class AppServiceProvider extends ServiceProvider
             'discount_group' => DiscountGroup::class,
             'cash_count' => CashCount::class,
             'cash_handover' => CashHandover::class,
+            'charge' => Charge::class,
+            'invoice' => Invoice::class,
             'branch' => Branch::class,
             'expense' => Expense::class,
             'repeating_expense' => RepeatingExpense::class,

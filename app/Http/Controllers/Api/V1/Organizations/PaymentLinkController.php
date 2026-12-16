@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Organizations;
 
+use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Memberships\Models\Membership;
@@ -84,6 +85,19 @@ class PaymentLinkController extends Controller
         Gate::authorize('view', $classPass);
 
         $paymentLink = PaymentLink::openForClassPass($classPass, $request->amount(), $request->branch(), $currentStaff->get(), $request->chapaAccount(), route('api.v1.chapa.callback'));
+        PaymentLinkResource::loadDetails($paymentLink);
+
+        return (new PaymentLinkResource($paymentLink))->response()->setStatusCode(Response::HTTP_CREATED);
+    }
+
+    /**
+     * Open a Chapa link for what is owed on an invoice (ADR 0071).
+     */
+    public function storeForInvoice(StorePaymentLinkRequest $request, Invoice $invoice, CurrentStaff $currentStaff): JsonResponse
+    {
+        Gate::authorize('pay', $invoice);
+
+        $paymentLink = PaymentLink::openForInvoice($invoice, $request->amount(), $request->branch(), $currentStaff->get(), $request->chapaAccount(), route('api.v1.chapa.callback'));
         PaymentLinkResource::loadDetails($paymentLink);
 
         return (new PaymentLinkResource($paymentLink))->response()->setStatusCode(Response::HTTP_CREATED);

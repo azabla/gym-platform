@@ -124,6 +124,12 @@ return [
         'body' => 'በ:gym፣ :branch ቦታ የያዙበት :class ዛሬ በ:at ይጀምራል።',
     ],
 
+    'invoice_raised' => [
+        'title' => 'የክፍያ መጠየቂያ :invoice፦ :total',
+        'body' => ':gym የ:total የክፍያ መጠየቂያ :invoice ልከውልዎታል። በመስተንግዶ ወይም በመተግበሪያው ይክፈሉ።',
+        'sms' => ':gym፦ የ:total የክፍያ መጠየቂያ :invoice። በመስተንግዶ ወይም በመተግበሪያው ይክፈሉ።',
+    ],
+
     'promo_code_given' => [
         'title' => 'ለእርስዎ የቅናሽ ኮድ',
         'body' => ':gym የቅናሽ ኮድ ሰጥቶዎታል፦ :code :discount ይቀንሳል። እስከ :ends_on ድረስ በመተግበሪያው ወይም በመስተንግዶ ይጠቀሙበት።',

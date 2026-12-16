@@ -6,6 +6,7 @@ use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Attendance\Models\CheckIn;
 use App\Domains\Billing\Enums\PaymentMethod;
+use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Members\Models\Member;
 use App\Domains\Members\Photos\MemberPhoto;
@@ -36,6 +37,7 @@ beforeEach(function () {
 it('puts everything the gym holds about the member in one ZIP, with a note in their language', function () {
     $membership = Membership::sell($this->member, Plan::factory()->for($this->gym)->create(['name' => 'Monthly', 'price' => Money::of('3,000')]), CarbonImmutable::parse('2026-11-01'), $this->owner);
     Payment::receive($membership, Money::of('3,000'), PaymentMethod::Cash, null, $this->branch, CarbonImmutable::parse('2026-11-01'), $this->owner);
+    Invoice::raise($this->owner, $this->member, $this->branch, [['description' => 'Towel', 'quantity' => 2, 'unit_price' => Money::of('50')]], note: 'Two towels lost');
     CheckIn::factory()->for($this->member)->for($this->branch)->create(['checked_in_at' => CarbonImmutable::parse('2026-11-20 07:15', 'Africa/Addis_Ababa')->utc()]);
     DB::table('notifications')->insert([
         'id' => (string) Str::uuid(), 'type' => 'payment_succeeded', 'notifiable_type' => 'member', 'notifiable_id' => $this->member->id,
@@ -53,6 +55,7 @@ it('puts everything the gym holds about the member in one ZIP, with a note in th
         ->and($zip->getFromName('details.csv'))->toContain('"Hana Girma",+251911223344,hana@example.com')
         ->and($zip->getFromName('memberships.csv'))->toContain('Monthly,2026-11-01')
         ->and($zip->getFromName('payments.csv'))->toContain('3000.00,ETB,Cash,"Main Branch"')
+        ->and($zip->getFromName('invoices.csv'))->toContain('INV-1,2026-11-28,,"2 x Towel at 50.00",100.00,ETB,"Two towels lost"')
         ->and($zip->getFromName('visits.csv'))->toContain('"2026-11-20 07:15","Main Branch","Let in"')
         ->and($zip->getFromName('messages.csv'))->toContain('3,000.00 ETB')
         ->and($zip->getFromName('photo.jpg'))->not->toBeFalse();

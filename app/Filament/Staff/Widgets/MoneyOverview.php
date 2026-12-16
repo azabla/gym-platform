@@ -8,6 +8,7 @@ use App\Dashboards\DiscountsGiven;
 use App\Dashboards\StaffDashboard;
 use App\Domains\Billing\Enums\PaymentLinkStatus;
 use App\Domains\Billing\Models\Expense;
+use App\Domains\Billing\Models\Invoice;
 use App\Domains\Classes\Models\ClassPassType;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
@@ -97,6 +98,18 @@ class MoneyOverview extends StatsOverviewWidget
                 ->descriptionIcon(Heroicon::OutlinedTicket)
                 ->color('success')
                 ->url(PaymentResource::getUrl('index', ['filters' => ['paid_for' => ['value' => 'class_pass']]]));
+        }
+
+        // What of it was taken on invoices, for gyms that raise them (ADR 0071).
+        if (Invoice::query()->exists()) {
+            /** @var Money $invoicesNet */
+            $invoicesNet = $money['invoices_net'];
+
+            $stats[] = Stat::make(__('Taken on invoices'), $invoicesNet->format())
+                ->description(__('Of what was taken, on invoices'))
+                ->descriptionIcon(Heroicon::OutlinedDocumentText)
+                ->color('success')
+                ->url(PaymentResource::getUrl('index', ['filters' => ['paid_for' => ['value' => 'invoice']]]));
         }
 
         // What the gym spent in the period and the profit, for those who see expenses (ADR 0047).

@@ -17,7 +17,8 @@ trait ErasesPeople
     /**
      * Erase the members' details and archive them, and what points to them
      * alone: imported rows, QR credentials, inbox messages and notes on their
-     * training sessions. Their memberships, training, payments and visits
+     * training sessions and invoices. Their memberships, training, invoices,
+     * payments and visits
      * stay, with no name. Photos are
      * deleted by the caller, as files aren't part of the transaction.
      *
@@ -49,6 +50,7 @@ trait ErasesPeople
         DB::table('access_credentials')->whereIn('member_id', $memberIds)->whereNull('revoked_at')->update(['revoked_at' => $now, 'revoked_reason' => 'signed_out']);
         DB::table('notifications')->where('notifiable_type', 'member')->whereIn('notifiable_id', $memberIds)->delete();
         DB::table('training_sessions')->whereIn('member_id', $memberIds)->update(['note' => null]);
+        DB::table('invoices')->whereIn('member_id', $memberIds)->update(['note' => null]);
     }
 
     /**
