@@ -7,6 +7,9 @@ namespace App\Domains\Billing\Models;
 use App\Casts\AsMoney;
 use App\Domains\Activity\Activity;
 use App\Domains\Activity\Enums\ActivityAction;
+use App\Domains\Billing\Balances\MembershipBalance;
+use App\Domains\Billing\Enums\InvoiceStatus;
+use App\Domains\Billing\Enums\PaymentType;
 use App\Domains\Billing\Events\InvoiceRaised;
 use App\Domains\Billing\Exceptions\InvoiceRefused;
 use App\Domains\Billing\Policies\InvoicePolicy;
@@ -179,6 +182,70 @@ class Invoice extends Model
     }
 
     /**
+     * Where it stands, given its balance (Payment::balanceOf()).
+     */
+    public function statusWith(MembershipBalance $balance): InvoiceStatus
+    {
+        return match (true) {
+            $this->cancelled_at !== null => InvoiceStatus::Cancelled,
+            ! $balance->balanceDue->isPositive() => InvoiceStatus::Paid,
+            $balance->amountPaid->isPositive() => InvoiceStatus::PartPaid,
+            default => InvoiceStatus::Open,
+        };
+    }
+
+    /**
+     * Whether something is still owed on it after its due date.
+     */
+    public function isOverdueWith(MembershipBalance $balance, CarbonImmutable $today): bool
+    {
+        return $this->due_on !== null && $this->due_on->lt($today) && $this->statusWith($balance)->isOwing();
+    }
+
+    /**
+     * Invoices the staff member may see: those raised at their branches.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function seenBy(Builder $query, Staff $staff): void
+    {
+        $query->atBranches($staff->limitedToBranchIds());
+    }
+
+    /**
+     * Invoices with the status, as statusWith() works it out, in SQL.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function withStatus(Builder $query, InvoiceStatus $status): void
+    {
+        $paid = self::paidSql();
+        $bindings = [PaymentType::Refund->value];
+
+        match ($status) {
+            InvoiceStatus::Cancelled => $query->whereNotNull('cancelled_at'),
+            InvoiceStatus::Paid => $query->whereNull('cancelled_at')->whereRaw("{$paid} >= invoices.total_minor", $bindings),
+            InvoiceStatus::PartPaid => $query->whereNull('cancelled_at')->whereRaw("{$paid} > 0", $bindings)->whereRaw("{$paid} < invoices.total_minor", $bindings),
+            InvoiceStatus::Open => $query->whereNull('cancelled_at')->whereRaw("{$paid} <= 0", $bindings),
+        };
+    }
+
+    /**
+     * Invoices with something still owed after their due date.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function overdueOn(Builder $query, CarbonImmutable $today): void
+    {
+        $query->whereNull('cancelled_at')
+            ->where('due_on', '<', $today->toDateString())
+            ->whereRaw(self::paidSql().' < invoices.total_minor', [PaymentType::Refund->value]);
+    }
+
+    /**
      * Invoices of members at the branches, or every one when null.
      *
      * @param  Builder<self>  $query
@@ -261,6 +328,15 @@ class Invoice extends Model
         }
 
         return null;
+    }
+
+    /**
+     * What is paid on the invoice after refunds, in minor units; it takes
+     * the refund type as its one binding.
+     */
+    private static function paidSql(): string
+    {
+        return '(SELECT COALESCE(SUM(CASE WHEN payments.type = ? THEN -payments.amount_minor ELSE payments.amount_minor END), 0) FROM payments WHERE payments.invoice_id = invoices.id AND payments.voided_at IS NULL)';
     }
 
     /**

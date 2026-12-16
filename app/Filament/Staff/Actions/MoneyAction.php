@@ -6,6 +6,7 @@ namespace App\Filament\Staff\Actions;
 
 use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Exceptions\PaymentRefused;
+use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Memberships\Models\Membership;
@@ -46,17 +47,17 @@ abstract class MoneyAction extends Action
     /**
      * Why the money of the membership or training doesn't allow the amount, or null when it does.
      */
-    abstract protected function refusal(Membership|TrainingPack|ClassPass $paidFor, Money $amount): ?PaymentRefused;
+    abstract protected function refusal(Membership|TrainingPack|ClassPass|Invoice $paidFor, Money $amount): ?PaymentRefused;
 
     /**
      * Take or give back the money.
      */
-    abstract protected function recordMoney(Membership|TrainingPack|ClassPass $paidFor, Money $amount, PaymentMethod $method, ?string $reference, Branch $branch, CarbonImmutable $paidOn, Staff $staff): Payment;
+    abstract protected function recordMoney(Membership|TrainingPack|ClassPass|Invoice $paidFor, Money $amount, PaymentMethod $method, ?string $reference, Branch $branch, CarbonImmutable $paidOn, Staff $staff): Payment;
 
     /**
      * The amount to suggest.
      */
-    abstract protected function suggestedAmount(Membership|TrainingPack|ClassPass $paidFor): Money;
+    abstract protected function suggestedAmount(Membership|TrainingPack|ClassPass|Invoice $paidFor): Money;
 
     abstract protected function doneMessage(Payment $payment): string;
 
@@ -74,8 +75,8 @@ abstract class MoneyAction extends Action
         parent::setUp();
 
         $this->modalWidth(Width::Large)
-            ->modalDescription(fn (Membership|TrainingPack|ClassPass $record): string => self::moneySummaryOf($record))
-            ->schema(fn (Membership|TrainingPack|ClassPass $record): array => [
+            ->modalDescription(fn (Membership|TrainingPack|ClassPass|Invoice $record): string => self::moneySummaryOf($record))
+            ->schema(fn (Membership|TrainingPack|ClassPass|Invoice $record): array => [
                 TextInput::make('amount')->label(__('Amount'))
                     ->required()
                     ->prefix('ETB')
@@ -120,8 +121,8 @@ abstract class MoneyAction extends Action
                     ->visible(fn (): bool => $this->offersReceiptText())
                     ->default(false),
             ])
-            ->action(function (array $data, Membership|TrainingPack|ClassPass $record, Action $action): void {
-                $amount = Money::of((string) $data['amount'], $record->price->currency);
+            ->action(function (array $data, Membership|TrainingPack|ClassPass|Invoice $record, Action $action): void {
+                $amount = Money::of((string) $data['amount'], self::priceOf($record)->currency);
                 $refusal = $this->refusal($record, $amount);
 
                 if ($refusal !== null) {
@@ -153,7 +154,7 @@ abstract class MoneyAction extends Action
     /**
      * "Monthly for Hana Girma: price 2,500.00 ETB, paid 1,000.00 ETB, still owed 1,500.00 ETB."
      */
-    private static function moneySummaryOf(Membership|TrainingPack|ClassPass $paidFor): string
+    private static function moneySummaryOf(Membership|TrainingPack|ClassPass|Invoice $paidFor): string
     {
         $balance = Payment::balanceOf($paidFor);
 
@@ -161,13 +162,22 @@ abstract class MoneyAction extends Action
             'plan' => match (true) {
                 $paidFor instanceof TrainingPack => $paidFor->package?->name,
                 $paidFor instanceof ClassPass => $paidFor->typeName(),
+                $paidFor instanceof Invoice => __('Invoice :invoice', ['invoice' => $paidFor->label()]),
                 default => $paidFor->plan?->name,
             },
             'name' => $paidFor->member?->full_name,
-            'price' => $paidFor->price->format(),
+            'price' => self::priceOf($paidFor)->format(),
             'paid' => $balance->amountPaid->format(),
             'owed' => $balance->balanceDue->format(),
         ]);
+    }
+
+    /**
+     * Its price, or an invoice's total.
+     */
+    private static function priceOf(Membership|TrainingPack|ClassPass|Invoice $paidFor): Money
+    {
+        return $paidFor instanceof Invoice ? $paidFor->total : $paidFor->price;
     }
 
     private static function today(): CarbonImmutable

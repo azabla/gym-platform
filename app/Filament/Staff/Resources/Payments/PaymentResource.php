@@ -13,6 +13,7 @@ use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Resources\ClassPasses\ClassPassResource;
 use App\Filament\Staff\Resources\Concerns\LimitsToTheStaffMembersBranches;
 use App\Filament\Staff\Resources\Concerns\ShowsGymTime;
+use App\Filament\Staff\Resources\Invoices\InvoiceResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Resources\Payments\Pages\ListPayments;
@@ -108,7 +109,7 @@ class PaymentResource extends Resource
                             ->url(fn (Payment $record): string => match (true) {
                                 $record->training_pack_id !== null => TrainingPackResource::getUrl('view', ['record' => $record->training_pack_id]),
                                 $record->class_pass_id !== null => ClassPassResource::getUrl('view', ['record' => $record->class_pass_id]),
-                                $record->invoice_id !== null => MemberResource::getUrl('view', ['record' => $record->member_id]),
+                                $record->invoice_id !== null => InvoiceResource::getUrl('view', ['record' => $record->invoice_id]),
                                 default => MembershipResource::getUrl('view', ['record' => $record->membership_id]),
                             }),
                         TextEntry::make('method')->label(__('Method'))
