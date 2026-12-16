@@ -32,7 +32,7 @@ it('lets owners keep the price list, each price logged as a money change', funct
 
     expect($locker->fresh()->price->equals(Money::of('350')))->toBeTrue()
         ->and($locker->fresh()->trashed())->toBeTrue()
-        ->and(ActivityRecord::query()->where('action', ActivityAction::ChargePriced)->pluck('details')->map(fn (array $details): string => (string) $details['to'])->all())->toBe(['300.00 ETB', '350.00 ETB']);
+        ->and(ActivityRecord::query()->where('action', ActivityAction::ChargePriced)->orderBy('id')->pluck('details')->map(fn (array $details): string => (string) $details['to'])->all())->toBe(['300.00 ETB', '350.00 ETB']);
 });
 
 it('lets those who raise invoices read the list, but only owners change it', function () {
