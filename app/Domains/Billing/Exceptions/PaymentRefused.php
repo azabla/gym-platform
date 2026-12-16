@@ -104,6 +104,16 @@ final class PaymentRefused extends DomainException
         return new self(__('Nothing is due on this class pass.'), 'amount');
     }
 
+    public static function invoiceLinkAlreadyOpen(): self
+    {
+        return new self(__('This invoice already has an open payment link. Cancel it to create a new one.'), 'invoice');
+    }
+
+    public static function nothingDueOnInvoice(): self
+    {
+        return new self(__('Nothing is due on this invoice.'), 'amount');
+    }
+
     public static function nothingDueOnTraining(): self
     {
         return new self(__('Nothing is due on this training.'), 'amount');

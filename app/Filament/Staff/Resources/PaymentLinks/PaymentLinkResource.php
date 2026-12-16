@@ -10,6 +10,7 @@ use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Resources\ClassPasses\ClassPassResource;
 use App\Filament\Staff\Resources\Concerns\LimitsToTheStaffMembersBranches;
 use App\Filament\Staff\Resources\Concerns\ShowsGymTime;
+use App\Filament\Staff\Resources\Invoices\InvoiceResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\PaymentLinks\Pages\ListPaymentLinks;
 use App\Filament\Staff\Resources\PaymentLinks\Pages\ViewPaymentLink;
@@ -83,6 +84,7 @@ class PaymentLinkResource extends Resource
                                 ->url(fn (PaymentLink $record): ?string => match (true) {
                                     $record->training_pack_id !== null => TrainingPackResource::getUrl('view', ['record' => $record->training_pack_id]),
                                     $record->class_pass_id !== null => ClassPassResource::getUrl('view', ['record' => $record->class_pass_id]),
+                                    $record->invoice_id !== null => InvoiceResource::getUrl('view', ['record' => $record->invoice_id]),
                                     default => null,
                                 }),
                         ]),
@@ -128,7 +130,7 @@ class PaymentLinkResource extends Resource
     {
         return Tables::standard($table, Heroicon::OutlinedLink, __('No payment links here'), __('Create one from a membership\'s page to let the member pay online, or change the filters.'))
             ->defaultSort('created_at', 'desc')
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['member', 'plan', 'membership.plan', 'trainingPackage', 'trainingPack.package', 'trainer.user', 'classPassType', 'classPass.passType', 'branch', 'createdBy.user']))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['member', 'plan', 'membership.plan', 'trainingPackage', 'trainingPack.package', 'trainer.user', 'classPassType', 'classPass.passType', 'invoice', 'branch', 'createdBy.user']))
             ->searchPlaceholder(__('Member name'))
             ->columns([
                 TextColumn::make('created_at')
@@ -171,6 +173,7 @@ class PaymentLinkResource extends Resource
                         'buying_training' => __('Buying training in the app'),
                         'class_pass' => __('Paying a class pass'),
                         'buying_class_pass' => __('Buying a class pass in the app'),
+                        'invoice' => __('Paying an invoice'),
                     ])
                     ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
                         'membership' => $query->whereNotNull('membership_id')->whereNull('plan_id'),
@@ -179,6 +182,7 @@ class PaymentLinkResource extends Resource
                         'buying_training' => $query->whereNotNull('training_package_id'),
                         'class_pass' => $query->whereNotNull('class_pass_id')->whereNull('class_pass_type_id'),
                         'buying_class_pass' => $query->whereNotNull('class_pass_type_id'),
+                        'invoice' => $query->whereNotNull('invoice_id'),
                         default => $query,
                     }),
                 TernaryFilter::make('texted')->label(__('Texted'))
@@ -226,6 +230,7 @@ class PaymentLinkResource extends Resource
     private static function whatItIsFor(PaymentLink $paymentLink): string
     {
         return match (true) {
+            $paymentLink->invoice_id !== null => __('Invoice :invoice', ['invoice' => (string) $paymentLink->invoice?->label()]),
             $paymentLink->isToBuyTraining() => __('Buying :package with :trainer', ['package' => $paymentLink->planName(), 'trainer' => (string) $paymentLink->trainer?->user?->name]),
             $paymentLink->isForTraining() => __(':package training', ['package' => $paymentLink->planName()]),
             $paymentLink->isToBuyClassPass() => __('Buying :pass', ['pass' => $paymentLink->planName()]),

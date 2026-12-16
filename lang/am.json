@@ -1839,5 +1839,8 @@
     "Invoice cancelled.": "የክፍያ መጠየቂያው ተሰርዟል።",
     "Receipt :receipt, :date, :method: :amount": "ደረሰኝ :receipt፣ :date፣ :method፦ :amount",
     "voided": "ውድቅ ተደርጓል",
-    "Part paid": "በከፊል የተከፈለ"
+    "Part paid": "በከፊል የተከፈለ",
+    "This invoice already has an open payment link. Cancel it to create a new one.": "ይህ የክፍያ መጠየቂያ አስቀድሞ ክፍት የክፍያ ሊንክ አለው። አዲስ ለመፍጠር ያለውን ይሰርዙ።",
+    "Nothing is due on this invoice.": "በዚህ የክፍያ መጠየቂያ ላይ የሚከፈል የለም።",
+    "Paying an invoice": "የክፍያ መጠየቂያ ክፍያ"
 }

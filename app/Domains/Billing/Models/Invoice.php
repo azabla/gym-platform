@@ -131,7 +131,9 @@ class Invoice extends Model
     }
 
     /**
-     * Cancel it, raised by mistake, while nothing is paid on it.
+     * Cancel it, raised by mistake, while nothing is paid on it. Its open
+     * payment link is cancelled too; if the member still pays it on Chapa's
+     * page, the link then needs a refund.
      *
      * @throws InvoiceRefused
      */
@@ -153,6 +155,8 @@ class Invoice extends Model
             }
 
             $this->forceFill(['cancelled_at' => CarbonImmutable::now(), 'cancelled_by_staff_id' => $by->getKey(), 'cancel_reason' => trim($reason)])->save();
+
+            PaymentLink::query()->whereBelongsTo($this)->pending()->get()->each(fn (PaymentLink $link) => $link->cancel($by));
 
             Activity::record(ActivityAction::InvoiceCancelled, $this, $by, $this->branch_id, [
                 'invoice' => $this->label(),

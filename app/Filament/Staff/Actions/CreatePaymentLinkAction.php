@@ -6,6 +6,7 @@ namespace App\Filament\Staff\Actions;
 
 use App\Domains\Billing\Chapa\Exceptions\ChapaRequestFailed;
 use App\Domains\Billing\Models\ChapaAccount;
+use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Classes\Models\ClassPass;
@@ -47,9 +48,9 @@ class CreatePaymentLinkAction extends Action
             ->icon(Heroicon::OutlinedLink)
             ->modalIcon(Heroicon::OutlinedLink)
             ->color('gray')
-            ->visible(fn (Membership|TrainingPack|ClassPass $record): bool => Gate::allows('create', PaymentLink::class) && $record->cancelled_at === null)
+            ->visible(fn (Membership|TrainingPack|ClassPass|Invoice $record): bool => Gate::allows('create', PaymentLink::class) && $record->cancelled_at === null)
             ->modalDescription(__('A link to Chapa\'s payment page, to send the member. The money goes to the gym\'s Chapa account.'))
-            ->schema(fn (Membership|TrainingPack|ClassPass $record): array => [
+            ->schema(fn (Membership|TrainingPack|ClassPass|Invoice $record): array => [
                 TextInput::make('amount')->label(__('Amount'))
                     ->required()
                     ->default(Payment::balanceOf($record)->balanceDue->toDecimal())
@@ -60,11 +61,12 @@ class CreatePaymentLinkAction extends Action
                     ->options(fn (): array => app(CurrentStaff::class)->get()->branchesWorkedAt()->pluck('name', 'id')->all())
                     ->default(MemberResource::onlyBranchWorkedAt()),
             ])
-            ->action(function (array $data, Membership|TrainingPack|ClassPass $record, Action $action): void {
-                $amount = Money::of((string) $data['amount'], $record->price->currency);
+            ->action(function (array $data, Membership|TrainingPack|ClassPass|Invoice $record, Action $action): void {
+                $amount = Money::of((string) $data['amount'], ($record instanceof Invoice ? $record->total : $record->price)->currency);
                 $refusal = match (true) {
                     $record instanceof TrainingPack => PaymentLink::refusalToOpenForTraining($record, $amount),
                     $record instanceof ClassPass => PaymentLink::refusalToOpenForClassPass($record, $amount),
+                    $record instanceof Invoice => PaymentLink::refusalToOpenForInvoice($record, $amount),
                     default => PaymentLink::refusalToOpen($record, $amount),
                 };
 
@@ -79,6 +81,7 @@ class CreatePaymentLinkAction extends Action
                     $paymentLink = match (true) {
                         $record instanceof TrainingPack => PaymentLink::openForTraining($record, $amount, $branch, $staff, $chapaAccount, route('api.v1.chapa.callback')),
                         $record instanceof ClassPass => PaymentLink::openForClassPass($record, $amount, $branch, $staff, $chapaAccount, route('api.v1.chapa.callback')),
+                        $record instanceof Invoice => PaymentLink::openForInvoice($record, $amount, $branch, $staff, $chapaAccount, route('api.v1.chapa.callback')),
                         default => PaymentLink::open($record, $amount, $branch, $staff, $chapaAccount, route('api.v1.chapa.callback')),
                     };
                 } catch (ChapaRequestFailed $exception) {

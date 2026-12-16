@@ -6,6 +6,7 @@ namespace App\Filament\Staff\Actions;
 
 use App\Domains\Billing\Enums\PaymentLinkStatus;
 use App\Domains\Billing\Exceptions\PaymentRefused;
+use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Memberships\Models\Membership;
@@ -70,7 +71,7 @@ class SendPaymentLinkAction extends Action
             return $record->status === PaymentLinkStatus::Pending ? $record : null;
         }
 
-        if (! $record instanceof Membership && ! $record instanceof TrainingPack && ! $record instanceof ClassPass) {
+        if (! $record instanceof Membership && ! $record instanceof TrainingPack && ! $record instanceof ClassPass && ! $record instanceof Invoice) {
             return null;
         }
 
@@ -79,6 +80,7 @@ class SendPaymentLinkAction extends Action
         $links = match (true) {
             $record instanceof TrainingPack => $links->where('training_pack_id', $record->id)->whereNull('training_package_id'),
             $record instanceof ClassPass => $links->where('class_pass_id', $record->id)->whereNull('class_pass_type_id'),
+            $record instanceof Invoice => $links->where('invoice_id', $record->id),
             default => $links->where('membership_id', $record->id),
         };
 
