@@ -17,7 +17,7 @@ app/Domains/Members/       Gym customers: registering, finding, editing and arch
 app/Domains/Memberships/   Plans a gym sells, and the memberships staff sell from them; promo codes, discount groups and offers, now or scheduled
 app/Domains/Classes/       Group classes: class types and the plans they are in, the weekly timetable and its classes, bookings with a waiting list, and attendance
 app/Domains/Training/      Personal training: packages a gym sells, members' training with a trainer, sessions booked and marked, and trainers' pay a session
-app/Domains/Billing/       Payments and refunds for memberships and training, receipts and balances; what the gym spends (expenses, categories, repeating expenses); Chapa/ talks to each gym's Chapa account
+app/Domains/Billing/       Payments and refunds for memberships, training, class passes and invoices (with the price list of charges), receipts and balances; what the gym spends (expenses, categories, repeating expenses); Chapa/ talks to each gym's Chapa account
 app/Domains/Notifications/ Sending messages: SMS through AfroMessage, or to the log in development
 app/Domains/Announcements/ Announcements from a gym to its members, now or scheduled
 app/Domains/Imports/       Bringing in the members a gym had before joining, from a CSV file, with their memberships and what they paid
@@ -122,7 +122,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Opening float | The change a branch's drawer starts with, set by owners; every cash count there expects it on top of the cash taken (ADR 0067). |
 | Paid from the drawer | A cash expense at a branch paid out of the recorder's drawer; it comes off their next cash count there (ADR 0067). |
 | Cash handover | Cash a staff member took out of their drawer and handed to an owner, manager or accountant, who confirms it, or banked with its reference; it comes off their next cash count (ADR 0070). |
-| Payment | Money a member paid towards a membership or training, by cash, Telebirr, CBE Birr or bank transfer, or online through Chapa. Either can be paid in parts (ADR 0052, ADR 0053). |
+| Payment | Money a member paid towards a membership, training, a class pass or an invoice, by cash, Telebirr, CBE Birr or bank transfer, or online through Chapa. Each can be paid in parts (ADR 0052, ADR 0053, ADR 0057, ADR 0071). |
 | Training package | Personal training a gym sells: a number of sessions, the days they must be used in and a price, such as 10 sessions in 60 days for 6,000 ETB (ADR 0052). |
 | Training (pack) | A training package sold to a member with a trainer at a branch. It keeps its sessions and price as sold; sessions not used by its last day are lost (ADR 0052). |
 | Session | An hour or so of a member's training with their trainer, at a time in the gym's time zone: asked for in the app or booked by staff, then done, no-show (both use one up), cancelled or declined (ADR 0052). |
@@ -139,8 +139,9 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Refund | Money given back on a cancelled membership, up to what was paid. Stored as a payment going the other way. |
 | Void | Marking a payment or refund as recorded by mistake. It stays on record but no longer counts. |
 | Receipt | The record of a payment or refund for the member, numbered 1, 2, 3 in each gym with no gaps. |
-| Balance due | What is still owed on a membership or training: its price, less payments, plus refunds. A cancelled one owes nothing more. |
-| Invoice | Money owed for something other than a membership or training. Not built yet: payments go against memberships and training for now (ADR 0008, ADR 0052). |
+| Balance due | What is still owed on a membership, training, a class pass or an invoice: its price or total, less payments, plus refunds. A cancelled one owes nothing more. |
+| Invoice | Money a member owes for something besides plans, training and passes, such as a locker or a lost key: numbered lines from the price list or typed, an optional due date, paid at the desk, by link or in the app. Cancelled only while nothing is paid on it (ADR 0071). |
+| Charge | An item on the gym's price list for invoices, such as Locker for a month, 300 ETB, kept by owners (ADR 0071). |
 | Minor units | The smallest currency unit. 1 ETB = 100 santim. |
 
 ## Architecture Decision Records
@@ -217,6 +218,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0068](adr/0068-receptionists-pay-from-the-drawer.md) | Receptionists pay from their own drawer: cash today at their branch only, seeing only theirs, voiding one until it is counted |
 | [0069](adr/0069-the-money-log-outside-the-panel.md) | The money log for accountants, and outside the panel: one set of words (`MoneyLogText`) for the panel, a CSV report and `GET money-log` |
 | [0070](adr/0070-cash-handed-over-or-banked.md) | Cash handed over or banked: out of a drawer to an owner, manager or accountant (who confirms it) or the bank, off the giver's count |
+| [0071](adr/0071-member-invoices.md) | Member invoices: lines from an owner-kept price list or typed, paid at the desk, by link or in the app, counted in what members owe |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 
