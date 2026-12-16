@@ -28,6 +28,8 @@ use App\Reports\MoneyLogReport;
 use App\Reports\OverdueInvoicesReport;
 use App\Reports\PaymentsReport;
 use App\Reports\ReportPeriod;
+use App\Reports\ShopSalesReport;
+use App\Reports\StockReport;
 use App\Reports\TakingsByStaffReport;
 use App\Reports\TrainerPayReport;
 use BackedEnum;
@@ -92,6 +94,22 @@ class Reports extends Page
                     DownloadReportAction::make('downloadExpenses')
                         ->report(Expense::class, fn (ReportPeriod $period): ExpensesReport => new ExpensesReport($period, Expense::figuresTakeInTheWholeGym(app(CurrentStaff::class)->get(), $period->branchIds))),
                     Expense::class,
+                ),
+                self::card(
+                    __('Shop sales'),
+                    __('Every product sold at the shop in the period, one row a product, with the price, and the cost and margin where a cost price is set; voided sales marked.'),
+                    Heroicon::OutlinedShoppingBag,
+                    DownloadReportAction::make('downloadShopSales')
+                        ->report(Payment::class, fn (ReportPeriod $period): ShopSalesReport => new ShopSalesReport($period)),
+                    Payment::class,
+                ),
+                self::card(
+                    __('Stock'),
+                    __('Each product at each branch over the period: how many at the start, received, sold, back from voided sales, the counted difference and how many at the end, with their worth at cost.'),
+                    Heroicon::OutlinedCube,
+                    DownloadReportAction::make('downloadStock')
+                        ->report(Payment::class, fn (ReportPeriod $period): StockReport => new StockReport($period)),
+                    Payment::class,
                 ),
                 self::card(
                     __('Money log'),
