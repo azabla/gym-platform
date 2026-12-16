@@ -101,4 +101,3 @@ it('downloads what the log shows as a CSV file, with its filters (ADR 0069)', fu
         ->callAction('downloadMoneyLog')
         ->assertFileDownloaded();
 });
-
