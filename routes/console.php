@@ -58,6 +58,7 @@ Schedule::command('offers:give-due')->everyMinute()->withoutOverlapping();
 
 // Runs of repeating offers and announcements are made a day ahead (ADR 0066).
 Schedule::command('repeats:make-due')->everyFifteenMinutes()->withoutOverlapping();
+Schedule::command('invoices:raise-due')->hourly()->withoutOverlapping();
 
 // Cash handed to someone and not confirmed within a day is flagged (ADR 0070).
 Schedule::command('cash-handovers:flag-unconfirmed')->hourly()->withoutOverlapping();

@@ -1842,5 +1842,14 @@
     "Part paid": "በከፊል የተከፈለ",
     "This invoice already has an open payment link. Cancel it to create a new one.": "ይህ የክፍያ መጠየቂያ አስቀድሞ ክፍት የክፍያ ሊንክ አለው። አዲስ ለመፍጠር ያለውን ይሰርዙ።",
     "Nothing is due on this invoice.": "በዚህ የክፍያ መጠየቂያ ላይ የሚከፈል የለም።",
-    "Paying an invoice": "የክፍያ መጠየቂያ ክፍያ"
+    "Paying an invoice": "የክፍያ መጠየቂያ ክፍያ",
+    "Repeating invoice started": "የሚደጋገም የክፍያ መጠየቂያ ተጀምሯል",
+    "Repeating invoice changed": "የሚደጋገም የክፍያ መጠየቂያ ተቀይሯል",
+    "Repeating invoice stopped": "የሚደጋገም የክፍያ መጠየቂያ ቆሟል",
+    "every :weekday": "በየ:weekday",
+    "every month on day :day": "በየወሩ በ:day ቀን",
+    "Repeating invoice of :total to :member, :repeats": "ለ:member የ:total የሚደጋገም የክፍያ መጠየቂያ፣ :repeats",
+    "Repeating invoice to :member changed: :total, :repeats": "ለ:member የሚደጋገመው የክፍያ መጠየቂያ ተቀይሯል፦ :total፣ :repeats",
+    "Repeating invoice of :total to :member stopped": "ለ:member የ:total የሚደጋገም የክፍያ መጠየቂያ ቆሟል",
+    "Repeating invoice of :total to :member stopped: :reason": "ለ:member የ:total የሚደጋገም የክፍያ መጠየቂያ ቆሟል፦ :reason"
 }

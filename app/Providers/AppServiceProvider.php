@@ -12,6 +12,7 @@ use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Billing\Models\RepeatingExpense;
+use App\Domains\Billing\Models\RepeatingInvoice;
 use App\Domains\Classes\Calendar\ClassesOnTheCalendar;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Classes\Models\ClassPassType;
@@ -239,6 +240,7 @@ class AppServiceProvider extends ServiceProvider
             'cash_handover' => CashHandover::class,
             'charge' => Charge::class,
             'invoice' => Invoice::class,
+            'repeating_invoice' => RepeatingInvoice::class,
             'branch' => Branch::class,
             'expense' => Expense::class,
             'repeating_expense' => RepeatingExpense::class,

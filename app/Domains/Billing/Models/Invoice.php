@@ -72,7 +72,7 @@ class Invoice extends Model
      *
      * @throws InvoiceRefused
      */
-    public static function raise(Staff $by, Member $member, Branch $branch, array $lines, ?CarbonImmutable $dueOn = null, ?string $note = null): self
+    public static function raise(Staff $by, Member $member, Branch $branch, array $lines, ?CarbonImmutable $dueOn = null, ?string $note = null, ?RepeatingInvoice $repeat = null): self
     {
         $today = Organization::query()->findOrFail($by->organization_id)->today();
 
@@ -90,12 +90,13 @@ class Invoice extends Model
 
         $total = array_reduce($lines, fn (Money $sum, array $line): Money => $sum->add($line['unit_price']->multiply($line['quantity'])), Money::zero());
 
-        return DB::transaction(function () use ($by, $member, $branch, $lines, $dueOn, $note, $today, $total): self {
+        return DB::transaction(function () use ($by, $member, $branch, $lines, $dueOn, $note, $today, $total, $repeat): self {
             $invoice = new self;
             $invoice->forceFill([
                 'organization_id' => $by->organization_id,
                 'number' => self::nextNumber($by->organization_id),
                 'member_id' => $member->getKey(),
+                'repeating_invoice_id' => $repeat?->getKey(),
                 'branch_id' => $branch->getKey(),
                 'issued_by_staff_id' => $by->getKey(),
                 'issued_on' => $today->toDateString(),
@@ -122,6 +123,7 @@ class Invoice extends Model
                 'member' => $member->full_name,
                 'total' => $total,
                 'lines' => count($lines),
+                'repeating' => $repeat !== null,
             ]);
 
             InvoiceRaised::dispatch($invoice);
@@ -291,6 +293,16 @@ class Invoice extends Model
         return $this->hasMany(Payment::class);
     }
 
+    /**
+     * The repeating invoice that raised it, if one did (ADR 0072).
+     *
+     * @return BelongsTo<RepeatingInvoice, $this>
+     */
+    public function repeatingInvoice(): BelongsTo
+    {
+        return $this->belongsTo(RepeatingInvoice::class);
+    }
+
     /** @return HasMany<InvoiceLine, $this> */
     public function lines(): HasMany
     {
@@ -314,9 +326,12 @@ class Invoice extends Model
     }
 
     /**
+     * Why the lines can't be invoiced, or null when they can: each needs a
+     * description, a quantity from 1 to 99 and a price.
+     *
      * @param  list<array{description: string, quantity: int, unit_price: Money, charge_id?: int|null}>  $lines
      */
-    private static function refusalOfLines(array $lines): ?InvoiceRefused
+    public static function refusalOfLines(array $lines): ?InvoiceRefused
     {
         foreach ($lines as $line) {
             $refusal = match (true) {
