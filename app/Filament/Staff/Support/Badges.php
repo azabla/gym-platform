@@ -7,6 +7,7 @@ namespace App\Filament\Staff\Support;
 use App\Domains\Announcements\Enums\AnnouncementStatus;
 use App\Domains\Attendance\Enums\CheckInMethod;
 use App\Domains\Attendance\Enums\CheckInResult;
+use App\Domains\Billing\Enums\CashHandoverStatus;
 use App\Domains\Billing\Enums\ChapaMode;
 use App\Domains\Billing\Enums\PaymentLinkStatus;
 use App\Domains\Billing\Enums\PaymentMethod;
@@ -137,6 +138,11 @@ final class Badges
                 ScheduledOfferStatus::Given => 'success',
                 ScheduledOfferStatus::Cancelled => 'gray',
                 ScheduledOfferStatus::NotGiven => 'danger',
+            },
+            $value instanceof CashHandoverStatus => match ($value) {
+                CashHandoverStatus::Waiting => 'warning',
+                CashHandoverStatus::Confirmed, CashHandoverStatus::Banked => 'success',
+                CashHandoverStatus::Cancelled => 'gray',
             },
             $value instanceof ChapaMode => $value === ChapaMode::Live ? 'success' : 'warning',
             $value instanceof CheckInMethod => $value === CheckInMethod::Qr ? 'info' : 'gray',
