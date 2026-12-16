@@ -28,6 +28,15 @@ final class ActivityRecordPolicy
         return $staff !== null && in_array($staff->role, self::ROLES_THAT_SEE_THE_LOG, true);
     }
 
+    /**
+     * Download the log as a CSV file or read it in the staff API (ADR 0069):
+     * whoever reads it.
+     */
+    public function export(User $user): bool
+    {
+        return $this->viewAny($user);
+    }
+
     private function staffFor(User $user): ?Staff
     {
         $staff = $this->currentStaff->get();

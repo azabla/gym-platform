@@ -92,3 +92,13 @@ it('shows a payment\'s history on its page to those who read the log', function 
     Livewire::test(ViewPayment::class, ['record' => $this->mainPayment->getRouteKey()])
         ->assertDontSee('Who did what with its money');
 });
+
+it('downloads what the log shows as a CSV file, with its filters (ADR 0069)', function () {
+    actingAsStaffInPanel($this->gym, StaffRole::Accountant);
+
+    Livewire::test(ListActivityRecords::class)
+        ->filterTable('flagged', true)
+        ->callAction('downloadMoneyLog')
+        ->assertFileDownloaded();
+});
+
