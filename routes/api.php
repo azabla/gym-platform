@@ -253,6 +253,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::get('reports/check-ins', [ReportController::class, 'checkIns'])->name('reports.check-ins');
                 Route::get('reports/members', [ReportController::class, 'members'])->name('reports.members');
                 Route::get('reports/members-who-owe', [ReportController::class, 'membersWhoOwe'])->name('reports.members-who-owe');
+                Route::get('reports/overdue-invoices', [ReportController::class, 'overdueInvoices'])->name('reports.overdue-invoices');
                 Route::get('reports/lapsed-members', [ReportController::class, 'lapsedMembers'])->name('reports.lapsed-members');
                 Route::get('reports/daily-closing', [ReportController::class, 'dailyClosing'])->name('reports.daily-closing');
                 Route::get('insights/{insight}', [InsightController::class, 'show'])->name('insights.show');

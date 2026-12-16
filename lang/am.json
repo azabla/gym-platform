@@ -1869,5 +1869,8 @@
     "Repeating invoice changed.": "የሚደጋገመው የክፍያ መጠየቂያ ተቀይሯል።",
     "No more invoices are raised to :name. Those raised stay, and are still owed.": "ለ:name ተጨማሪ የክፍያ መጠየቂያ አይወጣም። የወጡት ይቆያሉ፤ አሁንም ይከፈላሉ።",
     "Gave the locker back": "ቁም ሳጥኑን መልሰዋል",
-    "Repeating invoice stopped.": "የሚደጋገመው የክፍያ መጠየቂያ ቆሟል።"
+    "Repeating invoice stopped.": "የሚደጋገመው የክፍያ መጠየቂያ ቆሟል።",
+    "Overdue invoices": "የመክፈያ ጊዜያቸው ያለፈ የክፍያ መጠየቂያዎች",
+    "{0} None overdue|{1} Still owed on 1 invoice|[2,*] Still owed on :count invoices": "{0} ጊዜው ያለፈ የለም|{1} በ1 የክፍያ መጠየቂያ ላይ ቀሪ ዕዳ|[2,*] በ:count የክፍያ መጠየቂያዎች ላይ ቀሪ ዕዳ",
+    "Every invoice still owed on after its due date, the longest overdue first, with the member's phone and what is still owed.": "የመክፈያ ቀኑ ካለፈ በኋላ ቀሪ ዕዳ ያለበት እያንዳንዱ የክፍያ መጠየቂያ፣ ረጅም ጊዜ ያለፈበት ቀድሞ፣ ከአባሉ ስልክና ከቀሪ ዕዳው ጋር።"
 }

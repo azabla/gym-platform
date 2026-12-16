@@ -25,6 +25,7 @@ use App\Reports\MembershipsReport;
 use App\Reports\MembersReport;
 use App\Reports\MembersWhoOweReport;
 use App\Reports\MoneyLogReport;
+use App\Reports\OverdueInvoicesReport;
 use App\Reports\PaymentsReport;
 use App\Reports\ReportPeriod;
 use App\Reports\TakingsByStaffReport;
@@ -148,6 +149,15 @@ class Reports extends Page
                     DownloadReportAction::make('downloadMembersWhoOwe')
                         ->withoutAPeriod()
                         ->report(Payment::class, fn (ReportPeriod $period): MembersWhoOweReport => new MembersWhoOweReport($period->gym, $period->branchIds)),
+                    Payment::class,
+                ),
+                self::card(
+                    __('Overdue invoices'),
+                    __('Every invoice still owed on after its due date, the longest overdue first, with the member\'s phone and what is still owed.'),
+                    Heroicon::OutlinedClock,
+                    DownloadReportAction::make('downloadOverdueInvoices')
+                        ->withoutAPeriod()
+                        ->report(Payment::class, fn (ReportPeriod $period): OverdueInvoicesReport => new OverdueInvoicesReport($period->gym, $period->branchIds)),
                     Payment::class,
                 ),
                 self::card(
