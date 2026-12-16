@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests\Api\V1\Payments\Concerns;
 
+use App\Domains\Billing\Models\Invoice;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Shared\Money\Currency;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Models\TrainingPack;
 use App\Http\Requests\Api\V1\Concerns\AtABranchTheStaffMemberWorksAt;
@@ -27,11 +29,21 @@ trait TakesMoneyForAMembership
 
     /**
      * What the money is for: the membership in the URL, the training pack
-     * (ADR 0052) or the class pass (ADR 0057).
+     * (ADR 0052), the class pass (ADR 0057) or the invoice (ADR 0071).
      */
-    protected function paidFor(): Membership|TrainingPack|ClassPass
+    protected function paidFor(): Membership|TrainingPack|ClassPass|Invoice
     {
-        return $this->route('membership') ?? $this->route('training_pack') ?? $this->route('class_pass');
+        return $this->route('membership') ?? $this->route('training_pack') ?? $this->route('class_pass') ?? $this->route('invoice');
+    }
+
+    /**
+     * The currency of what the money is for.
+     */
+    protected function currencyOfPaidFor(): Currency
+    {
+        $paidFor = $this->paidFor();
+
+        return ($paidFor instanceof Invoice ? $paidFor->total : $paidFor->price)->currency;
     }
 
     protected function today(): CarbonImmutable

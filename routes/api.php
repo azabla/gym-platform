@@ -48,6 +48,7 @@ use App\Http\Controllers\Api\V1\Organizations\ExpenseCategoryController;
 use App\Http\Controllers\Api\V1\Organizations\ExpenseController;
 use App\Http\Controllers\Api\V1\Organizations\HolidayController;
 use App\Http\Controllers\Api\V1\Organizations\InsightController;
+use App\Http\Controllers\Api\V1\Organizations\InvoiceController;
 use App\Http\Controllers\Api\V1\Organizations\MemberController;
 use App\Http\Controllers\Api\V1\Organizations\MemberDataController;
 use App\Http\Controllers\Api\V1\Organizations\MemberDiscountGroupController;
@@ -342,6 +343,13 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::apiResource('cash-counts', CashCountController::class)->only(['index', 'store']);
                 // The price list of charges for invoices (ADR 0071).
                 Route::get('charges', [ChargeController::class, 'index'])->name('charges.index');
+                // Invoices raised to members, and their payments and links (ADR 0071).
+                Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
+                Route::post('invoices', [InvoiceController::class, 'store'])->name('invoices.store');
+                Route::get('invoices/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
+                Route::post('invoices/{invoice}/cancel', [InvoiceController::class, 'cancel'])->name('invoices.cancel');
+                Route::post('invoices/{invoice}/payments', [PaymentController::class, 'storeForInvoice'])->name('invoices.payments.store');
+                Route::post('invoices/{invoice}/payment-link', [PaymentLinkController::class, 'storeForInvoice'])->name('invoices.payment-link.store');
                 // Cash handed over from a drawer or banked (ADR 0070).
                 Route::apiResource('cash-handovers', CashHandoverController::class)->only(['index', 'store', 'show']);
                 Route::post('cash-handovers/{cash_handover}/confirm', [CashHandoverController::class, 'confirm'])->name('cash-handovers.confirm');

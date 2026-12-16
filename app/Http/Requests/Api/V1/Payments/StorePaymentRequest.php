@@ -89,7 +89,7 @@ class StorePaymentRequest extends FormRequest
 
     public function amount(): Money
     {
-        return Money::of($this->string('amount')->toString(), $this->paidFor()->price->currency);
+        return Money::of($this->string('amount')->toString(), $this->currencyOfPaidFor());
     }
 
     public function paymentMethod(): PaymentMethod
