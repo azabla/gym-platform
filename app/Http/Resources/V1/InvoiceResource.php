@@ -64,6 +64,7 @@ class InvoiceResource extends JsonResource
             'amount_paid' => $balance->amountPaid,
             'balance_due' => $balance->balanceDue,
             'note' => $this->note,
+            'repeating' => $this->repeating_invoice_id === null ? null : ['id' => $this->repeating_invoice_id],
             'issued_by' => ['id' => $this->issued_by_staff_id, 'name' => (string) $this->issuedBy?->user?->name],
             'cancelled' => $this->cancelled_at === null ? null : ['at' => $this->cancelled_at->toIso8601String(), 'reason' => $this->cancel_reason],
         ];

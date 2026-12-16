@@ -69,6 +69,7 @@ use App\Http\Controllers\Api\V1\Organizations\PromoCodeOfferController;
 use App\Http\Controllers\Api\V1\Organizations\RefundController;
 use App\Http\Controllers\Api\V1\Organizations\RepeatingAnnouncementController;
 use App\Http\Controllers\Api\V1\Organizations\RepeatingExpenseController;
+use App\Http\Controllers\Api\V1\Organizations\RepeatingInvoiceController;
 use App\Http\Controllers\Api\V1\Organizations\RepeatingOfferController;
 use App\Http\Controllers\Api\V1\Organizations\ReportController;
 use App\Http\Controllers\Api\V1\Organizations\ScheduledOfferController;
@@ -360,6 +361,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::post('invoices/{invoice}/cancel', [InvoiceController::class, 'cancel'])->name('invoices.cancel');
                 Route::post('invoices/{invoice}/payments', [PaymentController::class, 'storeForInvoice'])->name('invoices.payments.store');
                 Route::post('invoices/{invoice}/payment-link', [PaymentLinkController::class, 'storeForInvoice'])->name('invoices.payment-link.store');
+                // Invoices raised again every month or week (ADR 0072).
+                Route::apiResource('repeating-invoices', RepeatingInvoiceController::class)->only(['index', 'store', 'show', 'update']);
+                Route::post('repeating-invoices/{repeating_invoice}/stop', [RepeatingInvoiceController::class, 'stop'])->name('repeating-invoices.stop');
                 // Cash handed over from a drawer or banked (ADR 0070).
                 Route::apiResource('cash-handovers', CashHandoverController::class)->only(['index', 'store', 'show']);
                 Route::post('cash-handovers/{cash_handover}/confirm', [CashHandoverController::class, 'confirm'])->name('cash-handovers.confirm');
