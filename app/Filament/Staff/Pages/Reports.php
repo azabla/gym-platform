@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Pages;
 
+use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Attendance\Models\CheckIn;
 use App\Domains\Billing\Models\Expense;
 use App\Domains\Billing\Models\Payment;
@@ -23,6 +24,7 @@ use App\Reports\LapsedMembersReport;
 use App\Reports\MembershipsReport;
 use App\Reports\MembersReport;
 use App\Reports\MembersWhoOweReport;
+use App\Reports\MoneyLogReport;
 use App\Reports\PaymentsReport;
 use App\Reports\ReportPeriod;
 use App\Reports\TakingsByStaffReport;
@@ -57,7 +59,7 @@ class Reports extends Page
 
     public static function canAccess(): bool
     {
-        return collect([Payment::class, Expense::class, TrainerRate::class, Membership::class, CheckIn::class, Member::class])
+        return collect([Payment::class, Expense::class, TrainerRate::class, Membership::class, CheckIn::class, Member::class, ActivityRecord::class])
             ->contains(fn (string $model): bool => Gate::allows('export', $model))
             || collect(Insight::cases())->contains(fn (Insight $insight): bool => Gate::allows('see-insight', $insight));
     }
@@ -89,6 +91,14 @@ class Reports extends Page
                     DownloadReportAction::make('downloadExpenses')
                         ->report(Expense::class, fn (ReportPeriod $period): ExpensesReport => new ExpensesReport($period, Expense::figuresTakeInTheWholeGym(app(CurrentStaff::class)->get(), $period->branchIds))),
                     Expense::class,
+                ),
+                self::card(
+                    __('Money log'),
+                    __('Who did what with the gym\'s money in the period: payments, refunds, voids, sales, discounts, price changes, cash counts and expenses, with flagged ones marked.'),
+                    Heroicon::OutlinedClipboardDocumentList,
+                    DownloadReportAction::make('downloadMoneyLog')
+                        ->report(ActivityRecord::class, fn (ReportPeriod $period): MoneyLogReport => new MoneyLogReport($period)),
+                    ActivityRecord::class,
                 ),
                 self::card(
                     __('Trainer pay'),

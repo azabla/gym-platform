@@ -199,6 +199,8 @@
     "Opening float at :branch set to :float": "በ:branch የመነሻ ዝርዝር ገንዘብ :float ሆኗል",
     "Opening float at :branch changed from :was to :float": "በ:branch የመነሻ ዝርዝር ገንዘብ ከ:was ወደ :float ተቀይሯል",
     "Opening float set": "የመነሻ ዝርዝር ገንዘብ ተቀምጧል",
+    "Money log": "እንቅስቃሴ",
+    "Who did what with the gym's money in the period: payments, refunds, voids, sales, discounts, price changes, cash counts and expenses, with flagged ones marked.": "በጊዜው ውስጥ በጂሙ ገንዘብ ማን ምን እንዳደረገ፦ ክፍያዎች፣ ተመላሾች፣ የተሰረዙ፣ ሽያጮች፣ ቅናሾች፣ የዋጋ ለውጦች፣ የጥሬ ገንዘብ ቆጠራዎችና ወጪዎች፤ ምልክት የተደረገባቸውም ተለይተው።",
     "Float :float, paid out :paid_out": "መነሻ ዝርዝር :float፣ ወጪ የሆነ :paid_out",
     "Paid out": "ከመሳቢያው የወጣ",
     "Float :float + taken :taken − paid out :paid_out": "መነሻ ዝርዝር :float + የተቀበሉት :taken − ከመሳቢያው የወጣ :paid_out",

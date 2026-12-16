@@ -54,6 +54,7 @@ use App\Http\Controllers\Api\V1\Organizations\MemberPromoCodeController;
 use App\Http\Controllers\Api\V1\Organizations\MembershipCancellationController;
 use App\Http\Controllers\Api\V1\Organizations\MembershipController;
 use App\Http\Controllers\Api\V1\Organizations\MembershipFreezeController;
+use App\Http\Controllers\Api\V1\Organizations\MoneyLogController;
 use App\Http\Controllers\Api\V1\Organizations\OfflineCheckInController;
 use App\Http\Controllers\Api\V1\Organizations\OrganizationSettingsController;
 use App\Http\Controllers\Api\V1\Organizations\PaymentController;
@@ -232,6 +233,8 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             ->group(function (): void {
                 Route::get('dashboard', DashboardController::class)->name('dashboard');
                 Route::get('reports/payments', [ReportController::class, 'payments'])->name('reports.payments');
+                Route::get('reports/money-log', [ReportController::class, 'moneyLog'])->name('reports.money-log');
+                Route::get('money-log', [MoneyLogController::class, 'index'])->name('money-log.index');
                 Route::get('reports/takings-by-staff', [ReportController::class, 'takingsByStaff'])->name('reports.takings-by-staff');
                 Route::get('reports/memberships', [ReportController::class, 'memberships'])->name('reports.memberships');
                 Route::get('reports/discounts', [ReportController::class, 'discounts'])->name('reports.discounts');

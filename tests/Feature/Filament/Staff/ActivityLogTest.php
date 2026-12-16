@@ -60,17 +60,23 @@ it('shows a manager of one branch only that branch and the gym-wide records', fu
         ->assertCountTableRecords(ActivityRecord::query()->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $this->bole->id))->count());
 });
 
-it('keeps the log from receptionists, accountants and trainers', function (StaffRole $role) {
+it('keeps the log from receptionists and trainers', function (StaffRole $role) {
     actingAsStaffInPanel($this->gym, $role);
 
     $this->get(ActivityRecordResource::getUrl('index', tenant: $this->gym))->assertForbidden();
 })->with([
     'receptionist' => [StaffRole::Receptionist],
-    'accountant' => [StaffRole::Accountant],
     'trainer' => [StaffRole::Trainer],
 ]);
 
-it('shows a payment\'s history on its page to owners only', function () {
+it('lets accountants read the whole log, every branch (ADR 0069)', function () {
+    actingAsStaffInPanel($this->gym, StaffRole::Accountant);
+
+    Livewire::test(ListActivityRecords::class)
+        ->assertCountTableRecords(ActivityRecord::query()->count());
+});
+
+it('shows a payment\'s history on its page to those who read the log', function () {
     actingAsStaffInPanel($this->gym, StaffRole::Owner);
 
     Livewire::test(ViewPayment::class, ['record' => $this->mainPayment->getRouteKey()])
@@ -79,5 +85,19 @@ it('shows a payment\'s history on its page to owners only', function () {
     actingAsStaffInPanel($this->gym, StaffRole::Accountant);
 
     Livewire::test(ViewPayment::class, ['record' => $this->mainPayment->getRouteKey()])
+        ->assertSee(['History', 'voided: Wrong member.']);
+
+    actingAsStaffInPanel($this->gym, StaffRole::Receptionist);
+
+    Livewire::test(ViewPayment::class, ['record' => $this->mainPayment->getRouteKey()])
         ->assertDontSee('Who did what with its money');
+});
+
+it('downloads what the log shows as a CSV file, with its filters (ADR 0069)', function () {
+    actingAsStaffInPanel($this->gym, StaffRole::Accountant);
+
+    Livewire::test(ListActivityRecords::class)
+        ->filterTable('flagged', true)
+        ->callAction('downloadMoneyLog')
+        ->assertFileDownloaded();
 });

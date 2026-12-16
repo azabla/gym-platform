@@ -11,6 +11,7 @@ use App\Http\Requests\Api\V1\Reports\LapsedMembersReportRequest;
 use App\Http\Requests\Api\V1\Reports\MembershipsReportRequest;
 use App\Http\Requests\Api\V1\Reports\MembersReportRequest;
 use App\Http\Requests\Api\V1\Reports\MembersWhoOweReportRequest;
+use App\Http\Requests\Api\V1\Reports\MoneyLogReportRequest;
 use App\Http\Requests\Api\V1\Reports\PaymentsReportRequest;
 use App\Http\Requests\Api\V1\Reports\TakingsByStaffReportRequest;
 use App\Reports\CheckInsReport;
@@ -22,6 +23,7 @@ use App\Reports\LapsedMembersReport;
 use App\Reports\MembershipsReport;
 use App\Reports\MembersReport;
 use App\Reports\MembersWhoOweReport;
+use App\Reports\MoneyLogReport;
 use App\Reports\PaymentsReport;
 use App\Reports\TakingsByStaffReport;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -39,6 +41,16 @@ class ReportController extends Controller
     public function payments(PaymentsReportRequest $request): StreamedResponse
     {
         return Csv::download(new PaymentsReport($request->period(), $request->paymentMethod(), $request->memberId()));
+    }
+
+    /**
+     * The money log for the period as a CSV file (ADR 0046, 0069): who did
+     * what with the gym's money, optionally one staff member's, some
+     * actions, or the flagged ones.
+     */
+    public function moneyLog(MoneyLogReportRequest $request): StreamedResponse
+    {
+        return Csv::download(new MoneyLogReport($request->period(), $request->staffId(), $request->actions(), $request->flagged()));
     }
 
     /**

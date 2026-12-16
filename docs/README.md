@@ -214,6 +214,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0066](adr/0066-repeating-offers-and-announcements.md) | Repeating offers and announcements: monthly or weekly to a saved audience, each run made a day ahead as an ordinary one, nobody holding two codes from one repeat |
 | [0067](adr/0067-cash-paid-out-and-the-opening-float.md) | Cash paid out and the opening float: cash expenses paid from the drawer and each branch's float are part of what a cash count expects |
 | [0068](adr/0068-receptionists-pay-from-the-drawer.md) | Receptionists pay from their own drawer: cash today at their branch only, seeing only theirs, voiding one until it is counted |
+| [0069](adr/0069-the-money-log-outside-the-panel.md) | The money log for accountants, and outside the panel: one set of words (`MoneyLogText`) for the panel, a CSV report and `GET money-log` |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 
