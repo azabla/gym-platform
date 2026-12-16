@@ -33,6 +33,8 @@ enum ActivityAction: string
     case RepeatingInvoiceStarted = 'repeating_invoice_started';
     case RepeatingInvoiceChanged = 'repeating_invoice_changed';
     case RepeatingInvoiceStopped = 'repeating_invoice_stopped';
+    case ProductPriced = 'product_priced';
+    case StockCounted = 'stock_counted';
     case CashHandedOver = 'cash_handed_over';
     case CashBanked = 'cash_banked';
     case CashHandoverConfirmed = 'cash_handover_confirmed';
@@ -78,6 +80,8 @@ enum ActivityAction: string
             self::RepeatingInvoiceStarted => 'Repeating invoice started',
             self::RepeatingInvoiceChanged => 'Repeating invoice changed',
             self::RepeatingInvoiceStopped => 'Repeating invoice stopped',
+            self::ProductPriced => 'Product price set',
+            self::StockCounted => 'Stock counted',
             self::CashHandedOver => 'Cash handed over',
             self::CashBanked => 'Cash banked',
             self::CashHandoverConfirmed => 'Cash handover confirmed',

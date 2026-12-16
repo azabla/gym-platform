@@ -71,6 +71,14 @@ final class MoneyLogText
             ActivityAction::ChargePriced => ($details['created'] ?? false) === true
                 ? __(':charge added at :to', ['charge' => $text('charge'), 'to' => $text('to')])
                 : __(':charge price changed from :from to :to', ['charge' => $text('charge'), 'from' => $text('from'), 'to' => $text('to')]),
+            ActivityAction::ProductPriced => (($details['created'] ?? false) === true
+                ? __(':product added at :to', ['product' => $text('product'), 'to' => $text('to')])
+                : ($text('from') === $text('to')
+                    ? __(':product price stays :to', ['product' => $text('product'), 'to' => $text('to')])
+                    : __(':product price changed from :from to :to', ['product' => $text('product'), 'from' => $text('from'), 'to' => $text('to')])))
+                .($text('cost') === '' ? '' : ' · '.__('costs :cost', ['cost' => $text('cost')])),
+            ActivityAction::StockCounted => __('Counted :counted :product at :branch, should have had :expected', ['counted' => $text('counted'), 'product' => $text('product'), 'branch' => $text('branch'), 'expected' => $text('expected')])
+                .($text('note') === '' ? '' : ': '.$text('note')),
             ActivityAction::InvoiceRaised => trans_choice('{1} Invoice :invoice of :total to :member, 1 line|[2,*] Invoice :invoice of :total to :member, :count lines', (int) $text('lines'), ['invoice' => $text('invoice'), 'total' => $text('total'), 'member' => $text('member')]),
             ActivityAction::RepeatingInvoiceStarted => __('Repeating invoice of :total to :member, :repeats', ['total' => $text('total'), 'member' => $text('member'), 'repeats' => $repeats()]),
             ActivityAction::RepeatingInvoiceChanged => __('Repeating invoice to :member changed: :total, :repeats', ['total' => $text('total'), 'member' => $text('member'), 'repeats' => $repeats()]),

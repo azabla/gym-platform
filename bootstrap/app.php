@@ -8,6 +8,7 @@ use App\Domains\Billing\Exceptions\CashHandoverRefused;
 use App\Domains\Billing\Exceptions\ExpenseRefused;
 use App\Domains\Billing\Exceptions\InvoiceRefused;
 use App\Domains\Billing\Exceptions\PaymentRefused;
+use App\Domains\Billing\Exceptions\StockRefused;
 use App\Domains\Classes\Exceptions\ClassRefused;
 use App\Domains\Members\Exceptions\MemberPhotoRefused;
 use App\Domains\Memberships\Exceptions\MembershipRefused;
@@ -130,6 +131,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // An invoice raised or cancelled against its rules (ADR 0071).
         $exceptions->map(fn (InvoiceRefused $exception) => ValidationException::withMessages([
+            $exception->field => $exception->getMessage(),
+        ]));
+
+        // A delivery, count or sale the stock rules refuse (ADR 0073).
+        $exceptions->map(fn (StockRefused $exception) => ValidationException::withMessages([
             $exception->field => $exception->getMessage(),
         ]));
 
