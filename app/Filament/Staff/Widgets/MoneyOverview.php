@@ -14,6 +14,7 @@ use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Models\TrainingPackage;
 use App\Filament\Staff\Resources\Expenses\ExpenseResource;
+use App\Filament\Staff\Resources\Invoices\InvoiceResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Resources\PaymentLinks\PaymentLinkResource;
@@ -110,6 +111,14 @@ class MoneyOverview extends StatsOverviewWidget
                 ->descriptionIcon(Heroicon::OutlinedDocumentText)
                 ->color('success')
                 ->url(PaymentResource::getUrl('index', ['filters' => ['paid_for' => ['value' => 'invoice']]]));
+
+            $overdue = $dashboard->overdueInvoices($this->gym(), $this->branchIds());
+
+            $stats[] = Stat::make(__('Overdue invoices'), $overdue['amount']->format())
+                ->description(trans_choice('{0} None overdue|{1} Still owed on 1 invoice|[2,*] Still owed on :count invoices', $overdue['count']))
+                ->descriptionIcon(Heroicon::OutlinedClock)
+                ->color($overdue['count'] > 0 ? 'danger' : 'gray')
+                ->url(InvoiceResource::getUrl('index', ['filters' => ['overdue' => ['isActive' => true]]]));
         }
 
         // What the gym spent in the period and the profit, for those who see expenses (ADR 0047).

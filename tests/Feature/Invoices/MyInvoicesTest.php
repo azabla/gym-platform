@@ -42,6 +42,7 @@ it('shows me my invoices with their lines and what I still owe, but not another 
         ->assertJsonPath('data.0.number', 'INV-1')
         ->assertJsonPath('data.0.status', 'part_paid')
         ->assertJsonPath('data.0.due_on', '2026-12-31')
+        ->assertJsonPath('data.0.repeating', false)
         ->assertJsonPath('data.0.lines.1.description', 'Towel')
         ->assertJsonPath('data.0.balance_due.amount_minor', 25000);
 

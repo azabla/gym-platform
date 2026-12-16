@@ -30,6 +30,9 @@ enum ActivityAction: string
     case ChargePriced = 'charge_priced';
     case InvoiceRaised = 'invoice_raised';
     case InvoiceCancelled = 'invoice_cancelled';
+    case RepeatingInvoiceStarted = 'repeating_invoice_started';
+    case RepeatingInvoiceChanged = 'repeating_invoice_changed';
+    case RepeatingInvoiceStopped = 'repeating_invoice_stopped';
     case CashHandedOver = 'cash_handed_over';
     case CashBanked = 'cash_banked';
     case CashHandoverConfirmed = 'cash_handover_confirmed';
@@ -72,6 +75,9 @@ enum ActivityAction: string
             self::ChargePriced => 'Charge price set',
             self::InvoiceRaised => 'Invoice raised',
             self::InvoiceCancelled => 'Invoice cancelled',
+            self::RepeatingInvoiceStarted => 'Repeating invoice started',
+            self::RepeatingInvoiceChanged => 'Repeating invoice changed',
+            self::RepeatingInvoiceStopped => 'Repeating invoice stopped',
             self::CashHandedOver => 'Cash handed over',
             self::CashBanked => 'Cash banked',
             self::CashHandoverConfirmed => 'Cash handover confirmed',

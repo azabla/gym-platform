@@ -252,6 +252,8 @@ Ethiopian date first, with the Gregorian date beside it.
 | charge (on the price list, ADR 0071) | ተጨማሪ ክፍያ (ተጨማሪ ክፍያዎች) | | what a gym charges for besides plans, such as a locker; not ክፍያ alone, which is a payment |
 | due (to be paid) / due on | የሚከፈል / የመክፈያ ቀን | | |
 | overdue | የመክፈያ ጊዜው ያለፈ | | |
+| repeating invoice (ADR 0072) | የሚደጋገም የክፍያ መጠየቂያ (የሚደጋገሙ የክፍያ መጠየቂያዎች) | | የሚደጋገም as for repeating expenses |
+| locker | ቁም ሳጥን | | as on the price list (Locker for a month: ቁም ሳጥን ለአንድ ወር) |
 | still to pay | ቀሪ ዕዳ | | as for members |
 | free trial | ነፃ የሙከራ ጊዜ | | |
 | VAT | ተ.እ.ታ | | ተጨማሪ እሴት ታክስ written out |

@@ -192,6 +192,7 @@ This is how the project has been built so far; keep to it so any session, local 
 - An offer for later (ADR 0064) is a `ScheduledOffer`: members fixed when scheduled, changed or cancelled only while scheduled, and given once by `offers:give-due` through `give()`, which claims it and calls `giveToEach()`; never give its codes another way.
 - Saved audiences (ADR 0065): an `Audience` (Members) keeps the Members list's filters as `AudienceRules`; who is in it is worked out each time by `App\Audiences\AudienceMembers`, always at the staff member's branches, and the Members list filters use the same pieces, so a new filter joins both. Offers for an audience get their members in `GiveScheduledOffer` and are not given past 500; announcements to one go through `AudienceMembers::ofAnnouncement()`.
 - Repeats (ADR 0066): `RepeatingOffer` and `RepeatingAnnouncement` repeat to an audience on a Shared `Repetition`; `repeats:make-due` makes each run a day ahead as an ordinary `ScheduledOffer` or `Announcement`, once, never making up runs missed while paused. Codes keep `scheduled_offer_id`, and a run skips members holding a live code from the same repeat; give codes only through `give()` so the link is kept.
+- Repeating invoices (ADR 0072): a `RepeatingInvoice` raises an ordinary invoice through `Invoice::raise()` (keeping `repeating_invoice_id`) at 08:00 on its day, claimed once by `invoices:raise-due`, never making up runs missed while paused; Raise invoice's Repeat raises the first now and starts tomorrow. Invoice reminders (due soon, due today, overdue) go through the running-low job and `sent_pack_reminders`, never their own job.
 - Discount totals (ADR 0060) come from `App\Dashboards\DiscountsGiven` (dashboard, the Discounts insight and the API), counting branches as the Discounts CSV does; a new thing sold at a discount must join its query and the CSV together.
 - Running-low reminders (ADR 0059): `notifications:send-pack-reminders` tells members hourly, from 09:00 gym time, when a training pack or class pass is running low, used up or ending, each once (`sent_pack_reminders`). A new kind of thing members use up should join it rather than get its own job.
 - The platform bills gyms in `PlatformBilling`, which depends on Organizations only (ADR 0045). `platform-billing:run` is the one scheduled job that includes paused gyms; bill messages to owners extend `GymBillNotification`, which a pause never holds back. A pause for an unpaid bill (`SuspensionCause::UnpaidBill`) reopens on payment; an admin's never does. SQL for "today" uses `GymBills::gymTodaySql()` (the app's clock), never the database's `now()`.
@@ -212,7 +213,7 @@ This is how the project has been built so far; keep to it so any session, local 
 ### Where to look
 
 - `docs/README.md`: where things live, conventions and the glossary.
-- `docs/adr/`: why things are the way they are (0001 to 0071 so far).
+- `docs/adr/`: why things are the way they are (0001 to 0072 so far).
 - `docs/api/members-app.md`: the contract with the members app.
 - `/docs/api`: the API docs Scramble generates from the code, for staff signed in to the panel (ADR 0021).
 - Not built yet: the next piece is to be agreed. The real server (always on, separate worker and scheduler, Redis, a domain; ADR 0028) waits until a server is bought; until then everything runs on staging.

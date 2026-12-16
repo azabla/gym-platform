@@ -12,6 +12,7 @@ use App\Http\Requests\Api\V1\Reports\MembershipsReportRequest;
 use App\Http\Requests\Api\V1\Reports\MembersReportRequest;
 use App\Http\Requests\Api\V1\Reports\MembersWhoOweReportRequest;
 use App\Http\Requests\Api\V1\Reports\MoneyLogReportRequest;
+use App\Http\Requests\Api\V1\Reports\OverdueInvoicesReportRequest;
 use App\Http\Requests\Api\V1\Reports\PaymentsReportRequest;
 use App\Http\Requests\Api\V1\Reports\TakingsByStaffReportRequest;
 use App\Reports\CheckInsReport;
@@ -24,6 +25,7 @@ use App\Reports\MembershipsReport;
 use App\Reports\MembersReport;
 use App\Reports\MembersWhoOweReport;
 use App\Reports\MoneyLogReport;
+use App\Reports\OverdueInvoicesReport;
 use App\Reports\PaymentsReport;
 use App\Reports\TakingsByStaffReport;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -122,5 +124,15 @@ class ReportController extends Controller
     public function membersWhoOwe(MembersWhoOweReportRequest $request, CurrentOrganization $currentOrganization): StreamedResponse
     {
         return Csv::download(new MembersWhoOweReport($currentOrganization->get(), $request->branchIds()));
+    }
+
+    /**
+     * Every invoice still owed on after its due date, the longest overdue
+     * first, with the member's phone and what is still owed, as a CSV file
+     * (ADR 0072).
+     */
+    public function overdueInvoices(OverdueInvoicesReportRequest $request, CurrentOrganization $currentOrganization): StreamedResponse
+    {
+        return Csv::download(new OverdueInvoicesReport($currentOrganization->get(), $request->branchIds()));
     }
 }

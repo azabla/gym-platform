@@ -17,7 +17,7 @@ app/Domains/Members/       Gym customers: registering, finding, editing and arch
 app/Domains/Memberships/   Plans a gym sells, and the memberships staff sell from them; promo codes, discount groups and offers, now or scheduled
 app/Domains/Classes/       Group classes: class types and the plans they are in, the weekly timetable and its classes, bookings with a waiting list, and attendance
 app/Domains/Training/      Personal training: packages a gym sells, members' training with a trainer, sessions booked and marked, and trainers' pay a session
-app/Domains/Billing/       Payments and refunds for memberships, training, class passes and invoices (with the price list of charges), receipts and balances; what the gym spends (expenses, categories, repeating expenses); Chapa/ talks to each gym's Chapa account
+app/Domains/Billing/       Payments and refunds for memberships, training, class passes and invoices (with the price list of charges and repeating invoices), receipts and balances; what the gym spends (expenses, categories, repeating expenses); Chapa/ talks to each gym's Chapa account
 app/Domains/Notifications/ Sending messages: SMS through AfroMessage, or to the log in development
 app/Domains/Announcements/ Announcements from a gym to its members, now or scheduled
 app/Domains/Imports/       Bringing in the members a gym had before joining, from a CSV file, with their memberships and what they paid
@@ -142,6 +142,8 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Balance due | What is still owed on a membership, training, a class pass or an invoice: its price or total, less payments, plus refunds. A cancelled one owes nothing more. |
 | Invoice | Money a member owes for something besides plans, training and passes, such as a locker or a lost key: numbered lines from the price list or typed, an optional due date, paid at the desk, by link or in the app. Cancelled only while nothing is paid on it (ADR 0071). |
 | Charge | An item on the gym's price list for invoices, such as Locker for a month, 300 ETB, kept by owners (ADR 0071). |
+| Repeating invoice | An invoice raised again to a member every month or week at 08:00, until stopped, such as a locker; runs missed while the gym was paused are skipped (ADR 0072). |
+| Overdue invoice | An invoice with something still owed after its due date. Members are reminded 3 days before, on the day and 3 days after; staff see them on the dashboard and in a CSV (ADR 0072). |
 | Minor units | The smallest currency unit. 1 ETB = 100 santim. |
 
 ## Architecture Decision Records
@@ -219,6 +221,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0069](adr/0069-the-money-log-outside-the-panel.md) | The money log for accountants, and outside the panel: one set of words (`MoneyLogText`) for the panel, a CSV report and `GET money-log` |
 | [0070](adr/0070-cash-handed-over-or-banked.md) | Cash handed over or banked: out of a drawer to an owner, manager or accountant (who confirms it) or the bank, off the giver's count |
 | [0071](adr/0071-member-invoices.md) | Member invoices: lines from an owner-kept price list or typed, paid at the desk, by link or in the app, counted in what members owe |
+| [0072](adr/0072-invoice-follow-ups.md) | Repeating invoices, reminders and overdue invoices: monthly or weekly until stopped, members reminded before and after the due date, overdue on the dashboard and in a CSV |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 

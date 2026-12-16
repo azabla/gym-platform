@@ -70,11 +70,7 @@ class InvoiceController extends Controller
         $request->validate([
             'member_id' => ['required', 'integer'],
             'branch_id' => ['required', 'integer', Rule::in($currentStaff->get()->branchesWorkedAt()->modelKeys())],
-            'lines' => ['required', 'array', 'min:1', 'max:20'],
-            'lines.*.charge_id' => ['nullable', 'integer', Rule::exists(Charge::class, 'id')->where('organization_id', $currentOrganization->get()->id)->whereNull('deleted_at')],
-            'lines.*.description' => ['required_without:lines.*.charge_id', 'nullable', 'string', 'max:200'],
-            'lines.*.quantity' => ['nullable', 'integer', 'min:1', 'max:'.Invoice::MOST_QUANTITY],
-            'lines.*.unit_price' => ['required_without:lines.*.charge_id', 'nullable', 'string', new ValidMoneyAmount],
+            ...self::lineRules($currentOrganization->get()->id),
             'due_on' => ['nullable', 'date_format:Y-m-d'],
             'note' => ['nullable', 'string', 'max:500'],
         ], ['branch_id.in' => 'Choose a branch you work at.']);
@@ -119,13 +115,29 @@ class InvoiceController extends Controller
     }
 
     /**
+     * The rules for an invoice's lines, shared with repeating invoices.
+     *
+     * @return array<string, list<mixed>>
+     */
+    public static function lineRules(int $organizationId): array
+    {
+        return [
+            'lines' => ['required', 'array', 'min:1', 'max:20'],
+            'lines.*.charge_id' => ['nullable', 'integer', Rule::exists(Charge::class, 'id')->where('organization_id', $organizationId)->whereNull('deleted_at')],
+            'lines.*.description' => ['required_without:lines.*.charge_id', 'nullable', 'string', 'max:200'],
+            'lines.*.quantity' => ['nullable', 'integer', 'min:1', 'max:'.Invoice::MOST_QUANTITY],
+            'lines.*.unit_price' => ['required_without:lines.*.charge_id', 'nullable', 'string', new ValidMoneyAmount],
+        ];
+    }
+
+    /**
      * The request's lines as Invoice::raise() takes them, a charge giving
      * its name and price where the line doesn't.
      *
      * @param  array<array-key, mixed>  $lines
      * @return list<array{description: string, quantity: int, unit_price: Money, charge_id: int|null}>
      */
-    private static function linesFrom(array $lines): array
+    public static function linesFrom(array $lines): array
     {
         $charges = Charge::query()->whereKey(array_filter(array_map(fn (mixed $line): mixed => is_array($line) ? ($line['charge_id'] ?? null) : null, $lines)))->get()->keyBy('id');
 

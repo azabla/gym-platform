@@ -88,6 +88,7 @@ class MyInvoicesController extends Controller
                 'amount' => $line->amount,
             ])->values()->all(),
             'note' => $invoice->note,
+            'repeating' => $invoice->repeating_invoice_id !== null,
             'total' => $invoice->total,
             'amount_paid' => $balance->amountPaid,
             'balance_due' => $balance->balanceDue,

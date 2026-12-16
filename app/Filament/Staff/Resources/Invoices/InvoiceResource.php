@@ -11,6 +11,7 @@ use App\Domains\Billing\Exceptions\InvoiceRefused;
 use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\InvoiceLine;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Billing\Models\RepeatingInvoice;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
@@ -19,6 +20,7 @@ use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Resources\Invoices\Pages\ListInvoices;
 use App\Filament\Staff\Resources\Invoices\Pages\ViewInvoice;
 use App\Filament\Staff\Resources\Members\MemberResource;
+use App\Filament\Staff\Resources\RepeatingInvoices\RepeatingInvoiceResource;
 use App\Filament\Staff\Support\ActivityHistory;
 use App\Filament\Staff\Support\Badges;
 use App\Filament\Staff\Support\Dates;
@@ -136,6 +138,11 @@ class InvoiceResource extends Resource
                         TextEntry::make('branch.name')->label(__('Branch'))->badge()->color('gray'),
                         TextEntry::make('raised')->label(__('Raised'))
                             ->state(fn (Invoice $record): string => __(':date by :name', ['date' => Dates::long($record->issued_on), 'name' => (string) $record->issuedBy?->user?->name])),
+                        TextEntry::make('repeats')->label(__('Repeats'))
+                            ->visible(fn (Invoice $record): bool => $record->repeating_invoice_id !== null)
+                            ->state(fn (Invoice $record): string => $record->repeatingInvoice === null ? '' : RepeatingInvoiceResource::describe($record->repeatingInvoice->frequency, $record->repeatingInvoice->day))
+                            ->icon(Heroicon::OutlinedArrowPath)
+                            ->url(fn (Invoice $record): string => RepeatingInvoiceResource::getUrl('index', ['filters' => ['member' => ['value' => $record->member_id], 'status' => ['value' => null]]])),
                         TextEntry::make('note')->label(__('Note'))->placeholder(__('No note'))->columnSpan(2),
                         TextEntry::make('cancel_reason')->label(__('Why it was cancelled'))
                             ->visible(fn (Invoice $record): bool => $record->cancelled_at !== null),
@@ -222,6 +229,10 @@ class InvoiceResource extends Resource
                     ->native(false)
                     ->relationship('issuedBy', 'id', fn (Builder $query): Builder => $query->with('user'))
                     ->getOptionLabelFromRecordUsing(fn ($record): string => (string) $record->user?->name),
+                SelectFilter::make('repeating')->label(__('Repeat'))
+                    ->native(false)
+                    ->options(fn (): array => self::repeatOptions())
+                    ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null) ? $query->where('repeating_invoice_id', (int) $data['value']) : $query),
                 Tables::dateRange('raised', 'issued_on', __('Raised')),
                 Tables::dateRange('due', 'due_on', __('Due by')),
             ])
@@ -346,6 +357,18 @@ class InvoiceResource extends Resource
         $branchIds = app(CurrentStaff::class)->get()->limitedToBranchIds();
 
         return $branchIds === null ? $query : $query->whereKey($branchIds);
+    }
+
+    /**
+     * The repeats the staff member sees, by member and what they are for.
+     *
+     * @return array<int, string>
+     */
+    private static function repeatOptions(): array
+    {
+        return RepeatingInvoice::query()->seenBy(app(CurrentStaff::class)->get())->with('member')->orderBy('id')->get()
+            ->mapWithKeys(fn (RepeatingInvoice $repeating): array => [$repeating->id => "{$repeating->member->full_name}: {$repeating->total->format()}, ".RepeatingInvoiceResource::describe($repeating->frequency, $repeating->day)])
+            ->all();
     }
 
     private static function today(): CarbonImmutable

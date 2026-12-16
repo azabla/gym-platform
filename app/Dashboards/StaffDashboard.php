@@ -6,8 +6,10 @@ namespace App\Dashboards;
 
 use App\Domains\Attendance\Enums\CheckInResult;
 use App\Domains\Attendance\Models\CheckIn;
+use App\Domains\Billing\Balances\MembershipBalance;
 use App\Domains\Billing\Enums\PaymentLinkStatus;
 use App\Domains\Billing\Enums\PaymentType;
+use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Classes\Models\ClassPass;
@@ -49,7 +51,11 @@ final class StaffDashboard
     {
         return array_filter([
             'period' => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
-            'money' => $seesMoney ? [...$this->money($from, $to, $branchIds), 'discounts' => $this->discountsGiven->between($gym, $from, $to, $branchIds)] : null,
+            'money' => $seesMoney ? [
+                ...$this->money($from, $to, $branchIds),
+                'discounts' => $this->discountsGiven->between($gym, $from, $to, $branchIds),
+                'overdue_invoices' => $this->overdueInvoices($gym, $branchIds),
+            ] : null,
             'owed' => $seesMoney ? $this->owed($branchIds) : null,
             'check_ins' => $this->checkIns($gym, $from, $to, $branchIds),
             'inside_now' => $this->insideNow($branchIds),
@@ -123,6 +129,22 @@ final class StaffDashboard
                 'amount' => Money::ofMinor((int) (clone $refundsNeeded)->sum('amount_minor')),
             ],
         ];
+    }
+
+    /**
+     * Invoices raised at the branches with something still owed after their
+     * due date, as of the gym's today, and how much is still owed on them
+     * (ADR 0072). Like open payment links, it isn't tied to the period.
+     *
+     * @param  list<int>|null  $branchIds
+     * @return array{count: int, amount: Money}
+     */
+    public function overdueInvoices(Organization $gym, ?array $branchIds): array
+    {
+        $invoices = Invoice::query()->overdueOn($gym->today())->atBranches($branchIds)->get()->keyBy('id')->all();
+        $owed = array_reduce(Payment::balancesOfInvoices($invoices), fn (Money $total, MembershipBalance $balance): Money => $total->add($balance->balanceDue), Money::zero());
+
+        return ['count' => count($invoices), 'amount' => $owed];
     }
 
     /**
