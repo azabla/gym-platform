@@ -8,6 +8,7 @@ use App\Casts\AsMoney;
 use App\Domains\Activity\Activity;
 use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Billing\Enums\PaymentMethod;
+use App\Domains\Billing\Exceptions\InvoiceRefused;
 use App\Domains\Billing\Exceptions\ShopSaleRefused;
 use App\Domains\Billing\Exceptions\StockRefused;
 use App\Domains\Billing\Policies\ShopSalePolicy;
@@ -34,7 +35,8 @@ use Illuminate\Support\Facades\DB;
  * or a walk-in (no member), numbered per gym (SALE-1, SALE-2, …), its total
  * fixed when sold. It takes the stock out and is paid in full at once
  * through Payment::receive(), so the receipt, takings, Daily closing and
- * the cash count include it. Voiding it voids its payment and puts the
+ * the cash count include it, or, for a member, put on an invoice to pay
+ * later. Voiding it voids its payment or cancels its invoice, and puts the
  * stock back.
  *
  * @property int $id
@@ -42,6 +44,7 @@ use Illuminate\Support\Facades\DB;
  * @property int $number
  * @property int $branch_id
  * @property int|null $member_id
+ * @property int|null $invoice_id
  * @property int $sold_by_staff_id
  * @property CarbonImmutable $sold_on
  * @property Money $total
@@ -71,12 +74,59 @@ class ShopSale extends Model
      */
     public static function sell(Staff $by, Branch $branch, ?Member $member, array $lines, PaymentMethod $method, ?string $reference = null): self
     {
+        if (! in_array($method, PaymentMethod::forTheDesk(), true)) {
+            throw ShopSaleRefused::notForTheDesk();
+        }
+
+        return self::record($by, $branch, $member, $lines, function (self $sale, Organization $gym) use ($by, $branch, $method, $reference): void {
+            Payment::receive($sale, $sale->total, $method, $reference, $branch, $gym->today(), $by);
+        });
+    }
+
+    /**
+     * Sell the products to the member to pay later: an invoice (ADR 0071)
+     * with the same lines is raised, the member told, and it is paid,
+     * reminded and linked like any invoice. Its lines hold at most 99 each.
+     *
+     * @param  list<array{product: Product, quantity: int}>  $lines
+     *
+     * @throws ShopSaleRefused|StockRefused|InvoiceRefused
+     */
+    public static function sellOnInvoice(Staff $by, Branch $branch, Member $member, array $lines, ?CarbonImmutable $dueOn = null): self
+    {
+        foreach (self::merged($lines) as $line) {
+            if ($line['quantity'] > Invoice::MOST_QUANTITY) {
+                throw InvoiceRefused::lineQuantity();
+            }
+        }
+
+        return self::record($by, $branch, $member, $lines, function (self $sale) use ($by, $branch, $member, $dueOn): void {
+            $invoice = Invoice::raise($by, $member, $branch, $sale->lines()->get()->map(fn (ShopSaleLine $line): array => [
+                'description' => $line->description,
+                'quantity' => $line->quantity,
+                'unit_price' => $line->unit_price,
+            ])->all(), $dueOn);
+
+            $sale->forceFill(['invoice_id' => $invoice->id])->save();
+        });
+    }
+
+    /**
+     * The sale with its lines, the stock taken out and the log line; then
+     * how it is paid.
+     *
+     * @param  list<array{product: Product, quantity: int}>  $lines
+     * @param  callable(self, Organization): void  $pay
+     *
+     * @throws ShopSaleRefused|StockRefused
+     */
+    private static function record(Staff $by, Branch $branch, ?Member $member, array $lines, callable $pay): self
+    {
         $lines = self::merged($lines);
         $refusal = match (true) {
             ! $by->worksAt($branch) => StockRefused::notTheirBranch(),
             $member !== null && $member->trashed() => ShopSaleRefused::memberArchived(),
             $lines === [] => ShopSaleRefused::noLines(),
-            ! in_array($method, PaymentMethod::forTheDesk(), true) => ShopSaleRefused::notForTheDesk(),
             default => null,
         };
 
@@ -92,7 +142,7 @@ class ShopSale extends Model
             throw $refusal;
         }
 
-        return DB::transaction(function () use ($by, $branch, $member, $lines, $method, $reference): self {
+        return DB::transaction(function () use ($by, $branch, $member, $lines, $pay): self {
             StockMovement::lockProducts(array_map(fn (array $line): int => $line['product']->id, $lines));
 
             foreach ($lines as $line) {
@@ -134,14 +184,15 @@ class ShopSale extends Model
                 self::moveStock($sale, $product, $branch, StockMovement::SALE, -$line['quantity'], $by);
             }
 
+            $pay($sale, $gym);
+
             Activity::record(ActivityAction::ShopSaleRecorded, $sale, $by, $branch->id, [
                 'sale' => $sale->label(),
                 'total' => $total,
                 'member' => (string) $member?->full_name,
                 'items' => array_sum(array_map(fn (array $line): int => $line['quantity'], $lines)),
+                'invoice' => $sale->invoice_id === null ? '' : 'INV-'.Invoice::query()->whereKey($sale->invoice_id)->value('number'),
             ]);
-
-            Payment::receive($sale, $total, $method, $reference, $branch, $gym->today(), $by);
 
             return $sale;
         });
@@ -149,8 +200,8 @@ class ShopSale extends Model
 
     /**
      * Void the sale, sold by mistake or brought back, with the reason: its
-     * payments are voided and the stock goes back to the branch. Logged and
-     * flagged.
+     * payments are voided, or its invoice cancelled while nothing is paid on
+     * it, and the stock goes back to the branch. Logged and flagged.
      *
      * @throws ShopSaleRefused
      */
@@ -163,11 +214,19 @@ class ShopSale extends Model
                 throw ShopSaleRefused::alreadyVoided();
             }
 
+            $invoice = $this->invoice_id === null ? null : Invoice::query()->findOrFail($this->invoice_id);
+
+            if ($invoice !== null && Payment::query()->where('invoice_id', $invoice->id)->whereNull('voided_at')->exists()) {
+                throw ShopSaleRefused::invoicePaid($invoice->label());
+            }
+
             $this->forceFill(['voided_at' => CarbonImmutable::now(), 'voided_by_staff_id' => $by->id, 'void_reason' => trim($reason)])->save();
 
             foreach ($this->payments()->counted()->orderByDesc('id')->get() as $payment) {
                 $payment->void($by, $reason);
             }
+
+            $invoice?->cancel($by, $reason);
 
             $branch = Branch::query()->findOrFail($this->branch_id);
             StockMovement::lockProducts($this->lines()->pluck('product_id')->map(fn (mixed $id): int => (int) $id)->all());
@@ -228,6 +287,12 @@ class ShopSale extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    /** @return BelongsTo<Invoice, $this> */
+    public function invoice(): BelongsTo
+    {
+        return $this->belongsTo(Invoice::class);
     }
 
     /** @return BelongsTo<Member, $this> */

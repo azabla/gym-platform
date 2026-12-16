@@ -156,6 +156,12 @@ class Invoice extends Model
                 throw InvoiceRefused::somethingPaid();
             }
 
+            $sale = ShopSale::query()->where('invoice_id', $this->getKey())->whereNull('voided_at')->first();
+
+            if ($sale !== null) {
+                throw InvoiceRefused::voidTheSale($sale->label());
+            }
+
             $this->forceFill(['cancelled_at' => CarbonImmutable::now(), 'cancelled_by_staff_id' => $by->getKey(), 'cancel_reason' => trim($reason)])->save();
 
             PaymentLink::query()->whereBelongsTo($this)->pending()->get()->each(fn (PaymentLink $link) => $link->cancel($by));

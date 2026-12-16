@@ -153,4 +153,9 @@ final class PaymentRefused extends DomainException
     {
         return new self(__('Voiding this payment would leave more refunded than paid. Void the refund first.'), 'payment');
     }
+
+    public static function payTheInvoice(): self
+    {
+        return new self(__('This sale is on an invoice. Take the payment on the invoice.'), 'sale');
+    }
 }

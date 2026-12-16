@@ -126,6 +126,10 @@ class Payment extends Model
             return PaymentRefused::saleVoided();
         }
 
+        if ($paidFor instanceof ShopSale && $paidFor->invoice_id !== null) {
+            return PaymentRefused::payTheInvoice();
+        }
+
         if (! $paidFor instanceof ShopSale && $paidFor->cancelled_at !== null) {
             return match (true) {
                 $paidFor instanceof TrainingPack => PaymentRefused::trainingCancelled(),

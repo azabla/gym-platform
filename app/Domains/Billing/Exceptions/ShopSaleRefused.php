@@ -36,4 +36,9 @@ final class ShopSaleRefused extends DomainException
     {
         return new self(__('This sale is already voided.'), 'sale');
     }
+
+    public static function invoicePaid(string $invoice): self
+    {
+        return new self(__('Something is paid on its invoice :invoice. Void those payments first.', ['invoice' => $invoice]), 'sale');
+    }
 }

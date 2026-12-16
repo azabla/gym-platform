@@ -1940,5 +1940,9 @@
     "This pays for a shop sale. Void the sale instead, so its stock goes back.": "ይህ ለሱቅ ሽያጭ የተከፈለ ነው። ክምችቱ እንዲመለስ በምትኩ ሽያጩን ውድቅ ያድርጉ።",
     "Add at least one product.": "ቢያንስ አንድ ዕቃ ያክሉ።",
     "Take it in cash, Telebirr, CBE Birr or by bank transfer.": "በጥሬ ገንዘብ፣ በቴሌብር፣ በሲቢኢ ብር ወይም በባንክ ዝውውር ይቀበሉ።",
-    "This sale is already voided.": "ይህ ሽያጭ አስቀድሞ ውድቅ ተደርጓል።"
+    "This sale is already voided.": "ይህ ሽያጭ አስቀድሞ ውድቅ ተደርጓል።",
+    "Something is paid on its invoice :invoice. Void those payments first.": "በክፍያ መጠየቂያው :invoice ላይ የተከፈለ አለ። መጀመሪያ እነዚያን ክፍያዎች ውድቅ ያድርጉ።",
+    "This invoice is for shop sale :sale. Void the sale instead, so its stock goes back.": "ይህ የክፍያ መጠየቂያ ለሱቅ ሽያጭ :sale ነው። ክምችቱ እንዲመለስ በምትኩ ሽያጩን ውድቅ ያድርጉ።",
+    "This sale is on an invoice. Take the payment on the invoice.": "ይህ ሽያጭ በክፍያ መጠየቂያ ላይ ነው። ክፍያውን በክፍያ መጠየቂያው ላይ ይቀበሉ።",
+    "to pay later on :invoice": "በኋላ በ:invoice የሚከፈል"
 }

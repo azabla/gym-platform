@@ -66,4 +66,9 @@ final class InvoiceRefused extends DomainException
     {
         return new self(__('Say why the invoice is cancelled.'), 'reason');
     }
+
+    public static function voidTheSale(string $sale): self
+    {
+        return new self(__('This invoice is for shop sale :sale. Void the sale instead, so its stock goes back.', ['sale' => $sale]), 'invoice');
+    }
 }

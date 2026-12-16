@@ -5,10 +5,12 @@ declare(strict_types=1);
 use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Billing\Enums\PaymentMethod;
+use App\Domains\Billing\Exceptions\InvoiceRefused;
 use App\Domains\Billing\Exceptions\PaymentRefused;
 use App\Domains\Billing\Exceptions\ShopSaleRefused;
 use App\Domains\Billing\Exceptions\StockRefused;
 use App\Domains\Billing\Models\CashCount;
+use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\Product;
 use App\Domains\Billing\Models\ShopSale;
@@ -19,6 +21,7 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Shared\Money\Money;
+use App\Notifications\InvoiceSent;
 use App\Notifications\PaymentSucceeded;
 use App\Reports\DailyClosing;
 use App\Reports\MoneyLogText;
@@ -91,6 +94,58 @@ it('voids a sale: its payment voided, the stock back, logged and flagged; its pa
         ->and(CashCount::expectedFor($this->desk, $this->main)->isZero())->toBeTrue()
         ->and(ActivityRecord::query()->where('action', ActivityAction::ShopSaleVoided)->sole()->flagged)->toBeTrue()
         ->and(fn () => $sale->void($this->manager, 'Again'))->toThrow(ShopSaleRefused::class, 'already voided');
+});
+
+it('sells to a member to pay later: an invoice with the same lines, owed by the member, its payments on the invoice', function () {
+    $sale = ShopSale::sellOnInvoice($this->desk, $this->main, $this->member, [['product' => $this->water, 'quantity' => 2], ['product' => $this->bar, 'quantity' => 1]], CarbonImmutable::parse('2026-12-31'));
+
+    $invoice = Invoice::query()->sole();
+    expect($sale->invoice_id)->toBe($invoice->id)
+        ->and($invoice->member_id)->toBe($this->member->id)
+        ->and($invoice->total)->toEqual(Money::of('170'))
+        ->and($invoice->due_on?->toDateString())->toBe('2026-12-31')
+        ->and($invoice->lines()->get()->map(fn ($line): string => "{$line->quantity} {$line->description} {$line->unit_price->format()}")->all())
+        ->toBe(['2 Water 500 ml '.Money::of('25')->format(), '1 Protein bar '.Money::of('120')->format()])
+        ->and(StockMovement::levelOf($this->water, $this->main))->toBe(22)
+        ->and(Payment::query()->count())->toBe(0)
+        ->and(Payment::balancesDueOf([$this->member->id])[$this->member->id])->toEqual(Money::of('170'))
+        ->and(CashCount::expectedFor($this->desk, $this->main)->isZero())->toBeTrue()
+        ->and(MoneyLogText::of(ActivityRecord::query()->where('action', ActivityAction::ShopSaleRecorded)->sole()))
+        ->toBe('Sale SALE-1 of '.Money::of('170')->format().' to '.$this->member->full_name.', 3 items, to pay later on INV-1');
+    Notification::assertSentTo($this->member, InvoiceSent::class);
+
+    expect(fn () => Payment::receive($sale, Money::of('170'), PaymentMethod::Cash, null, $this->main, $this->gym->today(), $this->desk))
+        ->toThrow(PaymentRefused::class, 'Take the payment on the invoice.');
+
+    Payment::receive($invoice, Money::of('100'), PaymentMethod::Cash, null, $this->main, $this->gym->today(), $this->desk);
+    expect(Payment::balancesDueOf([$this->member->id])[$this->member->id])->toEqual(Money::of('70'));
+});
+
+it('voids a sale on an invoice by cancelling the invoice, only while nothing is paid on it; the invoice alone can\'t be cancelled', function () {
+    $sale = ShopSale::sellOnInvoice($this->desk, $this->main, $this->member, [['product' => $this->water, 'quantity' => 2]]);
+    $invoice = Invoice::query()->sole();
+
+    expect(fn () => $invoice->cancel($this->manager, 'Mistake'))->toThrow(InvoiceRefused::class, 'This invoice is for shop sale SALE-1. Void the sale instead');
+
+    $payment = Payment::receive($invoice, Money::of('20'), PaymentMethod::Cash, null, $this->main, $this->gym->today(), $this->desk);
+    expect(fn () => $sale->void($this->manager, 'Brought back'))->toThrow(ShopSaleRefused::class, 'Something is paid on its invoice INV-1.')
+        ->and($sale->refresh()->voided_at)->toBeNull();
+
+    $payment->void($this->manager, 'Wrong sale');
+    $sale->void($this->manager, 'Brought back');
+
+    expect($invoice->refresh()->cancelled_at)->not->toBeNull()
+        ->and($sale->refresh()->voided_at)->not->toBeNull()
+        ->and(StockMovement::levelOf($this->water, $this->main))->toBe(24)
+        ->and(Payment::balancesDueOf([$this->member->id])[$this->member->id] ?? Money::zero())->toEqual(Money::zero());
+});
+
+it('refuses to put more than 99 of a product on an invoice', function () {
+    StockMovement::receive($this->manager, $this->main, [['product' => $this->water, 'quantity' => 100]]);
+
+    expect(fn () => ShopSale::sellOnInvoice($this->desk, $this->main, $this->member, [['product' => $this->water, 'quantity' => 100]]))
+        ->toThrow(InvoiceRefused::class, 'from 1 to 99');
+    expect(ShopSale::query()->count())->toBe(0);
 });
 
 it('refuses a sale of more than the branch has, an archived product, at another branch or online', function (Closure $sell, string $exception, string $refusal) {
