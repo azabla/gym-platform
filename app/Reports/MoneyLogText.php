@@ -65,6 +65,9 @@ final class MoneyLogText
             ActivityAction::CashFloatSet => $text('was_float') === ''
                 ? __('Opening float at :branch set to :float', ['branch' => $text('branch'), 'float' => $text('float')])
                 : __('Opening float at :branch changed from :was to :float', ['branch' => $text('branch'), 'was' => $text('was_float'), 'float' => $text('float')]),
+            ActivityAction::ChargePriced => ($details['created'] ?? false) === true
+                ? __(':charge added at :to', ['charge' => $text('charge'), 'to' => $text('to')])
+                : __(':charge price changed from :from to :to', ['charge' => $text('charge'), 'from' => $text('from'), 'to' => $text('to')]),
             ActivityAction::CashHandedOver => __(':from handed :amount to :to', ['from' => $text('from'), 'amount' => $text('amount'), 'to' => $text('to')])
                 .($text('note') === '' ? '' : ': '.$text('note')),
             ActivityAction::CashBanked => __(':from banked :amount, reference :reference', ['from' => $text('from'), 'amount' => $text('amount'), 'reference' => $text('reference')]),

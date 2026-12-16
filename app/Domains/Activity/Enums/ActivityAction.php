@@ -27,6 +27,7 @@ enum ActivityAction: string
     case CashCounted = 'cash_counted';
     case CashCountChecked = 'cash_count_checked';
     case CashFloatSet = 'cash_float_set';
+    case ChargePriced = 'charge_priced';
     case CashHandedOver = 'cash_handed_over';
     case CashBanked = 'cash_banked';
     case CashHandoverConfirmed = 'cash_handover_confirmed';
@@ -66,6 +67,7 @@ enum ActivityAction: string
             self::CashCounted => 'Cash counted',
             self::CashCountChecked => 'Cash count checked',
             self::CashFloatSet => 'Opening float set',
+            self::ChargePriced => 'Charge price set',
             self::CashHandedOver => 'Cash handed over',
             self::CashBanked => 'Cash banked',
             self::CashHandoverConfirmed => 'Cash handover confirmed',

@@ -37,6 +37,7 @@ use App\Http\Controllers\Api\V1\Organizations\BranchOpeningHoursController;
 use App\Http\Controllers\Api\V1\Organizations\CashCountController;
 use App\Http\Controllers\Api\V1\Organizations\CashHandoverController;
 use App\Http\Controllers\Api\V1\Organizations\ChapaAccountController;
+use App\Http\Controllers\Api\V1\Organizations\ChargeController;
 use App\Http\Controllers\Api\V1\Organizations\CheckInController;
 use App\Http\Controllers\Api\V1\Organizations\ClassesController;
 use App\Http\Controllers\Api\V1\Organizations\ClassPassController;
@@ -339,6 +340,8 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 // End-of-shift cash counts (ADR 0046).
                 Route::get('cash-counts/expected', [CashCountController::class, 'expected'])->name('cash-counts.expected');
                 Route::apiResource('cash-counts', CashCountController::class)->only(['index', 'store']);
+                // The price list of charges for invoices (ADR 0071).
+                Route::get('charges', [ChargeController::class, 'index'])->name('charges.index');
                 // Cash handed over from a drawer or banked (ADR 0070).
                 Route::apiResource('cash-handovers', CashHandoverController::class)->only(['index', 'store', 'show']);
                 Route::post('cash-handovers/{cash_handover}/confirm', [CashHandoverController::class, 'confirm'])->name('cash-handovers.confirm');
