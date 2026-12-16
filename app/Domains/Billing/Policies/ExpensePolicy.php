@@ -50,12 +50,6 @@ final class ExpensePolicy
 
     public function void(User $user, Expense $expense): bool
     {
-        $staff = $this->staffFor($user);
-
-        if ($staff !== null && $staff->role === StaffRole::Receptionist) {
-            return $this->view($user, $expense) && $expense->cash_count_id === null;
-        }
-
         return $this->view($user, $expense);
     }
 
