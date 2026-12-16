@@ -1,0 +1,270 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\Billing\Models;
+
+use App\Casts\AsMoney;
+use App\Domains\Activity\Activity;
+use App\Domains\Activity\Enums\ActivityAction;
+use App\Domains\Billing\Events\InvoiceRaised;
+use App\Domains\Billing\Exceptions\InvoiceRefused;
+use App\Domains\Billing\Policies\InvoicePolicy;
+use App\Domains\Members\Models\Member;
+use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\Shared\Money\Money;
+use Carbon\CarbonImmutable;
+use Database\Factories\InvoiceFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Money a member owes the gym for anything besides a plan, training or a
+ * class pass (ADR 0071), such as a locker for a month or a lost key: one or
+ * more lines, numbered per gym (INV-1, INV-2, …), with an optional due date.
+ * Payments pay towards it as towards a membership (ADR 0008); what is owed
+ * is worked out from them. It is cancelled, with a reason, only while
+ * nothing is paid on it.
+ *
+ * @property int $id
+ * @property int $organization_id
+ * @property int $number
+ * @property int $member_id
+ * @property int $branch_id
+ * @property int $issued_by_staff_id
+ * @property CarbonImmutable $issued_on
+ * @property CarbonImmutable|null $due_on
+ * @property Money $total
+ * @property string|null $note
+ * @property CarbonImmutable|null $cancelled_at
+ * @property string|null $cancel_reason
+ * @property-read Member $member
+ * @property-read Branch $branch
+ */
+#[UseFactory(InvoiceFactory::class)]
+#[UsePolicy(InvoicePolicy::class)]
+class Invoice extends Model
+{
+    /** @use HasFactory<InvoiceFactory> */
+    use BelongsToOrganization, HasFactory;
+
+    public const MOST_QUANTITY = 99;
+
+    /**
+     * Raise an invoice to the member at the branch, with its lines: each a
+     * description, a quantity (1–99) and a price each, and optionally the
+     * charge it was picked from. The member is told.
+     *
+     * @param  list<array{description: string, quantity: int, unit_price: Money, charge_id?: int|null}>  $lines
+     *
+     * @throws InvoiceRefused
+     */
+    public static function raise(Staff $by, Member $member, Branch $branch, array $lines, ?CarbonImmutable $dueOn = null, ?string $note = null): self
+    {
+        $today = Organization::query()->findOrFail($by->organization_id)->today();
+
+        $refusal = match (true) {
+            $member->trashed() => InvoiceRefused::memberArchived(),
+            ! $by->worksAt($branch) => InvoiceRefused::notTheirBranch(),
+            $lines === [] => InvoiceRefused::noLines(),
+            $dueOn !== null && $dueOn->lt($today) => InvoiceRefused::dueBeforeIssued(),
+            default => self::refusalOfLines($lines),
+        };
+
+        if ($refusal !== null) {
+            throw $refusal;
+        }
+
+        $total = array_reduce($lines, fn (Money $sum, array $line): Money => $sum->add($line['unit_price']->multiply($line['quantity'])), Money::zero());
+
+        return DB::transaction(function () use ($by, $member, $branch, $lines, $dueOn, $note, $today, $total): self {
+            $invoice = new self;
+            $invoice->forceFill([
+                'organization_id' => $by->organization_id,
+                'number' => self::nextNumber($by->organization_id),
+                'member_id' => $member->getKey(),
+                'branch_id' => $branch->getKey(),
+                'issued_by_staff_id' => $by->getKey(),
+                'issued_on' => $today->toDateString(),
+                'due_on' => $dueOn?->toDateString(),
+                'total' => $total,
+                'note' => blank($note) ? null : trim((string) $note),
+            ])->save();
+
+            foreach ($lines as $line) {
+                $saved = new InvoiceLine;
+                $saved->forceFill([
+                    'organization_id' => $by->organization_id,
+                    'invoice_id' => $invoice->getKey(),
+                    'charge_id' => $line['charge_id'] ?? null,
+                    'description' => trim($line['description']),
+                    'quantity' => $line['quantity'],
+                    'unit_price' => $line['unit_price'],
+                    'amount' => $line['unit_price']->multiply($line['quantity']),
+                ])->save();
+            }
+
+            Activity::record(ActivityAction::InvoiceRaised, $invoice, $by, $branch->getKey(), [
+                'invoice' => $invoice->label(),
+                'member' => $member->full_name,
+                'total' => $total,
+                'lines' => count($lines),
+            ]);
+
+            InvoiceRaised::dispatch($invoice);
+
+            return $invoice;
+        });
+    }
+
+    /**
+     * Cancel it, raised by mistake, while nothing is paid on it.
+     *
+     * @throws InvoiceRefused
+     */
+    public function cancel(Staff $by, string $reason): void
+    {
+        if (trim($reason) === '') {
+            throw InvoiceRefused::noReason();
+        }
+
+        DB::transaction(function () use ($by, $reason): void {
+            $invoice = self::query()->lockForUpdate()->findOrFail($this->getKey());
+
+            if ($invoice->cancelled_at !== null) {
+                throw InvoiceRefused::alreadyCancelled();
+            }
+
+            if (Payment::query()->where('invoice_id', $this->getKey())->whereNull('voided_at')->exists()) {
+                throw InvoiceRefused::somethingPaid();
+            }
+
+            $this->forceFill(['cancelled_at' => CarbonImmutable::now(), 'cancelled_by_staff_id' => $by->getKey(), 'cancel_reason' => trim($reason)])->save();
+
+            Activity::record(ActivityAction::InvoiceCancelled, $this, $by, $this->branch_id, [
+                'invoice' => $this->label(),
+                'total' => $this->total,
+                'reason' => trim($reason),
+            ]);
+        });
+    }
+
+    /**
+     * "INV-7", as receipts and messages name it.
+     */
+    public function label(): string
+    {
+        return 'INV-'.$this->number;
+    }
+
+    /**
+     * Invoices not cancelled.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function notCancelled(Builder $query): void
+    {
+        $query->whereNull('cancelled_at');
+    }
+
+    /**
+     * Invoices of members at the branches, or every one when null.
+     *
+     * @param  Builder<self>  $query
+     * @param  list<int>|null  $branchIds
+     */
+    #[Scope]
+    protected function atBranches(Builder $query, ?array $branchIds): void
+    {
+        if ($branchIds !== null) {
+            $query->whereIn('branch_id', $branchIds);
+        }
+    }
+
+    /** @return BelongsTo<Member, $this> */
+    public function member(): BelongsTo
+    {
+        return $this->belongsTo(Member::class)->withTrashed();
+    }
+
+    /** @return BelongsTo<Branch, $this> */
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    /** @return BelongsTo<Staff, $this> */
+    public function issuedBy(): BelongsTo
+    {
+        return $this->belongsTo(Staff::class, 'issued_by_staff_id')->withTrashed();
+    }
+
+    /** @return HasMany<InvoiceLine, $this> */
+    public function lines(): HasMany
+    {
+        return $this->hasMany(InvoiceLine::class)->orderBy('id');
+    }
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'number' => 'integer',
+            'issued_on' => 'immutable_date',
+            'due_on' => 'immutable_date',
+            'total' => AsMoney::class.':total_minor,currency',
+            'cancelled_at' => 'immutable_datetime',
+        ];
+    }
+
+    /**
+     * @param  list<array{description: string, quantity: int, unit_price: Money, charge_id?: int|null}>  $lines
+     */
+    private static function refusalOfLines(array $lines): ?InvoiceRefused
+    {
+        foreach ($lines as $line) {
+            $refusal = match (true) {
+                trim($line['description']) === '' => InvoiceRefused::lineWithoutDescription(),
+                $line['quantity'] < 1 || $line['quantity'] > self::MOST_QUANTITY => InvoiceRefused::lineQuantity(),
+                ! $line['unit_price']->isPositive() => InvoiceRefused::lineWithoutPrice(),
+                default => null,
+            };
+
+            if ($refusal !== null) {
+                return $refusal;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The gym's next invoice number, taken inside the transaction that
+     * saves the invoice, as receipt numbers are (ADR 0008).
+     */
+    private static function nextNumber(int $organizationId): int
+    {
+        return (int) DB::scalar(
+            'INSERT INTO invoice_counters (organization_id, last_number) VALUES (?, 1)
+            ON CONFLICT (organization_id) DO UPDATE SET last_number = invoice_counters.last_number + 1
+            RETURNING last_number',
+            [$organizationId],
+            useReadPdo: false,
+        );
+    }
+}

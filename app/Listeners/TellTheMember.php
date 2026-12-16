@@ -6,6 +6,7 @@ use App\Domains\Attendance\Access\CheckInsAsVisits;
 use App\Domains\Attendance\Events\CheckInAllowed;
 use App\Domains\Attendance\Events\CheckInDenied;
 use App\Domains\Billing\Enums\PaymentType;
+use App\Domains\Billing\Events\InvoiceRaised;
 use App\Domains\Billing\Events\PaymentLinkSentToMember;
 use App\Domains\Billing\Events\PaymentRecorded;
 use App\Domains\Classes\Enums\ClassBookingStatus;
@@ -31,6 +32,7 @@ use App\Notifications\BranchClosureMessages;
 use App\Notifications\ClassCancelledByTheGym;
 use App\Notifications\ClassChanged;
 use App\Notifications\ClassPlaceForYou;
+use App\Notifications\InvoiceSent;
 use App\Notifications\MembershipFrozen;
 use App\Notifications\PaymentLinkSent;
 use App\Notifications\PaymentSucceeded;
@@ -71,6 +73,16 @@ final class TellTheMember
         }
 
         $this->atTheGym($payment->organization_id, fn () => $payment->member()->firstOrFail()->notify(PaymentSucceeded::for($payment)));
+    }
+
+    /**
+     * An invoice raised to the member (ADR 0071): they are told what they owe.
+     */
+    public function handleInvoiceRaised(InvoiceRaised $event): void
+    {
+        $invoice = $event->invoice;
+
+        $this->atTheGym($invoice->organization_id, fn () => $invoice->member()->firstOrFail()->notify(InvoiceSent::for($invoice)));
     }
 
     public function handlePromoCodeGivenToMember(PromoCodeGivenToMember $event): void

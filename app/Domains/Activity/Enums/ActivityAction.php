@@ -28,6 +28,8 @@ enum ActivityAction: string
     case CashCountChecked = 'cash_count_checked';
     case CashFloatSet = 'cash_float_set';
     case ChargePriced = 'charge_priced';
+    case InvoiceRaised = 'invoice_raised';
+    case InvoiceCancelled = 'invoice_cancelled';
     case CashHandedOver = 'cash_handed_over';
     case CashBanked = 'cash_banked';
     case CashHandoverConfirmed = 'cash_handover_confirmed';
@@ -68,6 +70,8 @@ enum ActivityAction: string
             self::CashCountChecked => 'Cash count checked',
             self::CashFloatSet => 'Opening float set',
             self::ChargePriced => 'Charge price set',
+            self::InvoiceRaised => 'Invoice raised',
+            self::InvoiceCancelled => 'Invoice cancelled',
             self::CashHandedOver => 'Cash handed over',
             self::CashBanked => 'Cash banked',
             self::CashHandoverConfirmed => 'Cash handover confirmed',
@@ -93,6 +97,6 @@ enum ActivityAction: string
      */
     public function isAlwaysFlagged(): bool
     {
-        return in_array($this, [self::PaymentRefunded, self::PaymentVoided, self::MembershipCancelled, self::PaymentLinkRefunded, self::ExpenseVoided, self::TrainingPackCancelled, self::ClassPassCancelled, self::CashHandoverCancelled, self::CashHandoverUnconfirmed], true);
+        return in_array($this, [self::PaymentRefunded, self::PaymentVoided, self::MembershipCancelled, self::PaymentLinkRefunded, self::ExpenseVoided, self::TrainingPackCancelled, self::ClassPassCancelled, self::CashHandoverCancelled, self::CashHandoverUnconfirmed, self::InvoiceCancelled], true);
     }
 }

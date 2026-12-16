@@ -1738,8 +1738,6 @@
     ":pass sold for :price.": ":pass በ:price ተሽጧል።",
     "Discounts given": "የተሰጡ ቅናሾች",
     "{1} On 1 sale, mostly by :source|[2,*] On :count sales, mostly by :source": "{1} በ1 ሽያጭ፣ በአብዛኛው በ:source|[2,*] በ:count ሽያጮች፣ በአብዛኛው በ:source",
-    "promo codes": "የቅናሽ ኮዶች",
-    "discount groups": "የቅናሽ ቡድኖች",
     "typed discounts": "በመስተንግዶ የተሰጡ ቅናሾች",
     "Promo codes": "የቅናሽ ኮዶች",
     "Discount groups": "የቅናሽ ቡድኖች",
@@ -1787,5 +1785,17 @@
     "{1} 1 member was given a code.|[2,*] :count members were given a code.": "{1} ለ1 አባል ኮድ ተሰጥቷል።|[2,*] ለ:count አባላት ኮድ ተሰጥቷል።",
     "{1} 1 member was skipped.|[2,*] :count members were skipped.": "{1} 1 አባል ተዘሏል።|[2,*] :count አባላት ተዘለዋል።",
     "No visits left on the member's visit pack, counting classes booked. Cancel one, sell a class pass, or renew.": "በአባሉ የጉብኝት ጥቅል ላይ የቀረ ጉብኝት የለም፤ የተያዙ የቡድን ስልጠናዎችም ተቆጥረዋል። አንዱን ይሰርዙ፣ ካርድ ይሽጡ ወይም ያድሱ።",
-    ":count visits: :used used, :held held for booked classes": ":count ጉብኝት፦ :used ተጠቅመዋል፣ :held ለተያዙ የቡድን ስልጠናዎች ተይዟል"
+    ":count visits: :used used, :held held for booked classes": ":count ጉብኝት፦ :used ተጠቅመዋል፣ :held ለተያዙ የቡድን ስልጠናዎች ተይዟል",
+    "Invoice raised": "የክፍያ መጠየቂያ ተልኳል",
+    "Invoice cancelled": "የክፍያ መጠየቂያ ተሰርዟል",
+    "{1} Invoice :invoice of :total to :member, 1 line|[2,*] Invoice :invoice of :total to :member, :count lines": "{1} የ:total የክፍያ መጠየቂያ :invoice ለ:member፣ 1 መስመር|[2,*] የ:total የክፍያ መጠየቂያ :invoice ለ:member፣ :count መስመሮች",
+    "Invoice :invoice of :total cancelled: :reason": "የ:total የክፍያ መጠየቂያ :invoice ተሰርዟል፦ :reason",
+    "Add at least one line.": "ቢያንስ አንድ መስመር ያክሉ።",
+    "Say what each line is for.": "እያንዳንዱ መስመር ለምን እንደሆነ ይግለጹ።",
+    "Each line's quantity is from 1 to 99.": "የእያንዳንዱ መስመር ብዛት ከ1 እስከ 99 ነው።",
+    "Each line needs a price.": "እያንዳንዱ መስመር ዋጋ ያስፈልገዋል።",
+    "The due date can't be before today.": "የመክፈያ ቀኑ ከዛሬ በፊት መሆን አይችልም።",
+    "Something is paid on this invoice. Void the payments first.": "በዚህ የክፍያ መጠየቂያ ላይ የተከፈለ አለ። መጀመሪያ ክፍያዎቹን ውድቅ ያድርጉ።",
+    "This invoice is already cancelled.": "ይህ የክፍያ መጠየቂያ ቀድሞ ተሰርዟል።",
+    "Say why the invoice is cancelled.": "የክፍያ መጠየቂያው ለምን እንደተሰረዘ ይግለጹ።"
 }

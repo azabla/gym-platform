@@ -131,6 +131,12 @@ return [
     ],
 
     // A promo code the gym gave the member alone (ADR 0061).
+    'invoice_raised' => [
+        'title' => 'Invoice :invoice: :total',
+        'body' => ':gym sent you invoice :invoice for :total. Pay it at the desk or in the app.',
+        'sms' => ':gym: invoice :invoice for :total. Pay it at the desk or in the app.',
+    ],
+
     'promo_code_given' => [
         'title' => 'A promo code for you',
         'body' => ':gym gave you a promo code: :code takes :discount off. Use it in the app or at the desk by :ends_on.',

@@ -68,6 +68,8 @@ final class MoneyLogText
             ActivityAction::ChargePriced => ($details['created'] ?? false) === true
                 ? __(':charge added at :to', ['charge' => $text('charge'), 'to' => $text('to')])
                 : __(':charge price changed from :from to :to', ['charge' => $text('charge'), 'from' => $text('from'), 'to' => $text('to')]),
+            ActivityAction::InvoiceRaised => trans_choice('{1} Invoice :invoice of :total to :member, 1 line|[2,*] Invoice :invoice of :total to :member, :count lines', (int) $text('lines'), ['invoice' => $text('invoice'), 'total' => $text('total'), 'member' => $text('member')]),
+            ActivityAction::InvoiceCancelled => __('Invoice :invoice of :total cancelled: :reason', ['invoice' => $text('invoice'), 'total' => $text('total'), 'reason' => $text('reason')]),
             ActivityAction::CashHandedOver => __(':from handed :amount to :to', ['from' => $text('from'), 'amount' => $text('amount'), 'to' => $text('to')])
                 .($text('note') === '' ? '' : ': '.$text('note')),
             ActivityAction::CashBanked => __(':from banked :amount, reference :reference', ['from' => $text('from'), 'amount' => $text('amount'), 'reference' => $text('reference')]),
