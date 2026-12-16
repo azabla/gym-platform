@@ -15,7 +15,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * membership once paid), or the training package and trainer when buying
  * training (its training_pack_id is the new training once paid; ADR 0053),
  * or the class pass type when buying a pass (its class_pass_id is the new
- * pass once paid; ADR 0057),
+ * pass once paid; ADR 0057), or the invoice it pays (ADR 0071),
  * where it stands, and its receipt once paid. The checkout URL is shown
  * only while the link is open.
  *
@@ -60,6 +60,7 @@ class MyPaymentLinkResource extends JsonResource
                 'id' => $this->class_pass_type_id,
                 'name' => (string) $this->classPassType?->name,
             ]),
+            'invoice_id' => $this->invoice_id,
             'created_at' => $this->created_at?->toIso8601String(),
             'settled_at' => $this->settled_at?->toIso8601String(),
             'payment' => $this->whenLoaded('payment', fn (Payment $payment) => [

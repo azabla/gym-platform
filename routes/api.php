@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\Me\MyDataController;
 use App\Http\Controllers\Api\V1\Me\MyDeviceController;
 use App\Http\Controllers\Api\V1\Me\MyFreezeController;
 use App\Http\Controllers\Api\V1\Me\MyGymController;
+use App\Http\Controllers\Api\V1\Me\MyInvoicesController;
 use App\Http\Controllers\Api\V1\Me\MyLanguageController;
 use App\Http\Controllers\Api\V1\Me\MyMembershipController;
 use App\Http\Controllers\Api\V1\Me\MyNotificationController;
@@ -190,6 +191,14 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                     ->name('class-bookings.cancel');
                 // Promo codes given to the member alone (ADR 0061).
                 Route::get('promo-codes', [MyPromoCodesController::class, 'index'])->name('promo-codes.index');
+                // Invoices the gym raised to the member (ADR 0071).
+                Route::get('invoices', [MyInvoicesController::class, 'index'])->name('invoices.index');
+                Route::get('invoices/{invoice}', [MyInvoicesController::class, 'show'])
+                    ->whereNumber('invoice')
+                    ->name('invoices.show');
+                Route::post('invoices/{invoice}/payment-link', [MyInvoicesController::class, 'pay'])
+                    ->whereNumber('invoice')
+                    ->name('invoices.payment-link.store');
                 // Class passes (ADR 0057).
                 Route::get('class-pass-types', [MyClassPassesController::class, 'types'])->name('class-pass-types.index');
                 Route::post('class-pass-types/{class_pass_type}/purchase', [MyClassPassesController::class, 'buy'])
