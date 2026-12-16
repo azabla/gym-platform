@@ -11,8 +11,11 @@ use App\Domains\Billing\Models\Expense;
 use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\PaymentLink;
+use App\Domains\Billing\Models\Product;
 use App\Domains\Billing\Models\RepeatingExpense;
 use App\Domains\Billing\Models\RepeatingInvoice;
+use App\Domains\Billing\Models\ShopSale;
+use App\Domains\Billing\Models\StockMovement;
 use App\Domains\Classes\Calendar\ClassesOnTheCalendar;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Classes\Models\ClassPassType;
@@ -241,6 +244,9 @@ class AppServiceProvider extends ServiceProvider
             'charge' => Charge::class,
             'invoice' => Invoice::class,
             'repeating_invoice' => RepeatingInvoice::class,
+            'product' => Product::class,
+            'stock_movement' => StockMovement::class,
+            'shop_sale' => ShopSale::class,
             'branch' => Branch::class,
             'expense' => Expense::class,
             'repeating_expense' => RepeatingExpense::class,

@@ -14,6 +14,8 @@ use App\Http\Requests\Api\V1\Reports\MembersWhoOweReportRequest;
 use App\Http\Requests\Api\V1\Reports\MoneyLogReportRequest;
 use App\Http\Requests\Api\V1\Reports\OverdueInvoicesReportRequest;
 use App\Http\Requests\Api\V1\Reports\PaymentsReportRequest;
+use App\Http\Requests\Api\V1\Reports\ShopSalesReportRequest;
+use App\Http\Requests\Api\V1\Reports\StockReportRequest;
 use App\Http\Requests\Api\V1\Reports\TakingsByStaffReportRequest;
 use App\Reports\CheckInsReport;
 use App\Reports\Csv;
@@ -27,6 +29,8 @@ use App\Reports\MembersWhoOweReport;
 use App\Reports\MoneyLogReport;
 use App\Reports\OverdueInvoicesReport;
 use App\Reports\PaymentsReport;
+use App\Reports\ShopSalesReport;
+use App\Reports\StockReport;
 use App\Reports\TakingsByStaffReport;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -134,5 +138,25 @@ class ReportController extends Controller
     public function overdueInvoices(OverdueInvoicesReportRequest $request, CurrentOrganization $currentOrganization): StreamedResponse
     {
         return Csv::download(new OverdueInvoicesReport($currentOrganization->get(), $request->branchIds()));
+    }
+
+    /**
+     * Every product sold at the desk shop in the period, one row a line,
+     * with the cost and margin where a cost price is set, as a CSV file
+     * (ADR 0073).
+     */
+    public function shopSales(ShopSalesReportRequest $request): StreamedResponse
+    {
+        return Csv::download(new ShopSalesReport($request->period()));
+    }
+
+    /**
+     * Each product's stock at each branch over the period: at the start,
+     * received, sold, back from voided sales, counted differences and at the
+     * end, as a CSV file (ADR 0073).
+     */
+    public function stock(StockReportRequest $request): StreamedResponse
+    {
+        return Csv::download(new StockReport($request->period()));
     }
 }

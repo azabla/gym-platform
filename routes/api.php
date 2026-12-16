@@ -64,6 +64,7 @@ use App\Http\Controllers\Api\V1\Organizations\OrganizationSettingsController;
 use App\Http\Controllers\Api\V1\Organizations\PaymentController;
 use App\Http\Controllers\Api\V1\Organizations\PaymentLinkController;
 use App\Http\Controllers\Api\V1\Organizations\PlanController;
+use App\Http\Controllers\Api\V1\Organizations\ProductController;
 use App\Http\Controllers\Api\V1\Organizations\PromoCodeController;
 use App\Http\Controllers\Api\V1\Organizations\PromoCodeOfferController;
 use App\Http\Controllers\Api\V1\Organizations\RefundController;
@@ -73,9 +74,11 @@ use App\Http\Controllers\Api\V1\Organizations\RepeatingInvoiceController;
 use App\Http\Controllers\Api\V1\Organizations\RepeatingOfferController;
 use App\Http\Controllers\Api\V1\Organizations\ReportController;
 use App\Http\Controllers\Api\V1\Organizations\ScheduledOfferController;
+use App\Http\Controllers\Api\V1\Organizations\ShopSaleController;
 use App\Http\Controllers\Api\V1\Organizations\StaffController;
 use App\Http\Controllers\Api\V1\Organizations\StaffNotificationController;
 use App\Http\Controllers\Api\V1\Organizations\StaffNotificationPreferenceController;
+use App\Http\Controllers\Api\V1\Organizations\StockController;
 use App\Http\Controllers\Api\V1\Organizations\TrainerHoursController;
 use App\Http\Controllers\Api\V1\Organizations\TrainerPayController;
 use App\Http\Controllers\Api\V1\Organizations\TrainingController;
@@ -255,6 +258,8 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::get('reports/members', [ReportController::class, 'members'])->name('reports.members');
                 Route::get('reports/members-who-owe', [ReportController::class, 'membersWhoOwe'])->name('reports.members-who-owe');
                 Route::get('reports/overdue-invoices', [ReportController::class, 'overdueInvoices'])->name('reports.overdue-invoices');
+                Route::get('reports/shop-sales', [ReportController::class, 'shopSales'])->name('reports.shop-sales');
+                Route::get('reports/stock', [ReportController::class, 'stock'])->name('reports.stock');
                 Route::get('reports/lapsed-members', [ReportController::class, 'lapsedMembers'])->name('reports.lapsed-members');
                 Route::get('reports/daily-closing', [ReportController::class, 'dailyClosing'])->name('reports.daily-closing');
                 Route::get('insights/{insight}', [InsightController::class, 'show'])->name('insights.show');
@@ -361,6 +366,13 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::post('invoices/{invoice}/cancel', [InvoiceController::class, 'cancel'])->name('invoices.cancel');
                 Route::post('invoices/{invoice}/payments', [PaymentController::class, 'storeForInvoice'])->name('invoices.payments.store');
                 Route::post('invoices/{invoice}/payment-link', [PaymentLinkController::class, 'storeForInvoice'])->name('invoices.payment-link.store');
+                // The desk shop: products, stock and sales (ADR 0073).
+                Route::get('products', [ProductController::class, 'index'])->name('products.index');
+                Route::get('stock', [StockController::class, 'index'])->name('stock.index');
+                Route::post('stock/deliveries', [StockController::class, 'deliveries'])->name('stock.deliveries.store');
+                Route::post('stock/counts', [StockController::class, 'counts'])->name('stock.counts.store');
+                Route::apiResource('shop-sales', ShopSaleController::class)->only(['index', 'store', 'show']);
+                Route::post('shop-sales/{shop_sale}/void', [ShopSaleController::class, 'void'])->name('shop-sales.void');
                 // Invoices raised again every month or week (ADR 0072).
                 Route::apiResource('repeating-invoices', RepeatingInvoiceController::class)->only(['index', 'store', 'show', 'update']);
                 Route::post('repeating-invoices/{repeating_invoice}/stop', [RepeatingInvoiceController::class, 'stop'])->name('repeating-invoices.stop');

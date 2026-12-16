@@ -62,6 +62,10 @@
                         <dt>{{ __('Invoices raised') }}</dt><dd style="text-align: end;">{{ $figures['invoices_raised'] }}</dd>
                         <dt>{{ __('Taken on invoices') }}</dt><dd style="text-align: end;">{{ $figures['invoices_taken']->format() }}</dd>
                     @endif
+                    @if ($figures['shop_sales'] > 0 || $figures['shop_taken']->isPositive())
+                        <dt>{{ __('Shop sales') }}</dt><dd style="text-align: end;">{{ $figures['shop_sales'] }}</dd>
+                        <dt>{{ __('Taken at the shop') }}</dt><dd style="text-align: end;">{{ $figures['shop_taken']->format() }}</dd>
+                    @endif
                 </dl>
             </x-filament::section>
         </div>

@@ -10,6 +10,7 @@ use App\Domains\Billing\Models\CashCount;
 use App\Domains\Billing\Models\Expense;
 use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Billing\Models\ShopSale;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Membership;
@@ -50,7 +51,9 @@ final readonly class DailyClosing
      *     class_passes_sold: int,
      *     class_passes_taken: Money,
      *     invoices_raised: int,
-     *     invoices_taken: Money
+     *     invoices_taken: Money,
+     *     shop_sales: int,
+     *     shop_taken: Money
      * }
      */
     public function figures(): array
@@ -118,6 +121,9 @@ final readonly class DailyClosing
             // Invoices raised at the branch that day, and what was taken on invoices (ADR 0071).
             'invoices_raised' => Invoice::query()->where('branch_id', $this->branch->getKey())->where('issued_on', $day)->count(),
             'invoices_taken' => Payment::totalsOf((clone $payments)->whereNotNull('invoice_id'))['net'],
+            // Desk shop sales at the branch that day, not voided, and what was taken for them (ADR 0073).
+            'shop_sales' => ShopSale::query()->where('branch_id', $this->branch->getKey())->where('sold_on', $day)->whereNull('voided_at')->count(),
+            'shop_taken' => Payment::totalsOf((clone $payments)->whereNotNull('shop_sale_id'))['net'],
         ];
     }
 

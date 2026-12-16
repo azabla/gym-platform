@@ -26,6 +26,7 @@ final class OnlinePaymentReceived extends StaffNotification
                     $payment->training_pack_id !== null => ['training_pack_id' => (string) $payment->training_pack_id],
                     $payment->class_pass_id !== null => ['class_pass_id' => (string) $payment->class_pass_id],
                     $payment->invoice_id !== null => ['invoice_id' => (string) $payment->invoice_id],
+                    $payment->shop_sale_id !== null => ['shop_sale_id' => (string) $payment->shop_sale_id],
                     default => ['membership_id' => (string) $payment->membership_id],
                 },
             ],

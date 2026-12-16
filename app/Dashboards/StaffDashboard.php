@@ -12,6 +12,7 @@ use App\Domains\Billing\Enums\PaymentType;
 use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\PaymentLink;
+use App\Domains\Billing\Models\StockMovement;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Membership;
@@ -55,6 +56,8 @@ final class StaffDashboard
                 ...$this->money($from, $to, $branchIds),
                 'discounts' => $this->discountsGiven->between($gym, $from, $to, $branchIds),
                 'overdue_invoices' => $this->overdueInvoices($gym, $branchIds),
+                // Products at or under their low-stock level (ADR 0073).
+                'products_running_low' => count(StockMovement::runningLow($branchIds)),
             ] : null,
             'owed' => $seesMoney ? $this->owed($branchIds) : null,
             'check_ins' => $this->checkIns($gym, $from, $to, $branchIds),
@@ -120,6 +123,8 @@ final class StaffDashboard
             'class_passes_net' => Payment::totalsOf((clone $payments)->whereNotNull('class_pass_id'))['net'],
             // And what was taken on invoices (ADR 0071).
             'invoices_net' => Payment::totalsOf((clone $payments)->whereNotNull('invoice_id'))['net'],
+            // And what was paid at once at the desk shop (ADR 0073); a sale on an invoice is paid on the invoice.
+            'shop_net' => Payment::totalsOf((clone $payments)->whereNotNull('shop_sale_id'))['net'],
             'open_payment_links' => [
                 'count' => (clone $openLinks)->count(),
                 'amount' => Money::ofMinor((int) (clone $openLinks)->sum('amount_minor')),
