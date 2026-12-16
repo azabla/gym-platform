@@ -1806,7 +1806,7 @@
     "Only a cancelled invoice can be refunded. Cancel it first.": "ገንዘብ የሚመለሰው ለተሰረዘ የክፍያ መጠየቂያ ብቻ ነው። መጀመሪያ ይሰርዙት።",
     "invoice": "የክፍያ መጠየቂያ",
     "Raise invoice": "የክፍያ መጠየቂያ ይላኩ",
-    "Charge :name for anything else: a locker, a towel, a lost key. They are told, and pay at the desk or in the app.": "ለ:name ለሌላ ነገር ያስከፍሉ፦ ሎከር፣ ፎጣ፣ የጠፋ ቁልፍ። ይነገራቸዋል፤ በመስተንግዶ ወይም በመተግበሪያው ይከፍላሉ።",
+    "Charge :name for anything else: a locker, a towel, a lost key. They are told, and pay at the desk or in the app.": "ለ:name ለሌላ ነገር ያስከፍሉ፦ ቁም ሳጥን፣ ፎጣ፣ የጠፋ ቁልፍ። ይነገራቸዋል፤ በመስተንግዶ ወይም በመተግበሪያው ይከፍላሉ።",
     "What it is for": "ለምን እንደሆነ",
     "Pick a charge from the price list, or type what it is for and its price.": "ከዋጋ ዝርዝሩ ተጨማሪ ክፍያ ይምረጡ፣ ወይም ለምን እንደሆነና ዋጋውን ይጻፉ።",
     "Add a line": "መስመር ያክሉ",
