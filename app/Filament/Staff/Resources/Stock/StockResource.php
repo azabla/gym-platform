@@ -96,7 +96,7 @@ class StockResource extends Resource
             ->filters([
                 Filter::make('low')->label(__('Running low'))
                     ->toggle()
-                    ->query(fn (Builder $query): Builder => $query->whereKey(self::lowProductIds())),
+                    ->query(fn (Builder $query): Builder => $query->whereKey(StockMovement::runningLow(self::branchIds()))),
             ])
             ->recordActions([
                 self::countAction(),
@@ -239,28 +239,6 @@ class StockResource extends Resource
         }
 
         return self::$page['levels'][$product->id][$branch->id] ?? 0;
-    }
-
-    /**
-     * Products running low at any of the staff member's branches that stock
-     * them, or never stocked at any of them.
-     *
-     * @return list<int>
-     */
-    private static function lowProductIds(): array
-    {
-        $levels = StockMovement::levels(self::branchIds());
-        $low = [];
-
-        foreach (Product::query()->get(['id', 'low_stock_at']) as $product) {
-            $atBranches = $levels[$product->id] ?? [];
-
-            if ($atBranches === [] || array_filter($atBranches, fn (int $level): bool => $product->isLowAt($level)) !== []) {
-                $low[] = $product->id;
-            }
-        }
-
-        return $low;
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Staff\Resources\Members\Pages;
 
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Billing\Models\ShopSale;
 use App\Domains\Members\Exceptions\MemberErasureRefused;
 use App\Domains\Members\Models\Member;
 use App\Domains\Members\Photos\MemberPhoto;
@@ -19,12 +20,14 @@ use App\Filament\Staff\Actions\RaiseInvoiceAction;
 use App\Filament\Staff\Actions\RenewMembershipAction;
 use App\Filament\Staff\Actions\SellClassPassAction;
 use App\Filament\Staff\Actions\SellMembershipAction;
+use App\Filament\Staff\Actions\SellProductsAction;
 use App\Filament\Staff\Actions\SellTrainingAction;
 use App\Filament\Staff\Resources\CheckIns\CheckInResource;
 use App\Filament\Staff\Resources\ClassBookings\ClassBookingResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Resources\Payments\PaymentResource;
+use App\Filament\Staff\Resources\ShopSales\ShopSaleResource;
 use App\Filament\Staff\Support\Dates;
 use App\Reports\MemberData;
 use Filament\Actions\Action;
@@ -58,6 +61,7 @@ class ViewMember extends ViewRecord
             SellTrainingAction::make(),
             SellClassPassAction::make(),
             RaiseInvoiceAction::make(),
+            SellProductsAction::make(),
             DiscountGroupAction::make(),
             GivePromoCodeAction::make(),
             MemberPhotoAction::make(),
@@ -84,6 +88,11 @@ class ViewMember extends ViewRecord
                 ->color('gray')
                 ->url(PaymentResource::getUrl('index', $filteredToMember))
                 ->visible(PaymentResource::canViewAny()),
+            Action::make('shopSales')->label(__('Shop sales'))
+                ->icon(Heroicon::OutlinedShoppingBag)
+                ->color('gray')
+                ->url(ShopSaleResource::getUrl('index', $filteredToMember))
+                ->visible(fn (Member $record): bool => ShopSaleResource::canViewAny() && ShopSale::query()->where('member_id', $record->getKey())->exists()),
             Action::make('classes')
                 ->label(__('Classes'))
                 ->icon(Heroicon::OutlinedUserGroup)

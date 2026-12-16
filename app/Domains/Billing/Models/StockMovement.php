@@ -147,11 +147,34 @@ class StockMovement extends Model
     {
         $levels = [];
 
-        foreach (self::query()->atBranches($branchIds)->groupBy('product_id', 'branch_id')->selectRaw('product_id, branch_id, SUM(change) AS level')->toBase()->get() as $row) {
+        foreach (self::query()->atBranches($branchIds)->groupBy('product_id', 'branch_id')->orderBy('product_id')->orderBy('branch_id')->selectRaw('product_id, branch_id, SUM(change) AS level')->toBase()->get() as $row) {
             $levels[(int) $row->product_id][(int) $row->branch_id] = (int) $row->level;
         }
 
         return $levels;
+    }
+
+    /**
+     * The products (not archived) running low at any of the branches (every
+     * branch when null) that stock them, or never stocked at any of them.
+     *
+     * @param  list<int>|null  $branchIds
+     * @return list<int>
+     */
+    public static function runningLow(?array $branchIds): array
+    {
+        $levels = self::levels($branchIds);
+        $low = [];
+
+        foreach (Product::query()->orderBy('id')->get(['id', 'low_stock_at']) as $product) {
+            $atBranches = $levels[$product->id] ?? [];
+
+            if ($atBranches === [] || array_filter($atBranches, fn (int $level): bool => $product->isLowAt($level)) !== []) {
+                $low[] = $product->id;
+            }
+        }
+
+        return $low;
     }
 
     /**

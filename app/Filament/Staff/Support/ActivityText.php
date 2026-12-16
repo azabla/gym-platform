@@ -23,6 +23,7 @@ use App\Filament\Staff\Resources\Products\ProductResource;
 use App\Filament\Staff\Resources\PromoCodes\PromoCodeResource;
 use App\Filament\Staff\Resources\RepeatingExpenses\RepeatingExpenseResource;
 use App\Filament\Staff\Resources\RepeatingInvoices\RepeatingInvoiceResource;
+use App\Filament\Staff\Resources\ShopSales\ShopSaleResource;
 use App\Filament\Staff\Resources\StockMovements\StockMovementResource;
 use App\Filament\Staff\Resources\TrainingPackages\TrainingPackageResource;
 use App\Filament\Staff\Resources\TrainingPacks\TrainingPackResource;
@@ -65,6 +66,7 @@ final class ActivityText
             'charge' => ChargeResource::getUrl('index'),
             'invoice' => InvoiceResource::getUrl('view', ['record' => $record->subject_id]),
             'product' => ProductResource::getUrl('index'),
+            'shop_sale' => ShopSaleResource::getUrl('view', ['record' => $record->subject_id]),
             'stock_movement' => StockMovementResource::getUrl('index'),
             'repeating_invoice' => RepeatingInvoiceResource::getUrl('index', ['filters' => ['status' => ['value' => null]]]),
             default => null,

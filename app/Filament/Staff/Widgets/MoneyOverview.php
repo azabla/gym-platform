@@ -9,6 +9,8 @@ use App\Dashboards\StaffDashboard;
 use App\Domains\Billing\Enums\PaymentLinkStatus;
 use App\Domains\Billing\Models\Expense;
 use App\Domains\Billing\Models\Invoice;
+use App\Domains\Billing\Models\Product;
+use App\Domains\Billing\Models\StockMovement;
 use App\Domains\Classes\Models\ClassPassType;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
@@ -19,6 +21,8 @@ use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Resources\PaymentLinks\PaymentLinkResource;
 use App\Filament\Staff\Resources\Payments\PaymentResource;
+use App\Filament\Staff\Resources\ShopSales\ShopSaleResource;
+use App\Filament\Staff\Resources\Stock\StockResource;
 use App\Filament\Staff\Widgets\Concerns\ReadsDashboardFilters;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
@@ -119,6 +123,26 @@ class MoneyOverview extends StatsOverviewWidget
                 ->descriptionIcon(Heroicon::OutlinedClock)
                 ->color($overdue['count'] > 0 ? 'danger' : 'gray')
                 ->url(InvoiceResource::getUrl('index', ['filters' => ['overdue' => ['isActive' => true]]]));
+        }
+
+        // What was paid at once at the desk shop, and what is running low, for gyms that sell (ADR 0073).
+        if (Product::query()->exists()) {
+            /** @var Money $shopNet */
+            $shopNet = $money['shop_net'];
+
+            $stats[] = Stat::make(__('Taken at the shop'), $shopNet->format())
+                ->description(__('Of what was taken, paid at once at the shop'))
+                ->descriptionIcon(Heroicon::OutlinedShoppingBag)
+                ->color('success')
+                ->url(ShopSaleResource::getUrl('index'));
+
+            $runningLow = count(StockMovement::runningLow($this->branchIds()));
+
+            $stats[] = Stat::make(__('Running low'), (string) $runningLow)
+                ->description(trans_choice('{0} No product is running low|{1} 1 product to restock|[2,*] :count products to restock', $runningLow))
+                ->descriptionIcon(Heroicon::OutlinedCube)
+                ->color($runningLow > 0 ? 'warning' : 'gray')
+                ->url(StockResource::getUrl('index', ['filters' => ['low' => ['isActive' => true]]]));
         }
 
         // What the gym spent in the period and the profit, for those who see expenses (ADR 0047).

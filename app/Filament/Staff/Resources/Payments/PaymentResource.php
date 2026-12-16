@@ -18,6 +18,7 @@ use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Resources\Payments\Pages\ListPayments;
 use App\Filament\Staff\Resources\Payments\Pages\ViewPayment;
+use App\Filament\Staff\Resources\ShopSales\ShopSaleResource;
 use App\Filament\Staff\Resources\TrainingPacks\TrainingPackResource;
 use App\Filament\Staff\Support\ActivityHistory;
 use App\Filament\Staff\Support\Badges;
@@ -108,11 +109,11 @@ class PaymentResource extends Resource
                             ->state(fn (Payment $record): string => $record->paidForName())
                             ->badge()
                             ->color('primary')
-                            ->url(fn (Payment $record): ?string => match (true) {
+                            ->url(fn (Payment $record): string => match (true) {
                                 $record->training_pack_id !== null => TrainingPackResource::getUrl('view', ['record' => $record->training_pack_id]),
                                 $record->class_pass_id !== null => ClassPassResource::getUrl('view', ['record' => $record->class_pass_id]),
                                 $record->invoice_id !== null => InvoiceResource::getUrl('view', ['record' => $record->invoice_id]),
-                                $record->shop_sale_id !== null => null,
+                                $record->shop_sale_id !== null => ShopSaleResource::getUrl('view', ['record' => $record->shop_sale_id]),
                                 default => MembershipResource::getUrl('view', ['record' => $record->membership_id]),
                             }),
                         TextEntry::make('method')->label(__('Method'))

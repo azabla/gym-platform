@@ -41,4 +41,9 @@ final class ShopSaleRefused extends DomainException
     {
         return new self(__('Something is paid on its invoice :invoice. Void those payments first.', ['invoice' => $invoice]), 'sale');
     }
+
+    public static function invoiceForAWalkIn(): self
+    {
+        return new self(__('Only a member can pay later on an invoice. Choose the member, or take the payment now.'), 'member_id');
+    }
 }
