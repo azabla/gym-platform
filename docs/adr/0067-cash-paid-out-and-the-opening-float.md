@@ -42,4 +42,4 @@ A cash count (ADR 0046) expects the cash a staff member took at a branch since t
 ### Deferred
 
 - Receptionists paying from the drawer: built in ADR 0068.
-- Cash handed to the owner during the day, and banking the takings.
+- Cash handed to the owner during the day, and banking the takings: built in ADR 0070.

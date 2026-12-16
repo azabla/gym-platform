@@ -175,7 +175,7 @@ This is how the project has been built so far; keep to it so any session, local 
 - There are two panels: staff at `/staff` (the default, tenant = gym) and admin at `/admin` (platform admins, English, no tenant; every gym-owned query there uses `acrossOrganizations()`). Inside a gym Filament also scopes resource models to it, so cross-gym lookups there use `withoutGlobalScopes()` (ADR 0042).
 - A paused gym (`Organization::isSuspended()`) refuses staff, the APIs (`403 GYM_PAUSED`) and the door, and sends nothing: new scheduled work loops over `Organization::query()->active()`, and new member or staff messages extend `MemberNotification`/`StaffNotification` or use `HeldWhileTheGymIsPaused` (ADR 0043).
 - Expenses (ADR 0047) live in Billing; managers see only their branches'. Profit is money taken less counted expenses, by the day paid; whole-gym expenses (no branch) count only when `Expense::figuresTakeInTheWholeGym()` says so (owners and accountants looking at all their branches), never in a branch's figures.
-- A cash count (ADR 0046, 0067) expects the branch's opening float plus cash taken less cash expenses paid from the recorder's drawer (`from_drawer`); receptionists record only such expenses, today, and see only theirs (ADR 0068); work it out only through `CashCount::breakdownFor()`/`expectedFor()`, and a new way cash leaves or enters a drawer must join it there.
+- A cash count (ADR 0046, 0067, 0070) expects the branch's opening float plus cash taken less cash expenses paid from the recorder's drawer (`from_drawer`) and cash handed over or banked (`CashHandover`, confirmed by the person handed it); receptionists record only such expenses, today, and see only theirs (ADR 0068); work it out only through `CashCount::breakdownFor()`/`expectedFor()`, and a new way cash leaves or enters a drawer must join it there.
 - Platform admins sign in with an authenticator app's code (ADR 0048). Their read-only support visit to a gym's panel (`SupportVisit`, `CurrentSupportVisit`) is refused every ability but seeing by a `Gate::before` and runs read-only in the database; a new read-only ability must join `SupportAccess::ABILITIES_TO_SEE`. Resuming a gym announces `GymResumed`, and memberships get the paused days back.
 - A closed gym (`isClosed()`, also paused) answers `403 GYM_CLOSED` and isn't billed; `gyms:erase-closed` erases its people 90 days on (ADR 0048). Owners can ask for one member to be erased (`members:erase-due`, 30 days on; ADR 0049). Both forget people through the `ErasesPeople` trait: a new table holding personal data must be erased there too. In Amharic, erasing data is ማጥፋት, never ሰርዝ (cancel).
 - Desk shortcuts (Renew, Walk-in) reuse `Membership::sellAt()` and `Payment::receive()` rather than their own sale or payment code, so the money log and messages stay the same (ADR 0050).
@@ -212,7 +212,7 @@ This is how the project has been built so far; keep to it so any session, local 
 ### Where to look
 
 - `docs/README.md`: where things live, conventions and the glossary.
-- `docs/adr/`: why things are the way they are (0001 to 0069 so far).
+- `docs/adr/`: why things are the way they are (0001 to 0070 so far).
 - `docs/api/members-app.md`: the contract with the members app.
 - `/docs/api`: the API docs Scramble generates from the code, for staff signed in to the panel (ADR 0021).
 - Not built yet: the next piece is to be agreed. The real server (always on, separate worker and scheduler, Redis, a domain; ADR 0028) waits until a server is bought; until then everything runs on staging.

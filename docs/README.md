@@ -121,6 +121,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Repeating offer | An offer to a saved audience that repeats monthly or weekly; each run is a scheduled offer made a day ahead, and members still holding an unused code from it are skipped. Announcements repeat the same way (ADR 0066). |
 | Opening float | The change a branch's drawer starts with, set by owners; every cash count there expects it on top of the cash taken (ADR 0067). |
 | Paid from the drawer | A cash expense at a branch paid out of the recorder's drawer; it comes off their next cash count there (ADR 0067). |
+| Cash handover | Cash a staff member took out of their drawer and handed to an owner, manager or accountant, who confirms it, or banked with its reference; it comes off their next cash count (ADR 0070). |
 | Payment | Money a member paid towards a membership or training, by cash, Telebirr, CBE Birr or bank transfer, or online through Chapa. Either can be paid in parts (ADR 0052, ADR 0053). |
 | Training package | Personal training a gym sells: a number of sessions, the days they must be used in and a price, such as 10 sessions in 60 days for 6,000 ETB (ADR 0052). |
 | Training (pack) | A training package sold to a member with a trainer at a branch. It keeps its sessions and price as sold; sessions not used by its last day are lost (ADR 0052). |
@@ -215,6 +216,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0067](adr/0067-cash-paid-out-and-the-opening-float.md) | Cash paid out and the opening float: cash expenses paid from the drawer and each branch's float are part of what a cash count expects |
 | [0068](adr/0068-receptionists-pay-from-the-drawer.md) | Receptionists pay from their own drawer: cash today at their branch only, seeing only theirs, voiding one until it is counted |
 | [0069](adr/0069-the-money-log-outside-the-panel.md) | The money log for accountants, and outside the panel: one set of words (`MoneyLogText`) for the panel, a CSV report and `GET money-log` |
+| [0070](adr/0070-cash-handed-over-or-banked.md) | Cash handed over or banked: out of a drawer to an owner, manager or accountant (who confirms it) or the bank, off the giver's count |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 
