@@ -18,7 +18,7 @@ A cash count (ADR 0046) expects the cash a staff member took at a branch since t
 
 - **A cash expense at a branch can be "paid from the drawer"** (`expenses.from_drawer`). It then comes off the drawer of the staff member who recorded it, at that branch. Only cash at a branch can; anything else is refused on `from_drawer`.
 - **Only what is marked comes off.** In the panel the mark is on by default for cash at a branch; in the API `from_drawer` defaults to true for cash with a `branch_id`. An owner who paid from their own pocket turns it off, and the expense stays out of every count.
-- **Who.** Those who record expenses (ADR 0047): owners, accountants and managers. Receptionists don't record expenses, so nothing comes off their drawers.
+- **Who.** Those who record expenses (ADR 0047): owners, accountants and managers, and, from their own drawer only, receptionists (ADR 0068).
 - **More than the drawer holds is allowed.** The panel says what the drawer should hold now and warns when the expense is more; the count then shows short, with a note, as any other.
 
 ### The count
@@ -41,5 +41,5 @@ A cash count (ADR 0046) expects the cash a staff member took at a branch since t
 
 ### Deferred
 
-- Receptionists paying from the drawer (they would need to record expenses).
+- Receptionists paying from the drawer: built in ADR 0068.
 - Cash handed to the owner during the day, and banking the takings.

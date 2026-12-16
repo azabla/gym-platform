@@ -33,7 +33,8 @@ use Illuminate\Support\Facades\DB;
  * with a reason and stays listed, no longer counted. Profit is money taken
  * less what was spent, each by the day it was paid. A cash expense at a
  * branch may be paid from the drawer (ADR 0067): it then comes off the cash
- * count of the staff member who recorded it there.
+ * count of the staff member who recorded it there. Receptionists record
+ * only that, today, and see only theirs (ADR 0068).
  *
  * @property int|null $branch_id
  * @property int $expense_category_id
@@ -87,6 +88,8 @@ class Expense extends Model
         $today = Organization::query()->findOrFail($by->organization_id)->today();
         $refusal = self::refusalToRecord($by, $category, $amount, $method, $branch)
             ?? ($paidOn->greaterThan($today) ? ExpenseRefused::paidInTheFuture() : null)
+            ?? ($by->role === StaffRole::Receptionist && (! $fromDrawer || $method !== PaymentMethod::Cash) ? ExpenseRefused::receptionistsPayOnlyFromTheDrawer() : null)
+            ?? ($by->role === StaffRole::Receptionist && ! $paidOn->equalTo($today) ? ExpenseRefused::receptionistsPayToday() : null)
             ?? ($fromDrawer && ($method !== PaymentMethod::Cash || $branch === null) ? ExpenseRefused::drawerNeedsCashAtABranch() : null);
 
         if ($refusal !== null) {
@@ -172,6 +175,10 @@ class Expense extends Model
 
             if ($expense->voided_at !== null) {
                 throw ExpenseRefused::alreadyVoided();
+            }
+
+            if ($by->role === StaffRole::Receptionist && $expense->cash_count_id !== null) {
+                throw ExpenseRefused::alreadyCounted();
             }
 
             $this->forceFill(['voided_at' => CarbonImmutable::now(), 'voided_by_staff_id' => $by->getKey(), 'void_reason' => trim($reason)])->save();
@@ -268,6 +275,12 @@ class Expense extends Model
     #[Scope]
     protected function seenBy(Builder $query, Staff $staff): void
     {
+        if ($staff->role === StaffRole::Receptionist) {
+            $query->where('recorded_by_staff_id', $staff->getKey())->where('from_drawer', true);
+
+            return;
+        }
+
         $branchIds = $staff->limitedToBranchIds();
         $seesTheWholeGym = in_array($staff->role, self::ROLES_FOR_THE_WHOLE_GYM, true);
 

@@ -16,7 +16,7 @@ class ExpenseCategoryController extends Controller
 {
     public function index(): JsonResponse
     {
-        Gate::authorize('viewAny', ExpenseCategory::class);
+        Gate::authorize('choose', ExpenseCategory::class);
 
         $categories = ExpenseCategory::query()->orderBy('id')->get()
             ->map(fn (ExpenseCategory $category): array => [

@@ -81,11 +81,10 @@ it('shows a manager only their branches\' expenses and lets them record only the
         ->assertHasActionErrors(['branch']);
 });
 
-it('keeps expenses from receptionists and trainers', function (StaffRole $role) {
-    actingAsStaffInPanel($this->gym, $role);
-
+it('keeps expenses from trainers; receptionists see only their own drawer (ADR 0068)', function () {
+    actingAsStaffInPanel($this->gym, StaffRole::Trainer);
     $this->get(ExpenseResource::getUrl('index', tenant: $this->gym))->assertForbidden();
-})->with([
-    'receptionist' => [StaffRole::Receptionist],
-    'trainer' => [StaffRole::Trainer],
-]);
+
+    actingAsStaffInPanel($this->gym, StaffRole::Receptionist);
+    $this->get(ExpenseResource::getUrl('index', tenant: $this->gym))->assertOk();
+});

@@ -22,7 +22,8 @@ use Illuminate\Database\Seeder;
  * and are recorded for the months gone by, plus one-off expenses at both
  * branches by the owner and the Bole manager, one of them voided. Main's
  * opening float is 500 ETB, and the owner pays 200 ETB of cleaning
- * supplies from the drawer there (ADR 0067). Run it
+ * supplies from the drawer there (ADR 0067), and the receptionist pays
+ * 150 ETB for water from theirs (ADR 0068). Run it
  * after DemoActivitySeeder, as `make demo` does; it adds nothing the second
  * time. Before 06:00 gym time the repeating ones wait for the hourly job.
  */
@@ -85,6 +86,13 @@ class DemoExpenseSeeder extends Seeder
             // The opening float and cash paid out of the drawer (ADR 0067).
             $main->setCashFloat(Money::of('500'));
             Expense::record($owner, self::category(DefaultExpenseCategory::Cleaning), Money::of('200'), $today, PaymentMethod::Cash, $main, 'Shola market', note: 'Mops and detergent', fromDrawer: true);
+
+            // The receptionist pays for water from their own drawer (ADR 0068).
+            $receptionist = $gym->staff()->where('role', StaffRole::Receptionist)->first();
+
+            if ($receptionist !== null) {
+                Expense::record($receptionist, self::category(DefaultExpenseCategory::Other), Money::of('150'), $today, PaymentMethod::Cash, $main, 'Water delivery', fromDrawer: true);
+            }
 
             $this->command?->info("Recorded Demo Gym's expenses: rent and salaries repeating ({$repeatingRecorded} months recorded), ".count(self::ONE_OFFS).' one-off expenses and one voided.');
         });

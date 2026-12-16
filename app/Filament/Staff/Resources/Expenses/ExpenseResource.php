@@ -10,6 +10,7 @@ use App\Domains\Billing\Models\CashCount;
 use App\Domains\Billing\Models\Expense;
 use App\Domains\Billing\Models\ExpenseCategory;
 use App\Domains\Billing\Receipts\ExpenseReceipt;
+use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
@@ -200,7 +201,9 @@ class ExpenseResource extends Resource
             ->visible(fn (): bool => Gate::allows('create', Expense::class))
             ->modalIcon(Heroicon::OutlinedReceiptRefund)
             ->modalHeading(__('Record expense'))
-            ->modalDescription(__('What the gym paid, for what and when. A mistake can be voided later, never changed.'))
+            ->modalDescription(fn (): string => self::paysOnlyFromTheDrawer()
+                ? __('Cash you paid today from your own drawer. It comes off your next cash count.')
+                : __('What the gym paid, for what and when. A mistake can be voided later, never changed.'))
             ->modalSubmitActionLabel(__('Record expense'))
             ->fillForm(fn (): array => [
                 'paid_on' => app(CurrentOrganization::class)->get()->today()->toDateString(),
@@ -214,15 +217,19 @@ class ExpenseResource extends Resource
                     TextInput::make('amount')->label(__('Amount'))->prefix('ETB')->placeholder('15,000')->required()->live(onBlur: true)->rules([new ValidMoneyAmount]),
                     Select::make('branch')->label(__('Branch'))->options(fn (): array => self::branchOptions())->native(false)->required()->live(),
                     DatePicker::make('paid_on')->label(__('Paid on'))->hint(Dates::otherCalendarHint())->native(false)->displayFormat('j M Y')->required()
+                        ->hidden(fn (): bool => self::paysOnlyFromTheDrawer())
                         ->maxDate(fn (): string => app(CurrentOrganization::class)->get()->today()->toDateString()),
-                    Select::make('method')->label(__('Paid by'))->options(fn (): array => collect(PaymentMethod::forTheDesk())->mapWithKeys(fn (PaymentMethod $method): array => [$method->value => Badges::label($method)])->all())->native(false)->required()->live(),
+                    Select::make('method')->label(__('Paid by'))->options(fn (): array => collect(PaymentMethod::forTheDesk())->mapWithKeys(fn (PaymentMethod $method): array => [$method->value => Badges::label($method)])->all())->native(false)->required()->live()
+                        ->hidden(fn (): bool => self::paysOnlyFromTheDrawer()),
                     Toggle::make('from_drawer')->label(__('Paid from the drawer'))
                         ->helperText(fn (Get $get): ?string => self::drawerLineOf($get))
                         ->visible(fn (Get $get): bool => self::mayComeFromTheDrawer($get))
+                        ->disabled(fn (): bool => self::paysOnlyFromTheDrawer())
                         ->live()
                         ->columnSpanFull(),
                     TextInput::make('payee')->label(__('Paid to'))->placeholder(__('Ethiopian Electric Utility'))->maxLength(255),
-                    TextInput::make('reference')->label(__('Reference'))->placeholder('FT26332ABCDE')->maxLength(100),
+                    TextInput::make('reference')->label(__('Reference'))->placeholder('FT26332ABCDE')->maxLength(100)
+                        ->hidden(fn (): bool => self::paysOnlyFromTheDrawer()),
                     Textarea::make('note')->label(__('Note'))->rows(2)->maxLength(1000),
                     FileUpload::make('receipt')
                         ->label(__('Receipt'))
@@ -236,6 +243,10 @@ class ExpenseResource extends Resource
                 ]),
             ])
             ->action(function (array $data, Action $action): void {
+                if (self::paysOnlyFromTheDrawer()) {
+                    $data = [...$data, 'method' => PaymentMethod::Cash->value, 'paid_on' => app(CurrentOrganization::class)->get()->today()->toDateString(), 'from_drawer' => true];
+                }
+
                 try {
                     $expense = Expense::record(
                         app(CurrentStaff::class)->get(),
@@ -260,6 +271,15 @@ class ExpenseResource extends Resource
 
                 Notification::make()->success()->title(__('Expense recorded.'))->send();
             });
+    }
+
+    /**
+     * Whether the staff member records only cash from their own drawer, as
+     * receptionists do (ADR 0068).
+     */
+    private static function paysOnlyFromTheDrawer(): bool
+    {
+        return app(CurrentStaff::class)->get()->role === StaffRole::Receptionist;
     }
 
     /**

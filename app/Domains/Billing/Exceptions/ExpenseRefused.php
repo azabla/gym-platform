@@ -62,6 +62,21 @@ final class ExpenseRefused extends DomainException
         return new self(__('Only cash paid at a branch you work at comes from the drawer.'), 'from_drawer');
     }
 
+    public static function receptionistsPayOnlyFromTheDrawer(): self
+    {
+        return new self(__('Receptionists record only cash paid from their own drawer at their branch.'), 'from_drawer');
+    }
+
+    public static function receptionistsPayToday(): self
+    {
+        return new self(__('Receptionists record only what they paid today.'), 'paid_on');
+    }
+
+    public static function alreadyCounted(): self
+    {
+        return new self(__('This expense is in a closed cash count. Ask an owner or manager to void it.'), 'expense');
+    }
+
     public static function receiptTooLarge(): self
     {
         return new self(__('The receipt is too large: up to 5 MB.'), 'receipt');
