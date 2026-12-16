@@ -7,6 +7,7 @@ namespace App\Filament\Staff\Support;
 use App\Domains\Activity\Models\ActivityRecord;
 use App\Filament\Staff\Resources\Branches\BranchResource;
 use App\Filament\Staff\Resources\CashCounts\CashCountResource;
+use App\Filament\Staff\Resources\CashHandovers\CashHandoverResource;
 use App\Filament\Staff\Resources\ClassPasses\ClassPassResource;
 use App\Filament\Staff\Resources\ClassPassTypes\ClassPassTypeResource;
 use App\Filament\Staff\Resources\DiscountGroups\DiscountGroupResource;
@@ -48,6 +49,7 @@ final class ActivityText
             'promo_code' => PromoCodeResource::getUrl('edit', ['record' => $record->subject_id]),
             'discount_group' => DiscountGroupResource::getUrl('edit', ['record' => $record->subject_id]),
             'cash_count' => CashCountResource::getUrl('index'),
+            'cash_handover' => CashHandoverResource::getUrl('index'),
             'branch' => BranchResource::getUrl('edit', ['record' => $record->subject_id]),
             'expense' => ExpenseResource::getUrl('view', ['record' => $record->subject_id]),
             'repeating_expense' => RepeatingExpenseResource::getUrl('index'),

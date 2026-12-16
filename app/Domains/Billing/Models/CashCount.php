@@ -61,19 +61,27 @@ class CashCount extends Model
     }
 
     /**
-     * What the staff member's drawer at the branch should hold (ADR 0067):
-     * the branch's opening float, plus the cash they took since their last
-     * count, less the cash they paid out of it for expenses.
+     * What the staff member's drawer at the branch should hold (ADR 0067,
+     * 0070): the branch's opening float, plus the cash they took since their
+     * last count, less the cash they paid out of it for expenses and the
+     * cash they handed over or banked.
      *
-     * @return array{float: Money, taken: Money, paid_out: Money, expected: Money}
+     * @return array{float: Money, taken: Money, paid_out: Money, handed_over: Money, expected: Money}
      */
     public static function breakdownFor(Staff $staff, Branch $branch): array
     {
         $float = $branch->cashFloat();
         $taken = self::sumOf(self::uncounted($staff, $branch));
         $paidOut = self::paidOutOf(self::uncountedPaidOut($staff, $branch));
+        $handedOver = self::handedOverOf(self::uncountedHandedOver($staff, $branch));
 
-        return ['float' => $float, 'taken' => $taken, 'paid_out' => $paidOut, 'expected' => $float->add($taken)->subtract($paidOut)];
+        return [
+            'float' => $float,
+            'taken' => $taken,
+            'paid_out' => $paidOut,
+            'handed_over' => $handedOver,
+            'expected' => $float->add($taken)->subtract($paidOut)->subtract($handedOver),
+        ];
     }
 
     /**
@@ -91,14 +99,16 @@ class CashCount extends Model
         return DB::transaction(function () use ($staff, $branch, $counted, $note): self {
             $payments = self::uncounted($staff, $branch)->lockForUpdate()->get();
             $paidOut = self::uncountedPaidOut($staff, $branch)->lockForUpdate()->get();
+            $handedOver = self::uncountedHandedOver($staff, $branch)->lockForUpdate()->get();
 
-            if ($payments->isEmpty() && $paidOut->isEmpty()) {
+            if ($payments->isEmpty() && $paidOut->isEmpty() && $handedOver->isEmpty()) {
                 throw CashCountRefused::nothingToCount();
             }
 
             $float = $branch->cashFloat();
             $paidOutSum = self::paidOutOf(Expense::query()->whereKey($paidOut->modelKeys()));
-            $expected = $float->add(self::sumOf(Payment::query()->whereKey($payments->modelKeys())))->subtract($paidOutSum);
+            $handedOverSum = self::handedOverOf(CashHandover::query()->whereKey($handedOver->modelKeys()));
+            $expected = $float->add(self::sumOf(Payment::query()->whereKey($payments->modelKeys())))->subtract($paidOutSum)->subtract($handedOverSum);
             $difference = $counted->subtract($expected);
 
             if (! $difference->isZero() && $note === null) {
@@ -114,12 +124,14 @@ class CashCount extends Model
                 'counted' => $counted,
                 'float_minor' => $float->minor,
                 'paid_out_minor' => $paidOutSum->minor,
+                'handed_over_minor' => $handedOverSum->minor,
                 'note' => $note,
                 'closed_at' => CarbonImmutable::now(),
             ])->save();
 
             Payment::query()->whereKey($payments->modelKeys())->update(['cash_count_id' => $count->getKey()]);
             Expense::query()->whereKey($paidOut->modelKeys())->update(['cash_count_id' => $count->getKey()]);
+            CashHandover::query()->whereKey($handedOver->modelKeys())->update(['cash_count_id' => $count->getKey()]);
 
             Activity::record(ActivityAction::CashCounted, $count, $staff, $branch->getKey(), [
                 'expected' => $expected,
@@ -128,6 +140,7 @@ class CashCount extends Model
                 'payments' => $payments->count(),
                 'float' => $float,
                 'paid_out' => $paidOutSum,
+                'handed_over' => $handedOverSum,
                 'note' => $note,
             ], flagged: ! $difference->isZero());
 
@@ -205,6 +218,13 @@ class CashCount extends Model
             ->selectRaw('recorded_by_staff_id, branch_id, SUM(amount_minor) AS amount')
             ->toBase()
             ->get();
+        $handedOver = CashHandover::query()
+            ->uncounted()
+            ->when($branchIds !== null, fn (Builder $query) => $query->whereIn('branch_id', $branchIds))
+            ->groupBy('staff_id', 'branch_id')
+            ->selectRaw('staff_id, branch_id, SUM(amount_minor) AS amount')
+            ->toBase()
+            ->get();
         $amounts = [];
 
         foreach ($rows as $row) {
@@ -213,6 +233,11 @@ class CashCount extends Model
 
         foreach ($paidOut as $row) {
             $key = $row->recorded_by_staff_id.'|'.$row->branch_id;
+            $amounts[$key] = ($amounts[$key] ?? 0) - (int) $row->amount;
+        }
+
+        foreach ($handedOver as $row) {
+            $key = $row->staff_id.'|'.$row->branch_id;
             $amounts[$key] = ($amounts[$key] ?? 0) - (int) $row->amount;
         }
 
@@ -299,6 +324,36 @@ class CashCount extends Model
     private static function paidOutOf(Builder $expenses): Money
     {
         return Money::ofMinor((int) $expenses->toBase()->selectRaw('COALESCE(SUM(amount_minor), 0) AS total')->value('total'));
+    }
+
+    /**
+     * The staff member's cash handed over or banked at the branch, not
+     * cancelled and not yet counted (ADR 0070).
+     *
+     * @return Builder<CashHandover>
+     */
+    private static function uncountedHandedOver(Staff $staff, Branch $branch): Builder
+    {
+        return CashHandover::query()
+            ->uncounted()
+            ->where('staff_id', $staff->getKey())
+            ->where('branch_id', $branch->getKey());
+    }
+
+    /**
+     * @param  Builder<CashHandover>  $handovers
+     */
+    private static function handedOverOf(Builder $handovers): Money
+    {
+        return Money::ofMinor((int) $handovers->toBase()->selectRaw('COALESCE(SUM(amount_minor), 0) AS total')->value('total'));
+    }
+
+    /**
+     * The cash handed over or banked this count took off (ADR 0070).
+     */
+    public function handedOver(): Money
+    {
+        return Money::ofMinor((int) $this->getAttribute('handed_over_minor'));
     }
 
     /**

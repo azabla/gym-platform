@@ -132,6 +132,12 @@ return [
         'sms' => '{1} :gym፦ :trainer እረፍት ላይ ስለሆኑ በ:branch :session_on በ:at ያለው :class አሰልጣኝ የለውም።|[2,*] :gym፦ :trainer እረፍት ላይ ስለሆኑ በ:branch :count የቡድን ስልጠናዎች አሰልጣኝ የላቸውም፤ የመጀመሪያው :session_on በ:at ነው።',
     ],
 
+    'staff_cash_handed_over' => [
+        'title' => 'ጥሬ ገንዘብ ተረክበዋል፦ :amount',
+        'body' => ':from በ:branch :amount አስረክበውዎታል። በገንዘብ > ርክክቦች ስር መረከብዎን ያረጋግጡ።',
+        'sms' => ':gym፦ :from በ:branch :amount አስረክበውዎታል። በፓነሉ ውስጥ ያረጋግጡ።',
+    ],
+
     'staff_repeat_stopped' => [
         'title' => 'መደጋገሙ ቆሟል፦ :name',
         'body' => 'የአባላት ምድቡ :audience ወደ ማህደር ስለገባ :name መደጋገሙን አቁሟል። በሌላ የአባላት ምድብ እንደገና ይጀምሩት።',

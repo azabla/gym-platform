@@ -5,6 +5,7 @@ namespace App\Listeners;
 use App\Domains\Announcements\Events\RepeatingAnnouncementStopped;
 use App\Domains\Attendance\Events\CheckInDenied;
 use App\Domains\Billing\Enums\PaymentType;
+use App\Domains\Billing\Events\CashHandedOver;
 use App\Domains\Billing\Events\PaymentLinkNeedsRefund;
 use App\Domains\Billing\Events\PaymentRecorded;
 use App\Domains\Classes\Events\GroupClassesNeedATrainer;
@@ -19,6 +20,7 @@ use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Training\Events\TrainingBoughtInApp;
 use App\Domains\Training\Events\TrainingSessionAsked;
 use App\Domains\Training\Events\TrainingSessionCancelled;
+use App\Notifications\CashHandedToYou;
 use App\Notifications\ClassesNeedATrainer;
 use App\Notifications\MemberAskedForSession;
 use App\Notifications\MemberCancelledSession;
@@ -238,6 +240,16 @@ final class TellTheStaff
         $repeating = $event->repeatingAnnouncement;
 
         $this->atTheGym($repeating->organization_id, fn () => Staff::query()->find($repeating->created_by_staff_id)?->notify(RepeatStopped::forAnnouncement($repeating)));
+    }
+
+    /**
+     * Cash handed to a staff member (ADR 0070): they are asked to confirm it.
+     */
+    public function handleCashHandedOver(CashHandedOver $event): void
+    {
+        $handover = $event->handover;
+
+        $this->atTheGym($handover->organization_id, fn () => Staff::query()->find($handover->to_staff_id)?->notify(CashHandedToYou::for($handover)));
     }
 
     /**

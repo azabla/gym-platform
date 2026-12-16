@@ -80,7 +80,7 @@ class CashCountResource extends Resource
                 TextColumn::make('staff.user.name')->label(__('Counted by'))->weight('semibold'),
                 TextColumn::make('branch.name')->label(__('Branch'))->badge()->color('gray'),
                 Tables::money('expected', fn (CashCount $record): Money => $record->expected, __('Should have'))
-                    ->description(fn (CashCount $record): ?string => $record->float()->isZero() && $record->paidOut()->isZero() ? null : __('Float :float, paid out :paid_out', ['float' => $record->float()->format(), 'paid_out' => $record->paidOut()->format()])),
+                    ->description(fn (CashCount $record): ?string => $record->float()->isZero() && $record->paidOut()->isZero() && $record->handedOver()->isZero() ? null : __('Float :float, paid out :paid_out, handed over :handed_over', ['float' => $record->float()->format(), 'paid_out' => $record->paidOut()->format(), 'handed_over' => $record->handedOver()->format()])),
                 Tables::money('paid_out', fn (CashCount $record): Money => $record->paidOut(), __('Paid out'))->toggleable(isToggledHiddenByDefault: true),
                 Tables::money('counted', fn (CashCount $record): Money => $record->counted, __('Counted')),
                 Tables::money('difference', fn (CashCount $record): Money => $record->difference(), __('Difference'))
@@ -283,11 +283,11 @@ class CashCountResource extends Resource
 
         $breakdown = CashCount::breakdownFor(self::me(), $branch);
 
-        if ($breakdown['float']->isZero() && $breakdown['paid_out']->isZero()) {
+        if ($breakdown['float']->isZero() && $breakdown['paid_out']->isZero() && $breakdown['handed_over']->isZero()) {
             return null;
         }
 
-        return __('Float :float + taken :taken − paid out :paid_out', ['float' => $breakdown['float']->format(), 'taken' => $breakdown['taken']->format(), 'paid_out' => $breakdown['paid_out']->format()]);
+        return __('Float :float + taken :taken − paid out :paid_out − handed over :handed_over', ['float' => $breakdown['float']->format(), 'taken' => $breakdown['taken']->format(), 'paid_out' => $breakdown['paid_out']->format(), 'handed_over' => $breakdown['handed_over']->format()]);
     }
 
     private static function differenceLine(Get $get): string

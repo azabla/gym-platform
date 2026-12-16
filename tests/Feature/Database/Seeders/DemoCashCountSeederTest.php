@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Billing\Models\CashCount;
+use App\Domains\Billing\Models\CashHandover;
 use App\Domains\Organizations\Models\Organization;
 use Database\Seeders\DemoActivitySeeder;
 use Database\Seeders\DemoCashCountSeeder;
@@ -22,5 +23,6 @@ it('closes the receptionist\'s cash 50 short for the owner to check, with the mo
     expect($count->difference()->toDecimal())->toBe('-50.00')
         ->and($count->checked_at)->toBeNull()
         ->and(ActivityRecord::query()->where('action', 'payment_received')->count())->toBeGreaterThan(10)
-        ->and(ActivityRecord::query()->where('flagged', true)->count())->toBeGreaterThan(0);
+        ->and(ActivityRecord::query()->where('flagged', true)->count())->toBeGreaterThan(0)
+        ->and(CashHandover::query()->pluck('kind')->map->value->sort()->values()->all())->toBe(['banked', 'to_staff']);
 });

@@ -65,6 +65,12 @@ final class MoneyLogText
             ActivityAction::CashFloatSet => $text('was_float') === ''
                 ? __('Opening float at :branch set to :float', ['branch' => $text('branch'), 'float' => $text('float')])
                 : __('Opening float at :branch changed from :was to :float', ['branch' => $text('branch'), 'was' => $text('was_float'), 'float' => $text('float')]),
+            ActivityAction::CashHandedOver => __(':from handed :amount to :to', ['from' => $text('from'), 'amount' => $text('amount'), 'to' => $text('to')])
+                .($text('note') === '' ? '' : ': '.$text('note')),
+            ActivityAction::CashBanked => __(':from banked :amount, reference :reference', ['from' => $text('from'), 'amount' => $text('amount'), 'reference' => $text('reference')]),
+            ActivityAction::CashHandoverConfirmed => __(':to confirmed getting :amount from :from', ['to' => $text('to'), 'amount' => $text('amount'), 'from' => $text('from')]),
+            ActivityAction::CashHandoverCancelled => __('Handover of :amount from :from cancelled: :reason', ['amount' => $text('amount'), 'from' => $text('from'), 'reason' => $text('reason')]),
+            ActivityAction::CashHandoverUnconfirmed => __(':to hasn\'t confirmed getting :amount from :from for a day', ['to' => $text('to'), 'amount' => $text('amount'), 'from' => $text('from')]),
             ActivityAction::CashCountChecked => __('Checked a count of :counted', ['counted' => $text('counted')])
                 .($text('note') === '' ? '' : ': '.$text('note')),
             ActivityAction::ExpenseRecorded => __(':category: :amount by :method, paid on :paid_on', ['category' => $text('category'), 'amount' => $text('amount'), 'method' => $method(), 'paid_on' => $date('paid_on')])

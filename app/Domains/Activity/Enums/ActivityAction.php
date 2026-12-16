@@ -27,6 +27,11 @@ enum ActivityAction: string
     case CashCounted = 'cash_counted';
     case CashCountChecked = 'cash_count_checked';
     case CashFloatSet = 'cash_float_set';
+    case CashHandedOver = 'cash_handed_over';
+    case CashBanked = 'cash_banked';
+    case CashHandoverConfirmed = 'cash_handover_confirmed';
+    case CashHandoverCancelled = 'cash_handover_cancelled';
+    case CashHandoverUnconfirmed = 'cash_handover_unconfirmed';
     case ExpenseRecorded = 'expense_recorded';
     case ExpenseVoided = 'expense_voided';
     case RepeatingExpenseStarted = 'repeating_expense_started';
@@ -61,6 +66,11 @@ enum ActivityAction: string
             self::CashCounted => 'Cash counted',
             self::CashCountChecked => 'Cash count checked',
             self::CashFloatSet => 'Opening float set',
+            self::CashHandedOver => 'Cash handed over',
+            self::CashBanked => 'Cash banked',
+            self::CashHandoverConfirmed => 'Cash handover confirmed',
+            self::CashHandoverCancelled => 'Cash handover cancelled',
+            self::CashHandoverUnconfirmed => 'Cash handover not confirmed',
             self::ExpenseRecorded => 'Expense recorded',
             self::ExpenseVoided => 'Expense voided',
             self::RepeatingExpenseStarted => 'Repeating expense started',
@@ -81,6 +91,6 @@ enum ActivityAction: string
      */
     public function isAlwaysFlagged(): bool
     {
-        return in_array($this, [self::PaymentRefunded, self::PaymentVoided, self::MembershipCancelled, self::PaymentLinkRefunded, self::ExpenseVoided, self::TrainingPackCancelled, self::ClassPassCancelled], true);
+        return in_array($this, [self::PaymentRefunded, self::PaymentVoided, self::MembershipCancelled, self::PaymentLinkRefunded, self::ExpenseVoided, self::TrainingPackCancelled, self::ClassPassCancelled, self::CashHandoverCancelled, self::CashHandoverUnconfirmed], true);
     }
 }

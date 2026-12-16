@@ -130,6 +130,8 @@ Ethiopian date first, with the Gregorian date beside it.
 | history (on a record) | ታሪክ | | |
 | flagged | ምልክት የተደረገበት | | |
 | cash count | የጥሬ ገንዘብ ቆጠራ (የጥሬ ገንዘብ ቆጠራዎች) | ጥሬ ገንዘቤን ዝጋ | |
+| cash handover, hand over (ADR 0070) | የጥሬ ገንዘብ ርክክብ (ርክክቦች) | ጥሬ ገንዘብ አስረክብ | ተላልፏል | the person receiving ይረከባል and confirms መረከቡን ያረጋግጣል |
+| banked | ባንክ ገቢ የተደረገ | ባንክ ገቢ አድርግ | | the deposit slip is የገቢ ደረሰኝ |
 | opening float (ADR 0067) | የመነሻ ዝርዝር ገንዘብ | | | the change a drawer starts with |
 | the drawer, paid from the drawer | የገንዘብ መሳቢያ, ከገንዘብ መሳቢያው የተከፈለ | | | |
 | short / over / exact | የጎደለ / የተረፈ / ትክክል | | |
