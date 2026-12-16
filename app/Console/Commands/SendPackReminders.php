@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Domains\Billing\Models\Invoice;
+use App\Domains\Billing\Models\Payment;
 use App\Domains\Classes\Enums\ClassBookingStatus;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Members\Models\Member;
@@ -10,6 +12,7 @@ use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Training\Enums\TrainingSessionStatus;
 use App\Domains\Training\Models\TrainingPack;
 use App\Notifications\ClassPassReminder;
+use App\Notifications\InvoiceReminder;
 use App\Notifications\MemberNotification;
 use App\Notifications\TrainingPackReminder;
 use Carbon\CarbonImmutable;
@@ -39,6 +42,12 @@ class SendPackReminders extends Command
     private const USED_UP_WITHIN_DAYS = 2;
 
     /**
+     * The days before an invoice's due date when its member is reminded of
+     * what is still owed: 3 days before, on the day and 3 days after.
+     */
+    private const INVOICE_DAYS_BEFORE_DUE = [3, 0, -3];
+
+    /**
      * The name and signature of the console command.
      *
      * @var string
@@ -50,7 +59,7 @@ class SendPackReminders extends Command
      *
      * @var string
      */
-    protected $description = 'Tell members their training pack or class pass is running low, used up or ending soon';
+    protected $description = 'Tell members their training pack or class pass is running low, used up or ending soon, or an invoice is coming due or overdue';
 
     /**
      * Execute the console command. It runs every hour; each gym's reminders
@@ -58,7 +67,9 @@ class SendPackReminders extends Command
      * often the command runs (sent_pack_reminders). "Running low" and "used
      * up" aren't sent to a member who has another pack (or pass) with
      * something left to book, nor "running low" about a single session or
-     * class, such as a drop-in. See ADR 0059.
+     * class, such as a drop-in. See ADR 0059. Invoices still owed on are
+     * reminded of 3 days before they are due, on the day and 3 days after
+     * (ADR 0072).
      */
     public function handle(CurrentOrganization $currentOrganization): int
     {
@@ -69,7 +80,7 @@ class SendPackReminders extends Command
                 continue;
             }
 
-            $sent += (int) $currentOrganization->run($organization, fn (): int => $this->remindAboutTraining($organization) + $this->remindAboutClassPasses($organization));
+            $sent += (int) $currentOrganization->run($organization, fn (): int => $this->remindAboutTraining($organization) + $this->remindAboutClassPasses($organization) + $this->remindAboutInvoices($organization));
         }
 
         $this->info("Sent {$sent} pack ".Str::plural('reminder', $sent).'.');
@@ -173,6 +184,43 @@ class SendPackReminders extends Command
         return $sent;
     }
 
+    private function remindAboutInvoices(Organization $organization): int
+    {
+        $today = $organization->today();
+
+        /** @var array<int, Invoice> $invoices */
+        $invoices = Invoice::query()
+            ->notCancelled()
+            ->whereIn('due_on', array_map(fn (int $days): string => $today->addDays($days)->toDateString(), self::INVOICE_DAYS_BEFORE_DUE))
+            ->whereHas('member', fn (Builder $query) => $query->whereNull('deleted_at'))
+            ->with(['member', 'organization'])
+            ->orderBy('id')
+            ->get()
+            ->keyBy('id')
+            ->all();
+
+        $balances = Payment::balancesOfInvoices($invoices);
+        $sent = 0;
+
+        foreach ($invoices as $invoice) {
+            $owed = $balances[$invoice->id]->balanceDue;
+
+            if ($invoice->due_on === null || ! $owed->isPositive()) {
+                continue;
+            }
+
+            $daysBeforeDue = (int) $today->diffInDays($invoice->due_on, false);
+            $sent += match ($daysBeforeDue) {
+                0 => $this->sendOnce($invoice, 'invoice_due_today', 0, fn (): MemberNotification => InvoiceReminder::dueToday($invoice, $owed)),
+                default => $daysBeforeDue > 0
+                    ? $this->sendOnce($invoice, 'invoice_due_soon', $daysBeforeDue, fn (): MemberNotification => InvoiceReminder::dueSoon($invoice, $owed))
+                    : $this->sendOnce($invoice, 'invoice_overdue', $daysBeforeDue, fn (): MemberNotification => InvoiceReminder::overdue($invoice, $owed)),
+            };
+        }
+
+        return $sent;
+    }
+
     /**
      * How many of the packs or passes each member has.
      *
@@ -203,12 +251,13 @@ class SendPackReminders extends Command
      *
      * @param  Closure(): MemberNotification  $reminder
      */
-    private function sendOnce(TrainingPack|ClassPass $pack, string $type, int $daysBeforeEnd, Closure $reminder): int
+    private function sendOnce(TrainingPack|ClassPass|Invoice $pack, string $type, int $daysBeforeEnd, Closure $reminder): int
     {
         $isNew = DB::table('sent_pack_reminders')->insertOrIgnore([
             'organization_id' => $pack->organization_id,
             'training_pack_id' => $pack instanceof TrainingPack ? $pack->id : null,
             'class_pass_id' => $pack instanceof ClassPass ? $pack->id : null,
+            'invoice_id' => $pack instanceof Invoice ? $pack->id : null,
             'type' => $type,
             'days_before_end' => $daysBeforeEnd,
             'sent_at' => CarbonImmutable::now(),

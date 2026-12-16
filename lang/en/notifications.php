@@ -137,6 +137,25 @@ return [
         'sms' => ':gym: invoice :invoice for :total. Pay it at the desk or in the app.',
     ],
 
+    // Reminders about an invoice still owed on (ADR 0072): 3 days before it is due, on the day, and 3 days after.
+    'invoice_due_soon' => [
+        'title' => 'Invoice :invoice due soon',
+        'body' => 'Invoice :invoice from :gym is due on :due_on. Still owed: :owed. Pay it at the desk or in the app.',
+        'sms' => ':gym: invoice :invoice is due on :due_on. Still owed: :owed. Pay at the desk or in the app.',
+    ],
+
+    'invoice_due_today' => [
+        'title' => 'Invoice :invoice due today',
+        'body' => 'Invoice :invoice from :gym is due today. Still owed: :owed. Pay it at the desk or in the app.',
+        'sms' => ':gym: invoice :invoice is due today. Still owed: :owed. Pay at the desk or in the app.',
+    ],
+
+    'invoice_overdue' => [
+        'title' => 'Invoice :invoice overdue',
+        'body' => 'Invoice :invoice from :gym was due on :due_on. Still owed: :owed. Pay it at the desk or in the app.',
+        'sms' => ':gym: invoice :invoice was due on :due_on. Still owed: :owed. Pay at the desk or in the app.',
+    ],
+
     'promo_code_given' => [
         'title' => 'A promo code for you',
         'body' => ':gym gave you a promo code: :code takes :discount off. Use it in the app or at the desk by :ends_on.',
