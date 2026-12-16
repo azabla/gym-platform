@@ -199,6 +199,8 @@
     "Opening float at :branch set to :float": "በ:branch የመነሻ ዝርዝር ገንዘብ :float ሆኗል",
     "Opening float at :branch changed from :was to :float": "በ:branch የመነሻ ዝርዝር ገንዘብ ከ:was ወደ :float ተቀይሯል",
     "Opening float set": "የመነሻ ዝርዝር ገንዘብ ተቀምጧል",
+    "Cash handed to you": "የተረከቡት ጥሬ ገንዘብ",
+    "A staff member handed you cash from their drawer, for you to confirm.": "አንድ ሠራተኛ ከገንዘብ መሳቢያው ጥሬ ገንዘብ አስረክቦዎታል፤ እንዲያረጋግጡ።",
     "Enter how much cash you handed over.": "ያስረከቡትን የጥሬ ገንዘብ መጠን ያስገቡ።",
     "Cash is handed to an owner, a manager or an accountant of the gym, not to yourself.": "ጥሬ ገንዘብ የሚረከበው የጂሙ ባለቤት፣ ሥራ አስኪያጅ ወይም ሒሳብ ሹም ነው፤ ራስዎ አይደሉም።",
     "Enter the bank's reference for the deposit.": "የባንኩን የገቢ ማጣቀሻ ቁጥር ያስገቡ።",

@@ -133,6 +133,13 @@ return [
         'sms' => '{1} :gym: :trainer is off, so :class at :branch on :session_on at :at has no trainer.|[2,*] :gym: :trainer is off, so :count classes at :branch have no trainer, the first on :session_on at :at.',
     ],
 
+    // Cash handed over from a drawer (ADR 0070): to who received it.
+    'staff_cash_handed_over' => [
+        'title' => 'Cash handed to you: :amount',
+        'body' => ':from handed you :amount at :branch. Confirm you got it under Money > Handovers.',
+        'sms' => ':gym: :from handed you :amount at :branch. Confirm it in the panel.',
+    ],
+
     // Repeats whose audience was archived (ADR 0066): to who made them.
     'staff_repeat_stopped' => [
         'title' => 'Repeat stopped: :name',
