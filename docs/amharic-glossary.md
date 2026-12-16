@@ -260,6 +260,21 @@ Ethiopian date first, with the Gregorian date beside it.
 | TIN | የግብር ከፋይ መለያ ቁጥር | | |
 | paused for an unpaid bill | ባልተከፈለ ክፍያ ለጊዜው የተቋረጠ | | the paused words, never the freeze words |
 
+### The desk shop (ADR 0073)
+
+| English | Amharic | Button | Notes |
+|---|---|---|---|
+| shop | ሱቅ | | the shop sales list is የሱቅ ሽያጮች |
+| product | ዕቃ (ዕቃዎች) | | not ምርት, which reads as something the gym makes |
+| sale (a shop sale) | ሽያጭ (ሽያጮች) | ዕቃዎችን ይሽጡ | SALE-4 stays as it is |
+| stock | ክምችት | | in stock: ቀርቷል ("22 left": 22 ቀርቷል) |
+| delivery (stock received) | ገቢ | ገቢ ይመዝግቡ | not the money word ገቢ of earnings when the two could mix; there say የዕቃ ገቢ |
+| count (stock) | ቆጠራ | ቆጠራ | the difference is ልዩነት |
+| running low | እያለቀ ያለ | | to restock: መሞላት ያለበት |
+| cost price | የተገዛበት ዋጋ | | the margin is ትርፍ |
+| walk-in (a buyer who isn't a member) | ድንገተኛ ጎብኚ | | as for a day's walk-in |
+| pay later (on an invoice) | በኋላ የሚከፈል | | "on invoice INV-3": በክፍያ መጠየቂያ INV-3 ላይ |
+
 ### Importing members
 
 | English | Amharic | Button | Notes |

@@ -17,7 +17,7 @@ app/Domains/Members/       Gym customers: registering, finding, editing and arch
 app/Domains/Memberships/   Plans a gym sells, and the memberships staff sell from them; promo codes, discount groups and offers, now or scheduled
 app/Domains/Classes/       Group classes: class types and the plans they are in, the weekly timetable and its classes, bookings with a waiting list, and attendance
 app/Domains/Training/      Personal training: packages a gym sells, members' training with a trainer, sessions booked and marked, and trainers' pay a session
-app/Domains/Billing/       Payments and refunds for memberships, training, class passes and invoices (with the price list of charges and repeating invoices), receipts and balances; what the gym spends (expenses, categories, repeating expenses); Chapa/ talks to each gym's Chapa account
+app/Domains/Billing/       Payments and refunds for memberships, training, class passes, invoices (with the price list of charges and repeating invoices) and shop sales, receipts and balances; the desk shop's products and stock; what the gym spends (expenses, categories, repeating expenses); Chapa/ talks to each gym's Chapa account
 app/Domains/Notifications/ Sending messages: SMS through AfroMessage, or to the log in development
 app/Domains/Announcements/ Announcements from a gym to its members, now or scheduled
 app/Domains/Imports/       Bringing in the members a gym had before joining, from a CSV file, with their memberships and what they paid
@@ -122,7 +122,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Opening float | The change a branch's drawer starts with, set by owners; every cash count there expects it on top of the cash taken (ADR 0067). |
 | Paid from the drawer | A cash expense at a branch paid out of the recorder's drawer; it comes off their next cash count there (ADR 0067). |
 | Cash handover | Cash a staff member took out of their drawer and handed to an owner, manager or accountant, who confirms it, or banked with its reference; it comes off their next cash count (ADR 0070). |
-| Payment | Money a member paid towards a membership, training, a class pass or an invoice, by cash, Telebirr, CBE Birr or bank transfer, or online through Chapa. Each can be paid in parts (ADR 0052, ADR 0053, ADR 0057, ADR 0071). |
+| Payment | Money a member paid towards a membership, training, a class pass, an invoice or a shop sale (a walk-in's names no member), by cash, Telebirr, CBE Birr or bank transfer, or online through Chapa. Each can be paid in parts (ADR 0052, ADR 0053, ADR 0057, ADR 0071). |
 | Training package | Personal training a gym sells: a number of sessions, the days they must be used in and a price, such as 10 sessions in 60 days for 6,000 ETB (ADR 0052). |
 | Training (pack) | A training package sold to a member with a trainer at a branch. It keeps its sessions and price as sold; sessions not used by its last day are lost (ADR 0052). |
 | Session | An hour or so of a member's training with their trainer, at a time in the gym's time zone: asked for in the app or booked by staff, then done, no-show (both use one up), cancelled or declined (ADR 0052). |
@@ -144,6 +144,9 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Charge | An item on the gym's price list for invoices, such as Locker for a month, 300 ETB, kept by owners (ADR 0071). |
 | Repeating invoice | An invoice raised again to a member every month or week at 08:00, until stopped, such as a locker; runs missed while the gym was paused are skipped (ADR 0072). |
 | Overdue invoice | An invoice with something still owed after its due date. Members are reminded 3 days before, on the day and 3 days after; staff see them on the dashboard and in a CSV (ADR 0072). |
+| Product | Something the desk shop sells, such as Water 500 ml: a price, an optional cost price and a low-stock level, kept by owners (ADR 0073). |
+| Stock | How many of a product a branch has: the sum of its deliveries, sales, voided sales and counted differences, never stored twice (ADR 0073). |
+| Shop sale | Products sold at the desk to a member or a walk-in (`SALE-4`), paid at once or, for a member, on an invoice to pay later; voiding it puts the stock back (ADR 0073). |
 | Minor units | The smallest currency unit. 1 ETB = 100 santim. |
 
 ## Architecture Decision Records
@@ -222,6 +225,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0070](adr/0070-cash-handed-over-or-banked.md) | Cash handed over or banked: out of a drawer to an owner, manager or accountant (who confirms it) or the bank, off the giver's count |
 | [0071](adr/0071-member-invoices.md) | Member invoices: lines from an owner-kept price list or typed, paid at the desk, by link or in the app, counted in what members owe |
 | [0072](adr/0072-invoice-follow-ups.md) | Repeating invoices, reminders and overdue invoices: monthly or weekly until stopped, members reminded before and after the due date, overdue on the dashboard and in a CSV |
+| [0073](adr/0073-desk-shop-and-stock.md) | Desk shop and stock: products, stock per branch as a ledger, sales to members and walk-ins paid at once or on an invoice, counts, and CSVs with cost and margin |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 
