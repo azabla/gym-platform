@@ -218,7 +218,7 @@ Booking a class uses the plan first, otherwise the pass ending soonest that cove
 
 The member's body measurements and goals (ADR 0074). The member records their own here; their trainers, owners and managers record them at the gym, seen here too. Only they and the member see them.
 
-Measures (`measure` keys): `weight` (kg), `height` (cm), `body_fat` (%), `muscle_mass` (%), `waist`, `chest`, `hips`, `arm`, `thigh` (cm) and `resting_heart_rate` (bpm, whole). Each has limits, given in `GET progress`; values are kept to the tenth.
+Measures (`measure` keys): `weight` (kg), `height` (cm), `body_fat` (%), `muscle_mass` (kg), `waist`, `chest`, `hips`, `arm`, `thigh` (cm) and `resting_heart_rate` (bpm, whole). Each has limits, given in `GET progress`; values are kept to the tenth.
 
 | Request | Answer |
 |---|---|

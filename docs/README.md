@@ -16,7 +16,7 @@ app/Domains/Organizations/ Gyms, branches and staff (who manages whom, archiving
 app/Domains/Members/       Gym customers: registering, finding, editing and archiving members
 app/Domains/Memberships/   Plans a gym sells, and the memberships staff sell from them; promo codes, discount groups and offers, now or scheduled
 app/Domains/Classes/       Group classes: class types and the plans they are in, the weekly timetable and its classes, bookings with a waiting list, and attendance
-app/Domains/Training/      Personal training: packages a gym sells, members' training with a trainer, sessions booked and marked, and trainers' pay a session
+app/Domains/Training/      Personal training: packages a gym sells, members' training with a trainer, sessions booked and marked, and trainers' pay a session; members' body measurements and goals
 app/Domains/Billing/       Payments and refunds for memberships, training, class passes, invoices (with the price list of charges and repeating invoices) and shop sales, receipts and balances; the desk shop's products and stock; what the gym spends (expenses, categories, repeating expenses); Chapa/ talks to each gym's Chapa account
 app/Domains/Notifications/ Sending messages: SMS through AfroMessage, or to the log in development
 app/Domains/Announcements/ Announcements from a gym to its members, now or scheduled
@@ -125,6 +125,8 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Payment | Money a member paid towards a membership, training, a class pass, an invoice or a shop sale (a walk-in's names no member), by cash, Telebirr, CBE Birr or bank transfer, or online through Chapa. Each can be paid in parts (ADR 0052, ADR 0053, ADR 0057, ADR 0071). |
 | Training package | Personal training a gym sells: a number of sessions, the days they must be used in and a price, such as 10 sessions in 60 days for 6,000 ETB (ADR 0052). |
 | Training (pack) | A training package sold to a member with a trainer at a branch. It keeps its sessions and price as sold; sessions not used by its last day are lost (ADR 0052). |
+| Measurement | A day's body measurements of a member (weight, waist, body fat, …), recorded by the member in the app or by their trainer, an owner or a manager; BMI comes from the latest weight and height (ADR 0074). |
+| Goal | A target for one measure from its latest value, such as weight 78 kg by 1 March; a later measurement at the target reaches it and the member is told (ADR 0074). |
 | Session | An hour or so of a member's training with their trainer, at a time in the gym's time zone: asked for in the app or booked by staff, then done, no-show (both use one up), cancelled or declined (ADR 0052). |
 | Class type | A group class a gym runs, such as Boxing, in every plan or only in chosen plans (ADR 0055). |
 | Timetable | The weekly class slots: a class at a branch on a weekday and time, with places, room and trainer. Each class is made two weeks ahead, never on a day the branch is closed, and can be changed or cancelled on its own (ADR 0055). |
@@ -226,6 +228,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0071](adr/0071-member-invoices.md) | Member invoices: lines from an owner-kept price list or typed, paid at the desk, by link or in the app, counted in what members owe |
 | [0072](adr/0072-invoice-follow-ups.md) | Repeating invoices, reminders and overdue invoices: monthly or weekly until stopped, members reminded before and after the due date, overdue on the dashboard and in a CSV |
 | [0073](adr/0073-desk-shop-and-stock.md) | Desk shop and stock: products, stock per branch as a ledger, sales to members and walk-ins paid at once or on an invoice, counts, and CSVs with cost and margin |
+| [0074](adr/0074-member-progress.md) | Member progress: body measurements and goals, recorded by the member, their trainers, owners and managers, seen only by them, with a chart and a message when a goal is reached |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 

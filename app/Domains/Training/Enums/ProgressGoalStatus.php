@@ -18,6 +18,11 @@ enum ProgressGoalStatus: string
 
     public function label(): string
     {
-        return ucfirst($this->value);
+        return match ($this) {
+            self::Active => 'Active',
+            self::Reached => 'Goal reached',
+            self::Missed => 'Missed',
+            self::Stopped => 'Stopped',
+        };
     }
 }
