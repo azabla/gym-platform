@@ -12,6 +12,7 @@ use App\Domains\Members\Photos\MemberPhoto;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
+use App\Domains\Training\Models\Measurement;
 use App\Filament\Staff\Actions\CheckInAction;
 use App\Filament\Staff\Actions\DiscountGroupAction;
 use App\Filament\Staff\Actions\GivePromoCodeAction;
@@ -25,10 +26,12 @@ use App\Filament\Staff\Actions\SellTrainingAction;
 use App\Filament\Staff\Resources\CheckIns\CheckInResource;
 use App\Filament\Staff\Resources\ClassBookings\ClassBookingResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
+use App\Filament\Staff\Resources\Members\Progress\MemberProgress;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Resources\Payments\PaymentResource;
 use App\Filament\Staff\Resources\ShopSales\ShopSaleResource;
 use App\Filament\Staff\Support\Dates;
+use App\Filament\Staff\Widgets\MeasurementChart;
 use App\Reports\MemberData;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -50,9 +53,23 @@ class ViewMember extends ViewRecord
 {
     protected static string $resource = MemberResource::class;
 
+    /**
+     * The chart of their progress, for staff who may track the member (ADR 0074).
+     */
+    protected function getFooterWidgets(): array
+    {
+        $member = $this->getRecord();
+
+        return $member instanceof Member && MemberProgress::mayTrack($member) && Measurement::query()->where('member_id', $member->getKey())->exists()
+            ? [MeasurementChart::class]
+            : [];
+    }
+
     protected function getHeaderActions(): array
     {
-        $filteredToMember = ['filters' => ['member' => ['value' => $this->getRecord()->getKey()]]];
+        $member = $this->getRecord();
+        assert($member instanceof Member);
+        $filteredToMember = ['filters' => ['member' => ['value' => $member->getKey()]]];
 
         return [
             CheckInAction::make(),
@@ -62,6 +79,7 @@ class ViewMember extends ViewRecord
             SellClassPassAction::make(),
             RaiseInvoiceAction::make(),
             SellProductsAction::make(),
+            MemberProgress::actions($member),
             DiscountGroupAction::make(),
             GivePromoCodeAction::make(),
             MemberPhotoAction::make(),
