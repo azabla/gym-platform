@@ -17,7 +17,9 @@ use App\Domains\Memberships\Models\MembershipFreeze;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Training\Enums\Measure;
 use App\Domains\Training\Models\Measurement;
+use App\Domains\Training\Models\ProgressGoal;
 use App\Notifications\MessageText;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Str;
@@ -65,6 +67,7 @@ final class MemberData
         $zip->addFromString('invoices.csv', Csv::text(...$this->invoices()));
         $zip->addFromString('visits.csv', Csv::text(...$this->visits()));
         $zip->addFromString('measurements.csv', Csv::text(...$this->measurements()));
+        $zip->addFromString('goals.csv', Csv::text(...$this->goals()));
         $zip->addFromString('messages.csv', Csv::text(...$this->messages($language)));
 
         $photo = app(MemberPhoto::class)->contentsOf($this->member);
@@ -225,6 +228,31 @@ final class MemberData
         }
 
         return [['Taken on', ...array_map(fn (Measure $measure): string => "{$measure->label()} ({$measure->unit()})", Measure::cases()), 'Note', 'Recorded by'], $rows];
+    }
+
+    /**
+     * The member's goals, oldest first (ADR 0074).
+     *
+     * @return array{0: list<string>, 1: list<list<string>>}
+     */
+    private function goals(): array
+    {
+        $rows = [];
+        $today = $this->gym->today();
+
+        foreach (ProgressGoal::query()->where('member_id', $this->member->getKey())->orderBy('id')->get() as $goal) {
+            $rows[] = [
+                $goal->measure->label(),
+                $goal->measure->format($goal->start_value),
+                $goal->measure->format($goal->target),
+                $goal->by_on?->format('Y-m-d') ?? '',
+                $goal->statusOn($today)->label(),
+                $this->moment($goal->created_at === null ? null : CarbonImmutable::parse($goal->created_at)),
+                $this->moment($goal->reached_at),
+            ];
+        }
+
+        return [['Measure', 'From', 'Target', 'By', 'Status', 'Set at', 'Reached at'], $rows];
     }
 
     /**

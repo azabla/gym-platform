@@ -104,6 +104,12 @@ return [
         'body' => 'Your session with :trainer at :gym on :session_on at :at is cancelled. It is back on your training to book again.',
     ],
 
+    // Member progress (ADR 0074).
+    'progress_goal_reached' => [
+        'title' => 'Goal reached',
+        'body' => 'You reached your goal of :target at :gym. Well done!',
+    ],
+
     'training_session_reminder' => [
         'title' => 'Session at :at',
         'body' => 'Your session with :trainer at :gym starts at :at today.',

@@ -1994,5 +1994,10 @@
     "Hips": "ዳሌ",
     "Arm": "ክንድ",
     "Thigh": "ጭን",
-    "Resting heart rate": "የእረፍት ጊዜ የልብ ምት"
+    "Resting heart rate": "የእረፍት ጊዜ የልብ ምት",
+    "Record the member's :measure first, to set a goal from it.": "ግብ ለማስቀመጥ መጀመሪያ የአባሉን :measure ይመዝግቡ።",
+    "The target is where the member is now. Choose another.": "ኢላማው አባሉ አሁን ያለበት ነው። ሌላ ይምረጡ።",
+    "The goal's day can't be before today.": "የግቡ ቀን ከዛሬ በፊት ሊሆን አይችልም።",
+    "There is already a goal for :measure. Stop it first.": "ለ:measure ግብ አስቀድሞ አለ። መጀመሪያ ያቁሙት።",
+    "This goal is already reached or stopped.": "ይህ ግብ አስቀድሞ ተሳክቷል ወይም ቆሟል።"
 }

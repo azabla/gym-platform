@@ -18,11 +18,12 @@ use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A member's body measurements on a day (ADR 0074): any of the fixed set of
  * measures (Measure), at least one, recorded by the member in the app or by
- * a staff member. BMI is worked out from the weight and the latest height
+ * a staff member. It reaches the member's open goals it gets to. BMI is worked out from the weight and the latest height
  * known, never stored.
  *
  * @property int $id
@@ -89,17 +90,21 @@ class Measurement extends Model
             throw $refusal;
         }
 
-        $measurement = new self;
-        $measurement->forceFill([
-            ...$measured,
-            'organization_id' => $member->organization_id,
-            'member_id' => $member->id,
-            'taken_on' => $takenOn->toDateString(),
-            'note' => blank($note) ? null : trim((string) $note),
-            'recorded_by_staff_id' => $by?->id,
-        ])->save();
+        return DB::transaction(function () use ($member, $takenOn, $measured, $note, $by): self {
+            $measurement = new self;
+            $measurement->forceFill([
+                ...$measured,
+                'organization_id' => $member->organization_id,
+                'member_id' => $member->id,
+                'taken_on' => $takenOn->toDateString(),
+                'note' => blank($note) ? null : trim((string) $note),
+                'recorded_by_staff_id' => $by?->id,
+            ])->save();
 
-        return $measurement;
+            ProgressGoal::reachedBy($measurement);
+
+            return $measurement;
+        });
     }
 
     /**

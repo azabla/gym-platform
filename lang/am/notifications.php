@@ -99,6 +99,12 @@ return [
         'body' => 'በ:gym ከ:trainer ጋር :session_on በ:at የነበረዎት ክፍለ ጊዜ ተሰርዟል። እንደገና ለመያዝ ወደ ስልጠናዎ ተመልሷል።',
     ],
 
+    // Member progress (ADR 0074).
+    'progress_goal_reached' => [
+        'title' => 'ግብዎ ተሳክቷል',
+        'body' => 'በ:gym የ:target ግብዎን አሳክተዋል። እንኳን ደስ አለዎት!',
+    ],
+
     'training_session_reminder' => [
         'title' => 'ክፍለ ጊዜ በ:at',
         'body' => 'በ:gym ከ:trainer ጋር ያለዎት ክፍለ ጊዜ ዛሬ በ:at ይጀምራል።',
