@@ -25,6 +25,7 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\BranchClosure;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Training\Events\ProgressGoalReached;
 use App\Domains\Training\Events\TrainingSessionBooked;
 use App\Domains\Training\Events\TrainingSessionCancelled;
 use App\Domains\Training\Events\TrainingSessionDeclined;
@@ -36,6 +37,7 @@ use App\Notifications\InvoiceSent;
 use App\Notifications\MembershipFrozen;
 use App\Notifications\PaymentLinkSent;
 use App\Notifications\PaymentSucceeded;
+use App\Notifications\ProgressGoalReachedForYou;
 use App\Notifications\PromoCodeGiven;
 use App\Notifications\TrainingSessionBookedForYou;
 use App\Notifications\TrainingSessionCancelledByTheGym;
@@ -215,6 +217,16 @@ final class TellTheMember
                 BranchClosureMessages::tellMembersOf($closure);
             }
         });
+    }
+
+    /**
+     * A measurement reached the member's goal (ADR 0074).
+     */
+    public function handleProgressGoalReached(ProgressGoalReached $event): void
+    {
+        $goal = $event->goal;
+
+        $this->atTheGym($goal->organization_id, fn () => $goal->member()->firstOrFail()->notify(ProgressGoalReachedForYou::for($goal)));
     }
 
     /**

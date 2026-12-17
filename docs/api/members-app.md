@@ -214,6 +214,22 @@ Booking a class uses the plan first, otherwise the pass ending soonest that cove
 
 **A booking:** `id`, `status` (`booked`, `waiting`, `cancelled`, `attended` or `no_show`), `can_cancel`, `class`.
 
+## Progress
+
+The member's body measurements and goals (ADR 0074). The member records their own here; their trainers, owners and managers record them at the gym, seen here too. Only they and the member see them.
+
+Measures (`measure` keys): `weight` (kg), `height` (cm), `body_fat` (%), `muscle_mass` (kg), `waist`, `chest`, `hips`, `arm`, `thigh` (cm) and `resting_heart_rate` (bpm, whole). Each has limits, given in `GET progress`; values are kept to the tenth.
+
+| Request | Answer |
+|---|---|
+| `GET /me/gyms/{gym}/progress` | Where the member stands: `measures` (`key`, `label`, `unit`, `least`, `most`, `decimals`), `latest` keyed by measure (`value`, `taken_on`, `first_value`, `first_taken_on`, `change`; only measures measured), `bmi` (from the latest weight and height, or `null`) and the open `goals` |
+| `GET /me/gyms/{gym}/measurements` | The measurements, newest first, 50 a page: `id`, `taken_on`, `values` (keyed by measure, only those measured), `bmi`, `note`, `recorded_by` (`id`, `name`, or `null` when the member recorded it). With `?measure=weight` only the days it was measured, oldest first, for a chart |
+| `POST /me/gyms/{gym}/measurements` | Record a day: `taken_on` (`Y-m-d`, not after today), any of the measures, and `note`. `201` with the measurement. `422` on `measures` (nothing measured), on the measure (out of its limits), on `taken_on` (in the future). A goal it reaches is marked and the member pushed `progress_goal_reached` |
+| `DELETE /me/gyms/{gym}/measurements/{id}` | Delete one the member recorded (`204`); one recorded by staff is a `403` |
+| `GET /me/gyms/{gym}/goals` | The goals, open first: `id`, `measure`, `unit`, `start_value`, `target`, `latest_value`, `progress` (0 to 1), `by_on` (or `null`), `status` (`active`, `reached`, `missed` once `by_on` passed, `stopped`), `set_by` (`null` when the member set it), `set_at`, `reached_at`, `stopped_at` |
+| `POST /me/gyms/{gym}/goals` | Set a goal: `measure`, `target` and an optional `by_on`, starting from the measure's latest value. `201`. `422` on `measure` (nothing measured yet, or an open goal for it already), `target` (out of limits, or already there) or `by_on` (passed). One open goal a measure |
+| `POST /me/gyms/{gym}/goals/{id}/stop` | Stop following an open goal, whoever set it; `422` on `goal` once reached or stopped |
+
 ## Notifications
 
 ### Push token
@@ -252,6 +268,7 @@ A push has a `title` and `body`, safe for a lock screen, and `data`, every value
 | `invoice_due_soon` | 3 days before an invoice still owed on is due (ADR 0072); also by SMS when no phone has the app | `invoice_id` | that invoice, offering to pay it |
 | `invoice_due_today` | on the day an invoice still owed on is due | `invoice_id` | that invoice, offering to pay it |
 | `invoice_overdue` | 3 days after an invoice still owed on was due | `invoice_id` | that invoice, offering to pay it |
+| `progress_goal_reached` | a measurement reaches one of the member's goals (ADR 0074), under the training preference | `goal_id`, `measure` | progress |
 | `visit_denied` | a check-in is turned away | `check_in_id`, `reason_code` | visits |
 | `visits_running_low` | a visit pack has one visit left | `membership_id` | that membership |
 | `branch_closed` | the member's home branch will be closed all day: when a closure within 14 days is added, and at 09:00 the day before | `branch_id` | the branches, with its closures |

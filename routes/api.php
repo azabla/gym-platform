@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\V1\Me\MyPaymentLinkController;
 use App\Http\Controllers\Api\V1\Me\MyPhotoController;
 use App\Http\Controllers\Api\V1\Me\MyPlanController;
 use App\Http\Controllers\Api\V1\Me\MyPlanPurchaseController;
+use App\Http\Controllers\Api\V1\Me\MyProgressController;
 use App\Http\Controllers\Api\V1\Me\MyPromoCodesController;
 use App\Http\Controllers\Api\V1\Me\MyPushTokenController;
 use App\Http\Controllers\Api\V1\Me\MyTrainingController;
@@ -54,6 +55,7 @@ use App\Http\Controllers\Api\V1\Organizations\MemberController;
 use App\Http\Controllers\Api\V1\Organizations\MemberDataController;
 use App\Http\Controllers\Api\V1\Organizations\MemberDiscountGroupController;
 use App\Http\Controllers\Api\V1\Organizations\MemberPhotoController;
+use App\Http\Controllers\Api\V1\Organizations\MemberProgressController;
 use App\Http\Controllers\Api\V1\Organizations\MemberPromoCodeController;
 use App\Http\Controllers\Api\V1\Organizations\MembershipCancellationController;
 use App\Http\Controllers\Api\V1\Organizations\MembershipController;
@@ -203,6 +205,20 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::post('invoices/{invoice}/payment-link', [MyInvoicesController::class, 'pay'])
                     ->whereNumber('invoice')
                     ->name('invoices.payment-link.store');
+                // Body measurements and goals (ADR 0074).
+                Route::get('progress', [MyProgressController::class, 'show'])->name('progress.show');
+                Route::get('measurements', [MyProgressController::class, 'measurements'])->name('measurements.index');
+                Route::post('measurements', [MyProgressController::class, 'record'])
+                    ->middleware('throttle:30,1')
+                    ->name('measurements.store');
+                Route::delete('measurements/{measurement}', [MyProgressController::class, 'destroy'])
+                    ->whereNumber('measurement')
+                    ->name('measurements.destroy');
+                Route::get('goals', [MyProgressController::class, 'goals'])->name('goals.index');
+                Route::post('goals', [MyProgressController::class, 'setGoal'])->name('goals.store');
+                Route::post('goals/{goal}/stop', [MyProgressController::class, 'stopGoal'])
+                    ->whereNumber('goal')
+                    ->name('goals.stop');
                 // Class passes (ADR 0057).
                 Route::get('class-pass-types', [MyClassPassesController::class, 'types'])->name('class-pass-types.index');
                 Route::post('class-pass-types/{class_pass_type}/purchase', [MyClassPassesController::class, 'buy'])
@@ -325,6 +341,14 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                     ->name('members.photo.update');
                 Route::delete('members/{member}/photo', [MemberPhotoController::class, 'destroy'])
                     ->name('members.photo.destroy');
+                // A member's body measurements and goals (ADR 0074).
+                Route::get('members/{member}/progress', [MemberProgressController::class, 'show'])->name('members.progress.show');
+                Route::get('members/{member}/measurements', [MemberProgressController::class, 'measurements'])->name('members.measurements.index');
+                Route::post('members/{member}/measurements', [MemberProgressController::class, 'record'])->name('members.measurements.store');
+                Route::delete('measurements/{measurement}', [MemberProgressController::class, 'destroy'])->name('measurements.destroy');
+                Route::get('members/{member}/goals', [MemberProgressController::class, 'goals'])->name('members.goals.index');
+                Route::post('members/{member}/goals', [MemberProgressController::class, 'setGoal'])->name('members.goals.store');
+                Route::post('progress-goals/{progress_goal}/stop', [MemberProgressController::class, 'stopGoal'])->name('progress-goals.stop');
                 // A copy of a member's data, for them to keep (ADR 0049).
                 Route::get('members/{member}/data', MemberDataController::class)
                     ->middleware('throttle:10,1')

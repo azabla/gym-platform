@@ -221,6 +221,21 @@ Ethiopian date first, with the Gregorian date beside it.
 | trainer pay, pay a session | የአሰልጣኞች ክፍያ, የአንድ ክፍለ ጊዜ ክፍያ | ክፍያ ወስን, ክፍያ መዝግብ | | |
 | earnings, earned | ገቢ | | | My earnings is የእኔ ገቢ |
 
+### Progress (ADR 0074)
+
+| English | Amharic | Button | Status | Notes |
+|---|---|---|---|---|
+| progress | እድገት | | | the section and the actions' menu |
+| measurement | ልኬት (ልኬቶች) | ልኬቶችን መዝግብ | | to delete one is ማጥፋት (ልኬት አጥፋ), never ሰርዝ |
+| weight, height | ክብደት, ቁመት | | | |
+| body fat, muscle mass | የሰውነት ስብ, የጡንቻ ክብደት | | | |
+| waist, chest, hips, arm, thigh | ወገብ, ደረት, ዳሌ, ክንድ, ጭን | | | |
+| resting heart rate | የእረፍት ጊዜ የልብ ምት | | | |
+| goal | ግብ (ግቦች) | ግብ አስቀምጥ, ግቡን አቁም | | |
+| target | ዒላማ | | | |
+| goal reached | | | ግቡ ተሳክቷል | not የደረሳቸው, which is for announcements reaching members |
+| missed, stopped | | | አልተሳካም, ቆሟል | |
+
 ### Group classes
 
 | English | Amharic | Button | Status | Notes |

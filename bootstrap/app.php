@@ -19,6 +19,7 @@ use App\Domains\Organizations\Exceptions\BranchClosureRefused;
 use App\Domains\Organizations\Exceptions\GymSuspended;
 use App\Domains\Organizations\Exceptions\StaffRefused;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Training\Exceptions\ProgressRefused;
 use App\Domains\Training\Exceptions\TrainingRefused;
 use App\Http\Middleware\ActAsMember;
 use App\Http\Middleware\ActAsOrganization;
@@ -142,6 +143,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // A delivery, count or sale the stock rules refuse (ADR 0073).
         $exceptions->map(fn (StockRefused $exception) => ValidationException::withMessages([
+            $exception->field => $exception->getMessage(),
+        ]));
+
+        // A measurement or goal the progress rules refuse (ADR 0074).
+        $exceptions->map(fn (ProgressRefused $exception) => ValidationException::withMessages([
             $exception->field => $exception->getMessage(),
         ]));
 
