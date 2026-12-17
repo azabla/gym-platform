@@ -14,6 +14,7 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Shared\Money\Money;
+use App\Domains\Training\Models\Measurement;
 use App\Domains\Training\Models\TrainingPack;
 use App\Domains\Training\Models\TrainingSession;
 use App\Filament\Staff\Resources\Members\Pages\ListMembers;
@@ -83,6 +84,7 @@ it('erases the member on the day, keeping their money with no name, and their ac
     Payment::receive($membership, Money::of('1,000'), PaymentMethod::Cash, null, $this->branch, CarbonImmutable::parse('2026-11-01'), $owner);
     $session = TrainingSession::factory()->for(TrainingPack::factory()->for($this->member), 'pack')->create(['note' => 'Bad knee']);
     $invoice = Invoice::raise($owner, $this->member, $this->branch, [['description' => 'Towel', 'quantity' => 1, 'unit_price' => Money::of('50')]], note: 'Broke the mirror after the knee injury');
+    Measurement::record($this->member, CarbonImmutable::parse('2026-11-28'), ['weight' => 80], $owner);
     $this->member->requestErasure($owner, 'Asked.');
 
     $this->travelTo(CarbonImmutable::parse('2026-12-28 10:00', 'Africa/Addis_Ababa'));
@@ -99,5 +101,6 @@ it('erases the member on the day, keeping their money with no name, and their ac
         ->and($user->refresh()->name)->toBe('Erased')
         ->and(DB::table('training_sessions')->where('id', $session->id)->value('note'))->toBeNull()
         ->and(DB::table('invoices')->where('id', $invoice->id)->value('note'))->toBeNull()
-        ->and(DB::table('invoices')->where('id', $invoice->id)->value('total_minor'))->toBe(5000);
+        ->and(DB::table('invoices')->where('id', $invoice->id)->value('total_minor'))->toBe(5000)
+        ->and(DB::table('measurements')->where('member_id', $this->member->id)->exists())->toBeFalse();
 });

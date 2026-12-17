@@ -15,6 +15,8 @@ use App\Domains\Members\Photos\MemberPhoto;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Models\MembershipFreeze;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Training\Enums\Measure;
+use App\Domains\Training\Models\Measurement;
 use App\Notifications\MessageText;
 use Carbon\CarbonInterface;
 use Illuminate\Notifications\DatabaseNotification;
@@ -62,6 +64,7 @@ final class MemberData
         $zip->addFromString('payments.csv', Csv::text(...$this->payments()));
         $zip->addFromString('invoices.csv', Csv::text(...$this->invoices()));
         $zip->addFromString('visits.csv', Csv::text(...$this->visits()));
+        $zip->addFromString('measurements.csv', Csv::text(...$this->measurements()));
         $zip->addFromString('messages.csv', Csv::text(...$this->messages($language)));
 
         $photo = app(MemberPhoto::class)->contentsOf($this->member);
@@ -201,6 +204,27 @@ final class MemberData
         }
 
         return [['When', 'Branch', 'Result', 'Reason', 'How'], $rows];
+    }
+
+    /**
+     * The member's body measurements, oldest first (ADR 0074).
+     *
+     * @return array{0: list<string>, 1: list<list<string>>}
+     */
+    private function measurements(): array
+    {
+        $rows = [];
+
+        foreach (Measurement::query()->where('member_id', $this->member->getKey())->with('recordedBy.user')->orderBy('taken_on')->orderBy('id')->get() as $measurement) {
+            $rows[] = [
+                $measurement->taken_on->format('Y-m-d'),
+                ...array_map(fn (Measure $measure): string => (string) $measurement->valueOf($measure), Measure::cases()),
+                (string) $measurement->note,
+                $measurement->recorded_by_staff_id === null ? 'You' : (string) $measurement->recordedBy?->user?->name,
+            ];
+        }
+
+        return [['Taken on', ...array_map(fn (Measure $measure): string => "{$measure->label()} ({$measure->unit()})", Measure::cases()), 'Note', 'Recorded by'], $rows];
     }
 
     /**

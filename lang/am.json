@@ -1981,5 +1981,18 @@
     "What they buy": "የሚገዙት",
     "What was sold, at the price then.": "የተሸጠው፣ በወቅቱ ዋጋ።",
     "Each product at each branch over the period: how many at the start, received, sold, back from voided sales, the counted difference and how many at the end, with their worth at cost.": "በጊዜው ውስጥ እያንዳንዱ ዕቃ በእያንዳንዱ ቅርንጫፍ፤ መጀመሪያ ላይ የነበረው፣ የገባው፣ የተሸጠው፣ ውድቅ ከተደረጉ ሽያጮች የተመለሰው፣ በቆጠራ የተገኘው ልዩነትና መጨረሻ ላይ የቀረው፣ ከተገዛበት ዋጋ ጋር።",
-    "Every product sold at the shop in the period, one row a product, with the price, and the cost and margin where a cost price is set; voided sales marked.": "በጊዜው ውስጥ በሱቁ የተሸጠ እያንዳንዱ ዕቃ፣ ለእያንዳንዱ ዕቃ አንድ ረድፍ፣ ከዋጋው ጋር፤ የተገዛበት ዋጋ ካለ ወጪውና ትርፉ፤ ውድቅ የተደረጉ ሽያጮች ምልክት ተደርጎባቸዋል።"
+    "Every product sold at the shop in the period, one row a product, with the price, and the cost and margin where a cost price is set; voided sales marked.": "በጊዜው ውስጥ በሱቁ የተሸጠ እያንዳንዱ ዕቃ፣ ለእያንዳንዱ ዕቃ አንድ ረድፍ፣ ከዋጋው ጋር፤ የተገዛበት ዋጋ ካለ ወጪውና ትርፉ፤ ውድቅ የተደረጉ ሽያጮች ምልክት ተደርጎባቸዋል።",
+    "A measurement can't be dated in the future.": "ልኬት ወደፊት ባለ ቀን ሊመዘገብ አይችልም።",
+    "Enter at least one measurement.": "ቢያንስ አንድ ልኬት ያስገቡ።",
+    ":measure must be from :least to :most.": ":measure ከ:least እስከ :most መሆን አለበት።",
+    "Weight": "ክብደት",
+    "Height": "ቁመት",
+    "Body fat": "የሰውነት ስብ",
+    "Muscle mass": "የጡንቻ ክብደት",
+    "Waist": "ወገብ",
+    "Chest": "ደረት",
+    "Hips": "ዳሌ",
+    "Arm": "ክንድ",
+    "Thigh": "ጭን",
+    "Resting heart rate": "የእረፍት ጊዜ የልብ ምት"
 }

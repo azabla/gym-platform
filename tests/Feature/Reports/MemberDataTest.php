@@ -16,6 +16,7 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Shared\Money\Money;
+use App\Domains\Training\Models\Measurement;
 use App\Reports\MemberData;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
@@ -44,6 +45,7 @@ it('puts everything the gym holds about the member in one ZIP, with a note in th
         'data' => json_encode(['details' => ['amount' => '3,000.00 ETB', 'plan' => 'Monthly', 'gym' => 'Demo Gym'], 'data' => []]), 'created_at' => now(),
     ]);
     app(MemberPhoto::class)->store($this->member, UploadedFile::fake()->image('me.jpg', 400, 400)->getContent());
+    Measurement::record($this->member, CarbonImmutable::parse('2026-11-27'), ['weight' => 82.46, 'waist' => 91], $this->owner, 'Before breakfast');
     $this->member->update(['message_language' => 'am']);
 
     $export = new MemberData($this->member->refresh(), $this->gym);
@@ -57,6 +59,7 @@ it('puts everything the gym holds about the member in one ZIP, with a note in th
         ->and($zip->getFromName('payments.csv'))->toContain('3000.00,ETB,Cash,"Main Branch"')
         ->and($zip->getFromName('invoices.csv'))->toContain('INV-1,2026-11-28,,"2 x Towel at 50.00",100.00,ETB,"Two towels lost"')
         ->and($zip->getFromName('visits.csv'))->toContain('"2026-11-20 07:15","Main Branch","Let in"')
+        ->and($zip->getFromName('measurements.csv'))->toContain('2026-11-27,82.5,,,,91,,,,,,"Before breakfast"')
         ->and($zip->getFromName('messages.csv'))->toContain('3,000.00 ETB')
         ->and($zip->getFromName('photo.jpg'))->not->toBeFalse();
 });
