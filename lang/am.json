@@ -2131,5 +2131,9 @@
     ":trials trials, :joined joined": ":trials ሙከራዎች፣ :joined አባል ሆነዋል",
     ":trials trials, :joined joined; :share% of the new ones joined": ":trials ሙከራዎች፣ :joined አባል ሆነዋል፤ ከአዲሶቹ :share% አባል ሆነዋል",
     "Leads to follow up": "ክትትል የሚፈልጉ ተጠባባቂ ደንበኞች",
-    "No leads to follow up": "ክትትል የሚፈልግ ተጠባባቂ ደንበኛ የለም"
+    "No leads to follow up": "ክትትል የሚፈልግ ተጠባባቂ ደንበኛ የለም",
+    "Online sign-ups": "የኦንላይን ምዝገባዎች",
+    "Someone signed up on the gym's public page, at your branches.": "አንድ ሰው በቅርንጫፎችዎ በጂሙ የሕዝብ ገጽ ላይ ተመዝግቧል።",
+    "Put this link on your social media or website. Whoever signs up there becomes a lead, and the desk is told.": "ይህን ሊንክ በማህበራዊ ሚዲያዎ ወይም በድረ ገጽዎ ላይ ያስቀምጡ። በዚያ የሚመዘገብ ሰው ተጠባባቂ ደንበኛ ይሆናል፤ ለመስተንግዶውም ይነገራል።",
+    "Sign-up page": "የምዝገባ ገጽ"
 }

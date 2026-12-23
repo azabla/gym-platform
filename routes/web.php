@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ClosedGymData;
 use App\Http\Controllers\EndSupportVisitController;
+use App\Http\Controllers\JoinController;
 use App\Http\Controllers\PlatformBillController;
 use App\Http\Controllers\Staff\ForgotStaffPasswordController;
 use App\Http\Controllers\Staff\StaffPasswordController;
@@ -13,6 +14,13 @@ Route::get('/', function () {
 
 // Where Chapa sends a member after paying: back to the app, which has the API confirm the payment (ADR 0022).
 Route::view('payments/returned', 'payments.returned')->name('payments.returned');
+
+// A gym's public sign-up page, whose sign-ups become leads (ADR 0075). The controller allows
+// five sign-ups an hour from each IP address; this stops floods of anything else.
+Route::get('join/{gym:slug}', [JoinController::class, 'show'])->name('join');
+Route::post('join/{gym:slug}', [JoinController::class, 'store'])
+    ->middleware('throttle:30,1')
+    ->name('join.store');
 
 // The platform's invoice to a gym, to read or print, for platform admins and the gym's owners (ADR 0045).
 Route::get('platform-bill/invoices/{invoice}', [PlatformBillController::class, 'show'])

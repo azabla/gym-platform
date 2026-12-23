@@ -71,6 +71,17 @@ final class StaffRecipients
     }
 
     /**
+     * Someone who signed up online (ADR 0075): owners, managers and
+     * receptionists at the branch they want, or at any when they named none.
+     *
+     * @return Collection<int, Staff>
+     */
+    public static function forLeadsAt(?Branch $branch): Collection
+    {
+        return $branch === null ? self::forMembersAnywhere() : self::forMembersAt($branch);
+    }
+
+    /**
      * The topics a role hears about, for choosing push and SMS (ADR 0035):
      * money for the roles that hear about money, members for those that hear
      * about members. Trainers hear nothing.
@@ -89,6 +100,7 @@ final class StaffRecipients
         if (in_array($role, self::ROLES_FOR_MEMBERS, true)) {
             $topics[] = StaffNotificationTopic::AppFreezes;
             $topics[] = StaffNotificationTopic::MembersToCall;
+            $topics[] = StaffNotificationTopic::Leads;
         }
 
         if (in_array($role, self::ROLES_FOR_THE_DOOR, true)) {

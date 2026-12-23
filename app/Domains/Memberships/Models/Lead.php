@@ -8,6 +8,7 @@ use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Enums\LeadNoteKind;
 use App\Domains\Memberships\Enums\LeadSource;
 use App\Domains\Memberships\Enums\LeadStatus;
+use App\Domains\Memberships\Events\LeadSignedUp;
 use App\Domains\Memberships\Exceptions\LeadRefused;
 use App\Domains\Memberships\Policies\LeadPolicy;
 use App\Domains\Organizations\Enums\StaffRole;
@@ -132,12 +133,16 @@ class Lead extends Model
 
             if ($existing !== null) {
                 $existing->forceFill([
-                    'next_follow_up_on' => $followUpOn?->toDateString() ?? $existing->next_follow_up_on?->toDateString(),
+                    'next_follow_up_on' => $followUpOn?->toDateString() ?? $existing->next_follow_up_on?->toDateString() ?? ($addedBy === null ? $gym->today()->toDateString() : null),
                     'assigned_staff_id' => $assignedTo->id ?? $existing->assigned_staff_id,
                     'branch_id' => $existing->branch_id ?? $branch?->id,
                     'email' => $existing->email ?? (blank($email) ? null : trim((string) $email)),
                 ]);
                 $existing->note($source === LeadSource::OnlineForm ? LeadNoteKind::SignedUp : LeadNoteKind::Note, $askedAgain, $addedBy);
+
+                if ($source === LeadSource::OnlineForm) {
+                    LeadSignedUp::dispatch($existing);
+                }
 
                 return $existing;
             }
@@ -160,6 +165,7 @@ class Lead extends Model
 
             if ($source === LeadSource::OnlineForm) {
                 $lead->note(LeadNoteKind::SignedUp, blank($interest) ? __('Signed up online.') : trim((string) $interest), null);
+                LeadSignedUp::dispatch($lead);
             }
 
             return $lead;

@@ -140,6 +140,13 @@ return [
         'sms' => ':gym: :from handed you :amount at :branch. Confirm it in the panel.',
     ],
 
+    // Online sign-ups (ADR 0075): to the desk of the branch they want. No name, as leads are erased.
+    'staff_new_lead' => [
+        'title' => 'New online sign-up',
+        'body' => 'Someone signed up online for :place. Open the lead to call them.',
+        'sms' => ':gym: someone signed up online for :place. Open Leads in the panel to call them.',
+    ],
+
     // Repeats whose audience was archived (ADR 0066): to who made them.
     'staff_repeat_stopped' => [
         'title' => 'Repeat stopped: :name',
