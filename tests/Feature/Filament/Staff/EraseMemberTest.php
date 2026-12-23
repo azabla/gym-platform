@@ -7,6 +7,7 @@ use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Identity\Models\User;
 use App\Domains\Members\Models\Member;
+use App\Domains\Memberships\Models\Lead;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Models\Plan;
 use App\Domains\Organizations\Enums\StaffRole;
@@ -88,6 +89,7 @@ it('erases the member on the day, keeping their money with no name, and their ac
     $invoice = Invoice::raise($owner, $this->member, $this->branch, [['description' => 'Towel', 'quantity' => 1, 'unit_price' => Money::of('50')]], note: 'Broke the mirror after the knee injury');
     Measurement::record($this->member, CarbonImmutable::parse('2026-11-28'), ['weight' => 80], $owner);
     ProgressGoal::set($this->member, Measure::Weight, 75, null, $owner);
+    $lead = Lead::factory()->for($this->gym)->create(['phone' => $this->member->phone, 'member_id' => $this->member->id, 'status' => 'joined', 'joined_at' => now()]);
     $this->member->requestErasure($owner, 'Asked.');
 
     $this->travelTo(CarbonImmutable::parse('2026-12-28 10:00', 'Africa/Addis_Ababa'));
@@ -106,5 +108,6 @@ it('erases the member on the day, keeping their money with no name, and their ac
         ->and(DB::table('invoices')->where('id', $invoice->id)->value('note'))->toBeNull()
         ->and(DB::table('invoices')->where('id', $invoice->id)->value('total_minor'))->toBe(5000)
         ->and(DB::table('measurements')->where('member_id', $this->member->id)->exists())->toBeFalse()
-        ->and(DB::table('progress_goals')->where('member_id', $this->member->id)->exists())->toBeFalse();
+        ->and(DB::table('progress_goals')->where('member_id', $this->member->id)->exists())->toBeFalse()
+        ->and(DB::table('leads')->where('id', $lead->id)->exists())->toBeFalse();
 });

@@ -9,6 +9,7 @@ use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Receipts\ExpenseReceipt;
 use App\Domains\Identity\Models\User;
 use App\Domains\Members\Models\Member;
+use App\Domains\Memberships\Models\Lead;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Models\Plan;
 use App\Domains\Organizations\Exceptions\GymSuspensionRefused;
@@ -37,6 +38,7 @@ beforeEach(function () {
     $membership = Membership::sell($this->member, Plan::factory()->for($this->gym)->create(['price' => Money::of('3,000')]), CarbonImmutable::parse('2026-11-01'), $this->owner);
     $this->payment = Payment::receive($membership, Money::of('3,000'), PaymentMethod::Cash, null, $branch, CarbonImmutable::parse('2026-11-01'), $this->owner);
     $this->expense = Expense::factory()->for($this->gym)->create(['payee' => 'Landlord Abebe', 'note' => 'Rent']);
+    Lead::factory()->for($this->gym)->create(['full_name' => 'Dawit Alemu', 'phone' => '+251922000111']);
 
     // The owner also works at another gym, so their account stays.
     $this->elsewhere = Organization::factory()->create();
@@ -83,6 +85,7 @@ it('forgets the gym\'s people on the day and keeps the money, with no one named'
         ->and(ActivityRecord::query()->acrossOrganizations()->where('organization_id', $this->gym->id)->count())->toBe(0)
         ->and(DB::table('payments')->where('id', $this->payment->id)->value('amount_minor'))->toBe(300000)
         ->and(DB::table('expenses')->where('id', $this->expense->id)->value('payee'))->toBeNull()
+        ->and(DB::table('leads')->where('organization_id', $this->gym->id)->exists())->toBeFalse()
         ->and(DB::table('staff')->where('organization_id', $this->gym->id)->whereNull('deleted_at')->count())->toBe(0);
 
     expect($this->memberUser->refresh()->name)->toBe('Erased')

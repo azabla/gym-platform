@@ -1,0 +1,425 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\Memberships\Models;
+
+use App\Domains\Members\Models\Member;
+use App\Domains\Memberships\Enums\LeadNoteKind;
+use App\Domains\Memberships\Enums\LeadSource;
+use App\Domains\Memberships\Enums\LeadStatus;
+use App\Domains\Memberships\Exceptions\LeadRefused;
+use App\Domains\Memberships\Policies\LeadPolicy;
+use App\Domains\Organizations\Enums\StaffRole;
+use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Shared\PhoneNumber\PhoneNumber;
+use Carbon\CarbonImmutable;
+use Database\Factories\LeadFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Someone who asked about joining the gym (ADR 0075): who they are, where
+ * they came from, the branch they want, who follows them up and when, and
+ * where they stand, from new to joined or lost, with a history of calls,
+ * texts, visits and notes. One open lead a phone in a gym: asking again adds
+ * to the open one, and a lost lead who asks again is reopened.
+ *
+ * @property int $id
+ * @property int $organization_id
+ * @property int|null $branch_id
+ * @property string $full_name
+ * @property string $phone
+ * @property string|null $email
+ * @property LeadSource $source
+ * @property string|null $interest
+ * @property LeadStatus $status
+ * @property CarbonImmutable|null $next_follow_up_on
+ * @property int|null $assigned_staff_id
+ * @property int|null $added_by_staff_id
+ * @property int|null $member_id
+ * @property CarbonImmutable|null $trial_started_at
+ * @property CarbonImmutable|null $joined_at
+ * @property CarbonImmutable|null $lost_at
+ * @property string|null $lost_reason
+ * @property CarbonImmutable $last_activity_at
+ * @property CarbonImmutable|null $created_at
+ */
+#[UseFactory(LeadFactory::class)]
+#[UsePolicy(LeadPolicy::class)]
+class Lead extends Model
+{
+    /** @use HasFactory<LeadFactory> */
+    use BelongsToOrganization, HasFactory;
+
+    /** The roles that work with leads. */
+    public const ROLES = [StaffRole::Owner, StaffRole::Manager, StaffRole::Receptionist];
+
+    /** Leads that never joined are erased this many months after their last activity. */
+    public const KEPT_MONTHS = 12;
+
+    /**
+     * The same defaults as the database columns.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'status' => 'new',
+    ];
+
+    /**
+     * Add someone who asked about joining. By staff, at a branch they work
+     * at or none; with no staff, from the gym's online form. If the phone
+     * has an open lead, what they asked is added to it instead, and a lost
+     * lead is reopened, so the same person is never followed up twice.
+     *
+     * @throws LeadRefused
+     */
+    public static function add(
+        string $fullName,
+        PhoneNumber $phone,
+        LeadSource $source,
+        ?Branch $branch,
+        ?Staff $addedBy,
+        ?string $email = null,
+        ?string $interest = null,
+        ?CarbonImmutable $followUpOn = null,
+        ?Staff $assignedTo = null,
+    ): self {
+        $gym = self::gymOf($branch, $addedBy);
+        $member = Member::query()->where('organization_id', $gym->id)->where('phone', $phone->e164)->first();
+
+        $refusal = match (true) {
+            $addedBy !== null && $branch !== null && ! $addedBy->worksAt($branch) => LeadRefused::notAtBranch(),
+            $member !== null && self::hasMembershipNow($member, $gym->today()) => LeadRefused::alreadyAMember($member->full_name),
+            $followUpOn !== null && $followUpOn->lessThan($gym->today()) => LeadRefused::followUpPassed(),
+            $assignedTo !== null && ! self::mayFollowUp($assignedTo, $branch) => LeadRefused::cannotFollowUp(),
+            default => null,
+        };
+
+        if ($refusal !== null) {
+            throw $refusal;
+        }
+
+        return DB::transaction(function () use ($fullName, $phone, $source, $branch, $addedBy, $email, $interest, $followUpOn, $assignedTo, $gym): self {
+            $existing = self::query()
+                ->where('organization_id', $gym->id)
+                ->where('phone', $phone->e164)
+                ->whereIn('status', [...array_map(fn (LeadStatus $status): string => $status->value, LeadStatus::open()), LeadStatus::Lost->value])
+                ->orderByRaw("status = 'lost'")
+                ->orderByDesc('id')
+                ->lockForUpdate()
+                ->first();
+
+            $askedAgain = trim(__('Asked again: :how', ['how' => __($source->label())]).(blank($interest) ? '' : '. '.trim((string) $interest)));
+
+            if ($existing !== null && $existing->status === LeadStatus::Lost) {
+                $existing->reopen($addedBy);
+            }
+
+            if ($existing !== null) {
+                $existing->forceFill([
+                    'next_follow_up_on' => $followUpOn?->toDateString() ?? $existing->next_follow_up_on?->toDateString(),
+                    'assigned_staff_id' => $assignedTo->id ?? $existing->assigned_staff_id,
+                    'branch_id' => $existing->branch_id ?? $branch?->id,
+                    'email' => $existing->email ?? (blank($email) ? null : trim((string) $email)),
+                ]);
+                $existing->note($source === LeadSource::OnlineForm ? LeadNoteKind::SignedUp : LeadNoteKind::Note, $askedAgain, $addedBy);
+
+                return $existing;
+            }
+
+            $lead = new self;
+            $lead->forceFill([
+                'organization_id' => $gym->id,
+                'branch_id' => $branch?->id,
+                'full_name' => trim($fullName),
+                'phone' => $phone->e164,
+                'email' => blank($email) ? null : trim((string) $email),
+                'source' => $source,
+                'interest' => blank($interest) ? null : trim((string) $interest),
+                'status' => LeadStatus::New,
+                'next_follow_up_on' => $followUpOn?->toDateString() ?? ($addedBy === null ? $gym->today()->toDateString() : null),
+                'assigned_staff_id' => $assignedTo?->id,
+                'added_by_staff_id' => $addedBy?->id,
+                'last_activity_at' => CarbonImmutable::now(),
+            ])->save();
+
+            if ($source === LeadSource::OnlineForm) {
+                $lead->note(LeadNoteKind::SignedUp, blank($interest) ? __('Signed up online.') : trim((string) $interest), null);
+            }
+
+            return $lead;
+        });
+    }
+
+    /**
+     * Log a call, visit or note, and the next day to follow up, if any. A
+     * call or a visit means the lead was spoken to: a new lead becomes
+     * contacted.
+     *
+     * @throws LeadRefused
+     */
+    public function logNote(LeadNoteKind $kind, string $body, Staff $by, ?CarbonImmutable $followUpOn = null): LeadNote
+    {
+        $this->refuseUnlessOpen();
+
+        if ($followUpOn !== null && $followUpOn->lessThan($this->gym()->today())) {
+            throw LeadRefused::followUpPassed();
+        }
+
+        return DB::transaction(function () use ($kind, $body, $by, $followUpOn): LeadNote {
+            if ($this->status === LeadStatus::New && in_array($kind, [LeadNoteKind::Call, LeadNoteKind::Sms, LeadNoteKind::Visit], true)) {
+                $this->status = LeadStatus::Contacted;
+            }
+
+            if ($followUpOn !== null) {
+                $this->next_follow_up_on = $followUpOn;
+            }
+
+            return $this->note($kind, $body, $by);
+        });
+    }
+
+    /**
+     * Set or clear the next day to follow the lead up.
+     *
+     * @throws LeadRefused
+     */
+    public function followUpOn(?CarbonImmutable $day): void
+    {
+        $this->refuseUnlessOpen();
+
+        if ($day !== null && $day->lessThan($this->gym()->today())) {
+            throw LeadRefused::followUpPassed();
+        }
+
+        $this->forceFill(['next_follow_up_on' => $day?->toDateString(), 'last_activity_at' => CarbonImmutable::now()])->save();
+    }
+
+    /**
+     * Give the lead to a staff member to follow up, or to nobody.
+     *
+     * @throws LeadRefused
+     */
+    public function assignTo(?Staff $staff): void
+    {
+        if ($staff !== null && ! self::mayFollowUp($staff, $this->branch)) {
+            throw LeadRefused::cannotFollowUp();
+        }
+
+        $this->forceFill(['assigned_staff_id' => $staff?->id, 'last_activity_at' => CarbonImmutable::now()])->save();
+    }
+
+    /**
+     * The lead won't join, for the reason given. Nothing more is followed up.
+     *
+     * @throws LeadRefused
+     */
+    public function lose(string $reason, Staff $by): void
+    {
+        $this->refuseUnlessOpen();
+
+        DB::transaction(function () use ($reason, $by): void {
+            $this->forceFill([
+                'status' => LeadStatus::Lost,
+                'lost_at' => CarbonImmutable::now(),
+                'lost_reason' => trim($reason),
+                'next_follow_up_on' => null,
+            ]);
+            $this->note(LeadNoteKind::Lost, trim($reason), $by);
+        });
+    }
+
+    /**
+     * Follow a lost lead up again: back to contacted, or new if they never
+     * were, while no other lead with the phone is open.
+     *
+     * @throws LeadRefused
+     */
+    public function reopen(?Staff $by): void
+    {
+        if ($this->status !== LeadStatus::Lost) {
+            throw LeadRefused::notLost();
+        }
+
+        $anotherOpen = self::query()->where('organization_id', $this->organization_id)->where('phone', $this->phone)
+            ->whereKeyNot($this->id)
+            ->whereIn('status', array_map(fn (LeadStatus $status): string => $status->value, LeadStatus::open()))
+            ->exists();
+
+        if ($anotherOpen) {
+            throw LeadRefused::anotherOpenLead();
+        }
+
+        DB::transaction(function () use ($by): void {
+            $spokenTo = $this->notes()->whereIn('kind', [LeadNoteKind::Call->value, LeadNoteKind::Sms->value, LeadNoteKind::Visit->value])->exists();
+            $this->forceFill([
+                'status' => $this->trial_started_at !== null ? LeadStatus::Trial : ($spokenTo ? LeadStatus::Contacted : LeadStatus::New),
+                'lost_at' => null,
+                'lost_reason' => null,
+            ]);
+            $this->note(LeadNoteKind::Reopened, __('Reopened.'), $by);
+        });
+    }
+
+    /**
+     * Whether the staff member can be given leads at the branch: an owner,
+     * or a manager or receptionist who works there (anywhere for no branch).
+     */
+    public static function mayFollowUp(Staff $staff, ?Branch $branch): bool
+    {
+        return in_array($staff->role, self::ROLES, true)
+            && $staff->deleted_at === null
+            && ($branch === null || $staff->worksAt($branch));
+    }
+
+    public function isOpen(): bool
+    {
+        return $this->status->isOpen();
+    }
+
+    /**
+     * Leads the staff member works with: all for staff at every branch,
+     * otherwise those at their branches and those with no branch.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function seenBy(Builder $query, Staff $staff): void
+    {
+        $branchIds = $staff->limitedToBranchIds();
+
+        if ($branchIds !== null) {
+            $query->where(fn (Builder $query) => $query->whereNull('branch_id')->orWhereIn('branch_id', $branchIds));
+        }
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function open(Builder $query): void
+    {
+        $query->whereIn('status', array_map(fn (LeadStatus $status): string => $status->value, LeadStatus::open()));
+    }
+
+    /**
+     * Open leads to follow up on the day or before.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function dueBy(Builder $query, CarbonImmutable $day): void
+    {
+        $query->open()->whereNotNull('next_follow_up_on')->where('next_follow_up_on', '<=', $day->toDateString());
+    }
+
+    /** @return BelongsTo<Branch, $this> */
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    /** @return BelongsTo<Staff, $this> */
+    public function assignedTo(): BelongsTo
+    {
+        return $this->belongsTo(Staff::class, 'assigned_staff_id')->withTrashed();
+    }
+
+    /** @return BelongsTo<Staff, $this> */
+    public function addedBy(): BelongsTo
+    {
+        return $this->belongsTo(Staff::class, 'added_by_staff_id')->withTrashed();
+    }
+
+    /** @return BelongsTo<Member, $this> */
+    public function member(): BelongsTo
+    {
+        return $this->belongsTo(Member::class)->withTrashed();
+    }
+
+    /** @return HasMany<LeadNote, $this> */
+    public function notes(): HasMany
+    {
+        return $this->hasMany(LeadNote::class);
+    }
+
+    /**
+     * Add to the history and save the lead with it, as its latest activity.
+     */
+    public function note(LeadNoteKind $kind, string $body, ?Staff $by): LeadNote
+    {
+        $this->last_activity_at = CarbonImmutable::now();
+        $this->save();
+
+        $note = new LeadNote;
+        $note->forceFill([
+            'organization_id' => $this->organization_id,
+            'lead_id' => $this->id,
+            'kind' => $kind,
+            'body' => mb_substr(trim($body), 0, 1000),
+            'staff_id' => $by?->id,
+            'created_at' => CarbonImmutable::now(),
+        ])->save();
+
+        return $note;
+    }
+
+    /**
+     * Whether the member has a membership, not cancelled, on the day.
+     */
+    public static function hasMembershipNow(Member $member, CarbonImmutable $today): bool
+    {
+        return Membership::query()->where('member_id', $member->id)->notCancelled()->overlapping($today, $today)->exists();
+    }
+
+    /**
+     * @throws LeadRefused
+     */
+    private function refuseUnlessOpen(): void
+    {
+        if (! $this->isOpen()) {
+            throw LeadRefused::closed();
+        }
+    }
+
+    private function gym(): Organization
+    {
+        return Organization::query()->findOrFail($this->organization_id);
+    }
+
+    private static function gymOf(?Branch $branch, ?Staff $addedBy): Organization
+    {
+        $organizationId = $branch->organization_id ?? $addedBy->organization_id ?? app(CurrentOrganization::class)->id();
+
+        return Organization::query()->findOrFail($organizationId);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'source' => LeadSource::class,
+            'status' => LeadStatus::class,
+            'next_follow_up_on' => 'immutable_date',
+            'trial_started_at' => 'immutable_datetime',
+            'joined_at' => 'immutable_datetime',
+            'lost_at' => 'immutable_datetime',
+            'last_activity_at' => 'immutable_datetime',
+        ];
+    }
+}
