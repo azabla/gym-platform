@@ -8,6 +8,7 @@ use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Referrals\Referrals;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Support\Facades\DB;
 
 class CreateMember extends CreateRecord
 {
@@ -18,10 +19,17 @@ class CreateMember extends CreateRecord
      */
     protected function handleRecordCreation(array $data): Member
     {
-        $member = MemberResource::fillMember(new Member, $data);
-        Referrals::recordFromTheirLead($member);
+        return DB::transaction(function () use ($data): Member {
+            $member = MemberResource::fillMember(new Member, $data);
 
-        return $member;
+            if (filled($data['referred_by_member_id'] ?? null)) {
+                Referrals::recordFor($member, Member::query()->findOrFail((int) $data['referred_by_member_id']));
+            } else {
+                Referrals::recordFromTheirLead($member);
+            }
+
+            return $member;
+        });
     }
 
     protected function getRedirectUrl(): string

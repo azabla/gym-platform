@@ -48,7 +48,7 @@ final class Referrals
 
             $refusal = $current->referred_by_member_id !== null
                 ? ReferralRefused::alreadySent((string) $current->referredBy?->full_name)
-                : self::refusalToSend((string) $friend->getAttribute('phone'), $referrer);
+                : self::refusalToRecord((string) $friend->getAttribute('phone'), $referrer);
 
             if ($refusal !== null) {
                 throw $refusal;
@@ -66,7 +66,7 @@ final class Referrals
      */
     public static function recordFromTheirLead(Member $friend): void
     {
-        $referrer = $friend->referred_by_member_id === null ? self::whoSentTheLeadOf($friend) : null;
+        $referrer = $friend->referred_by_member_id === null ? self::whoSentTheLeadOf($friend->organization_id, (string) $friend->getAttribute('phone')) : null;
 
         if ($referrer !== null && self::refusalToSend((string) $friend->getAttribute('phone'), $referrer) === null) {
             self::recordFor($friend, $referrer);
@@ -81,7 +81,7 @@ final class Referrals
      */
     public static function recordWithTheirFirstPlan(Member $friend, Membership $membership): void
     {
-        $referrer = $friend->referred_by_member_id === null ? self::whoSentTheLeadOf($friend) : null;
+        $referrer = $friend->referred_by_member_id === null ? self::whoSentTheLeadOf($friend->organization_id, (string) $friend->getAttribute('phone')) : null;
 
         if ($referrer !== null && self::refusalToSend((string) $friend->getAttribute('phone'), $referrer, $membership) === null) {
             self::link($friend, $referrer);
@@ -123,6 +123,81 @@ final class Referrals
             self::hadARealPlan($referrer->organization_id, $phone, $leavingOut) => ReferralRefused::notNew(),
             default => null,
         };
+    }
+
+    /**
+     * Why the member can't be recorded as sending the person with the phone:
+     * they can't have sent them, or another member sent them as a lead
+     * first, who stays.
+     */
+    public static function refusalToRecord(string $phone, Member $referrer): ?ReferralRefused
+    {
+        $refusal = self::refusalToSend($phone, $referrer);
+        $first = $refusal === null ? self::whoSentTheLeadOf($referrer->organization_id, $phone) : null;
+
+        return $first === null || $first->is($referrer) || self::refusalToSend($phone, $first) !== null
+            ? $refusal
+            : ReferralRefused::alreadySent($first->full_name);
+    }
+
+    /**
+     * Whether staff may still record who sent the member: nobody is, and
+     * they never had a real plan.
+     */
+    public static function canStillBeSent(Member $friend): bool
+    {
+        return $friend->referred_by_member_id === null
+            && ! self::hadARealPlan($friend->organization_id, (string) $friend->getAttribute('phone'), null);
+    }
+
+    /**
+     * How the member's friends went: the people they sent, as leads or
+     * members, each phone once; those who bought a real plan; and the
+     * rewards given for them.
+     *
+     * @return array{sent: int, joined: int, rewarded: int}
+     */
+    public static function countsFor(Member $referrer): array
+    {
+        $friends = Member::query()->withTrashed()->where('referred_by_member_id', $referrer->id);
+        $leads = Lead::query()->where('referred_by_member_id', $referrer->id);
+
+        return [
+            'sent' => $friends->clone()->toBase()->pluck('phone')->merge($leads->toBase()->pluck('phone'))->unique()->count(),
+            'joined' => self::realPlansOf(Membership::query())->whereIn('member_id', $friends->clone()->select('id'))->distinct()->count('member_id'),
+            'rewarded' => self::rewardsOf($referrer)->count(),
+        ];
+    }
+
+    /**
+     * The codes the member got for friends they sent, archived since or not.
+     *
+     * @return Builder<PromoCode>
+     */
+    public static function rewardsOf(Member $referrer): Builder
+    {
+        return PromoCode::query()
+            ->withTrashed()
+            ->where('member_id', $referrer->id)
+            ->whereNotNull('referred_member_id')
+            ->where('referred_member_id', '!=', $referrer->id);
+    }
+
+    /**
+     * Each member's first real plan, by member id, for those who had one.
+     *
+     * @param  list<int>  $memberIds
+     * @return array<int, Membership>
+     */
+    public static function firstRealPlansOf(array $memberIds): array
+    {
+        $firsts = [];
+
+        foreach (self::realPlansOf(Membership::query())->whereIn('member_id', $memberIds)->with(['plan' => fn ($plan) => $plan->withTrashed()])->orderBy('id')->get() as $membership) {
+            $firsts[$membership->member_id] ??= $membership;
+        }
+
+        return $firsts;
     }
 
     private static function isTheirFirstRealPlan(Membership $membership): bool
@@ -193,11 +268,11 @@ final class Referrals
             ->whereHas('plan', fn (Builder $query) => $query->withTrashed()->where('for_trials', false)->where('sold_to_walk_ins', false));
     }
 
-    private static function whoSentTheLeadOf(Member $friend): ?Member
+    private static function whoSentTheLeadOf(int $organizationId, string $phone): ?Member
     {
         return Lead::query()
-            ->where('organization_id', $friend->organization_id)
-            ->where('phone', (string) $friend->getAttribute('phone'))
+            ->where('organization_id', $organizationId)
+            ->where('phone', $phone)
             ->whereNotNull('referred_by_member_id')
             ->orderByDesc('id')
             ->first()

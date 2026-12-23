@@ -27,6 +27,7 @@ use App\Filament\Staff\Resources\CheckIns\CheckInResource;
 use App\Filament\Staff\Resources\ClassBookings\ClassBookingResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\Members\Progress\MemberProgress;
+use App\Filament\Staff\Resources\Members\Referrals\MemberReferrals;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Resources\Payments\PaymentResource;
 use App\Filament\Staff\Resources\ShopSales\ShopSaleResource;
@@ -82,6 +83,7 @@ class ViewMember extends ViewRecord
             MemberProgress::actions($member),
             DiscountGroupAction::make(),
             GivePromoCodeAction::make(),
+            MemberReferrals::setAction(),
             MemberPhotoAction::make(),
             Action::make('removePhoto')
                 ->label(__('Remove photo'))

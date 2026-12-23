@@ -25,7 +25,7 @@ final class LeadsReport extends Report
     {
         return [
             'Name', 'Phone', 'Email', 'Source', 'Interest', 'Branch', 'Status', 'Added on', 'Added by',
-            'Assigned to', 'Follow up on', 'Trial started on', 'Joined on', 'Days to join', 'Lost on', 'Lost reason',
+            'Assigned to', 'Follow up on', 'Trial started on', 'Joined on', 'Days to join', 'Lost on', 'Lost reason', 'Sent by',
         ];
     }
 
@@ -35,7 +35,7 @@ final class LeadsReport extends Report
             ->atAnyOf($this->period->branchIds)
             ->where('created_at', '>=', $this->period->startsAt())
             ->where('created_at', '<', $this->period->endsBefore())
-            ->with(['branch', 'addedBy.user', 'assignedTo.user'])
+            ->with(['branch', 'addedBy.user', 'assignedTo.user', 'referredBy'])
             ->orderBy('id');
 
         foreach ($leads->lazy(self::CHUNK) as $lead) {
@@ -59,6 +59,7 @@ final class LeadsReport extends Report
                 $joinedOn === '' ? '' : (string) (int) date_create_immutable($addedOn)->diff(date_create_immutable($joinedOn))->days,
                 $this->day($lead->lost_at?->setTimezone($this->gym()->timezone)),
                 (string) $lead->lost_reason,
+                (string) $lead->referredBy?->full_name,
             ];
         }
     }

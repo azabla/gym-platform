@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Pages;
 
+use App\Domains\Memberships\Models\ReferralTerms;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shared\Language\Language;
+use App\Filament\Staff\Actions\ReferralTermsAction;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Support\Languages;
 use App\Filament\Staff\Support\TranslatesItsTitle;
+use App\Notifications\PromoCodeGiven;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -26,8 +29,9 @@ use UnitEnum;
 /**
  * The gym's own settings: its name, address in the panel and time zone, and
  * the language its members get texts in unless they chose their own, and
- * the link of its public sign-up page (ADR 0075). Every
- * staff member sees them; owners change the message language. See ADR 0034.
+ * the link of its public sign-up page (ADR 0075), and what
+ * it gives for bringing a friend (ADR 0076). Every staff member sees them;
+ * owners change the last two. See ADR 0034.
  */
 class GymSettings extends Page
 {
@@ -49,6 +53,7 @@ class GymSettings extends Page
     public function content(Schema $schema): Schema
     {
         $gym = self::gym();
+        $terms = ReferralTerms::of($gym);
 
         return $schema->components([
             Section::make(__('The gym'))
@@ -66,6 +71,14 @@ class GymSettings extends Page
                 ->schema([
                     TextEntry::make('join_link')->label(__('Sign-up page'))->state(route('join', $gym->slug))->fontFamily('mono')->copyable(),
                 ]),
+            Section::make(__('Refer a friend'))
+                ->description(__('Every member has an invite code and a link to share. When a friend they sent has paid for their first plan in full, the member gets a promo code.'))
+                ->icon(Heroicon::OutlinedGift)
+                ->columns(['default' => 1, 'md' => 2])
+                ->schema([
+                    TextEntry::make('reward')->label(__('The member gets'))->state(self::inWords($terms->reward))->placeholder(__('Nothing')),
+                    TextEntry::make('welcome')->label(__('The friend gets'))->state(self::inWords($terms->welcome))->placeholder(__('Nothing')),
+                ]),
             Section::make(__('Messages'))
                 ->description(__('The language members get texts in, unless the desk or the members app chose another for them. Pushes and the app\'s inbox follow the language of each member\'s phone.'))
                 ->icon(Heroicon::OutlinedLanguage)
@@ -82,6 +95,7 @@ class GymSettings extends Page
     protected function getHeaderActions(): array
     {
         return [
+            ReferralTermsAction::make(),
             Action::make('changeMessageLanguage')
                 ->label(__('Change message language'))
                 ->icon(Heroicon::OutlinedLanguage)
@@ -104,6 +118,14 @@ class GymSettings extends Page
                     Notification::make()->success()->title(__('Members now get texts in :language.', ['language' => Languages::label($language)]))->send();
                 }),
         ];
+    }
+
+    /**
+     * "300.00 ETB off", or null for nothing.
+     */
+    private static function inWords(?string $discount): ?string
+    {
+        return $discount === null ? null : __(':discount off', ['discount' => PromoCodeGiven::discountOf($discount)]);
     }
 
     private static function gym(): Organization

@@ -92,6 +92,7 @@ class AudienceResource extends Resource
                     Toggle::make('owes')->label(__('Owes money')),
                     Toggle::make('to_win_back')->label(__('To win back')),
                     Toggle::make('missed_classes')->label(__('Missed classes')),
+                    Toggle::make('sent_by_a_member')->label(__('Sent by a member')),
                 ]),
         ])->columns(1);
     }

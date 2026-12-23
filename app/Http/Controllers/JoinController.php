@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Enums\LeadSource;
 use App\Domains\Memberships\Exceptions\LeadRefused;
 use App\Domains\Memberships\Models\Lead;
@@ -37,6 +38,14 @@ class JoinController extends Controller
     private const ANSWER_MICROSECONDS = 300_000;
 
     public function __construct(private CurrentOrganization $currentOrganization) {}
+
+    /**
+     * The page with the member's invite code on it, for them to share (ADR 0076).
+     */
+    public static function inviteLinkOf(Member $member, Organization $gym): string
+    {
+        return route('join', ['gym' => $gym, 'ref' => $member->referral_code]);
+    }
 
     public function show(Request $request, Organization $gym): Response
     {

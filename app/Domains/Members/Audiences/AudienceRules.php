@@ -29,6 +29,7 @@ final readonly class AudienceRules
         public bool $owes = false,
         public bool $toWinBack = false,
         public bool $missedClasses = false,
+        public bool $sentByAMember = false,
     ) {
         if ($membershipToday !== null && ! in_array($membershipToday, self::MEMBERSHIP_TODAY, true)) {
             throw new InvalidArgumentException("Unknown membership today: {$membershipToday}.");
@@ -66,13 +67,14 @@ final readonly class AudienceRules
             owes: $flag('owes'),
             toWinBack: $flag('to_win_back'),
             missedClasses: $flag('missed_classes'),
+            sentByAMember: $flag('sent_by_a_member'),
         );
     }
 
     /**
      * The rules set, by key; those left out aren't there.
      *
-     * @return array{home_branch_id?: int, membership_today?: string, discount_group_id?: int, gender?: string, registered_from?: string, registered_to?: string, owes?: true, to_win_back?: true, missed_classes?: true}
+     * @return array{home_branch_id?: int, membership_today?: string, discount_group_id?: int, gender?: string, registered_from?: string, registered_to?: string, owes?: true, to_win_back?: true, missed_classes?: true, sent_by_a_member?: true}
      */
     public function toArray(): array
     {
@@ -86,6 +88,7 @@ final readonly class AudienceRules
             'owes' => $this->owes ?: null,
             'to_win_back' => $this->toWinBack ?: null,
             'missed_classes' => $this->missedClasses ?: null,
+            'sent_by_a_member' => $this->sentByAMember ?: null,
         ], fn (mixed $value): bool => $value !== null);
     }
 

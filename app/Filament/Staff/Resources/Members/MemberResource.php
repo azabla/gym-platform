@@ -31,6 +31,7 @@ use App\Filament\Staff\Resources\Members\Pages\EditMember;
 use App\Filament\Staff\Resources\Members\Pages\ListMembers;
 use App\Filament\Staff\Resources\Members\Pages\ViewMember;
 use App\Filament\Staff\Resources\Members\Progress\MemberProgress;
+use App\Filament\Staff\Resources\Members\Referrals\MemberReferrals;
 use App\Filament\Staff\Support\ActivityHistory;
 use App\Filament\Staff\Support\AudienceFilters;
 use App\Filament\Staff\Support\Badges;
@@ -156,6 +157,7 @@ class MemberResource extends Resource
                             ->options(Languages::options())
                             ->prefixIcon(Heroicon::OutlinedLanguage)
                             ->helperText(__('Their texts come in this language. The members app changes it when they switch language.')),
+                        MemberReferrals::fieldForANewMember()->visibleOn('create'),
                     ]),
                 Section::make(__('Emergency contact'))
                     ->description(__('Who to call if something happens at the gym. Optional, but give both or neither.'))
@@ -252,6 +254,7 @@ class MemberResource extends Resource
                         TextEntry::make('emergency_contact_name')->label(__('Name'))->placeholder(__('None')),
                         TextEntry::make('emergency_contact_phone')->label(__('Phone'))->placeholder(__('None'))->copyable(),
                     ]),
+                MemberReferrals::section(),
                 MemberProgress::section(),
                 ActivityHistory::section(),
             ]);
@@ -307,6 +310,7 @@ class MemberResource extends Resource
                     ->placeholder(__('Not given'))
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('date_of_birth')->label(__('Born'))->formatStateUsing(Dates::asDate())->placeholder(__('Not given'))->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('referredBy.full_name')->label(__('Sent by'))->placeholder(__('Nobody'))->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('created_at')->label(__('Registered'))->formatStateUsing(Dates::asDate(self::gymTimezone()))->sortable()->toggleable(),
             ])
             ->filters([
@@ -341,6 +345,10 @@ class MemberResource extends Resource
                     ->label(__('Missed classes'))
                     ->toggle()
                     ->query(fn (Builder $query): Builder => AudienceMembers::missedClasses($query)),
+                Filter::make('sent_by_a_member')
+                    ->label(__('Sent by a member'))
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => AudienceMembers::sentByAMember($query)),
                 Filter::make('being_erased')
                     ->label(__('Being erased'))
                     ->toggle()
@@ -385,13 +393,14 @@ class MemberResource extends Resource
 
     /**
      * Fill the member from the form. The home branch isn't mass assignable,
-     * so it is set through the relation, as the API does.
+     * so it is set through the relation, as the API does; who sent them is
+     * recorded by Referrals.
      *
      * @param  array<string, mixed>  $data
      */
     public static function fillMember(Member $member, array $data): Member
     {
-        $member->fill(Arr::except($data, 'home_branch_id'));
+        $member->fill(Arr::except($data, ['home_branch_id', 'referred_by_member_id']));
         $member->homeBranch()->associate(Branch::query()->findOrFail((int) $data['home_branch_id']));
         $member->save();
 
@@ -466,7 +475,7 @@ class MemberResource extends Resource
      */
     private static function listedMembers(Builder $query, ListRecords $livewire): Builder
     {
-        $query->with('homeBranch');
+        $query->with(['homeBranch', 'referredBy']);
 
         return blank($livewire->getTableSearch()) ? $query->homeAtAnyOf(self::staffBranchIds()) : $query;
     }

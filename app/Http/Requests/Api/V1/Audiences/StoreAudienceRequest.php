@@ -51,7 +51,7 @@ class StoreAudienceRequest extends FormRequest
         $gymId = app(CurrentOrganization::class)->id();
 
         return [
-            'rules' => [$required ? 'required' : 'sometimes', 'array:home_branch_id,membership_today,discount_group_id,gender,registered_from,registered_to,owes,to_win_back,missed_classes'],
+            'rules' => [$required ? 'required' : 'sometimes', 'array:home_branch_id,membership_today,discount_group_id,gender,registered_from,registered_to,owes,to_win_back,missed_classes,sent_by_a_member'],
             'rules.home_branch_id' => ['nullable', 'integer', Rule::in(app(CurrentStaff::class)->get()->branchesWorkedAt()->modelKeys())],
             'rules.membership_today' => ['nullable', Rule::in(AudienceRules::MEMBERSHIP_TODAY)],
             'rules.discount_group_id' => ['nullable', 'integer', Rule::exists((new DiscountGroup)->getTable(), 'id')->where('organization_id', $gymId)],
@@ -61,6 +61,7 @@ class StoreAudienceRequest extends FormRequest
             'rules.owes' => ['sometimes', 'boolean'],
             'rules.to_win_back' => ['sometimes', 'boolean'],
             'rules.missed_classes' => ['sometimes', 'boolean'],
+            'rules.sent_by_a_member' => ['sometimes', 'boolean'],
         ];
     }
 
