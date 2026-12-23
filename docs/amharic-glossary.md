@@ -221,6 +221,20 @@ Ethiopian date first, with the Gregorian date beside it.
 | trainer pay, pay a session | የአሰልጣኞች ክፍያ, የአንድ ክፍለ ጊዜ ክፍያ | ክፍያ ወስን, ክፍያ መዝግብ | | |
 | earnings, earned | ገቢ | | | My earnings is የእኔ ገቢ |
 
+### Leads and trials (ADR 0075)
+
+| English | Amharic | Button | Status | Notes |
+|---|---|---|---|---|
+| lead | ተጠባባቂ ደንበኛ (ተጠባባቂ ደንበኞች) | ተጠባባቂ ደንበኛ አክል | | someone who may join, not a member (አባል) yet |
+| free trial | ነፃ ሙከራ | ሙከራ ጀምር | በሙከራ ላይ | |
+| follow-up | ክትትል | | | the day is የክትትል ቀን |
+| assigned to | የሚከታተለው | | | |
+| joined | | | አባል ሆኗል | |
+| lost | | እንደተተወ ምልክት አድርግ | ተትቷል | |
+| reopen | | እንደገና ክፈት | | |
+| erase a lead | | ተጠባባቂ ደንበኛውን አጥፋ | ጠፍቷል | never ሰርዝ |
+| online sign-up | የኦንላይን ምዝገባ | ይመዝገቡ | | the public page speaks to the reader politely |
+
 ### Progress (ADR 0074)
 
 | English | Amharic | Button | Status | Notes |

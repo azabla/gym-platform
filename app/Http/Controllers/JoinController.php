@@ -1,0 +1,155 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Domains\Memberships\Enums\LeadSource;
+use App\Domains\Memberships\Exceptions\LeadRefused;
+use App\Domains\Memberships\Models\Lead;
+use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Shared\Language\Language;
+use App\Domains\Shared\PhoneNumber\Exceptions\InvalidPhoneNumber;
+use App\Domains\Shared\PhoneNumber\PhoneNumber;
+use Closure;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Timebox;
+use Illuminate\Validation\Rule;
+
+/**
+ * A gym's public sign-up page (ADR 0075), in the gym's language or the one
+ * chosen on it. A sign-up becomes a lead the desk follows up. Everyone gets
+ * the same answer, in the same time, so nobody can use the page to find out
+ * who is a member.
+ */
+class JoinController extends Controller
+{
+    /** Sign-ups allowed from one IP address in an hour. */
+    public const SIGN_UPS_AN_HOUR = 5;
+
+    /** How long every sign-up takes to answer, in microseconds. */
+    private const ANSWER_MICROSECONDS = 300_000;
+
+    public function __construct(private CurrentOrganization $currentOrganization) {}
+
+    public function show(Request $request, Organization $gym): Response
+    {
+        $language = $this->languageOf($request, $gym);
+        app()->setLocale($language->value);
+
+        if ($gym->isSuspended() || $gym->isClosed()) {
+            return response()->view('join.closed', ['gym' => $gym, 'language' => $language], 403);
+        }
+
+        return response()->view('join.form', ['gym' => $gym, 'language' => $language, 'branches' => $this->branchesOf($gym)]);
+    }
+
+    public function store(Request $request, Organization $gym, Timebox $timebox): RedirectResponse|Response
+    {
+        if ($gym->isSuspended() || $gym->isClosed()) {
+            return $this->show($request, $gym);
+        }
+
+        $language = $this->languageOf($request, $gym);
+        app()->setLocale($language->value);
+        $page = redirect()->route('join', ['gym' => $gym, 'lang' => $language->value]);
+
+        // People don't see this field; programs that fill in every field do.
+        if ($request->filled('website')) {
+            return $page->with('signed_up', true);
+        }
+
+        $branches = $this->branchesOf($gym);
+        $validator = Validator::make($request->all(), [
+            'full_name' => ['required', 'string', 'max:120'],
+            'phone' => ['required', 'string', $this->aPhoneNumber()],
+            'branch_id' => ['nullable', Rule::in($branches->modelKeys())],
+            'interest' => ['nullable', 'string', 'max:500'],
+            'agree' => ['accepted'],
+        ], [
+            'full_name.*' => __('join.errors.full_name'),
+            'phone.*' => __('join.errors.phone'),
+            'branch_id.*' => __('join.errors.branch'),
+            'interest.*' => __('join.errors.interest'),
+            'agree.*' => __('join.errors.agree'),
+        ]);
+
+        if ($validator->fails()) {
+            return $page->withErrors($validator)->withInput($request->only(['full_name', 'phone', 'branch_id', 'interest', 'agree']));
+        }
+
+        $limit = 'join:'.$request->ip();
+
+        if (RateLimiter::tooManyAttempts($limit, self::SIGN_UPS_AN_HOUR)) {
+            return $page->withErrors(['form' => __('join.errors.too_many')])->withInput($request->only(['full_name', 'phone', 'branch_id', 'interest', 'agree']));
+        }
+
+        RateLimiter::hit($limit, 3600);
+
+        /** @var array{full_name: string, phone: string, branch_id?: int|string|null, interest?: string|null} $answers */
+        $answers = $validator->validated();
+        $branch = $branches->count() === 1 ? $branches->first() : $branches->find((int) ($answers['branch_id'] ?? 0));
+
+        // What the history keeps is for the staff: in the gym's language, not the visitor's.
+        app()->setLocale($gym->messageLanguage()->value);
+
+        $timebox->call(function () use ($gym, $answers, $branch): void {
+            $this->currentOrganization->run($gym, function () use ($answers, $branch): void {
+                $this->addLead($answers['full_name'], PhoneNumber::of($answers['phone']), $branch, $answers['interest'] ?? null);
+            });
+        }, self::ANSWER_MICROSECONDS);
+
+        return $page->with('signed_up', true);
+    }
+
+    private function addLead(string $fullName, PhoneNumber $phone, ?Branch $branch, ?string $interest): void
+    {
+        $add = fn (): Lead => Lead::add($fullName, $phone, LeadSource::OnlineForm, $branch, null, interest: $interest);
+
+        try {
+            try {
+                $add();
+            } catch (UniqueConstraintViolationException) {
+                // The same phone signed up at the same moment: this one adds to that lead.
+                $add();
+            }
+        } catch (LeadRefused) {
+            // Already a member. The page doesn't say so: anyone can type a phone number here.
+        }
+    }
+
+    /**
+     * The language picked on the page, or the gym's.
+     */
+    private function languageOf(Request $request, Organization $gym): Language
+    {
+        $picked = $request->input('lang');
+
+        return (is_string($picked) ? Language::tryFrom($picked) : null) ?? $gym->messageLanguage();
+    }
+
+    /**
+     * @return Collection<int, Branch>
+     */
+    private function branchesOf(Organization $gym): Collection
+    {
+        return $this->currentOrganization->run($gym, fn (): Collection => Branch::query()->orderBy('name')->get());
+    }
+
+    private function aPhoneNumber(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            try {
+                PhoneNumber::of(is_string($value) ? $value : '');
+            } catch (InvalidPhoneNumber) {
+                $fail(__('join.errors.phone'));
+            }
+        };
+    }
+}

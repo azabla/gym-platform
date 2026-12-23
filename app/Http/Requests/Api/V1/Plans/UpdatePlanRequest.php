@@ -34,6 +34,7 @@ class UpdatePlanRequest extends StorePlanRequest
             'duration_unit' => ['sometimes', Rule::enum(DurationUnit::class)],
             'freeze_days_allowed' => ['sometimes', 'integer', 'min:0', 'max:'.Plan::MOST_FREEZE_DAYS],
             'visit_limit' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:'.Plan::MOST_VISITS],
+            'for_trials' => ['sometimes', 'boolean'],
             ...$this->branchRules(),
         ];
     }

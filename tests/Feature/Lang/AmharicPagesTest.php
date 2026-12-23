@@ -82,8 +82,8 @@ function latinWordsShownIn(string $html): array
 {
     $text = preg_replace('#<(script|style|template)\b.*?</\1>#si', ' ', $html) ?? '';
     $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5);
-    // The English sample beside the English choice on My notifications, and the panel's address.
-    $text = str_replace(['Members to call: 3 members to call…', '/staff/'], ' ', $text);
+    // The English sample beside the English choice on My notifications, and the panel's and the sign-up page's addresses.
+    $text = str_replace(['Members to call: 3 members to call…', '/staff/', url('join').'/'], ' ', $text);
 
     foreach (dataOfTheGym() as $value) {
         $text = str_replace($value, ' ', $text);

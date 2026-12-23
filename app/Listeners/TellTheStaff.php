@@ -9,6 +9,7 @@ use App\Domains\Billing\Events\CashHandedOver;
 use App\Domains\Billing\Events\PaymentLinkNeedsRefund;
 use App\Domains\Billing\Events\PaymentRecorded;
 use App\Domains\Classes\Events\GroupClassesNeedATrainer;
+use App\Domains\Memberships\Events\LeadSignedUp;
 use App\Domains\Memberships\Events\MembershipFreezeEnded;
 use App\Domains\Memberships\Events\MembershipFrozen;
 use App\Domains\Memberships\Events\RepeatingOfferStopped;
@@ -26,6 +27,7 @@ use App\Notifications\MemberAskedForSession;
 use App\Notifications\MemberCancelledSession;
 use App\Notifications\MemberEndedFreeze;
 use App\Notifications\MemberFroze;
+use App\Notifications\NewLead;
 use App\Notifications\NewTrainingClient;
 use App\Notifications\OfferGivenToMembers;
 use App\Notifications\OfferNotGiven;
@@ -250,6 +252,17 @@ final class TellTheStaff
         $handover = $event->handover;
 
         $this->atTheGym($handover->organization_id, fn () => Staff::query()->find($handover->to_staff_id)?->notify(CashHandedToYou::for($handover)));
+    }
+
+    /**
+     * Someone signed up on the gym's public page (ADR 0075): the desk at the
+     * branch they want follows them up.
+     */
+    public function handleLeadSignedUp(LeadSignedUp $event): void
+    {
+        $lead = $event->lead;
+
+        $this->atTheGym($lead->organization_id, fn () => Notification::send(StaffRecipients::forLeadsAt($lead->branch), NewLead::for($lead)));
     }
 
     /**

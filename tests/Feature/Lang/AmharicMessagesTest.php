@@ -46,4 +46,4 @@ it('has every English message in Amharic, with the same placeholders', function 
     foreach ($english as $key => $message) {
         expect(placeholdersOf($amharic[$key]))->toBe(placeholdersOf($message), "{$file}: {$key}");
     }
-})->with(['notifications.php', 'staff_notifications.php', 'sms.php']);
+})->with(['notifications.php', 'staff_notifications.php', 'sms.php', 'join.php']);

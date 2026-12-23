@@ -17,7 +17,7 @@ trait ErasesPeople
     /**
      * Erase the members' details and archive them, and what points to them
      * alone: imported rows, QR credentials, inbox messages and notes on their
-     * training sessions and invoices, and their measurements and goals go. Their memberships, training, invoices,
+     * training sessions and invoices, their measurements and goals, and the lead they were go. Their memberships, training, invoices,
      * payments and visits
      * stay, with no name. Photos are
      * deleted by the caller, as files aren't part of the transaction.
@@ -54,6 +54,8 @@ trait ErasesPeople
         // Body measurements are health data: nothing of them is kept (ADR 0074).
         DB::table('progress_goals')->whereIn('member_id', $memberIds)->delete();
         DB::table('measurements')->whereIn('member_id', $memberIds)->delete();
+        // The lead they were, and its history (ADR 0075).
+        DB::table('leads')->whereIn('member_id', $memberIds)->delete();
     }
 
     /**

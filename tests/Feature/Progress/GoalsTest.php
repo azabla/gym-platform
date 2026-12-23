@@ -85,3 +85,14 @@ it('refuses a goal with nothing to start from, out of range, already there, a da
         return ProgressGoal::set($test->member, Measure::Weight, 70, null, null);
     }, 'There is already a goal for weight. Stop it first.', 'measure'],
 ]);
+
+it('keeps a goal reached when the measurement that reached it is deleted', function () {
+    $goal = ProgressGoal::set($this->member, Measure::Weight, 80, null, $this->trainer);
+    $reaching = Measurement::record($this->member, $this->today, ['weight' => 79.5], $this->trainer);
+
+    $reaching->delete();
+
+    expect($goal->refresh()->reached_at)->not->toBeNull()
+        ->and($goal->reached_by_measurement_id)->toBeNull()
+        ->and($goal->organization_id)->toBe($this->gym->id);
+});

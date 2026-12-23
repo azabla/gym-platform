@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Filament\Staff\Pages;
 
 use App\Domains\Identity\Models\User;
+use App\Domains\Memberships\Models\Lead;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Filament\Staff\Resources\Concerns\ShowsGymTime;
+use App\Filament\Staff\Resources\Leads\LeadResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Resources\PaymentLinks\PaymentLinkResource;
@@ -126,7 +128,7 @@ class Inbox extends Page implements HasTable
 
     /**
      * What the message is about: a payment, a payment link, a membership, a
-     * member, the platform's bill or a support visit, or else the dashboard
+     * member, a lead, the platform's bill or a support visit, or else the dashboard
      * and its members to call.
      */
     private static function urlOf(DatabaseNotification $notification): string
@@ -139,6 +141,8 @@ class Inbox extends Page implements HasTable
             isset($data['payment_link_id']) => PaymentLinkResource::getUrl('view', ['record' => $data['payment_link_id']]),
             isset($data['membership_id']) => MembershipResource::getUrl('view', ['record' => $data['membership_id']]),
             isset($data['member_id']) => MemberResource::getUrl('view', ['record' => $data['member_id']]),
+            // A lead may have been erased since.
+            isset($data['lead_id']) => Lead::query()->whereKey($data['lead_id'])->exists() ? LeadResource::getUrl('view', ['record' => $data['lead_id']]) : LeadResource::getUrl(),
             isset($data['gym_invoice_id']) => PlatformBill::getUrl(),
             isset($data['support_visit_id']) => SupportVisitResource::getUrl(),
             default => Dashboard::getUrl(),

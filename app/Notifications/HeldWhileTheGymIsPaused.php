@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Domains\Members\Models\Member;
+use App\Domains\Memberships\Models\Lead;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 
@@ -17,7 +18,7 @@ trait HeldWhileTheGymIsPaused
 {
     public function shouldSend(object $notifiable, string $channel): bool
     {
-        $gym = $notifiable instanceof Member || $notifiable instanceof Staff
+        $gym = $notifiable instanceof Member || $notifiable instanceof Staff || $notifiable instanceof Lead
             ? Organization::query()->find($notifiable->organization_id)
             : null;
 

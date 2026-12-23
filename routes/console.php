@@ -32,6 +32,9 @@ Schedule::command('gyms:erase-closed')->dailyAt('02:30')->withoutOverlapping();
 // Members whose erasure an owner asked for 30 days ago are erased (ADR 0049).
 Schedule::command('members:erase-due')->dailyAt('02:45')->withoutOverlapping();
 
+// Leads that never joined are erased 12 months after anything last happened to them (ADR 0075).
+Schedule::command('leads:erase-stale')->dailyAt('03:00')->withoutOverlapping();
+
 // Members hear before their membership ends, and the day after; each gym's go out from 09:00 its time (ADR 0012).
 Schedule::command('notifications:send-membership-reminders')->hourly()->withoutOverlapping();
 

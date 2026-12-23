@@ -87,6 +87,7 @@ class EraseClosedGyms extends Command
 
             $this->eraseMembers($memberIds);
             DB::table('member_import_rows')->where('organization_id', $gymId)->delete();
+            DB::table('leads')->where('organization_id', $gymId)->delete();
             DB::table('notifications')->where('notifiable_type', 'staff')->whereIn('notifiable_id', $staffIds)->delete();
 
             // What staff wrote, which may name people; the amounts and dates stay.

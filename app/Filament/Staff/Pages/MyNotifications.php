@@ -146,6 +146,7 @@ class MyNotifications extends Page
             StaffNotificationTopic::Classes => __('Group classes'),
             StaffNotificationTopic::Offers => __('Scheduled offers'),
             StaffNotificationTopic::Cash => __('Cash handed to you'),
+            StaffNotificationTopic::Leads => __('Online sign-ups'),
         };
     }
 
@@ -163,6 +164,7 @@ class MyNotifications extends Page
             StaffNotificationTopic::Classes => __('Classes at your branches left without a trainer, who is off.'),
             StaffNotificationTopic::Offers => __('An offer you scheduled for later was given to its members.'),
             StaffNotificationTopic::Cash => __('A staff member handed you cash from their drawer, for you to confirm.'),
+            StaffNotificationTopic::Leads => __('Someone signed up on the gym\'s public page, at your branches.'),
         };
     }
 

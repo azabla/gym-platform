@@ -25,7 +25,8 @@ use UnitEnum;
 
 /**
  * The gym's own settings: its name, address in the panel and time zone, and
- * the language its members get texts in unless they chose their own. Every
+ * the language its members get texts in unless they chose their own, and
+ * the link of its public sign-up page (ADR 0075). Every
  * staff member sees them; owners change the message language. See ADR 0034.
  */
 class GymSettings extends Page
@@ -58,6 +59,12 @@ class GymSettings extends Page
                     TextEntry::make('name')->label(__('Name'))->state($gym->name)->weight('bold'),
                     TextEntry::make('slug')->label(__('Address in the panel'))->state('/staff/'.$gym->slug)->fontFamily('mono')->copyable(),
                     TextEntry::make('timezone')->label(__('Time zone'))->state($gym->timezone)->icon(Heroicon::OutlinedClock),
+                ]),
+            Section::make(__('Online sign-up'))
+                ->description(__('Put this link on your social media or website. Whoever signs up there becomes a lead, and the desk is told.'))
+                ->icon(Heroicon::OutlinedLink)
+                ->schema([
+                    TextEntry::make('join_link')->label(__('Sign-up page'))->state(route('join', $gym->slug))->fontFamily('mono')->copyable(),
                 ]),
             Section::make(__('Messages'))
                 ->description(__('The language members get texts in, unless the desk or the members app chose another for them. Pushes and the app\'s inbox follow the language of each member\'s phone.'))

@@ -7,14 +7,17 @@ namespace App\Filament\Staff\Widgets;
 use App\Dashboards\StaffDashboard;
 use App\Domains\Attendance\Models\CheckIn;
 use App\Domains\Classes\Models\ClassPassType;
+use App\Domains\Memberships\Models\Lead;
 use App\Domains\Training\Models\TrainingPackage;
 use App\Filament\Staff\Resources\CheckIns\CheckInResource;
 use App\Filament\Staff\Resources\ClassPasses\ClassPassResource;
+use App\Filament\Staff\Resources\Leads\LeadResource;
 use App\Filament\Staff\Resources\TrainingPacks\TrainingPackResource;
 use App\Filament\Staff\Widgets\Concerns\ReadsDashboardFilters;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Check-ins, members and memberships sold, which every staff member sees.
@@ -77,6 +80,18 @@ class GymOverview extends StatsOverviewWidget
                 ->descriptionIcon(Heroicon::OutlinedTicket)
                 ->color('success')
                 ->url(ClassPassResource::getUrl('index'));
+        }
+
+        // Leads, for those who work with them once there are any (ADR 0075).
+        if (Gate::allows('viewAny', Lead::class) && Lead::query()->exists()) {
+            $leads = $dashboard->leads($this->gym(), $this->from(), $this->to(), $this->branchIds());
+            $stats[] = Stat::make(__('New leads'), (string) $leads['new'])
+                ->description($leads['share_joined'] === null
+                    ? __(':trials trials, :joined joined', ['trials' => $leads['trials'], 'joined' => $leads['joined']])
+                    : __(':trials trials, :joined joined; :share% of the new ones joined', ['trials' => $leads['trials'], 'joined' => $leads['joined'], 'share' => $leads['share_joined']]))
+                ->descriptionIcon(Heroicon::OutlinedMegaphone)
+                ->color('info')
+                ->url(LeadResource::getUrl('index'));
         }
 
         // Offline scans the server would have decided otherwise (ADR 0038).

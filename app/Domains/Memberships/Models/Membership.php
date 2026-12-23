@@ -163,6 +163,11 @@ class Membership extends Model
                 'discounted' => $discounted,
             ], flagged: ! $broughtIn && ($backdated || $discounted));
 
+            // A lead who buys a plan has joined (ADR 0075); a trial or a membership brought in isn't joining.
+            if (! $plan->for_trials && ! $broughtIn) {
+                Lead::joinedWith($membership, $member);
+            }
+
             return $membership;
         });
     }
@@ -186,10 +191,15 @@ class Membership extends Model
 
     /**
      * Why the plan can't be sold to the member from that day, or null when it
-     * can: it must fit around the member's other memberships.
+     * can: it must fit around the member's other memberships, and a plan for
+     * trials is given only through a lead's Start trial (ADR 0075).
      */
     public static function refusalToSell(Member $member, Plan $plan, CarbonImmutable $startsOn, CarbonImmutable $today): ?MembershipRefused
     {
+        if ($plan->for_trials) {
+            return MembershipRefused::planForTrials();
+        }
+
         return self::refusalToCover($member, $startsOn, $plan->endsOnFor($startsOn), $today);
     }
 

@@ -29,6 +29,8 @@ class PlanResource extends JsonResource
             ],
             'freeze_days_allowed' => $this->freeze_days_allowed,
             'visit_limit' => $this->visit_limit,
+            // Given to leads as a free trial, never sold (ADR 0075).
+            'for_trials' => $this->for_trials,
             'available_at_all_branches' => $this->available_at_all_branches,
             'branches' => BranchResource::collection($this->whenLoaded('branches')),
         ];

@@ -21,6 +21,10 @@ return [
         'sms' => ':gym: pay :amount for :plan here: :url',
     ],
 
+    'lead_text' => [
+        'sms' => ':gym: :text',
+    ],
+
     'member_erasure_scheduled' => [
         'title' => 'Your details will be erased',
         'body' => 'As asked, :gym will erase your details on :erase_on. If this is a mistake, tell the gym before then.',
