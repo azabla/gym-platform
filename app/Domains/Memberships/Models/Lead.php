@@ -10,7 +10,9 @@ use App\Domains\Memberships\Enums\LeadSource;
 use App\Domains\Memberships\Enums\LeadStatus;
 use App\Domains\Memberships\Events\LeadSignedUp;
 use App\Domains\Memberships\Exceptions\LeadRefused;
+use App\Domains\Memberships\Exceptions\ReferralRefused;
 use App\Domains\Memberships\Policies\LeadPolicy;
+use App\Domains\Memberships\Referrals\Referrals;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
@@ -85,9 +87,11 @@ class Lead extends Model
      * Add someone who asked about joining. By staff, at a branch they work
      * at or none; with no staff, from the gym's online form. If the phone
      * has an open lead, what they asked is added to it instead, and a lost
-     * lead is reopened, so the same person is never followed up twice.
+     * lead is reopened, so the same person is never followed up twice. The
+     * member who sent them is kept, the first one if there are two (ADR 0076).
      *
      * @throws LeadRefused
+     * @throws ReferralRefused
      */
     public static function add(
         string $fullName,
@@ -99,6 +103,7 @@ class Lead extends Model
         ?string $interest = null,
         ?CarbonImmutable $followUpOn = null,
         ?Staff $assignedTo = null,
+        ?Member $referredBy = null,
     ): self {
         $gym = self::gymOf($branch, $addedBy);
         $member = Member::query()->where('organization_id', $gym->id)->where('phone', $phone->e164)->first();
@@ -108,14 +113,14 @@ class Lead extends Model
             $member !== null && self::hasMembershipNow($member, $gym->today()) => LeadRefused::alreadyAMember($member->full_name),
             $followUpOn !== null && $followUpOn->lessThan($gym->today()) => LeadRefused::followUpPassed(),
             $assignedTo !== null && ! self::mayFollowUp($assignedTo, $branch) => LeadRefused::cannotFollowUp(),
-            default => null,
+            default => $referredBy === null ? null : Referrals::refusalToSend($phone->e164, $referredBy),
         };
 
         if ($refusal !== null) {
             throw $refusal;
         }
 
-        return DB::transaction(function () use ($fullName, $phone, $source, $branch, $addedBy, $email, $interest, $followUpOn, $assignedTo, $gym): self {
+        return DB::transaction(function () use ($fullName, $phone, $source, $branch, $addedBy, $email, $interest, $followUpOn, $assignedTo, $referredBy, $gym): self {
             $existing = self::query()
                 ->where('organization_id', $gym->id)
                 ->where('phone', $phone->e164)
@@ -136,6 +141,7 @@ class Lead extends Model
                     'next_follow_up_on' => $followUpOn?->toDateString() ?? $existing->next_follow_up_on?->toDateString() ?? ($addedBy === null ? $gym->today()->toDateString() : null),
                     'assigned_staff_id' => $assignedTo->id ?? $existing->assigned_staff_id,
                     'branch_id' => $existing->branch_id ?? $branch?->id,
+                    'referred_by_member_id' => $existing->referred_by_member_id ?? $referredBy?->id,
                     'email' => $existing->email ?? (blank($email) ? null : trim((string) $email)),
                 ]);
                 $existing->note($source === LeadSource::OnlineForm ? LeadNoteKind::SignedUp : LeadNoteKind::Note, $askedAgain, $addedBy);
@@ -159,6 +165,7 @@ class Lead extends Model
                 'status' => LeadStatus::New,
                 'next_follow_up_on' => $followUpOn?->toDateString() ?? ($addedBy === null ? $gym->today()->toDateString() : null),
                 'assigned_staff_id' => $assignedTo?->id,
+                'referred_by_member_id' => $referredBy?->id,
                 'added_by_staff_id' => $addedBy?->id,
                 'last_activity_at' => CarbonImmutable::now(),
             ])->save();
@@ -333,6 +340,7 @@ class Lead extends Model
             }
 
             $this->forceFill(['member_id' => $member->id, 'last_activity_at' => CarbonImmutable::now()])->save();
+            Referrals::recordFromTheirLead($member);
 
             return $member;
         });
@@ -403,6 +411,8 @@ class Lead extends Model
      */
     public static function joinedWith(Membership $membership, Member $member): void
     {
+        Referrals::recordWithTheirFirstPlan($member, $membership);
+
         $lead = self::query()
             ->where('organization_id', $member->organization_id)
             ->where(fn (Builder $query) => $query->where('member_id', $member->id)->orWhere('phone', (string) $member->getAttribute('phone')))
@@ -520,6 +530,16 @@ class Lead extends Model
     public function member(): BelongsTo
     {
         return $this->belongsTo(Member::class)->withTrashed();
+    }
+
+    /**
+     * The member who sent them, if any (ADR 0076).
+     *
+     * @return BelongsTo<Member, $this>
+     */
+    public function referredBy(): BelongsTo
+    {
+        return $this->belongsTo(Member::class, 'referred_by_member_id')->withTrashed();
     }
 
     /** @return HasMany<LeadNote, $this> */

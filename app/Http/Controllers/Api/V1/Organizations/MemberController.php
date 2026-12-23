@@ -6,6 +6,7 @@ use App\Domains\Billing\Models\Payment;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\MemberDiscount;
 use App\Domains\Memberships\Models\Membership;
+use App\Domains\Memberships\Referrals\Referrals;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
@@ -61,6 +62,7 @@ class MemberController extends Controller
         $member = new Member($request->safe()->except('home_branch_id'));
         $member->homeBranch()->associate(Branch::query()->findOrFail($request->integer('home_branch_id')));
         $member->save();
+        Referrals::recordFromTheirLead($member);
 
         return $this->resourceFor($member);
     }

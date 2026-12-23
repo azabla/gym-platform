@@ -2135,5 +2135,10 @@
     "Online sign-ups": "የኦንላይን ምዝገባዎች",
     "Someone signed up on the gym's public page, at your branches.": "አንድ ሰው በቅርንጫፎችዎ በጂሙ የሕዝብ ገጽ ላይ ተመዝግቧል።",
     "Put this link on your social media or website. Whoever signs up there becomes a lead, and the desk is told.": "ይህን ሊንክ በማህበራዊ ሚዲያዎ ወይም በድረ ገጽዎ ላይ ያስቀምጡ። በዚያ የሚመዘገብ ሰው ተጠባባቂ ደንበኛ ይሆናል፤ ለመስተንግዶውም ይነገራል።",
-    "Sign-up page": "የምዝገባ ገጽ"
+    "Sign-up page": "የምዝገባ ገጽ",
+    "No member has this invite code.": "ይህ የግብዣ ኮድ ያለው አባል የለም።",
+    "Someone can't be sent by themselves.": "ማንም ራሱን ሊጋብዝ አይችልም።",
+    "The member who sent them is archived.": "የጋበዛቸው አባል በማህደር ውስጥ ነው።",
+    "Only someone new can be sent by a member: this phone number already had a plan here.": "አባል ሊጋብዝ የሚችለው አዲስ ሰው ብቻ ነው፦ ይህ ስልክ ቁጥር አስቀድሞ እዚህ ዕቅድ ነበረው።",
+    ":name already sent them.": "አስቀድሞ :name ጋብዘዋቸዋል።"
 }

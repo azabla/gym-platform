@@ -12,6 +12,7 @@ use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Models\Plan;
 use App\Domains\Memberships\Pricing\Pricing;
+use App\Domains\Memberships\Referrals\Referrals;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
@@ -114,6 +115,7 @@ class WalkInAction extends Action
                     $checkIn = DB::transaction(function () use ($member, $plan, $branch, $staff, $today, $data): CheckIn {
                         if (! $member->exists) {
                             $member->save();
+                            Referrals::recordFromTheirLead($member);
                         }
 
                         $membership = Membership::sellAt(Pricing::bestFor($member, $plan, $today, null), $member, $plan, $today, $staff);

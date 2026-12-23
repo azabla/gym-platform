@@ -15,6 +15,7 @@ use App\Domains\Members\Exceptions\MemberPhotoRefused;
 use App\Domains\Memberships\Exceptions\LeadRefused;
 use App\Domains\Memberships\Exceptions\MembershipRefused;
 use App\Domains\Memberships\Exceptions\PromoCodeRefused;
+use App\Domains\Memberships\Exceptions\ReferralRefused;
 use App\Domains\Memberships\Exceptions\ScheduledOfferRefused;
 use App\Domains\Organizations\Exceptions\BranchClosureRefused;
 use App\Domains\Organizations\Exceptions\GymSuspended;
@@ -104,6 +105,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // A lead added or followed up against its rules, or a trial refused (ADR 0075).
         $exceptions->map(fn (LeadRefused $exception) => ValidationException::withMessages([
+            $exception->field => $exception->getMessage(),
+        ]));
+
+        // Someone who can't be recorded as sent by a member (ADR 0076).
+        $exceptions->map(fn (ReferralRefused $exception) => ValidationException::withMessages([
             $exception->field => $exception->getMessage(),
         ]));
 

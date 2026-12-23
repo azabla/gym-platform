@@ -17,7 +17,8 @@ trait ErasesPeople
     /**
      * Erase the members' details and archive them, and what points to them
      * alone: imported rows, QR credentials, inbox messages and notes on their
-     * training sessions and invoices, their measurements and goals, and the lead they were go. Their memberships, training, invoices,
+     * training sessions and invoices, their measurements and goals, and the lead they were go, and who sent whom is
+     * forgotten. Their memberships, training, invoices,
      * payments and visits
      * stay, with no name. Photos are
      * deleted by the caller, as files aren't part of the transaction.
@@ -43,6 +44,10 @@ trait ErasesPeople
             'photo_path' => null,
             'notification_preferences' => null,
             'erase_reason' => null,
+            // Their invite code stops working, and nobody is known to have sent them (ADR 0076).
+            'referral_code' => null,
+            'referred_by_member_id' => null,
+            'referred_at' => null,
             'erased_at' => $now,
             'deleted_at' => DB::raw('COALESCE(deleted_at, NOW())'),
         ]);
@@ -54,6 +59,9 @@ trait ErasesPeople
         // Body measurements are health data: nothing of them is kept (ADR 0074).
         DB::table('progress_goals')->whereIn('member_id', $memberIds)->delete();
         DB::table('measurements')->whereIn('member_id', $memberIds)->delete();
+        // Nor are they known to have sent anyone (ADR 0076).
+        DB::table('members')->whereIn('referred_by_member_id', $memberIds)->update(['referred_by_member_id' => null, 'referred_at' => null]);
+        DB::table('leads')->whereIn('referred_by_member_id', $memberIds)->update(['referred_by_member_id' => null]);
         // The lead they were, and its history (ADR 0075).
         DB::table('leads')->whereIn('member_id', $memberIds)->delete();
     }

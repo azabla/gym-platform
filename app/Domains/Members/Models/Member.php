@@ -32,6 +32,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
@@ -54,6 +55,65 @@ class Member extends Model
 
     /** How long after an owner asks the member's details are erased (ADR 0049). */
     public const DAYS_UNTIL_ERASED = 30;
+
+    /** Letters and digits that aren't mistaken for each other in a code read out loud: no I, O, 0 or 1. */
+    private const REFERRAL_CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+    /**
+     * Every member has a code of their own to share with friends from the
+     * day they are registered (ADR 0076). It is made up, so it says nothing
+     * about them.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (Member $member): void {
+            $member->referral_code ??= self::newReferralCode($member->organization_id);
+        });
+    }
+
+    /**
+     * The gym's member with the invite code as a friend or staff member
+     * typed it, ignoring capitals and spaces, if any.
+     */
+    public static function findByReferralCode(string $typed): ?self
+    {
+        $code = strtoupper(preg_replace('/\s+/', '', $typed) ?? '');
+
+        return $code === '' ? null : static::query()->where('referral_code', $code)->first();
+    }
+
+    private static function newReferralCode(int $organizationId): string
+    {
+        do {
+            $code = '';
+
+            for ($i = 0; $i < 6; $i++) {
+                $code .= self::REFERRAL_CODE_LETTERS[random_int(0, strlen(self::REFERRAL_CODE_LETTERS) - 1)];
+            }
+        } while (static::query()->acrossOrganizations()->withTrashed()->where('organization_id', $organizationId)->where('referral_code', $code)->exists());
+
+        return $code;
+    }
+
+    /**
+     * The member who sent them, if any (ADR 0076), archived or not.
+     *
+     * @return BelongsTo<Member, $this>
+     */
+    public function referredBy(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'referred_by_member_id')->withTrashed();
+    }
+
+    /**
+     * The friends they sent who are members (ADR 0076).
+     *
+     * @return HasMany<Member, $this>
+     */
+    public function friendsSent(): HasMany
+    {
+        return $this->hasMany(self::class, 'referred_by_member_id');
+    }
 
     /** @return BelongsTo<Branch, $this> */
     public function homeBranch(): BelongsTo
@@ -273,6 +333,8 @@ class Member extends Model
             'erase_requested_at' => 'immutable_datetime',
             'erase_on' => 'immutable_date',
             'erased_at' => 'immutable_datetime',
+            'referred_by_member_id' => 'integer',
+            'referred_at' => 'immutable_datetime',
         ];
     }
 }
