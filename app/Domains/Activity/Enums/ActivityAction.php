@@ -24,6 +24,7 @@ enum ActivityAction: string
     case PlanPriced = 'plan_priced';
     case PromoCodeSaved = 'promo_code_saved';
     case DiscountGroupSaved = 'discount_group_saved';
+    case ReferralTermsSet = 'referral_terms_set';
     case CashCounted = 'cash_counted';
     case CashCountChecked = 'cash_count_checked';
     case CashFloatSet = 'cash_float_set';
@@ -73,6 +74,7 @@ enum ActivityAction: string
             self::PlanPriced => 'Plan price set',
             self::PromoCodeSaved => 'Promo code saved',
             self::DiscountGroupSaved => 'Discount group saved',
+            self::ReferralTermsSet => 'Refer a friend changed',
             self::CashCounted => 'Cash counted',
             self::CashCountChecked => 'Cash count checked',
             self::CashFloatSet => 'Opening float set',

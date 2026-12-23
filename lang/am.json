@@ -2140,5 +2140,9 @@
     "Someone can't be sent by themselves.": "ማንም ራሱን ሊጋብዝ አይችልም።",
     "The member who sent them is archived.": "የጋበዛቸው አባል በማህደር ውስጥ ነው።",
     "Only someone new can be sent by a member: this phone number already had a plan here.": "አባል ሊጋብዝ የሚችለው አዲስ ሰው ብቻ ነው፦ ይህ ስልክ ቁጥር አስቀድሞ እዚህ ዕቅድ ነበረው።",
-    ":name already sent them.": "አስቀድሞ :name ጋብዘዋቸዋል።"
+    ":name already sent them.": "አስቀድሞ :name ጋብዘዋቸዋል።",
+    "Refer a friend": "ጓደኛ ይጋብዙ",
+    "Refer a friend changed": "የጓደኛ ግብዣ ተቀይሯል",
+    "Refer a friend: the member gets :reward, the friend :welcome": "የጓደኛ ግብዣ፦ አባሉ :reward፣ ጓደኛው :welcome ያገኛል",
+    "nothing": "ምንም"
 }

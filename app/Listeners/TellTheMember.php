@@ -39,6 +39,7 @@ use App\Notifications\PaymentLinkSent;
 use App\Notifications\PaymentSucceeded;
 use App\Notifications\ProgressGoalReachedForYou;
 use App\Notifications\PromoCodeGiven;
+use App\Notifications\ReferralRewarded;
 use App\Notifications\TrainingSessionBookedForYou;
 use App\Notifications\TrainingSessionCancelledByTheGym;
 use App\Notifications\TrainingSessionDeclinedForYou;
@@ -92,7 +93,9 @@ final class TellTheMember
     {
         $promoCode = $event->promoCode;
 
-        $this->atTheGym($promoCode->organization_id, fn () => $promoCode->member()->firstOrFail()->notify(PromoCodeGiven::for($promoCode)));
+        $this->atTheGym($promoCode->organization_id, fn () => $promoCode->member()->firstOrFail()->notify(
+            $promoCode->isAReferralReward() ? ReferralRewarded::for($promoCode) : PromoCodeGiven::for($promoCode),
+        ));
     }
 
     public function handleMembershipFrozen(MembershipWasFrozen $event): void

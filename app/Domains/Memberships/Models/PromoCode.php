@@ -89,14 +89,15 @@ class PromoCode extends Model
      * only, from today until the last day (30 days on unless given), for
      * plans and all training and class passes as chosen, and the member is
      * told (PromoCodeGivenToMember). Its text is made
-     * up, such as GIFT-7K2QXM, so it never carries the member's name.
+     * up, such as GIFT-7K2QXM, so it never carries the member's name. One
+     * given for a friend (ADR 0076) names them, and no staff member.
      *
      * @throws InvalidDiscount when the discount can't be read
      */
     public static function giveTo(
         Member $member,
         string $discount,
-        Staff $givenBy,
+        ?Staff $givenBy,
         CarbonImmutable $today,
         ?CarbonImmutable $endsOn = null,
         bool $coversPlans = true,
@@ -105,10 +106,11 @@ class PromoCode extends Model
         ?string $note = null,
         ?string $offer = null,
         ?int $scheduledOfferId = null,
+        ?Member $forFriend = null,
     ): self {
         Discount::parse(trim($discount), '');
 
-        return DB::transaction(function () use ($member, $discount, $givenBy, $today, $endsOn, $coversPlans, $training, $classPasses, $note, $offer, $scheduledOfferId): self {
+        return DB::transaction(function () use ($member, $discount, $givenBy, $today, $endsOn, $coversPlans, $training, $classPasses, $note, $offer, $scheduledOfferId, $forFriend): self {
             $promoCode = new self([
                 'code' => self::newGivenCode(),
                 'discount' => trim($discount),
@@ -125,6 +127,7 @@ class PromoCode extends Model
                 'note' => filled($note) ? trim((string) $note) : null,
                 'offer' => filled($offer) ? trim((string) $offer) : null,
                 'scheduled_offer_id' => $scheduledOfferId,
+                'referred_member_id' => $forFriend?->id,
             ]);
             $promoCode->save();
             $promoCode->coverTraining($training === Coverage::Chosen ? Coverage::None : $training);
@@ -209,6 +212,15 @@ class PromoCode extends Model
     public function isForOneMember(): bool
     {
         return $this->member_id !== null;
+    }
+
+    /**
+     * Whether it is the reward for a friend the member sent (ADR 0076). The
+     * friend's own welcome code isn't.
+     */
+    public function isAReferralReward(): bool
+    {
+        return $this->referred_member_id !== null && $this->referred_member_id !== $this->member_id;
     }
 
     /**
@@ -586,6 +598,7 @@ class PromoCode extends Model
             'ends_on' => 'immutable_date',
             'max_uses' => 'integer',
             'member_id' => 'integer',
+            'referred_member_id' => 'integer',
             'once_per_member' => 'boolean',
             'available_for_all_plans' => 'boolean',
             'covers_plans' => 'boolean',
