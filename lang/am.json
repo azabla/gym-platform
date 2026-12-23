@@ -2063,5 +2063,8 @@
     "Visit": "ጉብኝት",
     "Signed up online": "በኦንላይን ተመዝግቧል",
     "Trial started": "ሙከራ ተጀምሯል",
-    "Reopened": "እንደገና ተከፍቷል"
+    "Reopened": "እንደገና ተከፍቷል",
+    ":plan at :branch.": ":plan በ:branch።",
+    "Bought :plan.": ":plan ገዝቷል።",
+    "This plan is for free trials. Start a trial from the lead instead, or sell another plan.": "ይህ ዕቅድ ለነፃ ሙከራ ነው። በምትኩ ከተጠባባቂ ደንበኛው ሙከራ ይጀምሩ፣ ወይም ሌላ ዕቅድ ይሽጡ።"
 }

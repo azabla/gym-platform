@@ -34,7 +34,7 @@ use Illuminate\Support\Facades\DB;
  *
  * @property Money $price Stored in the price_minor and currency columns.
  */
-#[Fillable(['name', 'description', 'price', 'duration_count', 'duration_unit', 'freeze_days_allowed', 'visit_limit', 'sold_to_walk_ins'])]
+#[Fillable(['name', 'description', 'price', 'duration_count', 'duration_unit', 'freeze_days_allowed', 'visit_limit', 'sold_to_walk_ins', 'for_trials'])]
 #[UseFactory(PlanFactory::class)]
 #[UsePolicy(PlanPolicy::class)]
 class Plan extends Model
@@ -63,6 +63,7 @@ class Plan extends Model
         'available_at_all_branches' => true,
         'freeze_days_allowed' => 0,
         'sold_to_walk_ins' => false,
+        'for_trials' => false,
     ];
 
     /**
@@ -77,12 +78,24 @@ class Plan extends Model
 
     /**
      * Plans on sale that are valid at the branch: those valid at every branch,
-     * and branch-only plans that include it. Archived plans aren't on sale.
+     * and branch-only plans that include it. Archived plans aren't on sale,
+     * nor are plans for trials, which are only given (ADR 0075).
      *
      * @param  Builder<self>  $query
      */
     #[Scope]
     protected function onSaleAt(Builder $query, int $branchId): void
+    {
+        $query->where('for_trials', false)->validAt($branchId);
+    }
+
+    /**
+     * Plans valid at the branch, on sale or for trials.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function validAt(Builder $query, int $branchId): void
     {
         $query->where(fn ($query) => $query
             ->where('available_at_all_branches', true)
@@ -195,6 +208,7 @@ class Plan extends Model
             'freeze_days_allowed' => 'integer',
             'visit_limit' => 'integer',
             'sold_to_walk_ins' => 'boolean',
+            'for_trials' => 'boolean',
         ];
     }
 }

@@ -30,4 +30,18 @@ class PlanFactory extends Factory
             'duration_unit' => DurationUnit::Month,
         ];
     }
+
+    /**
+     * A free day's trial, given to leads (ADR 0075).
+     */
+    public function forTrials(): static
+    {
+        return $this->state(fn (): array => [
+            'name' => 'Trial day',
+            'price' => Money::of('0'),
+            'duration_count' => 1,
+            'duration_unit' => DurationUnit::Day,
+            'for_trials' => true,
+        ]);
+    }
 }

@@ -275,6 +275,100 @@ class Lead extends Model
     }
 
     /**
+     * Give the lead a free trial at the branch: register them as a member
+     * (or find the member with their phone), give them the plan for trials
+     * from today, so the door and their QR work as for anyone, and mark the
+     * lead on trial. One trial a phone, ever.
+     *
+     * @throws LeadRefused
+     */
+    public function startTrial(Staff $by, Branch $branch, Plan $plan): Membership
+    {
+        $today = $this->gym()->today();
+        $member = Member::query()->where('organization_id', $this->organization_id)->where('phone', $this->phone)->first();
+
+        $refusal = match (true) {
+            ! $this->isOpen() => LeadRefused::closed(),
+            ! $by->worksAt($branch) => LeadRefused::notAtBranch(),
+            ! $plan->for_trials || ! Plan::query()->validAt($branch->id)->whereKey($plan->id)->exists() => LeadRefused::noTrialPlan(),
+            $member !== null && self::hasMembershipNow($member, $today) => LeadRefused::alreadyAMember($member->full_name),
+            self::hadATrial($this->organization_id, $this->phone) => LeadRefused::trialAlreadyHad(),
+            default => null,
+        };
+
+        if ($refusal !== null) {
+            throw $refusal;
+        }
+
+        return DB::transaction(function () use ($by, $branch, $plan, $member, $today): Membership {
+            if ($member === null) {
+                $member = new Member;
+                $member->fill(['full_name' => $this->full_name, 'phone' => $this->phone, 'email' => $this->email]);
+                $member->organization()->associate($this->organization_id);
+                $member->homeBranch()->associate($branch);
+                $member->save();
+            }
+
+            $membership = Membership::sell($member, $plan, $today, $by);
+
+            $this->forceFill([
+                'status' => LeadStatus::Trial,
+                'trial_started_at' => CarbonImmutable::now(),
+                'member_id' => $member->id,
+                'branch_id' => $this->branch_id ?? $branch->id,
+            ]);
+            $this->note(LeadNoteKind::Trial, __(':plan at :branch.', ['plan' => $plan->name, 'branch' => $branch->name]), $by);
+
+            return $membership;
+        });
+    }
+
+    /**
+     * Whether anyone with the phone had a free trial at the gym: a lead's,
+     * or a membership of a plan for trials.
+     */
+    public static function hadATrial(int $organizationId, string $phone): bool
+    {
+        return self::query()->where('organization_id', $organizationId)->where('phone', $phone)->whereNotNull('trial_started_at')->exists()
+            || Membership::query()
+                ->where('organization_id', $organizationId)
+                ->whereHas('member', fn (Builder $query) => $query->withTrashed()->where('phone', $phone))
+                ->whereHas('plan', fn (Builder $query) => $query->withTrashed()->where('for_trials', true))
+                ->exists();
+    }
+
+    /**
+     * The member got a membership that isn't a trial: their latest lead not
+     * joined yet, by the member or their phone, has joined, lost or not.
+     * Called inside the membership's own transaction.
+     */
+    public static function joinedWith(Membership $membership, Member $member): void
+    {
+        $lead = self::query()
+            ->where('organization_id', $member->organization_id)
+            ->where(fn (Builder $query) => $query->where('member_id', $member->id)->orWhere('phone', (string) $member->getAttribute('phone')))
+            ->where('status', '<>', LeadStatus::Joined->value)
+            ->orderByRaw("status = 'lost'")
+            ->orderByDesc('id')
+            ->lockForUpdate()
+            ->first();
+
+        if ($lead === null) {
+            return;
+        }
+
+        $lead->forceFill([
+            'status' => LeadStatus::Joined,
+            'joined_at' => CarbonImmutable::now(),
+            'member_id' => $member->id,
+            'lost_at' => null,
+            'lost_reason' => null,
+            'next_follow_up_on' => null,
+        ]);
+        $lead->note(LeadNoteKind::Joined, __('Bought :plan.', ['plan' => $membership->plan->name ?? '']), $membership->soldBy);
+    }
+
+    /**
      * Whether the staff member can be given leads at the branch: an owner,
      * or a manager or receptionist who works there (anywhere for no branch).
      */

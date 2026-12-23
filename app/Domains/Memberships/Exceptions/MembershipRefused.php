@@ -102,4 +102,12 @@ final class MembershipRefused extends DomainException
     {
         return new self(__('The member\'s last plan isn\'t on sale at their home branch any more. Sell another plan instead.'), 'plan_id');
     }
+
+    /**
+     * A plan for trials is given with a lead's Start trial, never sold (ADR 0075).
+     */
+    public static function planForTrials(): self
+    {
+        return new self(__('This plan is for free trials. Start a trial from the lead instead, or sell another plan.'), 'plan_id');
+    }
 }
