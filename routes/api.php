@@ -51,6 +51,7 @@ use App\Http\Controllers\Api\V1\Organizations\ExpenseController;
 use App\Http\Controllers\Api\V1\Organizations\HolidayController;
 use App\Http\Controllers\Api\V1\Organizations\InsightController;
 use App\Http\Controllers\Api\V1\Organizations\InvoiceController;
+use App\Http\Controllers\Api\V1\Organizations\LeadController;
 use App\Http\Controllers\Api\V1\Organizations\MemberController;
 use App\Http\Controllers\Api\V1\Organizations\MemberDataController;
 use App\Http\Controllers\Api\V1\Organizations\MemberDiscountGroupController;
@@ -272,6 +273,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::get('reports/discounts', [ReportController::class, 'discounts'])->name('reports.discounts');
                 Route::get('reports/check-ins', [ReportController::class, 'checkIns'])->name('reports.check-ins');
                 Route::get('reports/members', [ReportController::class, 'members'])->name('reports.members');
+                Route::get('reports/leads', [ReportController::class, 'leads'])->name('reports.leads');
                 Route::get('reports/members-who-owe', [ReportController::class, 'membersWhoOwe'])->name('reports.members-who-owe');
                 Route::get('reports/overdue-invoices', [ReportController::class, 'overdueInvoices'])->name('reports.overdue-invoices');
                 Route::get('reports/shop-sales', [ReportController::class, 'shopSales'])->name('reports.shop-sales');
@@ -390,6 +392,12 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::post('invoices/{invoice}/cancel', [InvoiceController::class, 'cancel'])->name('invoices.cancel');
                 Route::post('invoices/{invoice}/payments', [PaymentController::class, 'storeForInvoice'])->name('invoices.payments.store');
                 Route::post('invoices/{invoice}/payment-link', [PaymentLinkController::class, 'storeForInvoice'])->name('invoices.payment-link.store');
+                // People who asked about joining, their follow-ups and trials (ADR 0075).
+                Route::apiResource('leads', LeadController::class)->only(['index', 'store', 'show', 'update']);
+                Route::post('leads/{lead}/notes', [LeadController::class, 'note'])->name('leads.notes.store');
+                Route::post('leads/{lead}/trial', [LeadController::class, 'trial'])->name('leads.trial.store');
+                Route::post('leads/{lead}/lost', [LeadController::class, 'lose'])->name('leads.lost');
+                Route::post('leads/{lead}/reopen', [LeadController::class, 'reopen'])->name('leads.reopen');
                 // The desk shop: products, stock and sales (ADR 0073).
                 Route::get('products', [ProductController::class, 'index'])->name('products.index');
                 Route::get('stock', [StockController::class, 'index'])->name('stock.index');

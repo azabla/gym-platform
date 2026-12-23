@@ -79,7 +79,8 @@ final class LeadActions
                     ->title($lead->wasRecentlyCreated ? __('Lead added.') : __(':name already had a lead with this phone. It was added to their history.', ['name' => $lead->full_name]))
                     ->send();
 
-                $action->redirect(LeadResource::getUrl('view', ['record' => $lead]));
+                // The lead they already had may be at a branch this staff member doesn't work at.
+                $action->redirect(Gate::allows('view', $lead) ? LeadResource::getUrl('view', ['record' => $lead]) : LeadResource::getUrl());
             });
     }
 

@@ -8,6 +8,7 @@ use App\Http\Requests\Api\V1\Reports\CheckInsReportRequest;
 use App\Http\Requests\Api\V1\Reports\DailyClosingReportRequest;
 use App\Http\Requests\Api\V1\Reports\DiscountsReportRequest;
 use App\Http\Requests\Api\V1\Reports\LapsedMembersReportRequest;
+use App\Http\Requests\Api\V1\Reports\LeadsReportRequest;
 use App\Http\Requests\Api\V1\Reports\MembershipsReportRequest;
 use App\Http\Requests\Api\V1\Reports\MembersReportRequest;
 use App\Http\Requests\Api\V1\Reports\MembersWhoOweReportRequest;
@@ -23,6 +24,7 @@ use App\Reports\DailyClosing;
 use App\Reports\DailyClosingReport;
 use App\Reports\DiscountsReport;
 use App\Reports\LapsedMembersReport;
+use App\Reports\LeadsReport;
 use App\Reports\MembershipsReport;
 use App\Reports\MembersReport;
 use App\Reports\MembersWhoOweReport;
@@ -101,6 +103,16 @@ class ReportController extends Controller
     public function members(MembersReportRequest $request, CurrentOrganization $currentOrganization): StreamedResponse
     {
         return Csv::download(new MembersReport($currentOrganization->get(), $request->branchIds(), $request->search()));
+    }
+
+    /**
+     * The leads added in the period: where they came from, where they stand,
+     * their trial and how many days they took to join, as a CSV file (ADR
+     * 0075).
+     */
+    public function leads(LeadsReportRequest $request): StreamedResponse
+    {
+        return Csv::download(new LeadsReport($request->period()));
     }
 
     /**

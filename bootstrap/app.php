@@ -12,6 +12,7 @@ use App\Domains\Billing\Exceptions\ShopSaleRefused;
 use App\Domains\Billing\Exceptions\StockRefused;
 use App\Domains\Classes\Exceptions\ClassRefused;
 use App\Domains\Members\Exceptions\MemberPhotoRefused;
+use App\Domains\Memberships\Exceptions\LeadRefused;
 use App\Domains\Memberships\Exceptions\MembershipRefused;
 use App\Domains\Memberships\Exceptions\PromoCodeRefused;
 use App\Domains\Memberships\Exceptions\ScheduledOfferRefused;
@@ -98,6 +99,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // A sale, freeze or cancellation the membership rules refuse.
         $exceptions->map(fn (MembershipRefused $exception) => ValidationException::withMessages([
+            $exception->field => $exception->getMessage(),
+        ]));
+
+        // A lead added or followed up against its rules, or a trial refused (ADR 0075).
+        $exceptions->map(fn (LeadRefused $exception) => ValidationException::withMessages([
             $exception->field => $exception->getMessage(),
         ]));
 

@@ -42,13 +42,15 @@ class StorePlanRequest extends FormRequest
             'duration_unit' => ['required', Rule::enum(DurationUnit::class)],
             'freeze_days_allowed' => ['sometimes', 'integer', 'min:0', 'max:'.Plan::MOST_FREEZE_DAYS],
             'visit_limit' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:'.Plan::MOST_VISITS],
+            'for_trials' => ['sometimes', 'boolean'],
             ...$this->branchRules(),
         ];
     }
 
     /**
      * Staff limited to some branches can't make a plan valid at every branch
-     * (ADR 0023).
+     * (ADR 0023), and a plan for free trials is free and not sold to walk-ins
+     * (ADR 0075).
      *
      * @return array<int, Closure(Validator): void>
      */
@@ -58,6 +60,19 @@ class StorePlanRequest extends FormRequest
             function (Validator $validator): void {
                 if ($this->meansAllBranches() && ! $this->staff()->works_at_all_branches) {
                     $validator->errors()->add('branch_ids', self::CHOOSE_YOUR_BRANCHES);
+                }
+
+                if ($validator->errors()->hasAny(['price', 'for_trials'])) {
+                    return;
+                }
+
+                $plan = $this->route('plan');
+                $plan = $plan instanceof Plan ? $plan : null;
+                $price = $this->has('price') ? Money::of((string) $this->input('price')) : $plan?->price;
+                $forTrials = $this->has('for_trials') ? $this->boolean('for_trials') : (bool) $plan?->for_trials;
+
+                if ($forTrials && ($price?->isZero() !== true || $plan?->sold_to_walk_ins === true)) {
+                    $validator->errors()->add($this->has('for_trials') ? 'for_trials' : 'price', __('A plan for free trials has a price of 0 and isn\'t sold to walk-ins.'));
                 }
             },
         ];

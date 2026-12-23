@@ -45,12 +45,13 @@ final class StaffDashboard
     public function __construct(private Visits $visits, private DiscountsGiven $discountsGiven) {}
 
     /**
-     * Every section, leaving out the money ones for staff who don't see money.
+     * Every section, leaving out the money ones for staff who don't see money
+     * and leads for those who don't work with them.
      *
      * @param  list<int>|null  $branchIds
      * @return array<string, mixed>
      */
-    public function sections(Organization $gym, CarbonImmutable $from, CarbonImmutable $to, ?array $branchIds, bool $seesMoney): array
+    public function sections(Organization $gym, CarbonImmutable $from, CarbonImmutable $to, ?array $branchIds, bool $seesMoney, bool $worksWithLeads = false): array
     {
         return array_filter([
             'period' => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
@@ -65,6 +66,8 @@ final class StaffDashboard
             'check_ins' => $this->checkIns($gym, $from, $to, $branchIds),
             'inside_now' => $this->insideNow($branchIds),
             'members' => $this->members($gym, $from, $to, $branchIds),
+            // New leads, trials and who joined, for those who work with leads (ADR 0075).
+            'leads' => $worksWithLeads ? $this->leads($gym, $from, $to, $branchIds) : null,
             'expiring' => $this->expiring($gym, $branchIds, $seesMoney),
             'trends' => $this->trends($gym, $from, $to, $branchIds, $seesMoney),
         ], fn (mixed $section): bool => $section !== null);
