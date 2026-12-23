@@ -9,6 +9,7 @@ use App\Domains\Attendance\Models\CheckIn;
 use App\Domains\Billing\Models\Expense;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Members\Models\Member;
+use App\Domains\Memberships\Models\Lead;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Training\Models\TrainerRate;
@@ -21,6 +22,7 @@ use App\Reports\CheckInsReport;
 use App\Reports\DiscountsReport;
 use App\Reports\ExpensesReport;
 use App\Reports\LapsedMembersReport;
+use App\Reports\LeadsReport;
 use App\Reports\MembershipsReport;
 use App\Reports\MembersReport;
 use App\Reports\MembersWhoOweReport;
@@ -62,7 +64,7 @@ class Reports extends Page
 
     public static function canAccess(): bool
     {
-        return collect([Payment::class, Expense::class, TrainerRate::class, Membership::class, CheckIn::class, Member::class, ActivityRecord::class])
+        return collect([Payment::class, Expense::class, TrainerRate::class, Membership::class, CheckIn::class, Member::class, Lead::class, ActivityRecord::class])
             ->contains(fn (string $model): bool => Gate::allows('export', $model))
             || collect(Insight::cases())->contains(fn (Insight $insight): bool => Gate::allows('see-insight', $insight));
     }
@@ -94,6 +96,14 @@ class Reports extends Page
                     DownloadReportAction::make('downloadExpenses')
                         ->report(Expense::class, fn (ReportPeriod $period): ExpensesReport => new ExpensesReport($period, Expense::figuresTakeInTheWholeGym(app(CurrentStaff::class)->get(), $period->branchIds))),
                     Expense::class,
+                ),
+                self::card(
+                    __('Leads'),
+                    __('Everyone who asked about joining in the period: where they came from, where they stand, their trial, and how many days they took to join.'),
+                    Heroicon::OutlinedMegaphone,
+                    DownloadReportAction::make('downloadLeads')
+                        ->report(Lead::class, fn (ReportPeriod $period): LeadsReport => new LeadsReport($period)),
+                    Lead::class,
                 ),
                 self::card(
                     __('Shop sales'),

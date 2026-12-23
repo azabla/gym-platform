@@ -27,6 +27,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -54,14 +56,14 @@ use Illuminate\Support\Facades\DB;
  * @property CarbonImmutable|null $lost_at
  * @property string|null $lost_reason
  * @property CarbonImmutable $last_activity_at
- * @property CarbonImmutable|null $created_at
+ * @property Carbon|null $created_at
  */
 #[UseFactory(LeadFactory::class)]
 #[UsePolicy(LeadPolicy::class)]
 class Lead extends Model
 {
     /** @use HasFactory<LeadFactory> */
-    use BelongsToOrganization, HasFactory;
+    use BelongsToOrganization, HasFactory, Notifiable;
 
     /** The roles that work with leads. */
     public const ROLES = [StaffRole::Owner, StaffRole::Manager, StaffRole::Receptionist];
@@ -215,6 +217,8 @@ class Lead extends Model
      */
     public function assignTo(?Staff $staff): void
     {
+        $this->refuseUnlessOpen();
+
         if ($staff !== null && ! self::mayFollowUp($staff, $this->branch)) {
             throw LeadRefused::cannotFollowUp();
         }
@@ -275,46 +279,95 @@ class Lead extends Model
     }
 
     /**
-     * Give the lead a free trial at the branch: register them as a member
-     * (or find the member with their phone), give them the plan for trials
-     * from today, so the door and their QR work as for anyone, and mark the
-     * lead on trial. One trial a phone, ever.
+     * Correct who the lead is, where they came from or what they want. The
+     * phone stays: another number is another lead.
+     *
+     * @throws LeadRefused
+     */
+    public function changeDetails(Staff $by, string $fullName, ?string $email, LeadSource $source, ?string $interest, ?Branch $branch): void
+    {
+        if ($branch !== null && $branch->id !== $this->branch_id && ! $by->worksAt($branch)) {
+            throw LeadRefused::notAtBranch();
+        }
+
+        $this->forceFill([
+            'full_name' => trim($fullName),
+            'email' => blank($email) ? null : trim((string) $email),
+            'source' => $source,
+            'interest' => blank($interest) ? null : trim((string) $interest),
+            'branch_id' => $branch?->id,
+            'last_activity_at' => CarbonImmutable::now(),
+        ])->save();
+    }
+
+    /**
+     * Register the lead as a member with that home branch, or find the
+     * member with their phone, and link them. They have joined only once
+     * they buy a plan.
+     *
+     * @throws LeadRefused
+     */
+    public function register(Staff $by, Branch $homeBranch): Member
+    {
+        $this->refuseUnlessOpen();
+
+        if (! $by->worksAt($homeBranch)) {
+            throw LeadRefused::notAtBranch();
+        }
+
+        return DB::transaction(function () use ($homeBranch): Member {
+            $member = $this->memberWithTheirPhone();
+
+            if ($member === null) {
+                $member = new Member;
+                $member->fill(['full_name' => $this->full_name, 'phone' => $this->phone, 'email' => $this->email]);
+                $member->organization()->associate($this->organization_id);
+                $member->homeBranch()->associate($homeBranch);
+                $member->save();
+            }
+
+            $this->forceFill(['member_id' => $member->id, 'last_activity_at' => CarbonImmutable::now()])->save();
+
+            return $member;
+        });
+    }
+
+    /**
+     * Give the lead a free trial at the branch: register them as a member,
+     * give them the plan for trials from today, so the door and their QR
+     * work as for anyone, and mark the lead on trial. One trial a phone,
+     * ever.
      *
      * @throws LeadRefused
      */
     public function startTrial(Staff $by, Branch $branch, Plan $plan): Membership
     {
-        $today = $this->gym()->today();
-        $member = Member::query()->where('organization_id', $this->organization_id)->where('phone', $this->phone)->first();
+        return DB::transaction(function () use ($by, $branch, $plan): Membership {
+            // Two people starting it at once wait for each other here.
+            self::query()->whereKey($this->id)->lockForUpdate()->firstOrFail();
+            $this->refresh();
 
-        $refusal = match (true) {
-            ! $this->isOpen() => LeadRefused::closed(),
-            ! $by->worksAt($branch) => LeadRefused::notAtBranch(),
-            ! $plan->for_trials || ! Plan::query()->validAt($branch->id)->whereKey($plan->id)->exists() => LeadRefused::noTrialPlan(),
-            $member !== null && self::hasMembershipNow($member, $today) => LeadRefused::alreadyAMember($member->full_name),
-            self::hadATrial($this->organization_id, $this->phone) => LeadRefused::trialAlreadyHad(),
-            default => null,
-        };
+            $today = $this->gym()->today();
+            $member = $this->memberWithTheirPhone();
 
-        if ($refusal !== null) {
-            throw $refusal;
-        }
+            $refusal = match (true) {
+                ! $this->isOpen() => LeadRefused::closed(),
+                ! $by->worksAt($branch) => LeadRefused::notAtBranch(),
+                ! $plan->for_trials || ! Plan::query()->validAt($branch->id)->whereKey($plan->id)->exists() => LeadRefused::noTrialPlan(),
+                self::hadATrial($this->organization_id, $this->phone) => LeadRefused::trialAlreadyHad(),
+                $member !== null && self::hasMembershipNow($member, $today) => LeadRefused::alreadyAMember($member->full_name),
+                default => null,
+            };
 
-        return DB::transaction(function () use ($by, $branch, $plan, $member, $today): Membership {
-            if ($member === null) {
-                $member = new Member;
-                $member->fill(['full_name' => $this->full_name, 'phone' => $this->phone, 'email' => $this->email]);
-                $member->organization()->associate($this->organization_id);
-                $member->homeBranch()->associate($branch);
-                $member->save();
+            if ($refusal !== null) {
+                throw $refusal;
             }
 
-            $membership = Membership::sell($member, $plan, $today, $by);
+            $membership = Membership::sell($this->register($by, $branch), $plan, $today, $by);
 
             $this->forceFill([
                 'status' => LeadStatus::Trial,
                 'trial_started_at' => CarbonImmutable::now(),
-                'member_id' => $member->id,
                 'branch_id' => $this->branch_id ?? $branch->id,
             ]);
             $this->note(LeadNoteKind::Trial, __(':plan at :branch.', ['plan' => $plan->name, 'branch' => $branch->name]), $by);
@@ -379,6 +432,14 @@ class Lead extends Model
             && ($branch === null || $staff->worksAt($branch));
     }
 
+    /**
+     * A text to the lead goes to their phone.
+     */
+    public function routeNotificationForSms(): PhoneNumber
+    {
+        return PhoneNumber::of($this->phone);
+    }
+
     public function isOpen(): bool
     {
         return $this->status->isOpen();
@@ -393,8 +454,19 @@ class Lead extends Model
     #[Scope]
     protected function seenBy(Builder $query, Staff $staff): void
     {
-        $branchIds = $staff->limitedToBranchIds();
+        $query->atAnyOf($staff->limitedToBranchIds());
+    }
 
+    /**
+     * Leads at any of the branches, null for all, with those who named no
+     * branch: they may still want one of these.
+     *
+     * @param  Builder<self>  $query
+     * @param  list<int>|null  $branchIds
+     */
+    #[Scope]
+    protected function atAnyOf(Builder $query, ?array $branchIds): void
+    {
         if ($branchIds !== null) {
             $query->where(fn (Builder $query) => $query->whereNull('branch_id')->orWhereIn('branch_id', $branchIds));
         }
@@ -487,6 +559,11 @@ class Lead extends Model
         if (! $this->isOpen()) {
             throw LeadRefused::closed();
         }
+    }
+
+    private function memberWithTheirPhone(): ?Member
+    {
+        return Member::query()->where('organization_id', $this->organization_id)->where('phone', $this->phone)->first();
     }
 
     private function gym(): Organization

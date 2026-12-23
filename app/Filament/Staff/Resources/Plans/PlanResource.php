@@ -155,6 +155,10 @@ class PlanResource extends Resource
                         Toggle::make('sold_to_walk_ins')
                             ->label(__('Sold to walk-ins'))
                             ->helperText(__('The desk sells it with just a name and phone, and lets the visitor in at once. For a day pass.')),
+                        Toggle::make('for_trials')
+                            ->label(__('For free trials'))
+                            ->helperText(__('Given to leads with Start trial, never sold. The price must be 0.'))
+                            ->rules(fn (Get $get): array => [self::freeAndNotSold($get('price'), (bool) $get('sold_to_walk_ins'))]),
                     ]),
                 Section::make(__('Classes included'))
                     ->description(__('The group classes members of this plan can book.'))
@@ -347,6 +351,19 @@ class PlanResource extends Resource
         $branchIds = app(CurrentStaff::class)->get()->limitedToBranchIds();
 
         return $branchIds === null ? Branch::query() : Branch::query()->whereKey($branchIds);
+    }
+
+    /**
+     * A plan for trials is given to leads, never sold, so it costs nothing
+     * and isn't a walk-in pass (ADR 0075).
+     */
+    private static function freeAndNotSold(mixed $price, bool $soldToWalkIns): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($price, $soldToWalkIns): void {
+            if ((bool) $value && ($soldToWalkIns || (float) str_replace(',', '', (string) $price) > 0)) {
+                $fail(__('A plan for free trials has a price of 0 and isn\'t sold to walk-ins.'));
+            }
+        };
     }
 
     private static function nameNoOtherPlanHas(?Plan $ignoring): Closure

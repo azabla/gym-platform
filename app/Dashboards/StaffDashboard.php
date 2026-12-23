@@ -15,6 +15,8 @@ use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Billing\Models\StockMovement;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Members\Models\Member;
+use App\Domains\Memberships\Enums\LeadStatus;
+use App\Domains\Memberships\Models\Lead;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Visits\Visits;
 use App\Domains\Organizations\Models\Branch;
@@ -277,6 +279,30 @@ final class StaffDashboard
                 ->where('created_at', '<', $until)
                 ->when($branchIds !== null, fn (Builder $query) => $query->whereIn('branch_id', $branchIds))
                 ->count(),
+        ];
+    }
+
+    /**
+     * Leads added in the period at the branches or with none (ADR 0075),
+     * those who started a trial and those who joined in it, and the share of
+     * the leads added in it who have joined by now, in whole percent (null
+     * with none added).
+     *
+     * @param  list<int>|null  $branchIds
+     * @return array{new: int, trials: int, joined: int, share_joined: int|null}
+     */
+    public function leads(Organization $gym, CarbonImmutable $from, CarbonImmutable $to, ?array $branchIds): array
+    {
+        $since = $this->startOf($gym, $from);
+        $until = $this->startOf($gym, $to->addDay());
+        $during = fn (string $moment) => Lead::query()->atAnyOf($branchIds)->where($moment, '>=', $since)->where($moment, '<', $until);
+        $new = $during('created_at')->count();
+
+        return [
+            'new' => $new,
+            'trials' => $during('trial_started_at')->count(),
+            'joined' => $during('joined_at')->count(),
+            'share_joined' => $new === 0 ? null : (int) round($during('created_at')->where('status', LeadStatus::Joined)->count() * 100 / $new),
         ];
     }
 

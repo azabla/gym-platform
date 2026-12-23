@@ -21,6 +21,10 @@ return [
         'sms' => ':gym፦ ለ:plan :amount እዚህ ይክፈሉ፦ :url',
     ],
 
+    'lead_text' => [
+        'sms' => ':gym: :text',
+    ],
+
     'member_erasure_scheduled' => [
         'title' => 'መረጃዎ ይጠፋል',
         'body' => 'በጠየቁት መሰረት :gym መረጃዎን በ:erase_on ያጠፋል። ስህተት ከሆነ ከዚያ በፊት ለጂሙ ይንገሩ።',

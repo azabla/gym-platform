@@ -47,6 +47,14 @@ final class LeadPolicy
         return $this->view($user, $lead);
     }
 
+    /**
+     * Download the leads as a CSV: owners and managers, as with members.
+     */
+    public function export(User $user): bool
+    {
+        return in_array($this->staffFor($user)?->role, [StaffRole::Owner, StaffRole::Manager], true);
+    }
+
     public function delete(User $user, Lead $lead): bool
     {
         return $this->view($user, $lead) && $this->staffFor($user)?->role === StaffRole::Owner;

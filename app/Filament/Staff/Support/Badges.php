@@ -17,6 +17,9 @@ use App\Domains\Classes\Enums\ClassBookingStatus;
 use App\Domains\Classes\Enums\ClassPassStatus;
 use App\Domains\Imports\Enums\MemberImportRowOutcome;
 use App\Domains\Imports\Enums\MemberImportStatus;
+use App\Domains\Memberships\Enums\LeadNoteKind;
+use App\Domains\Memberships\Enums\LeadSource;
+use App\Domains\Memberships\Enums\LeadStatus;
 use App\Domains\Memberships\Enums\MembershipStatus;
 use App\Domains\Memberships\Enums\ScheduledOfferStatus;
 use App\Domains\Organizations\Enums\StaffRole;
@@ -55,6 +58,9 @@ final class Badges
             $value instanceof CheckInResult => $value === CheckInResult::Allowed ? 'Let in' : 'Turned away',
             $value instanceof PaymentMethod => $value->label(),
             $value instanceof CheckInMethod => $value->label(),
+            $value instanceof LeadStatus => $value->label(),
+            $value instanceof LeadSource => $value->label(),
+            $value instanceof LeadNoteKind => $value->label(),
             $value instanceof StaffRole => Str::headline($value->value),
             $value instanceof TrainingSessionStatus && $value === TrainingSessionStatus::NoShow => 'No-show',
             $value instanceof ClassBookingStatus && $value === ClassBookingStatus::NoShow => 'No-show',
@@ -73,6 +79,13 @@ final class Badges
     public static function color(?BackedEnum $value): string
     {
         return match (true) {
+            $value instanceof LeadStatus => match ($value) {
+                LeadStatus::New => 'info',
+                LeadStatus::Contacted => 'warning',
+                LeadStatus::Trial => 'primary',
+                LeadStatus::Joined => 'success',
+                LeadStatus::Lost => 'gray',
+            },
             $value instanceof InvoiceStatus => match ($value) {
                 InvoiceStatus::Open => 'warning',
                 InvoiceStatus::PartPaid => 'info',
@@ -172,6 +185,13 @@ final class Badges
     public static function icon(?BackedEnum $value): ?Heroicon
     {
         return match (true) {
+            $value instanceof LeadStatus => match ($value) {
+                LeadStatus::New => Heroicon::OutlinedSparkles,
+                LeadStatus::Contacted => Heroicon::OutlinedChatBubbleLeftRight,
+                LeadStatus::Trial => Heroicon::OutlinedBeaker,
+                LeadStatus::Joined => Heroicon::OutlinedCheckCircle,
+                LeadStatus::Lost => Heroicon::OutlinedXCircle,
+            },
             $value instanceof InvoiceStatus => match ($value) {
                 InvoiceStatus::Open => Heroicon::OutlinedClock,
                 InvoiceStatus::PartPaid => Heroicon::OutlinedAdjustmentsHorizontal,

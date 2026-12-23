@@ -32,11 +32,6 @@ final class LeadRefused extends DomainException
         return new self(__('This lead has joined or is lost. Reopen it first.'), 'lead');
     }
 
-    public static function notClosed(): self
-    {
-        return new self(__('This lead is still open.'), 'lead');
-    }
-
     public static function notLost(): self
     {
         return new self(__('Only a lost lead can be reopened.'), 'lead');
