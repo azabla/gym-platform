@@ -10,6 +10,15 @@
         <h1>{{ __('join.title', ['gym' => $gym->name]) }}</h1>
         <p>{{ __('join.intro', ['gym' => $gym->name]) }}</p>
 
+        @if ($invited)
+            <p class="invited">
+                {{ __('join.invited', ['gym' => $gym->name]) }}
+                @if ($welcome !== null)
+                    {{ __('join.welcome', ['discount' => $welcome]) }}
+                @endif
+            </p>
+        @endif
+
         @error('form')
             <p class="form-error" role="alert">{{ $message }}</p>
         @enderror
@@ -48,6 +57,13 @@
             @error('interest')
                 <div class="error">{{ $message }}</div>
             @enderror
+
+            @if ($asksForACode)
+                <label for="ref">{{ __('join.invite_code') }} <small>({{ __('join.optional') }})</small></label>
+                <input id="ref" name="ref" type="text" autocomplete="off" autocapitalize="characters" maxlength="20" value="{{ $inviteCode }}">
+            @elseif ($inviteCode !== '')
+                <input type="hidden" name="ref" value="{{ $inviteCode }}">
+            @endif
 
             <div class="website" aria-hidden="true">
                 <label for="website">Website</label>

@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\V1\Me\MyPlanPurchaseController;
 use App\Http\Controllers\Api\V1\Me\MyProgressController;
 use App\Http\Controllers\Api\V1\Me\MyPromoCodesController;
 use App\Http\Controllers\Api\V1\Me\MyPushTokenController;
+use App\Http\Controllers\Api\V1\Me\MyReferralsController;
 use App\Http\Controllers\Api\V1\Me\MyTrainingController;
 use App\Http\Controllers\Api\V1\Me\MyTrainingPurchaseController;
 use App\Http\Controllers\Api\V1\MeController;
@@ -198,6 +199,8 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                     ->name('class-bookings.cancel');
                 // Promo codes given to the member alone (ADR 0061).
                 Route::get('promo-codes', [MyPromoCodesController::class, 'index'])->name('promo-codes.index');
+                // Refer a friend: my code, what each side gets and how my friends went (ADR 0076).
+                Route::get('referrals', [MyReferralsController::class, 'show'])->name('referrals.show');
                 // Invoices the gym raised to the member (ADR 0071).
                 Route::get('invoices', [MyInvoicesController::class, 'index'])->name('invoices.index');
                 Route::get('invoices/{invoice}', [MyInvoicesController::class, 'show'])
