@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Organizations;
 
+use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Enums\LeadNoteKind;
 use App\Domains\Memberships\Enums\LeadSource;
 use App\Domains\Memberships\Enums\LeadStatus;
@@ -13,6 +14,7 @@ use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Concerns\WhoSentThem;
 use App\Http\Resources\V1\LeadResource;
 use App\Rules\ValidPhoneNumber;
 use Carbon\CarbonImmutable;
@@ -76,7 +78,9 @@ class LeadController extends Controller
      * Add someone who asked about joining: 201. If their phone already has
      * an open or lost lead, this is added to it (a lost one is reopened)
      * and that lead comes back: 200, without its history when it is at a
-     * branch the staff member doesn't work at.
+     * branch the staff member doesn't work at. The member who sent them, if
+     * one did, is their referral_code or referred_by_member_id (ADR 0076);
+     * the first one recorded stays.
      */
     public function store(Request $request): JsonResponse
     {
@@ -91,9 +95,10 @@ class LeadController extends Controller
             'branch_id' => ['nullable', 'integer', $this->aBranchTheyWorkAt()],
             'next_follow_up_on' => ['nullable', 'date_format:Y-m-d'],
             'assigned_staff_id' => ['nullable', 'integer', $this->aStaffMember()],
+            ...WhoSentThem::rules(),
         ], ['branch_id.in' => 'Choose a branch you work at.']);
 
-        $lead = Lead::add(
+        $lead = WhoSentThem::in($request, fn (?Member $sentBy): Lead => Lead::add(
             $request->string('full_name')->toString(),
             PhoneNumber::of($request->string('phone')->toString()),
             LeadSource::from($request->string('source')->toString()),
@@ -103,7 +108,8 @@ class LeadController extends Controller
             interest: $this->textIn($request, 'interest'),
             followUpOn: $this->dayIn($request),
             assignedTo: $this->assigneeIn($request),
-        );
+            referredBy: $sentBy,
+        ));
 
         $answer = Gate::allows('view', $lead) ? self::withHistory($lead) : new LeadResource($lead->load(LeadResource::DETAILS));
 

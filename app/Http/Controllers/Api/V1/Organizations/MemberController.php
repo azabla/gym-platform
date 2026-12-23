@@ -12,6 +12,7 @@ use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Concerns\WhoSentThem;
 use App\Http\Requests\Api\V1\Members\StoreMemberRequest;
 use App\Http\Requests\Api\V1\Members\UpdateMemberRequest;
 use App\Http\Resources\V1\MemberResource;
@@ -20,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class MemberController extends Controller
@@ -37,7 +39,7 @@ class MemberController extends Controller
     {
         Gate::authorize('viewAny', Member::class);
 
-        $members = Member::query()->with('homeBranch')->orderBy('full_name');
+        $members = Member::query()->with(['homeBranch', 'referredBy'])->orderBy('full_name');
 
         $search = $request->string('search')->trim()->toString();
 
@@ -55,14 +57,24 @@ class MemberController extends Controller
     }
 
     /**
-     * Register a member at a branch the staff member works at.
+     * Register a member at a branch the staff member works at. The member who
+     * sent them, if one did, is their referral_code or referred_by_member_id
+     * (ADR 0076); someone who was a lead keeps whoever sent them then.
      */
     public function store(StoreMemberRequest $request): MemberResource
     {
-        $member = new Member($request->safe()->except('home_branch_id'));
+        $member = new Member($request->safe()->except(['home_branch_id', ...WhoSentThem::FIELDS]));
         $member->homeBranch()->associate(Branch::query()->findOrFail($request->integer('home_branch_id')));
-        $member->save();
-        Referrals::recordFromTheirLead($member);
+
+        WhoSentThem::in($request, fn (?Member $sentBy) => DB::transaction(function () use ($member, $sentBy): void {
+            $member->save();
+
+            if ($sentBy === null) {
+                Referrals::recordFromTheirLead($member);
+            } else {
+                Referrals::recordFor($member, $sentBy);
+            }
+        }));
 
         return $this->resourceFor($member);
     }
@@ -78,17 +90,25 @@ class MemberController extends Controller
     }
 
     /**
-     * Change the details that are sent; the rest stay as they are.
+     * Change the details that are sent; the rest stay as they are. Who sent
+     * them (referral_code or referred_by_member_id) can be recorded until
+     * their first plan, and stays.
      */
     public function update(UpdateMemberRequest $request, Member $member): MemberResource
     {
-        $member->fill($request->safe()->except('home_branch_id'));
+        $member->fill($request->safe()->except(['home_branch_id', ...WhoSentThem::FIELDS]));
 
         if ($request->has('home_branch_id')) {
             $member->homeBranch()->associate(Branch::query()->findOrFail($request->integer('home_branch_id')));
         }
 
-        $member->save();
+        WhoSentThem::in($request, fn (?Member $sentBy) => DB::transaction(function () use ($member, $sentBy): void {
+            $member->save();
+
+            if ($sentBy !== null) {
+                Referrals::recordFor($member, $sentBy);
+            }
+        }));
 
         return $this->resourceFor($member);
     }
@@ -107,12 +127,13 @@ class MemberController extends Controller
 
     private function resourceFor(Member $member): MemberResource
     {
-        $member->load('homeBranch');
+        $member->load(['homeBranch', 'referredBy']);
         $this->attachMembershipsAtAGlance(new Collection([$member]));
         $this->attachBalancesDue(new Collection([$member]));
 
         // Looked up in Memberships, which the Members domain doesn't depend on (ADR 0032).
         $member->setRelation('memberDiscount', MemberDiscount::of($member));
+        $member->setRelation('friendCounts', Referrals::countsFor($member));
 
         return new MemberResource($member);
     }

@@ -22,7 +22,8 @@ class MemberResource extends JsonResource
      * memberships. The discount group, attached on a single member, is null
      * when they are in none (ADR 0032). The message language is null when the
      * member gets their gym's (ADR 0034). The photo's link works for 10
-     * minutes, and is null without a photo (ADR 0036).
+     * minutes, and is null without a photo (ADR 0036). Who sent them, and on a
+     * single member how many friends they sent, are refer a friend's (ADR 0076).
      *
      * @return array<string, mixed>
      */
@@ -49,6 +50,13 @@ class MemberResource extends JsonResource
             'balance_due' => $this->whenLoaded('balanceDue'),
             'discount_group' => $this->whenLoaded('memberDiscount', fn (MemberDiscount $memberDiscount) => new MemberDiscountResource($memberDiscount)),
             'registered_at' => $this->created_at?->toIso8601String(),
+            'referral_code' => $this->referral_code,
+            'referred_by' => $this->whenLoaded('referredBy', fn (Member $sentBy): array => [
+                'id' => $sentBy->id,
+                'name' => $sentBy->full_name,
+                'recorded_at' => $this->referred_at?->toIso8601String(),
+            ]),
+            'friends' => $this->whenLoaded('friendCounts'),
         ];
     }
 }

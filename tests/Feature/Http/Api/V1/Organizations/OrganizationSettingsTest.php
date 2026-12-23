@@ -19,6 +19,7 @@ it('shows every staff member the gym\'s settings', function () {
             'slug' => 'demo-gym',
             'timezone' => 'Africa/Addis_Ababa',
             'message_language' => 'en',
+            'refer_a_friend' => ['on' => false, 'reward' => null, 'welcome' => null],
         ]]);
 });
 

@@ -17,7 +17,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class LeadResource extends JsonResource
 {
     /** What every response shows, loaded once however many leads. */
-    public const DETAILS = ['branch', 'assignedTo.user', 'addedBy.user'];
+    public const DETAILS = ['branch', 'assignedTo.user', 'addedBy.user', 'referredBy'];
 
     /**
      * @return array<string, mixed>
@@ -36,6 +36,7 @@ class LeadResource extends JsonResource
             'assigned_to' => $this->assignedTo === null ? null : ['id' => $this->assignedTo->id, 'name' => (string) $this->assignedTo->user?->name],
             'next_follow_up_on' => $this->next_follow_up_on?->toDateString(),
             'member_id' => $this->member_id,
+            'referred_by' => $this->referredBy === null ? null : ['id' => $this->referredBy->id, 'name' => $this->referredBy->full_name],
             'added_at' => $this->created_at?->toIso8601String(),
             'added_by' => $this->addedBy === null ? null : ['id' => $this->addedBy->id, 'name' => (string) $this->addedBy->user?->name],
             'trial_started_at' => $this->trial_started_at?->toIso8601String(),
