@@ -112,6 +112,8 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Lead | Someone who asked about joining: who they are, where they came from, who follows them up and when, and whether they are new, contacted, on trial, joined or lost. One open lead a phone in a gym (ADR 0075). |
 | Trial | A free membership of a plan for trials, given to a lead once and never sold (ADR 0075). |
 | Sign-up page | A gym's public page, `/join/{gym}`, where people leave their name and phone and become leads (ADR 0075). |
+| Invite code | A member's own code, six letters and digits, for friends they send to the gym, typed at the desk or carried by their link to the sign-up page (ADR 0076). |
+| Refer a friend | What a gym gives when a member brings someone new: a promo code for the member once the friend's first plan is paid in full, and one for the friend when they are registered. Owners set both, or neither (ADR 0076). |
 | Visit pack | A plan that allows a number of visits within its dates, such as 10 visits in 60 days. A visit is a day with a check-in that let the member in (ADR 0016). |
 | Opening hours | When a branch is open, by weekday, in the gym's time zone. A branch without any is always open. Check-ins outside them are turned away. A closing time earlier than the opening time means after midnight, such as Friday 18:00–02:00 (ADR 0037). |
 | Closure | Days a branch is closed, or open other hours, such as a holiday or repairs, with a reason. It overrides the weekly hours on those days, and members of the branch are told by push when it starts within 14 days (ADR 0037), again at 09:00 the day before, and when it is taken back. A closure marked every year comes back on the same Ethiopian date (ADR 0039). |
@@ -233,6 +235,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0073](adr/0073-desk-shop-and-stock.md) | Desk shop and stock: products, stock per branch as a ledger, sales to members and walk-ins paid at once or on an invoice, counts, and CSVs with cost and margin |
 | [0074](adr/0074-member-progress.md) | Member progress: body measurements and goals, recorded by the member, their trainers, owners and managers, seen only by them, with a chart and a message when a goal is reached |
 | [0075](adr/0075-leads-and-trials.md) | Leads and trials: people who ask about joining, their follow-ups and free trials, a public sign-up page, and who joined |
+| [0076](adr/0076-refer-a-friend.md) | Refer a friend: invite codes and links, who sent whom from lead to member, and a promo code for each side once the friend is registered and has paid for a first plan |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 
