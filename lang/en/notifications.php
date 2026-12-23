@@ -172,6 +172,13 @@ return [
         'sms' => ':gym: your promo code :code takes :discount off. Use it by :ends_on.',
     ],
 
+    // A friend the member sent joined, with the member's reward (ADR 0076). It doesn't name the friend.
+    'referral_rewarded' => [
+        'title' => 'Your friend joined: :discount off',
+        'body' => 'A friend you invited joined :gym. Thank you! Your code :code takes :discount off. Use it in the app or at the desk by :ends_on.',
+        'sms' => ':gym: a friend you invited joined. Thank you! Your code :code takes :discount off. Use it by :ends_on.',
+    ],
+
     // A training pack or class pass running low, used up or ending (ADR 0059).
     'training_running_low' => [
         'title' => 'Training nearly used up',

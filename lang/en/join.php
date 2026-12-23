@@ -7,10 +7,13 @@ return [
 
     'title' => 'Join :gym',
     'intro' => 'Leave your name and phone number, and :gym will call you about joining.',
+    'invited' => 'A member of :gym invited you.',
+    'welcome' => 'You get :discount off a membership once the gym registers you.',
     'full_name' => 'Your name',
     'phone' => 'Phone number',
     'branch' => 'Branch',
     'any_branch' => 'Not sure yet',
+    'invite_code' => 'Invite code',
     'interest' => 'What are you interested in?',
     'interest_example' => 'For example: a monthly plan, mornings',
     'optional' => 'optional',

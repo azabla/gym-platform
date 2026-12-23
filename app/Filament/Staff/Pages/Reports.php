@@ -29,6 +29,7 @@ use App\Reports\MembersWhoOweReport;
 use App\Reports\MoneyLogReport;
 use App\Reports\OverdueInvoicesReport;
 use App\Reports\PaymentsReport;
+use App\Reports\ReferralsReport;
 use App\Reports\ReportPeriod;
 use App\Reports\ShopSalesReport;
 use App\Reports\StockReport;
@@ -104,6 +105,14 @@ class Reports extends Page
                     DownloadReportAction::make('downloadLeads')
                         ->report(Lead::class, fn (ReportPeriod $period): LeadsReport => new LeadsReport($period)),
                     Lead::class,
+                ),
+                self::card(
+                    __('Friends sent by members'),
+                    __('Everyone a member sent, by the day it was recorded: who sent them, their first plan, and the code the member got for it, used or not.'),
+                    Heroicon::OutlinedGift,
+                    DownloadReportAction::make('downloadReferrals')
+                        ->report(Member::class, fn (ReportPeriod $period): ReferralsReport => new ReferralsReport($period)),
+                    Member::class,
                 ),
                 self::card(
                     __('Shop sales'),

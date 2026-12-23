@@ -112,6 +112,7 @@ While a link is `pending` it also has `return_url`: Chapa sends the member there
 - **Payment links for invoices** (ADR 0071) have `invoice_id`, `null` when not for an invoice.
 - **Promo codes (ADR 0030):** let the member type a code on the plans screen, show `price_with_code` beside `price`, and send the same code when buying. Codes ignore capitals and spaces. A code that ends while the member is paying is still honoured.
 - **Codes for one member (ADR 0061):** `GET /me/gyms/{gym}/promo-codes` lists the codes the gym gave this member that they can still use, soonest ending first: `id`, `code`, `discount`, `starts_on`, `ends_on`, `covers_plans`, `training_cover`, `class_passes_cover`. Offer them on the buying screens; they are sent as `promo_code` like any code. Anyone else typing one gets a `422` on `promo_code`: "This promo code is for another member."
+- **Refer a friend (ADR 0076):** `GET /me/gyms/{gym}/referrals` gives `on`, the member's `code` and `link` to share, `you_get` and `friend_gets` (each `{"discount": "300" or "10%", "days"}`, or `null` for nothing) and `friends` (`sent`, `joined`, `rewarded`: counts, no names). Offer it only while `on` is true: show what each side gets and a share button with the link. The friend signs up on the gym's page or says the code at the desk. The member's code comes when the friend has paid for a first plan in full, with the `referral_rewarded` push; both sides' codes are in `GET /me/gyms/{gym}/promo-codes`.
 - **Discount groups (ADR 0032):** a member the gym puts in a group (such as Student) pays less. Show `your_price` beside `price` when it isn't null, with `your_discount.name` ("Student", or the code); `your_discount.source` is `discount_group` or `promo_code`. With a code, `your_price` is the better of the code and the group, never both. Buying charges `your_price`. A plan the group makes free is a `422` on `plan` ("Get it at the desk").
 - A membership bought this way has `sold_in_app: true`.
 
@@ -284,6 +285,7 @@ A push has a `title` and `body`, safe for a lock screen, and `data`, every value
 | `training_session_cancelled` | the gym cancelled the member's session | `training_pack_id`, `training_session_id` | that training |
 | `training_session_reminder` | about two hours before a booked session | `training_pack_id`, `training_session_id` | that training |
 | `promo_code_given` | the gym gave the member a code of their own (ADR 0061); also by SMS when no phone has the app | `promo_code_id`, `code` | the member's codes |
+| `referral_rewarded` | a friend the member sent has paid for their first plan (ADR 0076), under the announcements preference; also by SMS when no phone has the app; it doesn't name the friend | `promo_code_id`, `code` | the member's codes |
 | `training_running_low` | one session or fewer is left to book on a training pack (ADR 0059) | `training_pack_id`, `training_package_id` | that training, offering to buy the package again |
 | `training_used_up` | the pack's last session was used | `training_pack_id`, `training_package_id` | the same |
 | `training_ending` | 3 and 1 days before the pack ends, with sessions left to book | `training_pack_id`, `training_package_id` | the same |
@@ -438,6 +440,11 @@ The staff app registers its push token like the members app, with `"app": "staff
   - `GET reports/leads` is the CSV, for owners and managers, and `GET dashboard` has `leads` (`new`, `trials`, `joined`, `share_joined` in percent, `null` with none new) for those who work with them.
 
   What the rules refuse is a `422` on the field.
+- **Refer a friend** (ADR 0076):
+  - `POST leads`, `POST members` and `PATCH members/{id}` take who sent them as `referral_code` (however it is typed) or `referred_by_member_id`, never both; on a member it can be recorded until their first plan. The first one recorded stays. A `422` on the field sent says why not: nobody's code, themselves, someone who already had a plan, or another member sent them first;
+  - leads have `referred_by` (`id`, `name`, or `null`), and members `referral_code` and `referred_by` (with `recorded_at`), with `friends` (`sent`, `joined`, `rewarded`) on a single member;
+  - `GET settings` has `refer_a_friend` (`on`, `reward`, `welcome`), and owners change it with `PATCH settings` `{"refer_a_friend": {"reward"?: "300", "welcome"?: "10%"}}`, `null` for nothing;
+  - `GET reports/referrals` (`?from=&to=&branch_id=`) is the CSV, for owners and managers, and an audience's `rules` take `sent_by_a_member`.
 - **The platform's bill** isn't a topic staff choose: its messages always reach owners by inbox, push and SMS, waiting for 07:00 when sent at night, and they come even while the gym is paused.
 
 ### Reason codes

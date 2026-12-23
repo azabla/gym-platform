@@ -57,7 +57,7 @@ final class PromoCodeGiven extends MemberNotification implements SendableBySms
     /**
      * "20%" as it is, and an amount as money: "500.00 ETB".
      */
-    private static function discountOf(string $discount): string
+    public static function discountOf(string $discount): string
     {
         return str_ends_with($discount, '%') ? $discount : Money::of($discount)->format();
     }

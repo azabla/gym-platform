@@ -27,6 +27,7 @@ use App\Domains\Memberships\Models\DiscountGroup;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Models\Plan;
 use App\Domains\Memberships\Models\PromoCode;
+use App\Domains\Memberships\Models\ReferralTerms;
 use App\Domains\Memberships\Visits\Visits;
 use App\Domains\Notifications\Push\FcmPushSender;
 use App\Domains\Notifications\Push\LogPushSender;
@@ -239,6 +240,7 @@ class AppServiceProvider extends ServiceProvider
             'plan' => Plan::class,
             'promo_code' => PromoCode::class,
             'discount_group' => DiscountGroup::class,
+            'referral_terms' => ReferralTerms::class,
             'cash_count' => CashCount::class,
             'cash_handover' => CashHandover::class,
             'charge' => Charge::class,

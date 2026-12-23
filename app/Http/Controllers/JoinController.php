@@ -2,15 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Enums\LeadSource;
 use App\Domains\Memberships\Exceptions\LeadRefused;
 use App\Domains\Memberships\Models\Lead;
+use App\Domains\Memberships\Models\ReferralTerms;
+use App\Domains\Memberships\Referrals\Referrals;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shared\Language\Language;
 use App\Domains\Shared\PhoneNumber\Exceptions\InvalidPhoneNumber;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
+use App\Notifications\PromoCodeGiven;
 use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -26,7 +30,8 @@ use Illuminate\Validation\Rule;
  * A gym's public sign-up page (ADR 0075), in the gym's language or the one
  * chosen on it. A sign-up becomes a lead the desk follows up. Everyone gets
  * the same answer, in the same time, so nobody can use the page to find out
- * who is a member.
+ * who is a member. A member's link carries their invite code (ADR 0076); the
+ * page says a member invited them, never which.
  */
 class JoinController extends Controller
 {
@@ -36,7 +41,17 @@ class JoinController extends Controller
     /** How long every sign-up takes to answer, in microseconds. */
     private const ANSWER_MICROSECONDS = 300_000;
 
+    private const LONGEST_INVITE_CODE = 20;
+
     public function __construct(private CurrentOrganization $currentOrganization) {}
+
+    /**
+     * The page with the member's invite code on it, for them to share (ADR 0076).
+     */
+    public static function inviteLinkOf(Member $member, Organization $gym): string
+    {
+        return route('join', ['gym' => $gym, 'ref' => $member->referral_code]);
+    }
 
     public function show(Request $request, Organization $gym): Response
     {
@@ -47,7 +62,18 @@ class JoinController extends Controller
             return response()->view('join.closed', ['gym' => $gym, 'language' => $language], 403);
         }
 
-        return response()->view('join.form', ['gym' => $gym, 'language' => $language, 'branches' => $this->branchesOf($gym)]);
+        $inviteCode = $this->inviteCodeIn($request);
+        [$terms, $invited] = $this->currentOrganization->run($gym, fn (): array => [ReferralTerms::of($gym), Member::findByReferralCode($inviteCode) !== null]);
+
+        return response()->view('join.form', [
+            'gym' => $gym,
+            'language' => $language,
+            'branches' => $this->branchesOf($gym),
+            'inviteCode' => $inviteCode,
+            'invited' => $invited,
+            'asksForACode' => $terms->areOn(),
+            'welcome' => $invited && $terms->welcome !== null ? PromoCodeGiven::discountOf($terms->welcome) : null,
+        ]);
     }
 
     public function store(Request $request, Organization $gym, Timebox $timebox): RedirectResponse|Response
@@ -58,7 +84,8 @@ class JoinController extends Controller
 
         $language = $this->languageOf($request, $gym);
         app()->setLocale($language->value);
-        $page = redirect()->route('join', ['gym' => $gym, 'lang' => $language->value]);
+        $inviteCode = $this->inviteCodeIn($request);
+        $page = redirect()->route('join', ['gym' => $gym, 'lang' => $language->value, ...($inviteCode === '' ? [] : ['ref' => $inviteCode])]);
 
         // People don't see this field; programs that fill in every field do.
         if ($request->filled('website')) {
@@ -99,18 +126,19 @@ class JoinController extends Controller
         // What the history keeps is for the staff: in the gym's language, not the visitor's.
         app()->setLocale($gym->messageLanguage()->value);
 
-        $timebox->call(function () use ($gym, $answers, $branch): void {
-            $this->currentOrganization->run($gym, function () use ($answers, $branch): void {
-                $this->addLead($answers['full_name'], PhoneNumber::of($answers['phone']), $branch, $answers['interest'] ?? null);
+        $timebox->call(function () use ($gym, $answers, $branch, $inviteCode): void {
+            $this->currentOrganization->run($gym, function () use ($answers, $branch, $inviteCode): void {
+                $phone = PhoneNumber::of($answers['phone']);
+                $this->addLead($answers['full_name'], $phone, $branch, $answers['interest'] ?? null, $this->whoSent($phone, $inviteCode));
             });
         }, self::ANSWER_MICROSECONDS);
 
         return $page->with('signed_up', true);
     }
 
-    private function addLead(string $fullName, PhoneNumber $phone, ?Branch $branch, ?string $interest): void
+    private function addLead(string $fullName, PhoneNumber $phone, ?Branch $branch, ?string $interest, ?Member $sentBy): void
     {
-        $add = fn (): Lead => Lead::add($fullName, $phone, LeadSource::OnlineForm, $branch, null, interest: $interest);
+        $add = fn (): Lead => Lead::add($fullName, $phone, LeadSource::OnlineForm, $branch, null, interest: $interest, referredBy: $sentBy);
 
         try {
             try {
@@ -122,6 +150,27 @@ class JoinController extends Controller
         } catch (LeadRefused) {
             // Already a member. The page doesn't say so: anyone can type a phone number here.
         }
+    }
+
+    /**
+     * The member whose invite code it is. A wrong code, or one the person
+     * can't use, never stops a sign-up and isn't mentioned: it counts as none.
+     */
+    private function whoSent(PhoneNumber $phone, string $inviteCode): ?Member
+    {
+        $member = Member::findByReferralCode($inviteCode);
+
+        return $member === null || Referrals::refusalToSend($phone->e164, $member) !== null ? null : $member;
+    }
+
+    /**
+     * The invite code from a member's link or typed on the page, or ''.
+     */
+    private function inviteCodeIn(Request $request): string
+    {
+        $code = $request->input('ref');
+
+        return is_string($code) ? mb_substr(trim($code), 0, self::LONGEST_INVITE_CODE) : '';
     }
 
     /**

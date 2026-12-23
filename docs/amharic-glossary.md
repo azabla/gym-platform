@@ -235,6 +235,15 @@ Ethiopian date first, with the Gregorian date beside it.
 | erase a lead | | ተጠባባቂ ደንበኛውን አጥፋ | ጠፍቷል | never ሰርዝ |
 | online sign-up | የኦንላይን ምዝገባ | ይመዝገቡ | | the public page speaks to the reader politely |
 
+### Refer a friend (ADR 0076)
+
+| English | Amharic | Button | Status | Notes |
+|---|---|---|---|---|
+| refer a friend | የጓደኛ ግብዣ | ጓደኛ ይጋብዙ | ስራ ላይ ነው / ስራ ላይ አይደለም | never ጠፍቷል for off, which means deleted; the button is polite, as members see it |
+| to send (a friend) | መጋበዝ | | ጋብዘዋል | not መላክ, which is for messages |
+| sent by | የጋበዛቸው | የጋበዛቸውን መዝግብ | | |
+| invite code, invite link | የግብዣ ኮድ, የግብዣ ሊንክ | | | the staff invite is also ግብዣ; the page says which |
+
 ### Progress (ADR 0074)
 
 | English | Amharic | Button | Status | Notes |

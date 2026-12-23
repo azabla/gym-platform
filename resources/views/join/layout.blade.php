@@ -22,6 +22,7 @@
         button { width: 100%; padding: 12px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
         .error { color: var(--error); margin: -12px 0 16px; font-size: .875rem; }
         .form-error { color: var(--error); }
+        .invited { padding: 10px 12px; border: 1px solid var(--accent); border-radius: 8px; color: var(--text); }
         .website { position: absolute; left: -9999px; }
     </style>
 </head>
@@ -29,7 +30,7 @@
     <main>
         <nav>
             @php($other = $language === \App\Domains\Shared\Language\Language::English ? \App\Domains\Shared\Language\Language::Amharic : \App\Domains\Shared\Language\Language::English)
-            <a href="{{ route('join', ['gym' => $gym, 'lang' => $other->value]) }}" lang="{{ $other->value }}">{{ __('join.other_language') }}</a>
+            <a href="{{ route('join', array_filter(['gym' => $gym, 'lang' => $other->value, 'ref' => $inviteCode ?? ''])) }}" lang="{{ $other->value }}">{{ __('join.other_language') }}</a>
         </nav>
         @yield('content')
     </main>

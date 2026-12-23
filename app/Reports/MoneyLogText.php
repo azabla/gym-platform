@@ -63,6 +63,7 @@ final class MoneyLogText
                 : __(':trainer\'s pay changed from :was to :rate a session', ['trainer' => $text('trainer'), 'was' => $text('was'), 'rate' => $text('rate')]),
             ActivityAction::PromoCodeSaved => self::changed($details, __('Promo code :code', ['code' => $text('code')]), $text('discount'), $text('was_discount')),
             ActivityAction::DiscountGroupSaved => self::changed($details, __('Discount group :group', ['group' => $text('group')]), $text('discount'), $text('was_discount')),
+            ActivityAction::ReferralTermsSet => __('Refer a friend: the member gets :reward, the friend :welcome', ['reward' => $text('reward') === '' ? __('nothing') : $text('reward'), 'welcome' => $text('welcome') === '' ? __('nothing') : $text('welcome')]),
             ActivityAction::CashCounted => __('Counted :counted, should have had :expected', ['counted' => $text('counted'), 'expected' => $text('expected')])
                 .($text('note') === '' ? '' : ': '.$text('note')),
             ActivityAction::CashFloatSet => $text('was_float') === ''

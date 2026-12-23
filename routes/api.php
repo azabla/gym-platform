@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\V1\Me\MyPlanPurchaseController;
 use App\Http\Controllers\Api\V1\Me\MyProgressController;
 use App\Http\Controllers\Api\V1\Me\MyPromoCodesController;
 use App\Http\Controllers\Api\V1\Me\MyPushTokenController;
+use App\Http\Controllers\Api\V1\Me\MyReferralsController;
 use App\Http\Controllers\Api\V1\Me\MyTrainingController;
 use App\Http\Controllers\Api\V1\Me\MyTrainingPurchaseController;
 use App\Http\Controllers\Api\V1\MeController;
@@ -198,6 +199,8 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                     ->name('class-bookings.cancel');
                 // Promo codes given to the member alone (ADR 0061).
                 Route::get('promo-codes', [MyPromoCodesController::class, 'index'])->name('promo-codes.index');
+                // Refer a friend: my code, what each side gets and how my friends went (ADR 0076).
+                Route::get('referrals', [MyReferralsController::class, 'show'])->name('referrals.show');
                 // Invoices the gym raised to the member (ADR 0071).
                 Route::get('invoices', [MyInvoicesController::class, 'index'])->name('invoices.index');
                 Route::get('invoices/{invoice}', [MyInvoicesController::class, 'show'])
@@ -274,6 +277,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::get('reports/check-ins', [ReportController::class, 'checkIns'])->name('reports.check-ins');
                 Route::get('reports/members', [ReportController::class, 'members'])->name('reports.members');
                 Route::get('reports/leads', [ReportController::class, 'leads'])->name('reports.leads');
+                Route::get('reports/referrals', [ReportController::class, 'referrals'])->name('reports.referrals');
                 Route::get('reports/members-who-owe', [ReportController::class, 'membersWhoOwe'])->name('reports.members-who-owe');
                 Route::get('reports/overdue-invoices', [ReportController::class, 'overdueInvoices'])->name('reports.overdue-invoices');
                 Route::get('reports/shop-sales', [ReportController::class, 'shopSales'])->name('reports.shop-sales');

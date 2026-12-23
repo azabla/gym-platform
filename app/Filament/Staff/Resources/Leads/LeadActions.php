@@ -8,6 +8,7 @@ use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Enums\LeadNoteKind;
 use App\Domains\Memberships\Enums\LeadSource;
 use App\Domains\Memberships\Exceptions\LeadRefused;
+use App\Domains\Memberships\Exceptions\ReferralRefused;
 use App\Domains\Memberships\Models\Lead;
 use App\Domains\Memberships\Models\Plan;
 use App\Domains\Organizations\Models\Branch;
@@ -17,6 +18,7 @@ use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
 use App\Filament\Staff\Actions\Refusals;
 use App\Filament\Staff\Resources\Members\MemberResource;
+use App\Filament\Staff\Resources\Members\Referrals\MemberReferrals;
 use App\Filament\Staff\Support\Badges;
 use App\Filament\Staff\Support\Dates;
 use App\Filament\Staff\Support\Forms\DatePicker;
@@ -32,6 +34,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Gate;
@@ -60,6 +63,9 @@ final class LeadActions
                     self::sourceField(),
                     self::branchField()->default(fn (): ?int => MemberResource::onlyBranchWorkedAt()),
                     self::followUpField(),
+                    MemberReferrals::field()
+                        ->live()
+                        ->afterStateUpdated(fn (Set $set, mixed $state): mixed => filled($state) ? $set('source', LeadSource::Referral->value) : null),
                     self::interestField(),
                 ]),
             ])
@@ -73,6 +79,7 @@ final class LeadActions
                     email: $data['email'] ?? null,
                     interest: $data['interest'] ?? null,
                     followUpOn: self::dayIn($data),
+                    referredBy: filled($data['referred_by_member_id'] ?? null) ? Member::query()->findOrFail((int) $data['referred_by_member_id']) : null,
                 ));
 
                 Notification::make()->success()
@@ -419,7 +426,7 @@ final class LeadActions
     {
         try {
             return $act();
-        } catch (LeadRefused $refusal) {
+        } catch (LeadRefused|ReferralRefused $refusal) {
             Refusals::halt($action, $refusal);
         }
     }

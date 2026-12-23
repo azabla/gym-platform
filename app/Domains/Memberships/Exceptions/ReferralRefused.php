@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\Memberships\Exceptions;
+
+use DomainException;
+
+/**
+ * Why a member can't be recorded as having sent someone (ADR 0076). The
+ * field names the request field the message belongs to.
+ */
+final class ReferralRefused extends DomainException
+{
+    private function __construct(string $message, public readonly string $field)
+    {
+        parent::__construct($message);
+    }
+
+    public static function unknownCode(): self
+    {
+        return new self(__('No member has this invite code.'), 'referral_code');
+    }
+
+    public static function themselves(): self
+    {
+        return new self(__('Someone can\'t be sent by themselves.'), 'referred_by_member_id');
+    }
+
+    public static function referrerGone(): self
+    {
+        return new self(__('The member who sent them is archived.'), 'referred_by_member_id');
+    }
+
+    public static function notNew(): self
+    {
+        return new self(__('Only someone new can be sent by a member: this phone number already had a plan here.'), 'referred_by_member_id');
+    }
+
+    public static function alreadySent(string $name): self
+    {
+        return new self(__(':name already sent them.', ['name' => $name]), 'referred_by_member_id');
+    }
+}

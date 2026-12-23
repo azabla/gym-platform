@@ -39,6 +39,7 @@ final class AudienceFilters
             'owes' => $on('owes'),
             'to_win_back' => $on('lapsed'),
             'missed_classes' => $on('missed_classes'),
+            'sent_by_a_member' => $on('sent_by_a_member'),
         ]);
     }
 
@@ -58,6 +59,7 @@ final class AudienceFilters
             'owes' => $rules->owes ? ['isActive' => true] : null,
             'lapsed' => $rules->toWinBack ? ['isActive' => true] : null,
             'missed_classes' => $rules->missedClasses ? ['isActive' => true] : null,
+            'sent_by_a_member' => $rules->sentByAMember ? ['isActive' => true] : null,
         ]);
     }
 
@@ -86,6 +88,7 @@ final class AudienceFilters
             $rules->owes ? __('Owes money') : null,
             $rules->toWinBack ? __('To win back') : null,
             $rules->missedClasses ? __('Missed classes') : null,
+            $rules->sentByAMember ? __('Sent by a member') : null,
         ]));
     }
 

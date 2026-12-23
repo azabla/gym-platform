@@ -15,6 +15,7 @@ use App\Http\Requests\Api\V1\Reports\MembersWhoOweReportRequest;
 use App\Http\Requests\Api\V1\Reports\MoneyLogReportRequest;
 use App\Http\Requests\Api\V1\Reports\OverdueInvoicesReportRequest;
 use App\Http\Requests\Api\V1\Reports\PaymentsReportRequest;
+use App\Http\Requests\Api\V1\Reports\ReferralsReportRequest;
 use App\Http\Requests\Api\V1\Reports\ShopSalesReportRequest;
 use App\Http\Requests\Api\V1\Reports\StockReportRequest;
 use App\Http\Requests\Api\V1\Reports\TakingsByStaffReportRequest;
@@ -31,6 +32,7 @@ use App\Reports\MembersWhoOweReport;
 use App\Reports\MoneyLogReport;
 use App\Reports\OverdueInvoicesReport;
 use App\Reports\PaymentsReport;
+use App\Reports\ReferralsReport;
 use App\Reports\ShopSalesReport;
 use App\Reports\StockReport;
 use App\Reports\TakingsByStaffReport;
@@ -113,6 +115,16 @@ class ReportController extends Controller
     public function leads(LeadsReportRequest $request): StreamedResponse
     {
         return Csv::download(new LeadsReport($request->period()));
+    }
+
+    /**
+     * The friends members sent, recorded in the period: who sent them, their
+     * first plan, and the code the member got for it, used or not, as a CSV
+     * file (ADR 0076).
+     */
+    public function referrals(ReferralsReportRequest $request): StreamedResponse
+    {
+        return Csv::download(new ReferralsReport($request->period()));
     }
 
     /**

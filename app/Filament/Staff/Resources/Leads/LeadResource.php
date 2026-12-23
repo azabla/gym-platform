@@ -127,6 +127,9 @@ class LeadResource extends Resource
                             ->state(fn (Lead $record): string => $record->added_by_staff_id === null
                                 ? self::dayOf($record->created_at)
                                 : __(':date by :name', ['date' => self::dayOf($record->created_at), 'name' => (string) $record->addedBy?->user?->name])),
+                        TextEntry::make('referredBy.full_name')->label(__('Sent by'))
+                            ->visible(fn (Lead $record): bool => $record->referred_by_member_id !== null)
+                            ->url(fn (Lead $record): ?string => $record->referredBy !== null && ! $record->referredBy->trashed() && MemberResource::canView($record->referredBy) ? MemberResource::getUrl('view', ['record' => $record->referredBy]) : null),
                         TextEntry::make('interest')->label(__('What they want'))->placeholder(__('Not said'))->columnSpanFull(),
                         TextEntry::make('member.full_name')->label(__('Member'))
                             ->visible(fn (Lead $record): bool => $record->member_id !== null)
@@ -152,7 +155,7 @@ class LeadResource extends Resource
     {
         return Tables::standard($table, Heroicon::OutlinedMegaphone, __('No leads here'), __('Add someone who asked about joining with Add lead, or change the filters.'))
             ->defaultSort('created_at', 'desc')
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['branch', 'assignedTo.user']))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['branch', 'assignedTo.user', 'referredBy']))
             ->searchPlaceholder(__('Name or phone'))
             ->columns([
                 TextColumn::make('full_name')->label(__('Name'))->weight(FontWeight::SemiBold)->searchable()->sortable(),
@@ -173,6 +176,7 @@ class LeadResource extends Resource
                 TextColumn::make('branch.name')->label(__('Branch'))->badge()->color('gray')->placeholder(__('Not sure yet'))->toggleable(),
                 TextColumn::make('assignedTo.user.name')->label(__('Assigned to'))->placeholder(__('Nobody'))->toggleable(),
                 TextColumn::make('created_at')->label(__('Added'))->formatStateUsing(fn (Lead $record): string => self::dayOf($record->created_at))->sortable()->toggleable(),
+                TextColumn::make('referredBy.full_name')->label(__('Sent by'))->placeholder(__('Nobody'))->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('interest')->label(__('What they want'))->limit(40)->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([

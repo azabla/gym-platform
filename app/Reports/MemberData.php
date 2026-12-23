@@ -90,7 +90,7 @@ final class MemberData
         $pushes = array_keys(array_filter($member->pushPreferences()));
 
         return [
-            ['Name', 'Phone', 'Email', 'Gender', 'Date of birth', 'Emergency contact', 'Emergency phone', 'Home branch', 'Message language', 'Pushes about', 'Member since'],
+            ['Name', 'Phone', 'Email', 'Gender', 'Date of birth', 'Emergency contact', 'Emergency phone', 'Home branch', 'Message language', 'Pushes about', 'Member since', 'Invite code', 'Sent by another member on'],
             [[
                 $member->full_name,
                 (string) $member->phone,
@@ -103,6 +103,8 @@ final class MemberData
                 $member->messageLanguage()->value,
                 implode(', ', $pushes),
                 $this->moment($member->created_at),
+                (string) $member->referral_code,
+                $this->moment($member->referred_at),
             ]],
         ];
     }

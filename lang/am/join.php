@@ -7,10 +7,13 @@ return [
 
     'title' => ':gym አባል ይሁኑ',
     'intro' => 'ስምዎንና ስልክ ቁጥርዎን ይተዉልን፤ :gym ስለ አባልነት ይደውልልዎታል።',
+    'invited' => 'የ:gym አባል ጋብዘውዎታል።',
+    'welcome' => 'ጂሙ ሲመዘግብዎ ከአባልነት ክፍያ ላይ የ:discount ቅናሽ ያገኛሉ።',
     'full_name' => 'ስምዎ',
     'phone' => 'ስልክ ቁጥር',
     'branch' => 'ቅርንጫፍ',
     'any_branch' => 'ገና አልወሰንኩም',
+    'invite_code' => 'የግብዣ ኮድ',
     'interest' => 'ምን ይፈልጋሉ?',
     'interest_example' => 'ለምሳሌ፦ ወርሃዊ ዕቅድ፣ ጠዋት',
     'optional' => 'ግዴታ አይደለም',

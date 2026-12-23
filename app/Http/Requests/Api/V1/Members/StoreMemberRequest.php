@@ -10,6 +10,7 @@ use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Language\Language;
 use App\Domains\Shared\PhoneNumber\Exceptions\InvalidPhoneNumber;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
+use App\Http\Requests\Api\V1\Concerns\WhoSentThem;
 use App\Rules\ValidPhoneNumber;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -44,6 +45,7 @@ class StoreMemberRequest extends FormRequest
             'emergency_contact_phone' => ['nullable', 'bail', 'string', new ValidPhoneNumber, 'required_with:emergency_contact_name'],
             'home_branch_id' => ['required', 'bail', 'integer', $this->branchTheStaffMemberWorksAt()],
             'message_language' => ['nullable', Rule::enum(Language::class)],
+            ...WhoSentThem::rules(),
         ];
     }
 

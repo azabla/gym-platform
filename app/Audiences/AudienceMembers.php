@@ -104,6 +104,10 @@ final class AudienceMembers
             self::missedClasses($query);
         }
 
+        if ($rules->sentByAMember) {
+            self::sentByAMember($query);
+        }
+
         return $query;
     }
 
@@ -191,6 +195,17 @@ final class AudienceMembers
             ->groupBy('member_id')
             ->havingRaw('COUNT(*) >= ?', [self::MISSED_CLASSES_AT_LEAST])
             ->select('member_id'));
+    }
+
+    /**
+     * Members another member sent (ADR 0076).
+     *
+     * @param  Builder<Member>  $query
+     * @return Builder<Member>
+     */
+    public static function sentByAMember(Builder $query): Builder
+    {
+        return $query->whereNotNull('referred_by_member_id');
     }
 
     /**
