@@ -17,6 +17,7 @@ app/Domains/Members/       Gym customers: registering, finding, editing and arch
 app/Domains/Memberships/   Plans a gym sells, and the memberships staff sell from them; promo codes, discount groups and offers, now or scheduled; leads and their free trials
 app/Domains/Classes/       Group classes: class types and the plans they are in, the weekly timetable and its classes, bookings with a waiting list, and attendance
 app/Domains/Training/      Personal training: packages a gym sells, members' training with a trainer, sessions booked and marked, and trainers' pay a session; members' body measurements and goals
+app/Domains/Shifts/        Staff shifts: each person's week and the rota made from it, time off, clocking in with the code a branch's screen shows, and hours worked
 app/Domains/Billing/       Payments and refunds for memberships, training, class passes, invoices (with the price list of charges and repeating invoices) and shop sales, receipts and balances; the desk shop's products and stock; what the gym spends (expenses, categories, repeating expenses); Chapa/ talks to each gym's Chapa account
 app/Domains/Notifications/ Sending messages: SMS through AfroMessage, or to the log in development
 app/Domains/Announcements/ Announcements from a gym to its members, now or scheduled
@@ -119,6 +120,13 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Change of plan | Moving a member to another plan partway through: the new one starts today for its full length, the old one ends the day before, and what they paid and didn't use comes off the new price (ADR 0078). |
 | Unused part | What the rest of a membership is worth when it is changed: the share of its days left or, on a visit pack, of its visits when that is smaller (ADR 0078). |
 | Moved between plans | A payment method for money that follows a member from the old plan to the new one. It counts towards balances, never as money taken (ADR 0078). |
+| Rota | Who works when: each person's shifts, made four weeks ahead from their week, and changed a day at a time (ADR 0079). |
+| Week (of a staff member) | The hours someone usually works, by weekday and branch. A trainer's is their Trainer hours (ADR 0079). |
+| Shift | One person at one branch from a time until another. Whether they were late, left early or missed it is worked out from their clock-ins, never stored (ADR 0079). |
+| Clock-in | When a staff member came and went, with the code at the branch or recorded by a manager. Not a check-in, which is a member's (ADR 0079). |
+| Clock-in screen | A browser at a branch that an owner or manager set up to show the clock-in code, on the door screen (ADR 0079). |
+| Extra (time) | Time clocked in for no shift. It counts as hours worked (ADR 0079). |
+| To check | A clock-in closed for someone who forgot to clock out, until an owner or manager corrects it (ADR 0079). |
 | Visit pack | A plan that allows a number of visits within its dates, such as 10 visits in 60 days. A visit is a day with a check-in that let the member in (ADR 0016). |
 | Opening hours | When a branch is open, by weekday, in the gym's time zone. A branch without any is always open. Check-ins outside them are turned away. A closing time earlier than the opening time means after midnight, such as Friday 18:00–02:00 (ADR 0037). |
 | Closure | Days a branch is closed, or open other hours, such as a holiday or repairs, with a reason. It overrides the weekly hours on those days, and members of the branch are told by push when it starts within 14 days (ADR 0037), again at 09:00 the day before, and when it is taken back. A closure marked every year comes back on the same Ethiopian date (ADR 0039). |
@@ -243,6 +251,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0076](adr/0076-refer-a-friend.md) | Refer a friend: invite codes and links, who sent whom from lead to member, and a promo code for each side once the friend is registered and has paid for a first plan |
 | [0077](adr/0077-paying-in-parts.md) | Paying in parts: dates and amounts agreed for what is owed on a sale, within limits the owner sets, with reminders, who is late, and paying the next part in the app |
 | [0078](adr/0078-changing-plans.md) | Changing plans: the new one from today at full length, what was paid and not used moved to it and never counted as money taken, and what goes back left to owners and managers |
+| [0079](adr/0079-staff-shifts.md) | Staff shifts: a rota made from each person's week, clocking in with a code only the branch's screen shows, late and missed worked out, times put right with a reason, and hours without pay |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 
