@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\Shifts\Standings;
+
+use App\Domains\Organizations\Models\Organization;
+use App\Domains\Shifts\Enums\ShiftState;
+use App\Domains\Shifts\Models\ClockIn;
+use App\Domains\Shifts\Models\ClockInScreen;
+use App\Domains\Shifts\Models\Shift;
+use App\Domains\Shifts\Models\ShiftSettings;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+
+/**
+ * Works out where shifts stand (ADR 0079) from the clock-ins at their
+ * branches: being in at any time during a shift counts as coming to it. Ask
+ * for a whole list at once, so its clock-ins are looked up once.
+ *
+ * Nobody is late or missed a shift that started while no screen at the branch
+ * showed a code, so a gym may keep a rota without clocking in.
+ */
+final class ShiftStandings
+{
+    /** How long before a shift someone who clocks in has come for it. */
+    public const HOURS_BEFORE = 2;
+
+    /**
+     * @param  Collection<int, Shift>  $shifts  the gym's own, any staff and days
+     * @return array<int, ShiftStanding> by shift id
+     */
+    public static function of(Organization $gym, Collection $shifts, CarbonImmutable $now): array
+    {
+        if ($shifts->isEmpty()) {
+            return [];
+        }
+
+        $grace = ShiftSettings::of($gym)->late_after_minutes;
+        $clockIns = self::clockInsAround($shifts);
+        $screens = ClockInScreen::query()->whereIn('branch_id', $shifts->pluck('branch_id')->unique()->all())->get()->groupBy('branch_id');
+        $standings = [];
+
+        foreach ($shifts as $shift) {
+            $theirs = ($clockIns->get($shift->staff_id) ?? collect())
+                ->filter(fn (ClockIn $clockIn): bool => $clockIn->branch_id === $shift->branch_id && self::isFor($clockIn, $shift, $now));
+            $isChecked = ($screens->get($shift->branch_id) ?? collect())->contains(fn (ClockInScreen $screen): bool => $screen->workedAt($shift->starts_at));
+
+            $standings[$shift->id] = self::standingOf($shift, $theirs->sortBy('clocked_in_at')->values(), $isChecked, $grace, $now);
+        }
+
+        return $standings;
+    }
+
+    public static function on(Organization $gym, Shift $shift, CarbonImmutable $now): ShiftStanding
+    {
+        return self::of($gym, collect([$shift]), $now)[$shift->id];
+    }
+
+    /**
+     * Whether the clock-in is for the shift: they were in during it or, before
+     * it starts, came for it within the last hours.
+     */
+    private static function isFor(ClockIn $clockIn, Shift $shift, CarbonImmutable $now): bool
+    {
+        if (! $shift->hasStarted($now)) {
+            return $clockIn->clocked_out_at === null && $clockIn->clocked_in_at->greaterThanOrEqualTo($shift->starts_at->subHours(self::HOURS_BEFORE));
+        }
+
+        return $clockIn->clocked_in_at->lessThan($shift->ends_at)
+            && ($clockIn->clocked_out_at === null || $clockIn->clocked_out_at->greaterThan($shift->starts_at));
+    }
+
+    /**
+     * @param  Collection<int, ClockIn>  $clockIns  those for the shift, in order
+     */
+    private static function standingOf(Shift $shift, Collection $clockIns, bool $isChecked, int $grace, CarbonImmutable $now): ShiftStanding
+    {
+        $first = $clockIns->first();
+        $last = $clockIns->last();
+        $isOver = $shift->ends_at->lessThanOrEqualTo($now);
+
+        if ($shift->taken_off_at !== null) {
+            return new ShiftStanding(ShiftState::Off, $first?->clocked_in_at, $last?->clocked_out_at);
+        }
+
+        if ($first === null || $last === null) {
+            $minutes = self::minutesPast($shift->starts_at, $now, $grace);
+
+            return match (true) {
+                $minutes === 0 && ! $isOver => new ShiftStanding(ShiftState::ToCome),
+                ! $isChecked => new ShiftStanding(ShiftState::NotChecked),
+                $isOver => new ShiftStanding(ShiftState::Missed),
+                default => new ShiftStanding(ShiftState::Late, minutesLate: $minutes),
+            };
+        }
+
+        return new ShiftStanding(
+            state: match (true) {
+                $isOver => ShiftState::Worked,
+                $last->clocked_out_at === null => ShiftState::In,
+                default => ShiftState::Out,
+            },
+            cameAt: $first->clocked_in_at,
+            wentAt: $last->clocked_out_at,
+            minutesLate: self::minutesPast($shift->starts_at, $first->clocked_in_at, $grace),
+            minutesEarly: $isOver && $last->clocked_out_at !== null ? self::minutesPast($last->clocked_out_at, $shift->ends_at, $grace) : 0,
+        );
+    }
+
+    /**
+     * How many whole minutes the moment is past the other, or 0 when the gym
+     * lets that many pass.
+     */
+    private static function minutesPast(CarbonImmutable $expected, CarbonImmutable $moment, int $grace): int
+    {
+        $minutes = intdiv($moment->getTimestamp() - $expected->getTimestamp(), 60);
+
+        return $minutes > $grace ? $minutes : 0;
+    }
+
+    /**
+     * The clock-ins during the shifts or just before them, by staff member.
+     *
+     * @param  Collection<int, Shift>  $shifts
+     * @return Collection<int, Collection<int, ClockIn>>
+     */
+    private static function clockInsAround(Collection $shifts): Collection
+    {
+        $from = $shifts->reduce(fn (?CarbonImmutable $from, Shift $shift): CarbonImmutable => $from === null ? $shift->starts_at : $from->min($shift->starts_at));
+        $until = $shifts->reduce(fn (?CarbonImmutable $until, Shift $shift): CarbonImmutable => $until === null ? $shift->ends_at : $until->max($shift->ends_at));
+
+        return ClockIn::query()
+            ->whereIn('staff_id', $shifts->pluck('staff_id')->unique()->all())
+            ->counted()
+            ->during($from->subHours(self::HOURS_BEFORE), $until)
+            ->get()
+            ->toBase()
+            ->groupBy('staff_id');
+    }
+}

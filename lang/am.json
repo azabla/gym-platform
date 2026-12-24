@@ -2305,5 +2305,16 @@
     "This shift has started, so its hours can't change.": "ይህ ፈረቃ ስለጀመረ ሰዓቱ አይቀየርም።",
     "This shift is already off the rota.": "ይህ ፈረቃ አስቀድሞ ከፈረቃ ሰሌዳው ወጥቷል።",
     "This day follows the week already.": "ይህ ቀን አስቀድሞ ሳምንታዊውን ፈረቃ ይከተላል።",
-    "Time off can be recorded up to :days days back.": "እረፍት መመዝገብ የሚቻለው እስከ :days ቀን ወደኋላ ነው።"
+    "Time off can be recorded up to :days days back.": "እረፍት መመዝገብ የሚቻለው እስከ :days ቀን ወደኋላ ነው።",
+    "You are clocked in already. Clock out first.": "አስቀድመው መግቢያዎን መዝግበዋል። መጀመሪያ መውጫዎን ይመዝግቡ።",
+    "You aren't clocked in.": "መግቢያዎን አልመዘገቡም።",
+    "No screen shows the clock-in code at :branch. Ask a manager to record your time.": "በ:branch የመግቢያ ኮድ የሚያሳይ ማሳያ የለም። ሰዓትዎን እንዲመዘግብልዎ ስራ አስኪያጅ ይጠይቁ።",
+    "That isn't the code on the screen at :branch now. It changes every minute.": "ይህ አሁን በ:branch ማሳያ ላይ ያለው ኮድ አይደለም። ኮዱ በየደቂቃው ይቀየራል።",
+    "Too many wrong codes. Try again in :count minute.|Too many wrong codes. Try again in :count minutes.": "ብዙ የተሳሳቱ ኮዶች ገብተዋል። ከ:count ደቂቃ በኋላ እንደገና ይሞክሩ።|ብዙ የተሳሳቱ ኮዶች ገብተዋል። ከ:count ደቂቃዎች በኋላ እንደገና ይሞክሩ።",
+    "This time hasn't come yet.": "ይህ ሰዓት ገና አልደረሰም።",
+    "They can't have gone before they came.": "የመውጫ ሰዓት ከመግቢያ ሰዓት በኋላ መሆን አለበት።",
+    "That is more than 24 hours. Enter when they went.": "ይህ ከ24 ሰዓት በላይ ነው። የወጡበትን ሰዓት ያስገቡ።",
+    "Times can be recorded or corrected up to :days days back.": "ሰዓት መመዝገብ ወይም ማስተካከል የሚቻለው እስከ :days ቀናት ወደኋላ ነው።",
+    "This person is already clocked in for part of that time.": "ይህ ሰራተኛ በዚያ ጊዜ በከፊል አስቀድሞ መግቢያ ተመዝግቦለታል።",
+    "This clock-in was removed.": "ይህ የመግቢያ መዝገብ ተወግዷል።"
 }

@@ -267,6 +267,8 @@ Ethiopian date first, with the Gregorian date beside it.
 | rota | የፈረቃ ሰሌዳ | | | |
 | week (someone's usual hours) | ሳምንታዊ ፈረቃ | ሳምንታዊ ፈረቃ ወስን | | a trainer's is የስራ ሰዓት, as in Trainer hours |
 | off the rota | | ከሰሌዳው አውጣ | ከሰሌዳው ወጥቷል | not እረፍት, which is time off |
+| clock in, clock out | መግቢያ, መውጫ | መግቢያ መዝግብ, መውጫ መዝግብ | | |
+| clock-in code | የመግቢያ ኮድ | | | on the branch's ማሳያ, as the door screen is የበር ማሳያ |
 
 ### Progress (ADR 0074)
 

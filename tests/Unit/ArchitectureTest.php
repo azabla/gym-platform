@@ -37,6 +37,7 @@ arch('value objects are final and readonly')
         'App\Domains\Billing\Chapa\ChapaTransaction',
         'App\Domains\Memberships\Pricing\UnusedPart',
         'App\Domains\Attendance\Access\AccessDecision',
+        'App\Domains\Shifts\Standings\ShiftStanding',
         'App\Domains\Notifications\Push\PushMessage',
         'App\Domains\Attendance\Credentials\Gq1Payload',
         'App\Domains\Organizations\Hours\OpeningWindow',
