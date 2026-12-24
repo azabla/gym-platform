@@ -12,6 +12,7 @@ use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Lead;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Shifts\Models\ClockIn;
 use App\Domains\Training\Models\TrainerRate;
 use App\Filament\Staff\Actions\DownloadInsightAction;
 use App\Filament\Staff\Actions\DownloadReportAction;
@@ -21,6 +22,7 @@ use App\Insights\Insight;
 use App\Reports\CheckInsReport;
 use App\Reports\DiscountsReport;
 use App\Reports\ExpensesReport;
+use App\Reports\HoursReport;
 use App\Reports\LapsedMembersReport;
 use App\Reports\LatePartsReport;
 use App\Reports\LeadsReport;
@@ -66,7 +68,7 @@ class Reports extends Page
 
     public static function canAccess(): bool
     {
-        return collect([Payment::class, Expense::class, TrainerRate::class, Membership::class, CheckIn::class, Member::class, Lead::class, ActivityRecord::class])
+        return collect([Payment::class, Expense::class, TrainerRate::class, Membership::class, CheckIn::class, Member::class, Lead::class, ActivityRecord::class, ClockIn::class])
             ->contains(fn (string $model): bool => Gate::allows('export', $model))
             || collect(Insight::cases())->contains(fn (Insight $insight): bool => Gate::allows('see-insight', $insight));
     }
@@ -146,6 +148,14 @@ class Reports extends Page
                     DownloadReportAction::make('downloadTrainerPay')
                         ->report(TrainerRate::class, fn (ReportPeriod $period): TrainerPayReport => new TrainerPayReport($period)),
                     TrainerRate::class,
+                ),
+                self::card(
+                    __('Staff hours'),
+                    __('What each person worked in the period, from their clock-ins: hours on the rota, worked and extra, times late or left early, and shifts missed.'),
+                    Heroicon::OutlinedClock,
+                    DownloadReportAction::make('downloadStaffHours')
+                        ->report(ClockIn::class, fn (ReportPeriod $period): HoursReport => new HoursReport($period)),
+                    ClockIn::class,
                 ),
                 self::card(
                     __('Memberships sold'),

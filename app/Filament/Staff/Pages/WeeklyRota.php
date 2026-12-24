@@ -626,7 +626,7 @@ class WeeklyRota extends Page implements HasTable
     {
         return (int) $this->shiftsOf($staff)
             ->filter(fn (Shift $shift): bool => $shift->taken_off_at === null)
-            ->sum(fn (Shift $shift): int => (int) $shift->starts_at->diffInMinutes($shift->ends_at));
+            ->sum(fn (Shift $shift): int => $shift->minutes());
     }
 
     /**

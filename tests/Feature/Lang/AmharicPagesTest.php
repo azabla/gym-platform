@@ -23,6 +23,8 @@ use App\Domains\PlatformBilling\Models\GymInvoice;
 use App\Domains\PlatformBilling\Models\GymSubscription;
 use App\Domains\PlatformBilling\Models\PlatformPlan;
 use App\Domains\PlatformBilling\SubscriptionTerms;
+use App\Domains\Shifts\Models\ClockIn;
+use App\Domains\Shifts\Models\ClockInScreen;
 use App\Filament\Staff\Pages\MyEarnings;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
@@ -58,6 +60,10 @@ beforeEach(function () {
     BranchClosure::factory()->for($this->branch)->create(['starts_on' => '2026-12-01', 'ends_on' => '2026-12-01']);
     ChapaAccount::factory()->for($this->gym)->create();
     PaymentLink::factory()->for($membership)->create();
+    // Staff clock in at the branch: one still in, one closed for them to check.
+    ClockInScreen::setUp($this->branch, 'Tablet', $this->staff);
+    ClockIn::factory()->create(['staff_id' => $this->staff->id, 'branch_id' => $this->branch->id, 'clocked_in_at' => CarbonImmutable::parse('2026-11-24 06:00', 'UTC'), 'clocked_out_at' => null]);
+    ClockIn::factory()->create(['staff_id' => $this->staff->id, 'branch_id' => $this->branch->id, 'clocked_in_at' => CarbonImmutable::parse('2026-11-22 06:00', 'UTC'), 'closed_for_them_at' => CarbonImmutable::parse('2026-11-22 16:00', 'UTC')]);
     MemberImport::check($this->staff, 'members.csv', "full_name,phone,home_branch
 ሀና ግርማ,0911223399,{$this->branch->name}
 ዳዊት,12,{$this->branch->name}
@@ -109,7 +115,7 @@ function dataOfTheGym(): array
 {
     $values = [];
 
-    foreach ([Organization::class, Branch::class, Plan::class, Member::class, Announcement::class, PromoCode::class, DiscountGroup::class, BranchClosure::class, Payment::class, PaymentLink::class, ChapaAccount::class, MemberImport::class, PlatformPlan::class, GymInvoice::class, User::class] as $model) {
+    foreach ([Organization::class, Branch::class, Plan::class, Member::class, Announcement::class, PromoCode::class, DiscountGroup::class, BranchClosure::class, Payment::class, PaymentLink::class, ChapaAccount::class, MemberImport::class, PlatformPlan::class, GymInvoice::class, ClockInScreen::class, User::class] as $model) {
         $records = method_exists($model, 'acrossOrganizations') ? $model::acrossOrganizations()->get() : $model::query()->get();
 
         foreach ($records as $record) {

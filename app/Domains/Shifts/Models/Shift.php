@@ -214,6 +214,14 @@ class Shift extends Model
         ])->save();
     }
 
+    /**
+     * How long it is, in minutes.
+     */
+    public function minutes(): int
+    {
+        return (int) $this->starts_at->diffInMinutes($this->ends_at);
+    }
+
     public function hasStarted(CarbonImmutable $now): bool
     {
         return $this->starts_at->lessThanOrEqualTo($now);

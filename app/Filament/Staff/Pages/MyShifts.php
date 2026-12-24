@@ -7,8 +7,10 @@ namespace App\Filament\Staff\Pages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shifts\Models\Shift;
+use App\Domains\Shifts\Standings\HoursWorked;
 use App\Domains\Shifts\Standings\ShiftStanding;
 use App\Domains\Shifts\Standings\ShiftStandings;
+use App\Domains\Shifts\Standings\StaffHours;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Support\Dates;
 use App\Filament\Staff\Support\ShiftTexts;
@@ -77,6 +79,7 @@ class MyShifts extends Page implements HasTable
             ->query(fn (): Builder => Shift::query()
                 ->where('staff_id', app(CurrentStaff::class)->get()->id)
                 ->onTheRota())
+            ->description(fn (): string => self::thisMonth())
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('branch')->orderBy('starts_at', $this->isShowingPast() ? 'desc' : 'asc'))
             ->columns([
                 TextColumn::make('day')->label(__('Day'))
@@ -84,7 +87,7 @@ class MyShifts extends Page implements HasTable
                     ->formatStateUsing(fn (Shift $record): string => Dates::dayOfWeek($record->day)),
                 TextColumn::make('hours')->label(__('Shift'))
                     ->state(fn (Shift $record): string => ShiftTexts::hours($record, app(CurrentOrganization::class)->get()->timezone))
-                    ->description(fn (Shift $record): string => ShiftTexts::duration((int) $record->starts_at->diffInMinutes($record->ends_at))),
+                    ->description(fn (Shift $record): string => ShiftTexts::duration($record->minutes())),
                 TextColumn::make('branch.name')->label(__('Branch')),
                 TextColumn::make('standing')->label(__('How it went'))
                     ->badge()
@@ -103,6 +106,24 @@ class MyShifts extends Page implements HasTable
                         ? $query->where('ends_at', '<=', CarbonImmutable::now()->utc())->where('ends_at', '>', CarbonImmutable::now()->subDays(self::DAYS_BACK)->utc())
                         : $query->where('ends_at', '>', CarbonImmutable::now()->utc())),
             ]);
+    }
+
+    /**
+     * "Worked in Dec 2026: 42 h 15 min, 2 h extra. Late 1 time."
+     */
+    private static function thisMonth(): string
+    {
+        $gym = app(CurrentOrganization::class)->get();
+        $staffId = app(CurrentStaff::class)->get()->id;
+        $month = $gym->today()->startOfMonth();
+        $hours = StaffHours::between($gym, $month, $gym->today(), null, CarbonImmutable::now(), $staffId)[$staffId] ?? new HoursWorked;
+
+        return implode(' ', array_filter([
+            __('Worked in :month: :time.', ['month' => Dates::month($month), 'time' => ShiftTexts::duration($hours->workedMinutes)]),
+            $hours->extraMinutes > 0 ? __('Extra: :time.', ['time' => ShiftTexts::duration($hours->extraMinutes)]) : null,
+            $hours->timesLate > 0 ? trans_choice('{1} Late once.|[2,*] Late :count times.', $hours->timesLate) : null,
+            $hours->missed > 0 ? trans_choice('{1} 1 shift missed.|[2,*] :count shifts missed.', $hours->missed) : null,
+        ]));
     }
 
     private function isShowingPast(): bool

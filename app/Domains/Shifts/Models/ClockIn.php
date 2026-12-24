@@ -8,11 +8,13 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shifts\Exceptions\ClockInRefused;
+use App\Domains\Shifts\Policies\ClockInPolicy;
 use App\Domains\Shifts\Rota;
 use Carbon\CarbonImmutable;
 use Database\Factories\ClockInFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -39,6 +41,7 @@ use Illuminate\Support\Facades\RateLimiter;
  * @property CarbonImmutable|null $removed_at
  */
 #[UseFactory(ClockInFactory::class)]
+#[UsePolicy(ClockInPolicy::class)]
 class ClockIn extends Model
 {
     /** @use HasFactory<ClockInFactory> */
@@ -261,6 +264,14 @@ class ClockIn extends Model
         }
 
         return $end;
+    }
+
+    /**
+     * How long they were in, in whole minutes; none while they still are.
+     */
+    public function minutes(): int
+    {
+        return $this->clocked_out_at === null ? 0 : (int) $this->clocked_in_at->diffInMinutes($this->clocked_out_at);
     }
 
     public function isToCheck(): bool

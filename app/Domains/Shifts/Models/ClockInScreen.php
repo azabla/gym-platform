@@ -7,8 +7,10 @@ namespace App\Domains\Shifts\Models;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\Shifts\Policies\ClockInScreenPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,6 +30,7 @@ use Illuminate\Support\Str;
  * @property CarbonImmutable|null $removed_at
  * @property CarbonImmutable|null $created_at
  */
+#[UsePolicy(ClockInScreenPolicy::class)]
 class ClockInScreen extends Model
 {
     use BelongsToOrganization;

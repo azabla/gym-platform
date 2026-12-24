@@ -9,7 +9,9 @@ use App\Domains\Memberships\Models\ReferralTerms;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shared\Language\Language;
+use App\Domains\Shifts\Models\ShiftSettings;
 use App\Filament\Staff\Actions\AgreementLimitsAction;
+use App\Filament\Staff\Actions\LateMinutesAction;
 use App\Filament\Staff\Actions\ReferralTermsAction;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Support\Languages;
@@ -32,9 +34,10 @@ use UnitEnum;
  * The gym's own settings: its name, address in the panel and time zone, and
  * the language its members get texts in unless they chose their own, and
  * the link of its public sign-up page (ADR 0075), what it gives for bringing
- * a friend (ADR 0076), and how far receptionists may go when a member pays
- * in parts (ADR 0077). Every staff member sees them; owners change the
- * language and the last two. See ADR 0034.
+ * a friend (ADR 0076), how far receptionists may go when a member pays in
+ * parts (ADR 0077), and when staff count as late (ADR 0079). Every staff
+ * member sees them; owners change the language and the last three. See ADR
+ * 0034.
  */
 class GymSettings extends Page
 {
@@ -94,6 +97,13 @@ class GymSettings extends Page
                         ->visible($limits->most_parts > 0)
                         ->state(trans_choice('{1} 1 day|[2,*] :count days', $limits->most_days)),
                 ]),
+            Section::make(__('Shifts'))
+                ->description(__('Staff clock in with the code on the Door screen. Owners and managers are told when someone is late for a shift.'))
+                ->icon(Heroicon::OutlinedClock)
+                ->schema([
+                    TextEntry::make('late_after')->label(__('Late, or gone early, after'))
+                        ->state(trans_choice('{0} Any minute|{1} 1 minute|[2,*] :count minutes', ShiftSettings::of($gym)->late_after_minutes)),
+                ]),
             Section::make(__('Messages'))
                 ->description(__('The language members get texts in, unless the desk or the members app chose another for them. Pushes and the app\'s inbox follow the language of each member\'s phone.'))
                 ->icon(Heroicon::OutlinedLanguage)
@@ -112,6 +122,7 @@ class GymSettings extends Page
         return [
             ReferralTermsAction::make(),
             AgreementLimitsAction::make(),
+            LateMinutesAction::make(),
             Action::make('changeMessageLanguage')
                 ->label(__('Change message language'))
                 ->icon(Heroicon::OutlinedLanguage)

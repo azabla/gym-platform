@@ -59,6 +59,45 @@ final class ShiftStandings
     }
 
     /**
+     * The shift each clock-in was for: one they were in during, or came for up
+     * to two hours before; the first when there are several. Null when it was
+     * extra, for none.
+     *
+     * @param  Collection<int, ClockIn>  $clockIns  the gym's own, any staff and days
+     * @return array<int, Shift|null> by clock-in id
+     */
+    public static function shiftsOf(Collection $clockIns, CarbonImmutable $now): array
+    {
+        if ($clockIns->isEmpty()) {
+            return [];
+        }
+
+        $shifts = Shift::query()
+            ->onTheRota()
+            ->whereIn('staff_id', $clockIns->pluck('staff_id')->unique()->all())
+            ->where('ends_at', '>', $clockIns->min('clocked_in_at'))
+            ->where('starts_at', '<=', self::lastStartFor($clockIns->sortByDesc(fn (ClockIn $clockIn): int => self::lastStartFor($clockIn, $now)->getTimestamp())->firstOrFail(), $now)->utc())
+            ->orderBy('starts_at')
+            ->get()
+            ->toBase()
+            ->groupBy('staff_id');
+
+        return $clockIns->mapWithKeys(fn (ClockIn $clockIn): array => [
+            $clockIn->id => ($shifts->get($clockIn->staff_id) ?? new Collection)->first(fn (Shift $shift): bool => $shift->branch_id === $clockIn->branch_id
+                && $shift->ends_at->greaterThan($clockIn->clocked_in_at)
+                && $shift->starts_at->lessThanOrEqualTo(self::lastStartFor($clockIn, $now))),
+        ])->all();
+    }
+
+    /**
+     * The latest a shift can start for the clock-in to be for it.
+     */
+    private static function lastStartFor(ClockIn $clockIn, CarbonImmutable $now): CarbonImmutable
+    {
+        return ($clockIn->clocked_out_at ?? $now)->max($clockIn->clocked_in_at->addHours(ClockIn::HOURS_BEFORE_A_SHIFT));
+    }
+
+    /**
      * Whether the clock-in is for the shift: they were in during it or, before
      * it starts, came for it within the last hours.
      */
