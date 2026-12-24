@@ -78,7 +78,7 @@ class StoreMembershipRequest extends FormRequest
         return $this->filled('promo_code') ? PromoCode::findByCode($this->string('promo_code')->toString()) : null;
     }
 
-    private function promoCodeRefusal(): ?PromoCodeRefused
+    protected function promoCodeRefusal(): ?PromoCodeRefused
     {
         if (! $this->filled('promo_code')) {
             return null;
@@ -189,12 +189,12 @@ class StoreMembershipRequest extends FormRequest
         };
     }
 
-    private function member(): Member
+    protected function member(): Member
     {
         return $this->route('member');
     }
 
-    private function today(): CarbonImmutable
+    protected function today(): CarbonImmutable
     {
         return app(CurrentOrganization::class)->get()->today();
     }

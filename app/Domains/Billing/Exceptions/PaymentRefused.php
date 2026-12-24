@@ -74,6 +74,31 @@ final class PaymentRefused extends DomainException
             : __('Nothing has been paid towards this membership.'), 'amount');
     }
 
+    /**
+     * Refunding more than a change of plan left to give back (ADR 0078).
+     */
+    public static function moreThanLeftToRefund(Money $leftToRefund): self
+    {
+        return new self($leftToRefund->isPositive()
+            ? __('Only :amount is left to refund on this membership.', ['amount' => $leftToRefund->format()])
+            : __('Nothing is left to refund on this membership.'), 'amount');
+    }
+
+    public static function creditNeedsAManager(Money $leftToRefund): self
+    {
+        return new self(__('This change leaves :amount to give back, so an owner or manager has to make it.', ['amount' => $leftToRefund->format()]), 'plan_id');
+    }
+
+    public static function movedBetweenPlans(): self
+    {
+        return new self(__('This moved money to a new plan when the membership was changed, so it can\'t be voided on its own.'), 'payment');
+    }
+
+    public static function movedToTheNewPlan(): self
+    {
+        return new self(__('Part of this payment moved to the plan the membership was changed to, so it can\'t be voided.'), 'payment');
+    }
+
     public static function saleVoided(): self
     {
         return new self(__('This sale is voided, so nothing is due on it.'), 'sale');

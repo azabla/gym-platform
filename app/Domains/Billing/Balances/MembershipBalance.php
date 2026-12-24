@@ -13,8 +13,11 @@ use App\Domains\Training\Models\TrainingPack;
 
 /**
  * Where a membership, training pack, class pass or invoice stands with its money: how much has
- * been paid towards it, after refunds, and how much is still due. A cancelled
- * one owes nothing more. Worked out from the payments, never stored. See ADR
+ * been paid towards it, after refunds, how much is still due, and how much is
+ * left to give back. A cancelled one owes nothing more, and what was paid can
+ * be refunded. A membership changed to another plan owes only the part used,
+ * and anything paid above that which didn't move to the new plan can be
+ * refunded (ADR 0078). Worked out from the payments, never stored. See ADR
  * 0008 and ADR 0052.
  */
 final readonly class MembershipBalance
@@ -22,6 +25,7 @@ final readonly class MembershipBalance
     private function __construct(
         public Money $amountPaid,
         public Money $balanceDue,
+        public Money $leftToRefund,
     ) {}
 
     /**
@@ -30,11 +34,21 @@ final readonly class MembershipBalance
      */
     public static function of(Membership|TrainingPack|ClassPass|Invoice|ShopSale $sold, Money $amountPaid): self
     {
-        $price = $sold instanceof Invoice || $sold instanceof ShopSale ? $sold->total : $sold->price;
-        $balanceDue = ($sold instanceof ShopSale ? $sold->voided_at : $sold->cancelled_at) === null
-            ? $price->subtract($amountPaid)
-            : Money::zero($price->currency);
+        $charged = match (true) {
+            $sold instanceof Invoice, $sold instanceof ShopSale => $sold->total,
+            $sold instanceof Membership => $sold->charged(),
+            default => $sold->price,
+        };
+        $nothing = Money::zero($charged->currency);
 
-        return new self($amountPaid, $balanceDue);
+        if (($sold instanceof ShopSale ? $sold->voided_at : $sold->cancelled_at) !== null) {
+            return new self($amountPaid, $nothing, $amountPaid);
+        }
+
+        $balanceDue = $charged->subtract($amountPaid);
+
+        return $balanceDue->isNegative()
+            ? new self($amountPaid, $nothing, $balanceDue->negate())
+            : new self($amountPaid, $balanceDue, $nothing);
     }
 }

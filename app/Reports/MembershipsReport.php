@@ -29,6 +29,7 @@ final class MembershipsReport extends Report
         return [
             'Sold on', 'Member', 'Phone', 'Home branch', 'Plan', 'Starts on', 'Ends on', 'Status today',
             'List price', 'Price', 'Discount reason', 'Paid', 'Balance due', 'Currency', 'Sold by', 'Sold in the app',
+            'Changed to', 'Unused value', 'Left to refund',
         ];
     }
 
@@ -59,6 +60,9 @@ final class MembershipsReport extends Report
                     $membership->price->currency->value,
                     (string) $membership->soldBy?->user?->name,
                     $membership->sold_in_app ? 'Yes' : 'No',
+                    (string) $membership->changedTo?->plan?->name,
+                    $membership->changed_to_id === null ? '' : $membership->unusedValue()->toDecimal(),
+                    $membership->changed_to_id === null ? '' : $balance->leftToRefund->toDecimal(),
                 ];
             }
         }
@@ -85,7 +89,7 @@ final class MembershipsReport extends Report
             ->where('created_at', '>=', $this->period->startsAt())
             ->where('created_at', '<', $this->period->endsBefore())
             ->ofMembersAtAnyOf($branchIds)
-            ->with(['member.homeBranch', 'plan', 'soldBy.user', 'freezes'])
+            ->with(['member.homeBranch', 'plan', 'soldBy.user', 'freezes', 'changedTo.plan'])
             ->orderBy('created_at')
             ->orderBy('id');
     }

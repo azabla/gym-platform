@@ -123,6 +123,29 @@ class MembershipResource extends Resource
                             ->formatStateUsing(fn (?int $state, Membership $record): string => $state === null ? __('No limit') : self::visitsOf($record))
                             ->placeholder(__('No limit')),
                     ]),
+                Section::make(__('Change of plan'))
+                    ->description(__('The old plan ended when the new one started, and what was paid and not used came off the new price.'))
+                    ->icon(Heroicon::OutlinedArrowsRightLeft)
+                    ->columns(['default' => 1, 'md' => 3])
+                    ->visible(fn (Membership $record): bool => $record->changed_to_id !== null || $record->changedFrom !== null)
+                    ->schema([
+                        TextEntry::make('changed_from')->label(__('Changed from'))
+                            ->visible(fn (Membership $record): bool => $record->changedFrom !== null)
+                            ->state(fn (Membership $record): string => self::planAndStartOf($record->changedFrom))
+                            ->url(fn (Membership $record): ?string => $record->changedFrom === null ? null : self::getUrl('view', ['record' => $record->changedFrom])),
+                        TextEntry::make('changed_to')->label(__('Changed to'))
+                            ->visible(fn (Membership $record): bool => $record->changed_to_id !== null)
+                            ->state(fn (Membership $record): string => self::planAndStartOf($record->changedTo))
+                            ->url(fn (Membership $record): ?string => $record->changedTo === null ? null : self::getUrl('view', ['record' => $record->changedTo])),
+                        TextEntry::make('unused_value')->label(__('Unused part'))
+                            ->visible(fn (Membership $record): bool => $record->changed_to_id !== null)
+                            ->state(fn (Membership $record): string => $record->unusedValue()->format()),
+                        TextEntry::make('left_to_refund')->label(__('Left to give back'))
+                            ->visible(fn (Membership $record): bool => $record->changed_to_id !== null && self::balanceOf($record)->leftToRefund->isPositive())
+                            ->state(fn (Membership $record): string => self::balanceOf($record)->leftToRefund->format())
+                            ->color('danger')
+                            ->weight(FontWeight::Bold),
+                    ]),
                 Section::make(__('Freezes'))
                     ->icon(Heroicon::OutlinedPauseCircle)
                     ->columns(['default' => 1, 'md' => 3])
@@ -196,7 +219,8 @@ class MembershipResource extends Resource
                     ->weight(FontWeight::SemiBold)
                     ->description(fn (Membership $record): string => (string) $record->member?->phone)
                     ->searchable(),
-                TextColumn::make('plan.name')->label(__('Plan'))->badge()->color('primary'),
+                TextColumn::make('plan.name')->label(__('Plan'))->badge()->color('primary')
+                    ->description(fn (Membership $record): ?string => $record->changedTo === null ? null : __('Changed to :plan.', ['plan' => (string) $record->changedTo->plan?->name])),
                 Tables::badge('status')
                     ->state(fn (Membership $record): MembershipStatus => self::statusOf($record)),
                 TextColumn::make('starts_on')->label(__('Starts'))->formatStateUsing(Dates::asDate())->sortable(),
@@ -260,6 +284,19 @@ class MembershipResource extends Resource
                         'none' => __('Full price'),
                     ])
                     ->query(fn (Builder $query, array $data): Builder => self::withDiscount($query, $data['value'] ?? null)),
+                SelectFilter::make('changed')->label(__('Change of plan'))
+                    ->native(false)
+                    ->options([
+                        'to' => __('Changed to another plan'),
+                        'from' => __('Changed from another plan'),
+                        'refund' => __('With money left to give back'),
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
+                        'to' => $query->whereNotNull('changed_to_id'),
+                        'from' => $query->whereHas('changedFrom'),
+                        'refund' => $query->whereIn('memberships.id', Payment::membershipsWithCreditLeft()),
+                        default => $query,
+                    }),
                 TernaryFilter::make('sold_in_app')
                     ->label(__('Where sold'))
                     ->native(false)
@@ -338,6 +375,14 @@ class MembershipResource extends Resource
         ]);
     }
 
+    /**
+     * "3 Months, from 19 Mar 2026", for the other membership of a change.
+     */
+    private static function planAndStartOf(?Membership $membership): string
+    {
+        return $membership === null ? '' : __(':plan, from :date', ['plan' => (string) $membership->plan?->name, 'date' => Dates::short($membership->starts_on)]);
+    }
+
     private static function statusOf(Membership $membership): MembershipStatus
     {
         return $membership->statusOn(self::today());
@@ -397,7 +442,7 @@ class MembershipResource extends Resource
      */
     private static function listedMemberships(Builder $query, ListRecords $livewire): Builder
     {
-        $query->with(['member.homeBranch', 'plan', 'freezes', 'soldBy.user']);
+        $query->with(['member.homeBranch', 'plan', 'freezes', 'soldBy.user', 'changedTo.plan']);
 
         return filled($livewire->getTableFilterState('member')['value'] ?? null)
             ? $query

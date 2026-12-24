@@ -9,6 +9,7 @@ use App\Domains\Memberships\Exceptions\PromoCodeRefused;
 use App\Domains\Memberships\Models\MemberDiscount;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Models\PromoCode;
+use App\Domains\Memberships\Pricing\PriceChoice;
 use App\Domains\Memberships\Pricing\Pricing;
 use App\Domains\Memberships\Pricing\Sale;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
@@ -25,7 +26,7 @@ use Illuminate\Support\Facades\Gate;
 
 /**
  * The price fields of selling training or a class pass at the desk (ADR
- * 0058), with the same rules as selling a membership: anyone who sells may
+ * 0058), and of changing a plan (ADR 0078), with the same rules as selling a membership: anyone who sells may
  * use a promo code; owners and managers may type a discount instead, never
  * both; otherwise the member pays the lowest of the list price, their
  * discount group's and the code's (Memberships' Pricing).
@@ -73,6 +74,19 @@ final class SaleDiscountFields
      */
     public static function priceFrom(array $data, Member $member, Sale $sale, Action $action): SalePrice
     {
+        $choice = self::choiceFrom($data, $member, $sale, $action);
+
+        return $choice instanceof Discount ? SalePrice::typed($sale->listPrice, $choice) : $choice->toSalePrice();
+    }
+
+    /**
+     * The same as Memberships takes it, for a plan: a typed discount, or the
+     * price Pricing chose.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function choiceFrom(array $data, Member $member, Sale $sale, Action $action): PriceChoice|Discount
+    {
         $typedCode = filled($data['promo_code'] ?? null) ? (string) $data['promo_code'] : null;
         $promoCode = $typedCode === null ? null : PromoCode::findByCode($typedCode);
         $refusal = ($typedCode !== null && $promoCode === null ? PromoCodeRefused::unknown() : null)
@@ -83,10 +97,33 @@ final class SaleDiscountFields
         }
 
         if ($promoCode === null && filled($data['discount'] ?? null) && Gate::allows('discount', Membership::class)) {
-            return SalePrice::typed($sale->listPrice, Discount::parse((string) $data['discount'], (string) ($data['discount_reason'] ?? ''), $sale->listPrice->currency));
+            return Discount::parse((string) $data['discount'], (string) ($data['discount_reason'] ?? ''), $sale->listPrice->currency);
         }
 
-        return Pricing::bestFor($member, $sale, self::today(), $promoCode)->toSalePrice();
+        return Pricing::bestFor($member, $sale, self::today(), $promoCode);
+    }
+
+    /**
+     * The price while the form is still being filled in, for a preview: a
+     * code or discount that can't be used yet is left out.
+     */
+    public static function choiceSoFar(Member $member, Sale $sale, string $typedCode, string $typedDiscount, string $reason): PriceChoice|Discount
+    {
+        $promoCode = trim($typedCode) === '' ? null : PromoCode::findByCode($typedCode);
+
+        if ($promoCode === null && trim($typedDiscount) !== '' && Gate::allows('discount', Membership::class)) {
+            try {
+                // A reason is asked for when the form is sent, so the preview doesn't wait for it.
+                $discount = Discount::parse($typedDiscount, trim($reason) === '' ? '-' : $reason, $sale->listPrice->currency);
+                $discount->appliedTo($sale->listPrice);
+
+                return $discount;
+            } catch (InvalidDiscount) {
+                // The field says why below it.
+            }
+        }
+
+        return Pricing::bestFor($member, $sale, self::today(), $promoCode?->refusalToUse($member, $sale, self::today()) === null ? $promoCode : null);
     }
 
     /**

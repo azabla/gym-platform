@@ -32,7 +32,7 @@ class MyMembershipResource extends JsonResource
      */
     public static function loadDetails(Membership ...$memberships): void
     {
-        (new Collection($memberships))->load(['plan', 'branches', 'freezes']);
+        (new Collection($memberships))->load(['plan', 'branches', 'freezes', 'changedTo.plan', 'changedFrom.plan']);
         MembershipResource::attachBalances(...$memberships);
         MembershipResource::attachVisitsUsed(...$memberships);
         AgreedParts::attachTo(...$memberships);
@@ -90,6 +90,12 @@ class MyMembershipResource extends JsonResource
             ])->all()),
             'sold_in_app' => $this->sold_in_app,
             'cancelled_at' => $this->cancelled_at?->toIso8601String(),
+            // A change of plan (ADR 0078): the membership on the other side of it, what the part not
+            // used was worth, and what of the money paid is still to give back.
+            'changed_to' => $this->whenLoaded('changedTo', fn (Membership $changedTo): array => MembershipResource::changed($changedTo)),
+            'changed_from' => $this->whenLoaded('changedFrom', fn (Membership $changedFrom): array => MembershipResource::changed($changedFrom)),
+            'unused_value' => $this->changed_to_id === null ? null : $this->unusedValue(),
+            'left_to_refund' => $this->whenLoaded('balance', fn (MembershipBalance $balance) => $balance->leftToRefund),
             'open_payment_link' => $this->whenLoaded(
                 'openPaymentLink',
                 fn (PaymentLink $paymentLink) => new MyPaymentLinkResource($paymentLink),

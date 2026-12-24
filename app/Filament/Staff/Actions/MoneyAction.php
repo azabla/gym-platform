@@ -173,6 +173,11 @@ abstract class MoneyAction extends Action
             'owed' => $balance->balanceDue->format(),
         ]);
 
+        // Changed to another plan, it can have money left to give back (ADR 0078).
+        if ($balance->leftToRefund->isPositive() && $paidFor instanceof Membership && $paidFor->changed_to_id !== null) {
+            return $summary.' '.__('Left to give back after the change of plan: :amount.', ['amount' => $balance->leftToRefund->format()]);
+        }
+
         // With parts agreed, what is due now is less than all that is owed (ADR 0077).
         return $dueNow->isLessThan($balance->balanceDue) ? $summary.' '.__('Due now, as agreed: :amount.', ['amount' => $dueNow->format()]) : $summary;
     }
@@ -199,7 +204,7 @@ abstract class MoneyAction extends Action
         };
     }
 
-    private static function notRecordedAlready(?PaymentMethod $method): Closure
+    public static function notRecordedAlready(?PaymentMethod $method): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail) use ($method): void {
             $payment = $method !== null && is_string($value) ? Payment::recordedWithReference($method, $value) : null;

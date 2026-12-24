@@ -104,6 +104,25 @@ final class MembershipRefused extends DomainException
     }
 
     /**
+     * Changing a membership to the plan it already has (ADR 0078): that is
+     * renewing it.
+     */
+    public static function memberArchived(): self
+    {
+        return new self(__('This member is archived.'), 'membership');
+    }
+
+    public static function alreadyOnThePlan(): self
+    {
+        return new self(__('The member is already on this plan. Renew it instead.'), 'plan_id');
+    }
+
+    public static function planNotSoldAtTheirBranch(): self
+    {
+        return new self(__('This plan isn\'t on sale at the member\'s home branch.'), 'plan_id');
+    }
+
+    /**
      * A plan for trials is given with a lead's Start trial, never sold (ADR 0075).
      */
     public static function planForTrials(): self

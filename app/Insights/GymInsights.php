@@ -197,6 +197,8 @@ final class GymInsights
 
         $counts = Membership::query()
             ->notCancelled()
+            // Changed to another plan partway through, it neither ran out nor was renewed (ADR 0078).
+            ->whereNull('changed_to_id')
             ->whereIn('member_id', $this->membersAt($branchIds)->select('id'))
             ->where('ends_on', '>=', $covered[0]->toDateString())
             ->where('ends_on', '<', $today->toDateString())
@@ -302,6 +304,7 @@ final class GymInsights
 
         $packs = Membership::query()
             ->notCancelled()
+            ->whereNull('changed_to_id')
             ->whereNotNull('visit_limit')
             ->whereIn('member_id', $this->membersAt($branchIds)->select('id'))
             ->where('ends_on', '>=', $covered[0]->toDateString())
