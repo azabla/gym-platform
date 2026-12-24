@@ -202,7 +202,13 @@ final class Referrals
 
     private static function isTheirFirstRealPlan(Membership $membership): bool
     {
-        return self::realPlansOf(Membership::query())->where('member_id', $membership->member_id)->orderBy('id')->first()?->is($membership) === true;
+        $first = self::realPlansOf(Membership::query())->where('member_id', $membership->member_id)->orderBy('id')->first();
+
+        while ($first?->changedTo !== null) {
+            $first = $first->changedTo;
+        }
+
+        return $first?->is($membership) === true;
     }
 
     private static function welcome(Member $friend): void

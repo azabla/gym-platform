@@ -61,6 +61,17 @@ final class Visits
     }
 
     /**
+     * The visits used on the membership before the day.
+     */
+    public function usedBefore(Membership $membership, CarbonImmutable $day, string $timezone): int
+    {
+        return count(array_filter(
+            $this->usedDaysOf($timezone, [$membership])[$membership->id],
+            fn (string $used): bool => $used < $day->toDateString(),
+        ));
+    }
+
+    /**
      * Whether the membership was used on the day, so coming again uses nothing.
      */
     public function usedOnDay(Membership $membership, CarbonImmutable $day, string $timezone): bool

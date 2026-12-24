@@ -14,8 +14,9 @@ use Carbon\CarbonImmutable;
 /**
  * The part of a membership the member hasn't used, from today on, and what it
  * is worth of its price (ADR 0078): the share of its days left, or on a visit
- * pack the smaller of the shares of days and of visits left. Frozen days are
- * never used, so they count in neither. Rounded down to a whole birr, except
+ * pack the smaller of the shares of days and of visits left. Today isn't
+ * used: it, and a visit made today, belong to the plan it is changed to.
+ * Frozen days are never used, so they count in neither. Rounded down to a whole birr, except
  * when nothing is used, which is worth the whole price.
  */
 final readonly class UnusedPart
@@ -39,7 +40,7 @@ final readonly class UnusedPart
 
         if ($visits !== null) {
             $timezone = Organization::query()->findOrFail($membership->organization_id)->timezone;
-            $visitsLeft = max(0, $visits - app(Visits::class)->usedOn($timezone, $membership)[$membership->id]);
+            $visitsLeft = max(0, $visits - app(Visits::class)->usedBefore($membership, $from, $timezone));
 
             if ($visitsLeft * $days < $daysLeft * $visits) {
                 [$left, $all] = [$visitsLeft, $visits];

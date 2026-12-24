@@ -102,8 +102,8 @@ it('counts the smaller share of days and visits on a visit pack', function (int 
     expect(UnusedPart::of($membership, $this->today)->value)->toEqual(Money::of($worth));
 })->with([
     'two visits made, so the days count' => [2, '400'],
-    'eight made, one of them today, so the visits count' => [8, '200'],
-    'all of them made' => [10, '0'],
+    'eight made, so the visits count, but not today\'s, which is the new plan\'s' => [8, '300'],
+    'all of them made by yesterday' => [11, '0'],
 ]);
 
 it('cancels a plan changed on its first day, so the days are the new one\'s', function () {

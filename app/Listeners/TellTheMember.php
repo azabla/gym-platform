@@ -10,6 +10,7 @@ use App\Domains\Billing\Events\InvoiceRaised;
 use App\Domains\Billing\Events\PartsAgreed;
 use App\Domains\Billing\Events\PaymentLinkSentToMember;
 use App\Domains\Billing\Events\PaymentRecorded;
+use App\Domains\Billing\Events\PlanChanged;
 use App\Domains\Classes\Enums\ClassBookingStatus;
 use App\Domains\Classes\Events\ClassPlaceGiven;
 use App\Domains\Classes\Events\ClassPlaceMarked;
@@ -39,6 +40,7 @@ use App\Notifications\MembershipFrozen;
 use App\Notifications\PartsAgreedWithYou;
 use App\Notifications\PaymentLinkSent;
 use App\Notifications\PaymentSucceeded;
+use App\Notifications\PlanChangedForYou;
 use App\Notifications\ProgressGoalReachedForYou;
 use App\Notifications\PromoCodeGiven;
 use App\Notifications\ReferralRewarded;
@@ -89,6 +91,13 @@ final class TellTheMember
         $invoice = $event->invoice;
 
         $this->atTheGym($invoice->organization_id, fn () => $invoice->member()->firstOrFail()->notify(InvoiceSent::for($invoice)));
+    }
+
+    public function handlePlanChanged(PlanChanged $event): void
+    {
+        $this->atTheGym($event->to->organization_id, fn () => $event->to->member()->firstOrFail()->notify(
+            PlanChangedForYou::for($event->from, $event->to, $event->credit, $event->classesCancelled),
+        ));
     }
 
     public function handlePartsAgreed(PartsAgreed $event): void

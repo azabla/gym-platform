@@ -6,10 +6,12 @@ namespace App\Domains\Billing\Changes;
 
 use App\Domains\Activity\Activity;
 use App\Domains\Activity\Enums\ActivityAction;
+use App\Domains\Billing\Events\PlanChanged;
 use App\Domains\Billing\Exceptions\PaymentRefused;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Billing\Models\PaymentLink;
+use App\Domains\Classes\Changes\PlacesAfterAPlanChange;
 use App\Domains\Memberships\Exceptions\MembershipRefused;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Models\Plan;
@@ -44,6 +46,7 @@ final readonly class PlanChange
         public Money $toPay,
         public Money $leftToRefund,
         public Money $stillOwed,
+        public PlacesAfterAPlanChange $places,
     ) {}
 
     /**
@@ -73,13 +76,15 @@ final readonly class PlanChange
             $newPrice->subtract($moved),
             $credit->subtract($moved),
             $paidLessUsed->isNegative() ? $paidLessUsed->negate() : $nothing,
+            PlacesAfterAPlanChange::of($membership, $plan, $today, CarbonImmutable::now()),
         );
     }
 
     /**
      * Change the membership to the plan today, and move the credit to it. An
      * open payment link and a running part agreement on the old one end with
-     * it. Returns the new membership.
+     * it, and so do places in classes the new plan doesn't include. Returns
+     * the new membership.
      *
      * @throws MembershipRefused|PaymentRefused
      */
@@ -106,6 +111,8 @@ final readonly class PlanChange
             $new = $old->changeTo($plan, $price, $by, $today);
             $branch = $new->member()->firstOrFail()->homeBranch()->firstOrFail();
 
+            $quote->places->settle($by, CarbonImmutable::now());
+
             if ($quote->moved->isPositive()) {
                 Payment::moveToTheNewPlan($old, $new, $quote->moved, $branch, $today, $by);
             }
@@ -121,6 +128,8 @@ final readonly class PlanChange
                 'left_to_refund' => $quote->leftToRefund->isPositive() ? $quote->leftToRefund : null,
                 'still_owed' => $quote->stillOwed->isPositive() ? $quote->stillOwed : null,
             ], flagged: $quote->leftToRefund->isPositive() || $new->price->isLessThan($old->price));
+
+            PlanChanged::dispatch($old, $new, $quote->moved, count($quote->places->lost));
 
             return $new;
         });

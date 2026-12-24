@@ -47,6 +47,19 @@ return [
         'body' => ':gym was paused, so your :plan membership gets those :days days back. It now ends on :membership_ends_on.',
     ],
 
+    // The desk changed their plan partway through (ADR 0078); the count is booked classes the new plan doesn't include.
+    'plan_changed' => [
+        'title' => 'Your plan is now :plan',
+        'body' => '{0} Your plan at :gym is now :plan, from :starts_on to :ends_on. Taken off its price for what you didn\'t use: :credit. Left to pay: :owed.|{1} Your plan at :gym is now :plan, from :starts_on to :ends_on. Taken off its price for what you didn\'t use: :credit. Left to pay: :owed. It doesn\'t include a class you had booked, so your place was cancelled.|[2,*] Your plan at :gym is now :plan, from :starts_on to :ends_on. Taken off its price for what you didn\'t use: :credit. Left to pay: :owed. It doesn\'t include :count classes you had booked, so your places were cancelled.',
+        'sms' => '{0} :gym: your plan is now :plan, until :ends_on. Taken off for what you didn\'t use: :credit. Left to pay: :owed.|{1} :gym: your plan is now :plan, until :ends_on. Taken off for what you didn\'t use: :credit. Left to pay: :owed. It doesn\'t include 1 class you booked, so your place was cancelled.|[2,*] :gym: your plan is now :plan, until :ends_on. Taken off for what you didn\'t use: :credit. Left to pay: :owed. It doesn\'t include :count classes you booked, so your places were cancelled.',
+    ],
+
+    'plan_changed_with_refund' => [
+        'title' => 'Your plan is now :plan',
+        'body' => '{0} Your plan at :gym is now :plan, from :starts_on to :ends_on, paid with what you didn\'t use. The gym will give you back :refund.|{1} Your plan at :gym is now :plan, from :starts_on to :ends_on, paid with what you didn\'t use. The gym will give you back :refund. It doesn\'t include a class you had booked, so your place was cancelled.|[2,*] Your plan at :gym is now :plan, from :starts_on to :ends_on, paid with what you didn\'t use. The gym will give you back :refund. It doesn\'t include :count classes you had booked, so your places were cancelled.',
+        'sms' => '{0} :gym: your plan is now :plan, until :ends_on, paid with what you didn\'t use. We will give you back :refund.|{1} :gym: your plan is now :plan, until :ends_on, paid with what you didn\'t use. We will give you back :refund. It doesn\'t include 1 class you booked, so your place was cancelled.|[2,*] :gym: your plan is now :plan, until :ends_on, paid with what you didn\'t use. We will give you back :refund. It doesn\'t include :count classes you booked, so your places were cancelled.',
+    ],
+
     'payment_receipt' => [
         'title' => 'Receipt :receipt',
         'body' => 'Receipt :receipt: :amount for :plan at :gym. Still owed: :owed.',

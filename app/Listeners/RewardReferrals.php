@@ -11,7 +11,8 @@ use App\Domains\Organizations\Tenancy\CurrentOrganization;
 
 /**
  * Rewards the member who sent a friend once the friend's first real plan is
- * paid in full (ADR 0076), at the desk, in parts or through Chapa. Billing
+ * paid in full (ADR 0076), at the desk, in parts, through Chapa or with
+ * credit from the plan it was changed from (ADR 0078). Billing
  * only announces the payment, and Memberships only gives the code: whether
  * anything is still owed is put together here.
  */
