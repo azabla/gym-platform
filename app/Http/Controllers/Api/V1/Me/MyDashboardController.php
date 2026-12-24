@@ -10,6 +10,7 @@ use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Models\MembershipFreeze;
 use App\Domains\Shared\Money\Money;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\V1\AgreedParts;
 use App\Http\Resources\V1\Me\MyCheckInResource;
 use App\Http\Resources\V1\Me\MyMembershipResource;
 use App\Http\Resources\V1\Me\MyPaymentLinkResource;
@@ -26,8 +27,9 @@ class MyDashboardController extends Controller
     /**
      * Everything the members app's home screen shows, in one call: the
      * membership that best shows where the member stands today, the one
-     * after it if already sold, the last few visits, what they owe, any open
-     * payment link, and the unread messages. See ADR 0014.
+     * after it if already sold, the last few visits, what they owe, the next
+     * part they agreed to pay (ADR 0077), any open payment link, and the
+     * unread messages. See ADR 0014.
      */
     public function __invoke(Request $request, CurrentMember $currentMember): JsonResponse
     {
@@ -70,6 +72,7 @@ class MyDashboardController extends Controller
                 'next_membership' => $nextMembership === null ? null : (new MyMembershipResource($nextMembership))->resolve($request),
                 'recent_check_ins' => MyCheckInResource::collection($checkIns)->resolve($request),
                 'balance_due' => Payment::balancesDueOf([$member->id])[$member->id] ?? Money::zero(),
+                'next_part' => AgreedParts::nextOf($member, $today),
                 'open_payment_link' => $openPaymentLink === null ? null : (new MyPaymentLinkResource($openPaymentLink))->resolve($request),
                 'unread_notifications' => $member->unreadNotifications()->count(),
             ],

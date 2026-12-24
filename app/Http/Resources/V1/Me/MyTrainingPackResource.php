@@ -5,9 +5,11 @@ namespace App\Http\Resources\V1\Me;
 use App\Domains\Billing\Balances\MembershipBalance;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Enums\TrainingSessionStatus;
 use App\Domains\Training\Models\TrainingPack;
 use App\Domains\Training\Models\TrainingSession;
+use App\Http\Resources\V1\AgreedParts;
 use App\Http\Resources\V1\BranchResource;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
@@ -39,6 +41,8 @@ class MyTrainingPackResource extends JsonResource
         foreach ($packs as $pack) {
             $pack->setRelation('balance', $balances[$pack->id]);
         }
+
+        AgreedParts::attachTo(...$packs);
     }
 
     /**
@@ -70,6 +74,9 @@ class MyTrainingPackResource extends JsonResource
             'price' => $this->price,
             'amount_paid' => $this->whenLoaded('balance', fn (MembershipBalance $balance) => $balance->amountPaid),
             'balance_due' => $this->whenLoaded('balance', fn (MembershipBalance $balance) => $balance->balanceDue),
+            // What to pay now and the parts agreed, none when none are (ADR 0077).
+            'due_now' => $this->when($this->relationLoaded('agreementStanding'), fn (): ?Money => AgreedParts::dueNowOn($this->resource)),
+            'parts' => $this->when($this->relationLoaded('agreementStanding'), fn (): array => AgreedParts::of($this->resource)),
             'session_list' => MyTrainingSessionResource::collection($this->whenLoaded('sessions')),
         ];
     }

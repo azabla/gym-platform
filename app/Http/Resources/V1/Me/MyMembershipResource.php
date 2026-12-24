@@ -7,6 +7,8 @@ use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Models\MembershipFreeze;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Shared\Money\Money;
+use App\Http\Resources\V1\AgreedParts;
 use App\Http\Resources\V1\BranchResource;
 use App\Http\Resources\V1\MembershipResource;
 use Illuminate\Database\Eloquent\Collection;
@@ -33,6 +35,7 @@ class MyMembershipResource extends JsonResource
         (new Collection($memberships))->load(['plan', 'branches', 'freezes']);
         MembershipResource::attachBalances(...$memberships);
         MembershipResource::attachVisitsUsed(...$memberships);
+        AgreedParts::attachTo(...$memberships);
 
         $openPaymentLinks = PaymentLink::query()
             ->pending()
@@ -64,6 +67,9 @@ class MyMembershipResource extends JsonResource
             'price' => $this->price,
             'amount_paid' => $this->whenLoaded('balance', fn (MembershipBalance $balance) => $balance->amountPaid),
             'balance_due' => $this->whenLoaded('balance', fn (MembershipBalance $balance) => $balance->balanceDue),
+            // What to pay now and the parts agreed, none when none are (ADR 0077).
+            'due_now' => $this->when($this->relationLoaded('agreementStanding'), fn (): ?Money => AgreedParts::dueNowOn($this->resource)),
+            'parts' => $this->when($this->relationLoaded('agreementStanding'), fn (): array => AgreedParts::of($this->resource)),
             'valid_at_all_branches' => $this->valid_at_all_branches,
             'branches' => BranchResource::collection($this->whenLoaded('branches')),
             // Visits free: used ones and those held by booked classes taken away (ADR 0063).

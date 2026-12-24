@@ -6,10 +6,9 @@ use App\Domains\Billing\Models\ChapaAccount;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Members\CurrentMember;
-use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Models\TrainingPack;
+use App\Http\Requests\Api\V1\Concerns\ChoosesWhatToPay;
 use Closure;
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -20,13 +19,7 @@ use Illuminate\Validation\Validator;
  */
 class PayMyTrainingRequest extends FormRequest
 {
-    /**
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
-    public function rules(): array
-    {
-        return [];
-    }
+    use ChoosesWhatToPay;
 
     /**
      * Training can be paid in the app while it owes money and the gym takes
@@ -58,29 +51,19 @@ class PayMyTrainingRequest extends FormRequest
             ->findOrFail((int) $this->route('training_pack')));
     }
 
-    /**
-     * The training's open payment link, if staff or the member created one.
-     */
-    public function openPaymentLink(): ?PaymentLink
-    {
-        return once(fn (): ?PaymentLink => PaymentLink::query()->whereBelongsTo($this->pack())->whereNull('training_package_id')->pending()->first());
-    }
-
-    /**
-     * What the open link asks for, or else everything still due.
-     */
-    public function amount(): Money
-    {
-        return once(function (): Money {
-            $openPaymentLink = $this->openPaymentLink();
-
-            return $openPaymentLink !== null ? $openPaymentLink->amount : Payment::balanceOf($this->pack())->balanceDue;
-        });
-    }
-
     public function chapaAccount(): ChapaAccount
     {
         return ChapaAccount::query()->firstOrFail();
+    }
+
+    protected function paysFor(): TrainingPack
+    {
+        return $this->pack();
+    }
+
+    protected function findOpenPaymentLink(): ?PaymentLink
+    {
+        return PaymentLink::query()->whereBelongsTo($this->pack())->whereNull('training_package_id')->pending()->first();
     }
 
     /**

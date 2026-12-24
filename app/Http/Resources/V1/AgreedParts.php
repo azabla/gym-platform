@@ -8,10 +8,12 @@ use App\Domains\Billing\Balances\PartStanding;
 use App\Domains\Billing\Enums\AgreementStatus;
 use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Classes\Models\ClassPass;
+use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Models\TrainingPack;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -81,6 +83,38 @@ final class AgreedParts
         }
 
         return $balance instanceof MembershipBalance ? $balance->balanceDue : null;
+    }
+
+    /**
+     * The first part the member has still to pay, over everything they pay in
+     * parts, with what it is for and what is due now on that; null when
+     * there is none.
+     *
+     * @return array{for: string, membership_id: int|null, training_pack_id: int|null, class_pass_id: int|null, due_on: string, owed: Money, status: string, due_now: Money}|null
+     */
+    public static function nextOf(Member $member, CarbonImmutable $today): ?array
+    {
+        $agreements = PaymentAgreement::query()->running()->whereBelongsTo($member)->orderBy('id')->get()->keyBy('id')->all();
+        $first = null;
+
+        foreach (PaymentAgreement::standingsOf($agreements, $today) as $id => $standing) {
+            $next = $standing->nextPart();
+
+            if ($next !== null && ($first === null || $next->part->due_on->lessThan($first['next']->part->due_on))) {
+                $first = ['next' => $next, 'agreement' => $agreements[$id], 'due_now' => $standing->dueNow];
+            }
+        }
+
+        return $first === null ? null : [
+            'for' => $first['agreement']->saleName(),
+            'membership_id' => $first['agreement']->membership_id,
+            'training_pack_id' => $first['agreement']->training_pack_id,
+            'class_pass_id' => $first['agreement']->class_pass_id,
+            'due_on' => $first['next']->part->due_on->toDateString(),
+            'owed' => $first['next']->owed,
+            'status' => $first['next']->status->value,
+            'due_now' => $first['due_now'],
+        ];
     }
 
     /**
