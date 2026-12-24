@@ -17,6 +17,7 @@ use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
 use App\Filament\Staff\Resources\Members\MemberResource;
+use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Support\Dates;
 use App\Rules\ValidMoneyAmount;
 use Carbon\CarbonImmutable;
@@ -85,6 +86,8 @@ class RenewMembershipAction extends Action
                     ->visible(fn (Get $get): bool => filled($get('amount')) && (PaymentMethod::tryFrom((string) $get('method'))?->hasReference() ?? false))
                     ->required()
                     ->maxLength(100),
+                AgreePartsAction::switchToAgreeAfterwards()
+                    ->label(__('Pay the rest in parts')),
             ])
             ->action(function (array $data, Member $record, Action $action): void {
                 $plan = self::planToRenew($record);
@@ -103,14 +106,14 @@ class RenewMembershipAction extends Action
                 $staff = app(CurrentStaff::class)->get();
 
                 try {
-                    $payment = DB::transaction(function () use ($record, $plan, $startsOn, $staff, $data): ?Payment {
+                    [$membership, $payment] = DB::transaction(function () use ($record, $plan, $startsOn, $staff, $data): array {
                         $membership = Membership::sellAt(Pricing::bestFor($record, $plan, self::today(), null), $record, $plan, $startsOn, $staff);
 
                         if (blank($data['amount'] ?? null)) {
-                            return null;
+                            return [$membership, null];
                         }
 
-                        return Payment::receive(
+                        return [$membership, Payment::receive(
                             $membership,
                             Money::of((string) $data['amount'], $membership->price->currency),
                             PaymentMethod::from((string) $data['method']),
@@ -118,7 +121,7 @@ class RenewMembershipAction extends Action
                             Branch::query()->findOrFail((int) $data['branch_id']),
                             self::today(),
                             $staff,
-                        );
+                        )];
                     });
                 } catch (PaymentRefused $refusal) {
                     Refusals::halt($action, $refusal);
@@ -128,6 +131,10 @@ class RenewMembershipAction extends Action
                     ->title(__(':plan renewed, from :date.', ['plan' => $plan->name, 'date' => Dates::long($startsOn)]))
                     ->body($payment === null ? null : __(':amount received, receipt :receipt.', ['amount' => $payment->amount->format(), 'receipt' => $payment->receipt_number]))
                     ->send();
+
+                if (($data['in_parts'] ?? false) === true && Payment::balanceOf($membership)->balanceDue->isPositive()) {
+                    $action->redirect(AgreePartsAction::pageAfterSelling(MembershipResource::class, $membership, $data));
+                }
             });
     }
 

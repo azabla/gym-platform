@@ -17,6 +17,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Concerns\AppPricing;
 use App\Http\Requests\Api\V1\Me\BuyClassPassRequest;
 use App\Http\Requests\Api\V1\Me\PayMyClassPassRequest;
+use App\Http\Resources\V1\AgreedParts;
 use App\Http\Resources\V1\Me\MyPaymentLinkResource;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -106,13 +107,14 @@ class MyClassPassesController extends Controller
 
     /**
      * The member's class passes, newest first, with the classes left, where
-     * each stands today and what is still owed.
+     * each stands today, what is still owed and the parts agreed.
      */
     public function index(CurrentMember $currentMember, CurrentOrganization $currentOrganization): JsonResponse
     {
         $today = $currentOrganization->get()->today();
         $passes = ClassPass::query()->where('member_id', $currentMember->get()->id)->withClassCounts()->with(['passType.classTypes', 'branch'])->latest('starts_on')->latest('id')->get();
         $balances = Payment::balancesOfClassPasses($passes->all());
+        AgreedParts::attachTo(...$passes->all());
 
         return response()->json(['data' => $passes->map(fn (ClassPass $pass): array => [
             'id' => $pass->id,
@@ -129,12 +131,15 @@ class MyClassPassesController extends Controller
             'price' => $pass->price,
             'amount_paid' => $balances[$pass->id]->amountPaid,
             'balance_due' => $balances[$pass->id]->balanceDue,
+            'due_now' => AgreedParts::dueNowOn($pass) ?? $balances[$pass->id]->balanceDue,
+            'parts' => AgreedParts::of($pass),
         ])->values()->all()]);
     }
 
     /**
      * Pay what is owed on the pass: its open link, or a new one for
-     * everything still due.
+     * everything still due; `pay` chooses `due_now` or `all`, as for a
+     * membership.
      */
     public function pay(PayMyClassPassRequest $request): JsonResponse
     {
@@ -143,6 +148,8 @@ class MyClassPassesController extends Controller
         if ($openPaymentLink !== null) {
             return $this->answer($openPaymentLink);
         }
+
+        $request->paymentLinkToReplace()?->cancelForAnotherPlan();
 
         try {
             $paymentLink = PaymentLink::openForClassPass($request->pass(), $request->amount(), $request->pass()->branch, null, $request->chapaAccount(), route('api.v1.chapa.callback'));

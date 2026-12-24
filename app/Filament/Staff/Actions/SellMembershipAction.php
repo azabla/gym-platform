@@ -82,6 +82,7 @@ class SellMembershipAction extends Action
                     })
                     ->helperText(fn (Get $get): string => self::priceWithCode($record, $get('plan_id'), (string) $get('promo_code')))
                     ->rules(fn (Get $get): array => [self::usableCode($record, $get('plan_id'), filled($get('discount')))]),
+                AgreePartsAction::switchToAgreeAfterwards(),
             ])
             ->action(function (array $data, Member $record, Action $action): void {
                 $plan = Plan::query()->findOrFail((int) $data['plan_id']);
@@ -108,7 +109,7 @@ class SellMembershipAction extends Action
 
                 Notification::make()->success()->title(__(':plan sold, from :date.', ['plan' => $plan->name, 'date' => Dates::long($startsOn)]))->send();
 
-                $action->redirect(MembershipResource::getUrl('view', ['record' => $membership]));
+                $action->redirect(AgreePartsAction::pageAfterSelling(MembershipResource::class, $membership, $data));
             });
     }
 

@@ -22,6 +22,7 @@ use App\Reports\CheckInsReport;
 use App\Reports\DiscountsReport;
 use App\Reports\ExpensesReport;
 use App\Reports\LapsedMembersReport;
+use App\Reports\LatePartsReport;
 use App\Reports\LeadsReport;
 use App\Reports\MembershipsReport;
 use App\Reports\MembersReport;
@@ -181,7 +182,7 @@ class Reports extends Page
                 ),
                 self::card(
                     __('Members who owe'),
-                    __('Every member who still owes money, the most owed first, with the oldest unpaid membership and when they last paid.'),
+                    __('Every member who still owes money, the most owed first, with the oldest unpaid membership, when they last paid, and what is late and due next of parts agreed.'),
                     Heroicon::OutlinedExclamationCircle,
                     DownloadReportAction::make('downloadMembersWhoOwe')
                         ->withoutAPeriod()
@@ -195,6 +196,15 @@ class Reports extends Page
                     DownloadReportAction::make('downloadOverdueInvoices')
                         ->withoutAPeriod()
                         ->report(Payment::class, fn (ReportPeriod $period): OverdueInvoicesReport => new OverdueInvoicesReport($period->gym, $period->branchIds)),
+                    Payment::class,
+                ),
+                self::card(
+                    __('Late parts'),
+                    __('Every sale paid in parts with one late, the longest late first, with the member\'s phone, how much is late and what is still owed.'),
+                    Heroicon::OutlinedCalendarDays,
+                    DownloadReportAction::make('downloadLateParts')
+                        ->withoutAPeriod()
+                        ->report(Payment::class, fn (ReportPeriod $period): LatePartsReport => new LatePartsReport($period->gym, $period->branchIds)),
                     Payment::class,
                 ),
                 self::card(

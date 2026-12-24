@@ -7,6 +7,7 @@ use App\Domains\Billing\Models\Payment;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Classes\Models\ClassType;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Shared\Money\Money;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -33,6 +34,8 @@ class ClassPassResource extends JsonResource
         foreach ($passes as $pass) {
             $pass->setRelation('balance', $balances[$pass->id]);
         }
+
+        AgreedParts::attachTo(...$passes);
     }
 
     /**
@@ -64,6 +67,10 @@ class ClassPassResource extends JsonResource
             'discount_reason' => $this->discount_reason,
             'amount_paid' => $this->whenLoaded('balance', fn (MembershipBalance $balance) => $balance->amountPaid),
             'balance_due' => $this->whenLoaded('balance', fn (MembershipBalance $balance) => $balance->balanceDue),
+            // What the member agreed to pay in parts (ADR 0077).
+            'due_now' => $this->when($this->relationLoaded('agreementStanding'), fn (): ?Money => AgreedParts::dueNowOn($this->resource)),
+            'parts' => $this->when($this->relationLoaded('agreementStanding'), fn (): array => AgreedParts::of($this->resource)),
+            'agreement' => $this->when($this->relationLoaded('agreementStanding'), fn (): ?array => AgreedParts::agreementOn($this->resource)),
             'cancelled' => $this->cancelled_at === null ? null : ['at' => $this->cancelled_at->toIso8601String(), 'reason' => $this->cancel_reason],
         ];
     }

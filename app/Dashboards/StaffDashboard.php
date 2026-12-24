@@ -6,11 +6,14 @@ namespace App\Dashboards;
 
 use App\Domains\Attendance\Enums\CheckInResult;
 use App\Domains\Attendance\Models\CheckIn;
+use App\Domains\Billing\Balances\AgreementStanding;
 use App\Domains\Billing\Balances\MembershipBalance;
+use App\Domains\Billing\Enums\AgreementStatus;
 use App\Domains\Billing\Enums\PaymentLinkStatus;
 use App\Domains\Billing\Enums\PaymentType;
 use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Billing\Models\StockMovement;
 use App\Domains\Classes\Models\ClassPass;
@@ -59,6 +62,7 @@ final class StaffDashboard
                 ...$this->money($from, $to, $branchIds),
                 'discounts' => $this->discountsGiven->between($gym, $from, $to, $branchIds),
                 'overdue_invoices' => $this->overdueInvoices($gym, $branchIds),
+                'late_parts' => $this->lateParts($gym, $branchIds),
                 // Products at or under their low-stock level (ADR 0073).
                 'products_running_low' => count(StockMovement::runningLow($branchIds)),
             ] : null,
@@ -155,6 +159,21 @@ final class StaffDashboard
         $owed = array_reduce(Payment::balancesOfInvoices($invoices), fn (Money $total, MembershipBalance $balance): Money => $total->add($balance->balanceDue), Money::zero());
 
         return ['count' => count($invoices), 'amount' => $owed];
+    }
+
+    /**
+     * Sales at the branches with an agreed part late as of the gym's today,
+     * and how much is late on them (ADR 0077). It isn't tied to the period.
+     *
+     * @param  list<int>|null  $branchIds
+     * @return array{count: int, amount: Money}
+     */
+    public function lateParts(Organization $gym, ?array $branchIds): array
+    {
+        $agreements = PaymentAgreement::query()->withStatusOn(AgreementStatus::Late, $gym->today())->atBranches($branchIds)->get()->all();
+        $late = array_reduce(PaymentAgreement::standingsOf($agreements, $gym->today()), fn (Money $total, AgreementStanding $standing): Money => $total->add($standing->late), Money::zero());
+
+        return ['count' => count($agreements), 'amount' => $late];
     }
 
     /**

@@ -108,6 +108,20 @@ it('cancels an unpaid plan purchase when the member buys training instead', func
     expect(PaymentLink::query()->acrossOrganizations()->findOrFail($planLink)->status)->toBe(PaymentLinkStatus::Cancelled);
 });
 
+it('cancels an unpaid training purchase when the member chooses another branch or buys a plan instead', function () {
+    actingAsMember($this->tigist);
+    fakeChapaCheckout();
+    $this->abebe->assignToBranches($this->main, $this->bole);
+    $plan = Plan::factory()->for($this->gym)->create();
+    $buyAt = fn (Branch $branch) => $this->postJson(myGym('training-packages.purchase.store', ['training_package' => $this->package->id]), ['branch_id' => $branch->id, 'trainer_staff_id' => $this->abebe->id])->assertCreated()->json('data.id');
+
+    $atMain = $buyAt($this->main);
+    $atBole = $buyAt($this->bole);
+    $this->postJson(myGym('plans.purchase.store', ['plan' => $plan->id]), ['branch_id' => $this->main->id])->assertCreated();
+
+    expect(PaymentLink::query()->acrossOrganizations()->findMany([$atMain, $atBole])->pluck('status')->all())->toBe([PaymentLinkStatus::Cancelled, PaymentLinkStatus::Cancelled]);
+});
+
 it('pays what is owed on training sold at the desk', function () {
     $pack = TrainingPack::factory()->for($this->tigist)->trainedBy($this->abebe)->create(['training_package_id' => $this->package->id, 'price' => Money::of('6,000')]);
     actingAsMember($this->tigist);

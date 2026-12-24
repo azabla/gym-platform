@@ -8,6 +8,7 @@ use App\Domains\Billing\Chapa\Exceptions\ChapaRequestFailed;
 use App\Domains\Billing\Models\ChapaAccount;
 use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Memberships\Models\Membership;
@@ -53,7 +54,7 @@ class CreatePaymentLinkAction extends Action
             ->schema(fn (Membership|TrainingPack|ClassPass|Invoice $record): array => [
                 TextInput::make('amount')->label(__('Amount'))
                     ->required()
-                    ->default(Payment::balanceOf($record)->balanceDue->toDecimal())
+                    ->default(($record instanceof Invoice ? Payment::balanceOf($record)->balanceDue : PaymentAgreement::dueNowOn($record))->toDecimal())
                     ->rules(fn (): array => [new ValidMoneyAmount]),
                 Select::make('branch_id')
                     ->label(__('Branch'))

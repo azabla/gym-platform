@@ -19,6 +19,7 @@ use App\Filament\Staff\Resources\ClassPasses\Pages\ListClassPasses;
 use App\Filament\Staff\Resources\ClassPasses\Pages\ViewClassPass;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Support\ActivityHistory;
+use App\Filament\Staff\Support\AgreedParts;
 use App\Filament\Staff\Support\Badges;
 use App\Filament\Staff\Support\Dates;
 use App\Filament\Staff\Support\Tables;
@@ -148,6 +149,7 @@ class ClassPassResource extends Resource
                             ->label(__('Why it was cancelled'))
                             ->visible(fn (ClassPass $record): bool => $record->cancelled_at !== null),
                     ]),
+                AgreedParts::section(),
                 ActivityHistory::section(),
             ]);
     }

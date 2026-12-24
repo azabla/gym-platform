@@ -20,6 +20,7 @@ it('shows every staff member the gym\'s settings', function () {
             'timezone' => 'Africa/Addis_Ababa',
             'message_language' => 'en',
             'refer_a_friend' => ['on' => false, 'reward' => null, 'welcome' => null],
+            'pay_in_parts' => ['most_parts' => 3, 'most_days' => 30],
         ]]);
 });
 

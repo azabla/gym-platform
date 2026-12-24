@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Organizations;
 
+use App\Domains\Billing\Models\AgreementLimits;
 use App\Domains\Memberships\Models\ReferralTerms;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Http\Controllers\Controller;
@@ -28,8 +29,10 @@ class OrganizationSettingsController extends Controller
 
     /**
      * Change what is sent: the language the gym's members get messages in,
-     * unless a member chose their own (ADR 0034), and what each side gets for
-     * bringing a friend, null for nothing (ADR 0076). Owners only.
+     * unless a member chose their own (ADR 0034), what each side gets for
+     * bringing a friend, null for nothing (ADR 0076), and the most parts and
+     * days receptionists may agree when a member pays in parts, 0 parts for
+     * none (ADR 0077). Owners only.
      */
     public function update(UpdateOrganizationSettingsRequest $request): OrganizationSettingsResource
     {
@@ -43,6 +46,14 @@ class OrganizationSettingsController extends Controller
                 $terms->set(
                     $request->has('refer_a_friend.reward') ? $request->input('refer_a_friend.reward') : $terms->reward,
                     $request->has('refer_a_friend.welcome') ? $request->input('refer_a_friend.welcome') : $terms->welcome,
+                );
+            }
+
+            if ($request->has('pay_in_parts')) {
+                $limits = AgreementLimits::of($organization);
+                $limits->set(
+                    $request->integer('pay_in_parts.most_parts', $limits->most_parts),
+                    $request->integer('pay_in_parts.most_days', $limits->most_days),
                 );
             }
         });

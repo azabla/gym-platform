@@ -482,9 +482,9 @@ class PaymentLink extends Model
     }
 
     /**
-     * The member chose another plan, so their unpaid link to buy this one is
-     * cancelled, by them rather than by staff. If they already paid it on
-     * Chapa's page, it still buys the plan when Chapa confirms it.
+     * The member chose another plan, or another amount to pay (ADR 0077), so
+     * their unpaid link is cancelled, by them rather than by staff. If they
+     * already paid it on Chapa's page, it still counts when Chapa confirms it.
      */
     public function cancelForAnotherPlan(): void
     {

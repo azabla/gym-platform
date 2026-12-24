@@ -31,6 +31,8 @@ arch('value objects are final and readonly')
         'App\Domains\Shared\PhoneNumber\PhoneNumber',
         'App\Domains\Shared\Discount\Discount',
         'App\Domains\Billing\Balances\MembershipBalance',
+        'App\Domains\Billing\Balances\AgreementStanding',
+        'App\Domains\Billing\Balances\PartStanding',
         'App\Domains\Billing\Chapa\ChapaTransaction',
         'App\Domains\Attendance\Access\AccessDecision',
         'App\Domains\Notifications\Push\PushMessage',

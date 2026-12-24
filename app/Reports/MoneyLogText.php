@@ -64,6 +64,13 @@ final class MoneyLogText
             ActivityAction::PromoCodeSaved => self::changed($details, __('Promo code :code', ['code' => $text('code')]), $text('discount'), $text('was_discount')),
             ActivityAction::DiscountGroupSaved => self::changed($details, __('Discount group :group', ['group' => $text('group')]), $text('discount'), $text('was_discount')),
             ActivityAction::ReferralTermsSet => __('Refer a friend: the member gets :reward, the friend :welcome', ['reward' => $text('reward') === '' ? __('nothing') : $text('reward'), 'welcome' => $text('welcome') === '' ? __('nothing') : $text('welcome')]),
+            ActivityAction::AgreementLimitsSet => (int) $text('most_parts') === 0
+                ? __('Paying in parts: only owners and managers agree parts')
+                : trans_choice('{1} Paying in parts: receptionists agree 1 part at most, within :days days|[2,*] Paying in parts: receptionists agree :count parts at most, within :days days', (int) $text('most_parts'), ['days' => $text('most_days')]),
+            ActivityAction::PartsAgreed => trans_choice('{1} :member pays :total owed on :for in 1 part, on :last_on|[2,*] :member pays :total owed on :for in :count parts, the last on :last_on', (int) $text('parts'), ['member' => $text('member'), 'total' => $text('total'), 'for' => $text('for'), 'last_on' => $date('last_on')])
+                .(($details['replaced'] ?? false) === true ? ' · '.__('agreed again') : '')
+                .(($details['past_the_limits'] ?? false) === true ? ' · '.__('past the desk\'s limits') : ''),
+            ActivityAction::AgreementEnded => __('Parts agreed with :member for :for ended: :reason', ['member' => $text('member'), 'for' => $text('for'), 'reason' => $text('reason')]),
             ActivityAction::CashCounted => __('Counted :counted, should have had :expected', ['counted' => $text('counted'), 'expected' => $text('expected')])
                 .($text('note') === '' ? '' : ': '.$text('note')),
             ActivityAction::CashFloatSet => $text('was_float') === ''

@@ -22,6 +22,7 @@ use App\Filament\Staff\Resources\TrainingPacks\Pages\ListTrainingPacks;
 use App\Filament\Staff\Resources\TrainingPacks\Pages\ViewTrainingPack;
 use App\Filament\Staff\Resources\TrainingPacks\RelationManagers\SessionsRelationManager;
 use App\Filament\Staff\Support\ActivityHistory;
+use App\Filament\Staff\Support\AgreedParts;
 use App\Filament\Staff\Support\Badges;
 use App\Filament\Staff\Support\Dates;
 use App\Filament\Staff\Support\Tables;
@@ -148,6 +149,7 @@ class TrainingPackResource extends Resource
                             ->label(__('Why it was cancelled'))
                             ->visible(fn (TrainingPack $record): bool => $record->cancelled_at !== null),
                     ]),
+                AgreedParts::section(),
                 ActivityHistory::section(),
             ]);
     }

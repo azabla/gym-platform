@@ -166,6 +166,31 @@ return [
         'sms' => ':gym: invoice :invoice was due on :due_on. Still owed: :owed. Pay at the desk or in the app.',
     ],
 
+    // Paying in parts (ADR 0077): what was agreed, then 3 days before each part is due, on the day, and 3 days after.
+    'parts_agreed' => [
+        'title' => 'Paying for :for in parts',
+        'body' => '{1} You agreed with :gym to pay the :total owed for :for by :due_on, at the desk or in the app.|[2,*] You agreed with :gym to pay :total for :for in :count parts. The first, :first, is due on :due_on. Pay at the desk or in the app.',
+        'sms' => '{1} :gym: you agreed to pay the :total owed for :for by :due_on.|[2,*] :gym: you agreed to pay :total for :for in :count parts. The first, :first, is due on :due_on.',
+    ],
+
+    'part_due_soon' => [
+        'title' => 'Payment for :for due soon',
+        'body' => 'Your next part for :for at :gym is due on :due_on: :owed. Pay it at the desk or in the app.',
+        'sms' => ':gym: your next part for :for, :owed, is due on :due_on. Pay at the desk or in the app.',
+    ],
+
+    'part_due_today' => [
+        'title' => 'Payment for :for due today',
+        'body' => 'Your part for :for at :gym is due today: :owed. Pay it at the desk or in the app.',
+        'sms' => ':gym: your part for :for, :owed, is due today. Pay at the desk or in the app.',
+    ],
+
+    'part_late' => [
+        'title' => 'Payment for :for is late',
+        'body' => 'Your part for :for at :gym was due on :due_on. Still owed on it: :owed. Pay it at the desk or in the app.',
+        'sms' => ':gym: your part for :for was due on :due_on. Still owed on it: :owed. Pay at the desk or in the app.',
+    ],
+
     'promo_code_given' => [
         'title' => 'A promo code for you',
         'body' => ':gym gave you a promo code: :code takes :discount off. Use it in the app or at the desk by :ends_on.',

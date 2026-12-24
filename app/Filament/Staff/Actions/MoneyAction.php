@@ -8,6 +8,7 @@ use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Exceptions\PaymentRefused;
 use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Branch;
@@ -157,8 +158,9 @@ abstract class MoneyAction extends Action
     private static function moneySummaryOf(Membership|TrainingPack|ClassPass|Invoice $paidFor): string
     {
         $balance = Payment::balanceOf($paidFor);
+        $dueNow = $paidFor instanceof Invoice ? $balance->balanceDue : PaymentAgreement::dueNowOn($paidFor);
 
-        return __(':plan for :name: price :price, paid :paid, still owed :owed.', [
+        $summary = __(':plan for :name: price :price, paid :paid, still owed :owed.', [
             'plan' => match (true) {
                 $paidFor instanceof TrainingPack => $paidFor->package?->name,
                 $paidFor instanceof ClassPass => $paidFor->typeName(),
@@ -170,6 +172,9 @@ abstract class MoneyAction extends Action
             'paid' => $balance->amountPaid->format(),
             'owed' => $balance->balanceDue->format(),
         ]);
+
+        // With parts agreed, what is due now is less than all that is owed (ADR 0077).
+        return $dueNow->isLessThan($balance->balanceDue) ? $summary.' '.__('Due now, as agreed: :amount.', ['amount' => $dueNow->format()]) : $summary;
     }
 
     /**

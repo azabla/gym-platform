@@ -7,9 +7,8 @@ use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Members\CurrentMember;
-use App\Domains\Shared\Money\Money;
+use App\Http\Requests\Api\V1\Concerns\ChoosesWhatToPay;
 use Closure;
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -20,13 +19,7 @@ use Illuminate\Validation\Validator;
  */
 class PayMyClassPassRequest extends FormRequest
 {
-    /**
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
-    public function rules(): array
-    {
-        return [];
-    }
+    use ChoosesWhatToPay;
 
     /**
      * @return array<int, Closure(Validator): void>
@@ -54,29 +47,19 @@ class PayMyClassPassRequest extends FormRequest
             ->findOrFail((int) $this->route('class_pass')));
     }
 
-    /**
-     * The pass's open payment link, if staff or the member created one.
-     */
-    public function openPaymentLink(): ?PaymentLink
-    {
-        return once(fn (): ?PaymentLink => PaymentLink::query()->whereBelongsTo($this->pass())->whereNull('class_pass_type_id')->pending()->first());
-    }
-
-    /**
-     * What the open link asks for, or else everything still due.
-     */
-    public function amount(): Money
-    {
-        return once(function (): Money {
-            $openPaymentLink = $this->openPaymentLink();
-
-            return $openPaymentLink !== null ? $openPaymentLink->amount : Payment::balanceOf($this->pass())->balanceDue;
-        });
-    }
-
     public function chapaAccount(): ChapaAccount
     {
         return ChapaAccount::query()->firstOrFail();
+    }
+
+    protected function paysFor(): ClassPass
+    {
+        return $this->pass();
+    }
+
+    protected function findOpenPaymentLink(): ?PaymentLink
+    {
+        return PaymentLink::query()->whereBelongsTo($this->pass())->whereNull('class_pass_type_id')->pending()->first();
     }
 
     /**

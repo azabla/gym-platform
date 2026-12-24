@@ -94,6 +94,7 @@ class SellTrainingAction extends Action
                     ->icon(Heroicon::OutlinedInformationCircle)
                     ->color('gray')
                     ->state(fn (Get $get): string => self::summaryOf($get('training_package_id'), $get('starts_on'))),
+                AgreePartsAction::switchToAgreeAfterwards(),
                 TextEntry::make('no_membership')
                     ->hiddenLabel()
                     ->icon(Heroicon::OutlinedExclamationTriangle)
@@ -119,7 +120,7 @@ class SellTrainingAction extends Action
                     ->body(__('Take the payment from its page.'))
                     ->send();
 
-                $action->redirect(TrainingPackResource::getUrl('view', ['record' => $pack]));
+                $action->redirect(AgreePartsAction::pageAfterSelling(TrainingPackResource::class, $pack, $data));
             });
     }
 

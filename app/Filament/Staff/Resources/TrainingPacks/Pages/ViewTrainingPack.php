@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Filament\Staff\Resources\TrainingPacks\Pages;
 
 use App\Domains\Training\Models\TrainingPack;
+use App\Filament\Staff\Actions\AgreePartsAction;
 use App\Filament\Staff\Actions\BookSessionAction;
 use App\Filament\Staff\Actions\CreatePaymentLinkAction;
+use App\Filament\Staff\Actions\EndAgreementAction;
 use App\Filament\Staff\Actions\RefundAction;
 use App\Filament\Staff\Actions\SendPaymentLinkAction;
 use App\Filament\Staff\Actions\TakePaymentAction;
@@ -28,6 +30,8 @@ class ViewTrainingPack extends ViewRecord
             TakePaymentAction::make(),
             CreatePaymentLinkAction::make(),
             SendPaymentLinkAction::make(),
+            AgreePartsAction::make(),
+            EndAgreementAction::make(),
             RefundAction::make(),
             TrainingPackResource::cancelAction(),
             Action::make('progress')

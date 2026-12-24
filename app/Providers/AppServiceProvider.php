@@ -4,12 +4,14 @@ namespace App\Providers;
 
 use App\Domains\Attendance\Access\CheckInsAsVisits;
 use App\Domains\Attendance\DoorList\DoorListSigner;
+use App\Domains\Billing\Models\AgreementLimits;
 use App\Domains\Billing\Models\CashCount;
 use App\Domains\Billing\Models\CashHandover;
 use App\Domains\Billing\Models\Charge;
 use App\Domains\Billing\Models\Expense;
 use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Billing\Models\Product;
 use App\Domains\Billing\Models\RepeatingExpense;
@@ -241,6 +243,8 @@ class AppServiceProvider extends ServiceProvider
             'promo_code' => PromoCode::class,
             'discount_group' => DiscountGroup::class,
             'referral_terms' => ReferralTerms::class,
+            'agreement_limits' => AgreementLimits::class,
+            'payment_agreement' => PaymentAgreement::class,
             'cash_count' => CashCount::class,
             'cash_handover' => CashHandover::class,
             'charge' => Charge::class,

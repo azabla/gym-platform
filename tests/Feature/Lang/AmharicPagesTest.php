@@ -6,6 +6,7 @@ use App\Domains\Announcements\Models\Announcement;
 use App\Domains\Attendance\Models\CheckIn;
 use App\Domains\Billing\Models\ChapaAccount;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Identity\Models\User;
 use App\Domains\Imports\Models\MemberImport;
@@ -47,6 +48,7 @@ beforeEach(function () {
     $plan = Plan::factory()->for($this->gym)->create();
     $member = Member::factory()->for($this->branch, 'homeBranch')->create();
     $membership = Membership::factory()->for($member)->for($plan)->create(['starts_on' => '2026-11-01', 'ends_on' => '2026-11-30']);
+    PaymentAgreement::factory()->about($membership)->withParts(['2026-11-01' => '100', '2026-12-30' => '200'])->create(['agreed_on' => '2026-11-01']);
     Payment::factory()->for($membership)->create(['paid_on' => '2026-11-01', 'branch_id' => $this->branch->id]);
     CheckIn::factory()->for($member)->for($this->branch)->create(['checked_in_at' => CarbonImmutable::parse('2026-11-23 06:30', 'UTC')]);
     Announcement::factory()->for($this->gym)->create(['title' => 'የበዓል ማስታወቂያ', 'body' => 'ሰኞ ሁለቱም ቅርንጫፎች ዝግ ናቸው።']);

@@ -3,6 +3,7 @@
 use App\Domains\Announcements\Exceptions\AnnouncementRefused;
 use App\Domains\Attendance\DoorList\Exceptions\DoorListNotSetUp;
 use App\Domains\Billing\Chapa\Exceptions\ChapaRequestFailed;
+use App\Domains\Billing\Exceptions\AgreementRefused;
 use App\Domains\Billing\Exceptions\CashCountRefused;
 use App\Domains\Billing\Exceptions\CashHandoverRefused;
 use App\Domains\Billing\Exceptions\ExpenseRefused;
@@ -145,6 +146,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // An invoice raised or cancelled against its rules (ADR 0071).
         $exceptions->map(fn (InvoiceRefused $exception) => ValidationException::withMessages([
+            $exception->field => $exception->getMessage(),
+        ]));
+
+        // Parts agreed, or an agreement ended, against the rules (ADR 0077).
+        $exceptions->map(fn (AgreementRefused $exception) => ValidationException::withMessages([
             $exception->field => $exception->getMessage(),
         ]));
 

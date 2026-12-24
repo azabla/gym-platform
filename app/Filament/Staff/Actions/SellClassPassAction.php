@@ -71,6 +71,7 @@ class SellClassPassAction extends Action
                     ->icon(Heroicon::OutlinedInformationCircle)
                     ->color('gray')
                     ->state(fn (Get $get): string => self::summaryOf($get('class_pass_type_id'))),
+                AgreePartsAction::switchToAgreeAfterwards(),
             ])
             ->action(function (array $data, Member $record, Action $action): void {
                 $passType = ClassPassType::query()->findOrFail((int) $data['class_pass_type_id']);
@@ -89,7 +90,7 @@ class SellClassPassAction extends Action
                     ->body(__('Take the payment from its page.'))
                     ->send();
 
-                $action->redirect(ClassPassResource::getUrl('view', ['record' => $pass]));
+                $action->redirect(AgreePartsAction::pageAfterSelling(ClassPassResource::class, $pass, $data));
             });
     }
 

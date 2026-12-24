@@ -61,7 +61,8 @@ class MyTrainingController extends Controller
     /**
      * Pay what is owed on the training (ADR 0053): its open payment link,
      * which staff may have created, or a new one for everything still due,
-     * at the training's branch. The app opens its checkout URL.
+     * at the training's branch; `pay` chooses `due_now` or `all`, as for a
+     * membership. The app opens its checkout URL.
      */
     public function pay(PayMyTrainingRequest $request): JsonResponse
     {
@@ -70,6 +71,8 @@ class MyTrainingController extends Controller
         if ($openPaymentLink !== null) {
             return (new MyPaymentLinkResource($openPaymentLink->load(MyPaymentLinkResource::RELATIONS)))->response();
         }
+
+        $request->paymentLinkToReplace()?->cancelForAnotherPlan();
 
         try {
             $paymentLink = PaymentLink::openForTraining($request->pack(), $request->amount(), $request->pack()->branch, null, $request->chapaAccount(), route('api.v1.chapa.callback'));

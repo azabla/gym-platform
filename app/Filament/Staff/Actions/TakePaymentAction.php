@@ -8,6 +8,7 @@ use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Exceptions\PaymentRefused;
 use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Branch;
@@ -19,7 +20,8 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Take a payment towards the membership, up to what is still due.
+ * Take a payment towards the membership, up to what is still due. With parts
+ * agreed, what is due now is suggested (ADR 0077).
  */
 class TakePaymentAction extends MoneyAction
 {
@@ -51,7 +53,7 @@ class TakePaymentAction extends MoneyAction
 
     protected function suggestedAmount(Membership|TrainingPack|ClassPass|Invoice $paidFor): Money
     {
-        return Payment::balanceOf($paidFor)->balanceDue;
+        return $paidFor instanceof Invoice ? Payment::balanceOf($paidFor)->balanceDue : PaymentAgreement::dueNowOn($paidFor);
     }
 
     protected function offersReceiptText(): bool

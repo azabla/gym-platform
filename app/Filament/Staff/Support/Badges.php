@@ -7,6 +7,8 @@ namespace App\Filament\Staff\Support;
 use App\Domains\Announcements\Enums\AnnouncementStatus;
 use App\Domains\Attendance\Enums\CheckInMethod;
 use App\Domains\Attendance\Enums\CheckInResult;
+use App\Domains\Billing\Enums\AgreedPartStatus;
+use App\Domains\Billing\Enums\AgreementStatus;
 use App\Domains\Billing\Enums\CashHandoverStatus;
 use App\Domains\Billing\Enums\ChapaMode;
 use App\Domains\Billing\Enums\InvoiceStatus;
@@ -61,6 +63,8 @@ final class Badges
             $value instanceof LeadStatus => $value->label(),
             $value instanceof LeadSource => $value->label(),
             $value instanceof LeadNoteKind => $value->label(),
+            $value instanceof AgreementStatus => $value->label(),
+            $value instanceof AgreedPartStatus => $value->label(),
             $value instanceof StaffRole => Str::headline($value->value),
             $value instanceof TrainingSessionStatus && $value === TrainingSessionStatus::NoShow => 'No-show',
             $value instanceof ClassBookingStatus && $value === ClassBookingStatus::NoShow => 'No-show',
@@ -85,6 +89,18 @@ final class Badges
                 LeadStatus::Trial => 'primary',
                 LeadStatus::Joined => 'success',
                 LeadStatus::Lost => 'gray',
+            },
+            $value instanceof AgreementStatus => match ($value) {
+                AgreementStatus::Late => 'danger',
+                AgreementStatus::OnTime => 'info',
+                AgreementStatus::Paid => 'success',
+                AgreementStatus::Ended => 'gray',
+            },
+            $value instanceof AgreedPartStatus => match ($value) {
+                AgreedPartStatus::Late => 'danger',
+                AgreedPartStatus::DueToday => 'warning',
+                AgreedPartStatus::Paid => 'success',
+                AgreedPartStatus::Upcoming, AgreedPartStatus::Ended => 'gray',
             },
             $value instanceof InvoiceStatus => match ($value) {
                 InvoiceStatus::Open => 'warning',
@@ -191,6 +207,18 @@ final class Badges
                 LeadStatus::Trial => Heroicon::OutlinedBeaker,
                 LeadStatus::Joined => Heroicon::OutlinedCheckCircle,
                 LeadStatus::Lost => Heroicon::OutlinedXCircle,
+            },
+            $value instanceof AgreementStatus => match ($value) {
+                AgreementStatus::Late => Heroicon::OutlinedExclamationTriangle,
+                AgreementStatus::OnTime => Heroicon::OutlinedClock,
+                AgreementStatus::Paid => Heroicon::OutlinedCheckCircle,
+                AgreementStatus::Ended => Heroicon::OutlinedXCircle,
+            },
+            $value instanceof AgreedPartStatus => match ($value) {
+                AgreedPartStatus::Late => Heroicon::OutlinedExclamationTriangle,
+                AgreedPartStatus::DueToday, AgreedPartStatus::Upcoming => Heroicon::OutlinedClock,
+                AgreedPartStatus::Paid => Heroicon::OutlinedCheckCircle,
+                AgreedPartStatus::Ended => Heroicon::OutlinedXCircle,
             },
             $value instanceof InvoiceStatus => match ($value) {
                 InvoiceStatus::Open => Heroicon::OutlinedClock,

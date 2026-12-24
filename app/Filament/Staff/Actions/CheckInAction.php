@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Filament\Staff\Actions;
 
 use App\Domains\Attendance\Models\CheckIn;
+use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Members\Models\Member;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Filament\Staff\Resources\Members\MemberResource;
+use App\Filament\Staff\Support\Dates;
 use App\Filament\Staff\Support\Photos;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -52,11 +55,15 @@ class CheckInAction extends Action
                 );
 
                 if ($checkIn->reason_code === null) {
-                    Notification::make()
+                    $late = self::lateWith($record);
+                    $body = self::photoOf($record).$late;
+                    $notification = Notification::make()
                         ->success()
                         ->title(__(':name is let in.', ['name' => $record->full_name]))
-                        ->body(self::photoOf($record))
-                        ->send();
+                        ->body($body === '' ? null : $body);
+
+                    // They are let in all the same: the desk talks to them about it (ADR 0077).
+                    ($late === '' ? $notification : $notification->warning()->persistent())->send();
 
                     return;
                 }
@@ -67,6 +74,30 @@ class CheckInAction extends Action
                     ->body(__($checkIn->reason_code->label()))
                     ->send();
             });
+    }
+
+    /**
+     * "Late with 500.00 ETB for Monthly, due 20 Dec 2026", a line for each
+     * sale with a late part, for staff who see money; empty when there is
+     * none.
+     */
+    private static function lateWith(Member $member): string
+    {
+        if (Gate::denies('viewAny', PaymentAgreement::class)) {
+            return '';
+        }
+
+        $lines = [];
+
+        foreach (PaymentAgreement::lateOfMembers([$member->id], app(CurrentOrganization::class)->get()->today())[$member->id] ?? [] as $late) {
+            $lines[] = '<p>'.e(__('Late with :amount for :for, due :day.', [
+                'amount' => $late['standing']->late->format(),
+                'for' => $late['agreement']->saleName(),
+                'day' => Dates::short($late['standing']->nextPart()->part->due_on),
+            ])).'</p>';
+        }
+
+        return implode('', $lines);
     }
 
     /**

@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Api\V1\Organizations;
 
+use App\Domains\Billing\Models\AgreementLimits;
+use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shared\Discount\Discount;
 use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
@@ -29,10 +31,13 @@ class UpdateOrganizationSettingsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'message_language' => ['required_without:refer_a_friend', Rule::enum(Language::class)],
+            'message_language' => ['required_without_all:refer_a_friend,pay_in_parts', Rule::enum(Language::class)],
             'refer_a_friend' => ['sometimes', 'required', 'array:reward,welcome'],
             'refer_a_friend.reward' => ['nullable', 'string', 'max:20', $this->discountThatCanBeRead()],
             'refer_a_friend.welcome' => ['nullable', 'string', 'max:20', $this->discountThatCanBeRead()],
+            'pay_in_parts' => ['sometimes', 'required', 'array:most_parts,most_days'],
+            'pay_in_parts.most_parts' => ['sometimes', 'required', 'integer', 'min:0', 'max:'.PaymentAgreement::MOST_PARTS],
+            'pay_in_parts.most_days' => ['sometimes', 'required', 'integer', 'min:1', 'max:'.AgreementLimits::HIGHEST_MOST_DAYS],
         ];
     }
 

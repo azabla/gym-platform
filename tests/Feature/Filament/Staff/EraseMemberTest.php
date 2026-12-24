@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Identity\Models\User;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Lead;
@@ -87,6 +88,7 @@ it('erases the member on the day, keeping their money with no name, and their ac
     Payment::receive($membership, Money::of('1,000'), PaymentMethod::Cash, null, $this->branch, CarbonImmutable::parse('2026-11-01'), $owner);
     $session = TrainingSession::factory()->for(TrainingPack::factory()->for($this->member), 'pack')->create(['note' => 'Bad knee']);
     $invoice = Invoice::raise($owner, $this->member, $this->branch, [['description' => 'Towel', 'quantity' => 1, 'unit_price' => Money::of('50')]], note: 'Broke the mirror after the knee injury');
+    $agreement = PaymentAgreement::factory()->about(TrainingPack::factory()->for($this->member)->create())->withParts(['2026-12-20' => '6000'])->create(['note' => 'Lost their job']);
     Measurement::record($this->member, CarbonImmutable::parse('2026-11-28'), ['weight' => 80], $owner);
     ProgressGoal::set($this->member, Measure::Weight, 75, null, $owner);
     $lead = Lead::factory()->for($this->gym)->create(['phone' => $this->member->phone, 'member_id' => $this->member->id, 'status' => 'joined', 'joined_at' => now()]);
@@ -108,6 +110,7 @@ it('erases the member on the day, keeping their money with no name, and their ac
         ->and($user->refresh()->name)->toBe('Erased')
         ->and(DB::table('training_sessions')->where('id', $session->id)->value('note'))->toBeNull()
         ->and(DB::table('invoices')->where('id', $invoice->id)->value('note'))->toBeNull()
+        ->and(DB::table('payment_agreements')->where('id', $agreement->id)->value('note'))->toBeNull()
         ->and(DB::table('invoices')->where('id', $invoice->id)->value('total_minor'))->toBe(5000)
         ->and(DB::table('measurements')->where('member_id', $this->member->id)->exists())->toBeFalse()
         ->and(DB::table('progress_goals')->where('member_id', $this->member->id)->exists())->toBeFalse()

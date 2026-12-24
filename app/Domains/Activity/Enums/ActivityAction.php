@@ -25,6 +25,9 @@ enum ActivityAction: string
     case PromoCodeSaved = 'promo_code_saved';
     case DiscountGroupSaved = 'discount_group_saved';
     case ReferralTermsSet = 'referral_terms_set';
+    case AgreementLimitsSet = 'agreement_limits_set';
+    case PartsAgreed = 'parts_agreed';
+    case AgreementEnded = 'agreement_ended';
     case CashCounted = 'cash_counted';
     case CashCountChecked = 'cash_count_checked';
     case CashFloatSet = 'cash_float_set';
@@ -75,6 +78,9 @@ enum ActivityAction: string
             self::PromoCodeSaved => 'Promo code saved',
             self::DiscountGroupSaved => 'Discount group saved',
             self::ReferralTermsSet => 'Refer a friend changed',
+            self::AgreementLimitsSet => 'Limits for paying in parts changed',
+            self::PartsAgreed => 'Parts agreed',
+            self::AgreementEnded => 'Parts agreement ended',
             self::CashCounted => 'Cash counted',
             self::CashCountChecked => 'Cash count checked',
             self::CashFloatSet => 'Opening float set',

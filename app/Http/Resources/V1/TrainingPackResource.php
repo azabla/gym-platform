@@ -7,6 +7,7 @@ use App\Domains\Billing\Models\Payment;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Models\TrainingPack;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
@@ -34,6 +35,8 @@ class TrainingPackResource extends JsonResource
         foreach ($packs as $pack) {
             $pack->setRelation('balance', $balances[$pack->id]);
         }
+
+        AgreedParts::attachTo(...$packs);
     }
 
     /**
@@ -63,6 +66,10 @@ class TrainingPackResource extends JsonResource
             'discount_reason' => $seesMoney ? $this->discount_reason : null,
             'amount_paid' => $seesMoney ? $this->whenLoaded('balance', fn (MembershipBalance $balance) => $balance->amountPaid) : null,
             'balance_due' => $seesMoney ? $this->whenLoaded('balance', fn (MembershipBalance $balance) => $balance->balanceDue) : null,
+            // What the member agreed to pay in parts (ADR 0077).
+            'due_now' => $seesMoney ? $this->when($this->relationLoaded('agreementStanding'), fn (): ?Money => AgreedParts::dueNowOn($this->resource)) : null,
+            'parts' => $seesMoney ? $this->when($this->relationLoaded('agreementStanding'), fn (): array => AgreedParts::of($this->resource)) : null,
+            'agreement' => $seesMoney ? $this->when($this->relationLoaded('agreementStanding'), fn (): ?array => AgreedParts::agreementOn($this->resource)) : null,
             'cancelled' => $this->cancelled_at === null ? null : ['at' => $this->cancelled_at->toIso8601String(), 'reason' => $this->cancel_reason],
         ];
     }

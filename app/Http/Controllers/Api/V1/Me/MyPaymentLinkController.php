@@ -17,8 +17,10 @@ class MyPaymentLinkController extends Controller
     /**
      * Pay what is owed on one of the signed-in member's memberships: its open
      * payment link, which staff may have created already, or else a new one
-     * for everything still due, for the member's home branch. The app opens
-     * the link's checkout URL. See ADR 0010.
+     * for everything still due, for the member's home branch. With `pay` the
+     * member chooses `due_now`, what is due of the parts agreed, or `all`,
+     * and their own open link for another amount makes way (ADR 0077). The
+     * app opens the link's checkout URL. See ADR 0010.
      */
     public function store(PayMyMembershipRequest $request, CurrentMember $currentMember): JsonResponse
     {
@@ -27,6 +29,8 @@ class MyPaymentLinkController extends Controller
         if ($openPaymentLink !== null) {
             return (new MyPaymentLinkResource($openPaymentLink->load('payment')))->response();
         }
+
+        $request->paymentLinkToReplace()?->cancelForAnotherPlan();
 
         try {
             $paymentLink = PaymentLink::open(

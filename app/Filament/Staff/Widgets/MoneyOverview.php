@@ -6,9 +6,11 @@ namespace App\Filament\Staff\Widgets;
 
 use App\Dashboards\DiscountsGiven;
 use App\Dashboards\StaffDashboard;
+use App\Domains\Billing\Enums\AgreementStatus;
 use App\Domains\Billing\Enums\PaymentLinkStatus;
 use App\Domains\Billing\Models\Expense;
 use App\Domains\Billing\Models\Invoice;
+use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Billing\Models\Product;
 use App\Domains\Billing\Models\StockMovement;
 use App\Domains\Classes\Models\ClassPassType;
@@ -19,6 +21,7 @@ use App\Filament\Staff\Resources\Expenses\ExpenseResource;
 use App\Filament\Staff\Resources\Invoices\InvoiceResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Resources\Memberships\MembershipResource;
+use App\Filament\Staff\Resources\PaymentAgreements\PaymentAgreementResource;
 use App\Filament\Staff\Resources\PaymentLinks\PaymentLinkResource;
 use App\Filament\Staff\Resources\Payments\PaymentResource;
 use App\Filament\Staff\Resources\ShopSales\ShopSaleResource;
@@ -123,6 +126,17 @@ class MoneyOverview extends StatsOverviewWidget
                 ->descriptionIcon(Heroicon::OutlinedClock)
                 ->color($overdue['count'] > 0 ? 'danger' : 'gray')
                 ->url(InvoiceResource::getUrl('index', ['filters' => ['overdue' => ['isActive' => true]]]));
+        }
+
+        // What is late of what members agreed to pay in parts, once any do (ADR 0077).
+        if (PaymentAgreement::query()->exists()) {
+            $late = $dashboard->lateParts($this->gym(), $this->branchIds());
+
+            $stats[] = Stat::make(__('Late parts'), $late['amount']->format())
+                ->description(trans_choice('{0} Everyone pays on time|{1} On 1 sale paid in parts|[2,*] On :count sales paid in parts', $late['count']))
+                ->descriptionIcon(Heroicon::OutlinedCalendarDays)
+                ->color($late['count'] > 0 ? 'danger' : 'gray')
+                ->url(PaymentAgreementResource::getUrl('index', ['filters' => ['status' => ['value' => AgreementStatus::Late->value]]]));
         }
 
         // What was paid at once at the desk shop, and what is running low, for gyms that sell (ADR 0073).

@@ -46,6 +46,7 @@ Every endpoint's fields and answers are also in the generated API docs at `/docs
 - `next_membership`: the one already bought or sold to follow it, or `null`;
 - `recent_check_ins`: the last 5 visits, as in `GET check-ins`;
 - `balance_due`: what the member owes at the gym;
+- `next_part`: the first part still to pay of what they agreed to pay in parts (ADR 0077), or `null`: `for` (such as "Monthly"), `membership_id`, `training_pack_id` or `class_pass_id` (the others `null`), `due_on`, `owed`, `status` (`late`, `due_today` or `upcoming`) and `due_now`, what to pay on it today;
 - `open_payment_link`: an open link to pay or to buy, or `null`;
 - `unread_notifications`: the inbox's unread count.
 
@@ -64,7 +65,7 @@ The membership has `visits_remaining` for a visit pack (ADR 0016). Volt's `grace
 | `GET /me/gyms/{gym}/payments` | Receipts, newest first |
 | `GET /me/gyms/{gym}/payments/{id}` | One receipt |
 
-**A membership:** `id`, `plan` (`id`, `name`), `status` (`upcoming`, `active`, `frozen`, `expired` or `cancelled`), `starts_on`, `ends_on` (both included), `price`, `amount_paid`, `balance_due`, `valid_at_all_branches`, `branches`, `visits_remaining` (visits free on a visit pack, those held by booked classes taken away, or `null` when there is no limit), `visits_held` (visits held by classes booked through the plan; ADR 0063), `freeze_days_allowed`, `freeze_days_used`, `freeze_days_left`, `freezes` (`id`, `starts_on`, `ends_on`, `days`, `frozen_in_app`), `cancelled_at`, `open_payment_link`. Offer **Freeze** when `freeze_days_left` is above 0 and the membership isn't cancelled or expired, and **End freeze** on a freeze whose `ends_on` is today or later.
+**A membership:** `id`, `plan` (`id`, `name`), `status` (`upcoming`, `active`, `frozen`, `expired` or `cancelled`), `starts_on`, `ends_on` (both included), `price`, `amount_paid`, `balance_due`, `due_now` and `parts` (see Paying in parts), `valid_at_all_branches`, `branches`, `visits_remaining` (visits free on a visit pack, those held by booked classes taken away, or `null` when there is no limit), `visits_held` (visits held by classes booked through the plan; ADR 0063), `freeze_days_allowed`, `freeze_days_used`, `freeze_days_left`, `freezes` (`id`, `starts_on`, `ends_on`, `days`, `frozen_in_app`), `cancelled_at`, `open_payment_link`. Offer **Freeze** when `freeze_days_left` is above 0 and the membership isn't cancelled or expired, and **End freeze** on a freeze whose `ends_on` is today or later.
 
 **A receipt:** `id`, `receipt_number`, `type` (`payment` or `refund`), `amount`, `method` (`cash`, `telebirr`, `cbe_birr`, `bank_transfer`, `chapa`, or `brought_in` for money paid before the gym joined the platform, recorded when it imported its members: show it as "Paid before"), `reference`, `paid_on`, `branch`, `membership` (`id`, `plan`) or `null`, `training_pack` (`id`, `package` with `id` and `name`) or `null` (a payment is for one of the two, ADR 0052), `voided`.
 
@@ -89,13 +90,27 @@ The membership has `visits_remaining` for a visit pack (ADR 0016). Volt's `grace
 
 | Request | Answer |
 |---|---|
-| `POST /me/gyms/{gym}/memberships/{id}/payment-link` | The open link for what is due: `200` if staff already opened one, `201` if created. `id`, `status`, `amount`, `checkout_url`, `membership_id`, `created_at`, `settled_at`, `payment`. `422` when the gym doesn't take online payments yet, nothing is due, or the open link asks for more than is now due (the member is told to ask the gym). |
+| `POST /me/gyms/{gym}/memberships/{id}/payment-link` | The open link for what is due: `200` if staff already opened one, `201` if created. Optional body `{"pay": "due_now"}` or `{"pay": "all"}` (see Paying in parts). `id`, `status`, `amount`, `checkout_url`, `membership_id`, `created_at`, `settled_at`, `payment`. `422` when the gym doesn't take online payments yet, nothing is due, or the open link asks for more than is now due (the member is told to ask the gym). |
 | `GET /me/gyms/{gym}/payment-links/{id}` | The link as it stands |
 | `POST /me/gyms/{gym}/payment-links/{id}/check` | Asks Chapa now, after the member comes back from Chapa's page. Ten a minute. |
 
 Open `checkout_url` in a browser tab or web view. A link's `status` is `pending`, `paid`, `cancelled`, `refund_needed` (paid when nothing was due any more; the gym gives the money back) or `refunded` (the gym has given it back, ADR 0031); once `paid`, `payment` has the receipt number.
 
 While a link is `pending` it also has `return_url`: Chapa sends the member there after paying, to a page that points back to the app. Close the checkout when it is reached, then `POST payment-links/{id}/check`; reaching it proves nothing about the payment (ADR 0022).
+
+### Paying in parts
+
+A member and the desk can agree to pay what is owed on a membership, training or a class pass in parts (ADR 0077). It is agreed at the desk only. All three have:
+
+- `parts`: in order, `[]` when none are agreed. Each has `number`, `due_on`, `amount`, `owed` (what is still to pay of it) and `status`: `paid`, `late`, `due_today` or `upcoming`. Payments fill the parts in order, however they are made.
+- `due_now`: what to pay today: everything late or due today or, with neither, the next part. With no parts it is all of `balance_due`.
+
+When `parts` isn't empty and `due_now` is less than `balance_due`, offer both: **Pay what is due now** and **Pay all of it**. The three `payment-link` requests (`memberships`, `training` and `class-passes`) take the choice as `pay`:
+
+- `due_now` or `all` gives a link for that amount (`201`), or the open one when it already asks for it (`200`). When the member's own open link asks for another amount, it is cancelled and a new one opened, so show the amount of the link in the answer.
+- A link staff made is always given as it is (`200`), whatever `pay` says.
+- Without `pay`, nothing has changed: the open link as it is, or a new one for everything due.
+- Anything else is a `422` on `pay`.
 
 ## Buying a membership
 
@@ -160,12 +175,12 @@ A member's training with a trainer (ADR 0052).
 | `GET /me/gyms/{gym}/training/{id}` | One, with `session_list`: its sessions, newest first |
 | `GET /me/gyms/{gym}/training/{id}/free-times?date=&minutes=` | The trainer's free start times that day for a session so long (ADR 0054), each with the gym's offset, every 30 minutes: within their working hours (or the branch's), not on their time off or a closure, not clashing with a session, not past. Offer them to tap, and send the one chosen as `starts_at`. An empty list means no free time that day. |
 | `POST /me/gyms/{gym}/training/{id}/sessions` | Ask for a session: `starts_at` with the offset (`2026-12-03T18:00:00+03:00`) and `minutes` from `session_lengths`. `201` with the session, `status` `requested`: the trainer confirms or declines it, and the member is told. `422` on `starts_at` (a time passed, outside the training's days, the trainer busy), `minutes` or `training_pack` (cancelled, ended, used up, nothing left to book). At most 20 a minute. |
-| `POST /me/gyms/{gym}/training/{id}/payment-link` | Pay what is owed on the training (ADR 0053): its open link, which staff may have made, or a new one for everything due, at its branch. `201` (or `200` for the open link) with the payment link; open its `checkout_url`, then check it as for a membership. `422` on `chapa_account` or `training_pack` ("Nothing is due on this training."). |
+| `POST /me/gyms/{gym}/training/{id}/payment-link` | Pay what is owed on the training (ADR 0053): its open link, which staff may have made, or a new one for everything due, at its branch. Takes `pay` (see Paying in parts). `201` (or `200` for the open link) with the payment link; open its `checkout_url`, then check it as for a membership. `422` on `chapa_account` or `training_pack` ("Nothing is due on this training."). |
 | `GET /me/gyms/{gym}/training-packages` | What the gym sells, cheapest first: `id`, `name`, `description`, `sessions_count`, `valid_days`, `price`, `price_per_session`, and `branches` where it is sold, each with its `trainers` (`id`, `name`); `can_buy` is false while the gym doesn't take online payments |
 | `POST /me/gyms/{gym}/training-packages/{id}/purchase` | Buy it: `branch_id` and `trainer_staff_id` from the list. `201` with a payment link (`training_package`, `trainer`, `checkout_url`); the same choice again gives the same open link (`200`), anything else cancels the unpaid purchase, plan or training. Once paid, the link's `training_pack_id` is the new training, from that day. `422` on `chapa_account`, `branch_id` or `trainer_staff_id`. At most 10 a minute. |
 | `POST /me/gyms/{gym}/training-sessions/{id}/cancel` | Cancel a session asked for, or a booked one up to 12 hours before. `200` with the session; `422` on `training_session` when too late ("Call the gym.") or not booked. |
 
-**Training:** `id`, `package` (`id`, `name`), `trainer` (`id`, `name`), `branch`, `status` (`upcoming`, `active`, `used_up`, `expired` or `cancelled`), `starts_on`, `ends_on` (both included; sessions not used by then are lost), `sessions` (`count`, `used`, `booked`, `left_to_book`), `session_lengths` (minutes), `price`, `amount_paid`, `balance_due`. Offer **Ask for a session** when `status` is `upcoming` or `active` and `left_to_book` is above 0, and **Pay** when `balance_due` is above 0.
+**Training:** `id`, `package` (`id`, `name`), `trainer` (`id`, `name`), `branch`, `status` (`upcoming`, `active`, `used_up`, `expired` or `cancelled`), `starts_on`, `ends_on` (both included; sessions not used by then are lost), `sessions` (`count`, `used`, `booked`, `left_to_book`), `session_lengths` (minutes), `price`, `amount_paid`, `balance_due`, `due_now` and `parts` (see Paying in parts). Offer **Ask for a session** when `status` is `upcoming` or `active` and `left_to_book` is above 0, and **Pay** when `balance_due` is above 0.
 
 **A session:** `id`, `training_pack_id`, `starts_at` (with the gym's offset), `minutes`, `status` (`requested` waiting for the trainer, `booked`, `done`, `no_show`, `cancelled` or `declined`), `asked_for_in_the_app`, `can_cancel` (offer **Cancel** only when true).
 
@@ -192,8 +207,8 @@ Classes bought without a plan that includes them (ADR 0057). A pass of one class
 |---|---|
 | `GET /me/gyms/{gym}/class-pass-types` | `can_buy` (false while the gym doesn't take online payments) and the passes on sale, cheapest first: `id`, `name`, `description`, `classes_count`, `valid_days`, `price`, `price_per_class`, `covers_every_class`, `class_types` (`id`, `name`, when not every class), `branches` (`id`, `name`) where it is sold and used |
 | `POST /me/gyms/{gym}/class-pass-types/{id}/purchase` | Buy it: `branch_id` from the list. `201` with a payment link (`class_pass_type`, `checkout_url`); the same choice again gives the same open link (`200`), anything else cancels the unpaid purchase, plan, training or pass. Once paid, the link's `class_pass_id` is the new pass, from that day. `422` on `chapa_account` or `branch_id`. At most 10 a minute. |
-| `GET /me/gyms/{gym}/class-passes` | The member's passes, newest first: `id`, `name`, `status` (`active`, `used_up`, `expired`, `cancelled`), `classes_count`, `classes_left`, `classes_booked` (held by places still to come), `starts_on`, `ends_on`, `covers_every_class`, `class_types`, `branch`, `price`, `amount_paid`, `balance_due` |
-| `POST /me/gyms/{gym}/class-passes/{id}/payment-link` | Pay what is owed on a pass sold at the desk: the open link (`200`) or a new one (`201`). `422` on `chapa_account` or `class_pass` (nothing due, or an open link for more than is due). |
+| `GET /me/gyms/{gym}/class-passes` | The member's passes, newest first: `id`, `name`, `status` (`active`, `used_up`, `expired`, `cancelled`), `classes_count`, `classes_left`, `classes_booked` (held by places still to come), `starts_on`, `ends_on`, `covers_every_class`, `class_types`, `branch`, `price`, `amount_paid`, `balance_due`, `due_now` and `parts` (see Paying in parts) |
+| `POST /me/gyms/{gym}/class-passes/{id}/payment-link` | Pay what is owed on a pass sold at the desk: the open link (`200`) or a new one (`201`). Takes `pay` (see Paying in parts). `422` on `chapa_account` or `class_pass` (nothing due, or an open link for more than is due). |
 
 ## Invoices
 
@@ -269,6 +284,10 @@ A push has a `title` and `body`, safe for a lock screen, and `data`, every value
 | `invoice_due_soon` | 3 days before an invoice still owed on is due (ADR 0072); also by SMS when no phone has the app | `invoice_id` | that invoice, offering to pay it |
 | `invoice_due_today` | on the day an invoice still owed on is due | `invoice_id` | that invoice, offering to pay it |
 | `invoice_overdue` | 3 days after an invoice still owed on was due | `invoice_id` | that invoice, offering to pay it |
+| `parts_agreed` | the member and the desk agreed to pay a sale in parts (ADR 0077), under the payments preference like the next three; also by SMS when no phone has the app | `agreement_id`, and `membership_id`, `training_pack_id` or `class_pass_id` | what is paid in parts |
+| `part_due_soon` | 3 days before a part still owed on is due; also by SMS when no phone has the app | the same | the same, offering to pay it |
+| `part_due_today` | on the day a part still owed on is due | the same | the same, offering to pay it |
+| `part_late` | 3 days after a part still owed on was due | the same | the same, offering to pay it |
 | `progress_goal_reached` | a measurement reaches one of the member's goals (ADR 0074), under the training preference | `goal_id`, `measure` | progress |
 | `visit_denied` | a check-in is turned away | `check_in_id`, `reason_code` | visits |
 | `visits_running_low` | a visit pack has one visit left | `membership_id` | that membership |
@@ -319,7 +338,7 @@ The scanner is the staff app, signed in as staff (ADR 0004), under `/organizatio
 
 | Request | Answer |
 |---|---|
-| `POST check-ins/scan` `{"payload": "GQ1:…", "branch_id": 1}` | Always `200` when the request is valid: `id`, `decision`, `reason_code`, `method`, `checked_in_at`, `branch`, `member` (`id`, `full_name`, `phone`, `photo_url`) or `null`, `membership` (`id`, `plan`, `starts_on`, `ends_on`, `balance_due`) or `null`, `checked_in_by` (`id`, `name`) |
+| `POST check-ins/scan` `{"payload": "GQ1:…", "branch_id": 1}` | Always `200` when the request is valid: `id`, `decision`, `reason_code`, `method`, `checked_in_at`, `branch`, `member` (`id`, `full_name`, `phone`, `photo_url`) or `null`, `membership` (`id`, `plan`, `starts_on`, `ends_on`, `balance_due`) or `null`, `late` (what the member is late with of parts agreed, ADR 0077: `for`, `amount`, `due_on`, `agreement_id` and the sale's id; `[]` for nothing, `null` for trainers): they are let in all the same, so the desk can talk to them, `checked_in_by` (`id`, `name`) |
 | `POST members/{id}/check-ins` `{"branch_id": 1}` | A desk check-in, for a member without their phone. The same answer and rules. |
 | `GET members/{id}/data` | A ZIP of everything the gym holds about the member, to hand them, for owners and managers at the member's branch; noted in the money log (ADR 0049). |
 | `GET check-ins` | The gym's check-ins, newest first, each also with `offline`, `server_disagrees` and `server_reason_code`. Filters: `?on=YYYY-MM-DD`, `?branch_id=`, `?result=allowed` or `denied`, `?member_id=`, `?offline=1`, `?needs_review=1` |
@@ -445,6 +464,12 @@ The staff app registers its push token like the members app, with `"app": "staff
   - leads have `referred_by` (`id`, `name`, or `null`), and members `referral_code` and `referred_by` (with `recorded_at`), with `friends` (`sent`, `joined`, `rewarded`) on a single member;
   - `GET settings` has `refer_a_friend` (`on`, `reward`, `welcome`), and owners change it with `PATCH settings` `{"refer_a_friend": {"reward"?: "300", "welcome"?: "10%"}}`, `null` for nothing;
   - `GET reports/referrals` (`?from=&to=&branch_id=`) is the CSV, for owners and managers, and an audience's `rules` take `sent_by_a_member`.
+- **Paying in parts** (ADR 0077), for owners, managers and receptionists; accountants see it, and trainers get `null`:
+  - memberships, training packs and class passes have `due_now`, `parts` (`number`, `due_on`, `amount`, `owed`, `status`) and `agreement` (`id`, `status` `on_time`, `late` or `paid`, `late` (how much), `agreed_on`, `agreed_by`, `note`), or `null` when no parts are agreed;
+  - `POST memberships/{id}/agreement` `{"parts": [{"due_on": "2026-12-24", "amount": "500"}, …], "note"?}` agrees them, replacing any before, and answers `201` with the membership; the same under `training-packs/{id}` and `class-passes/{id}`. The parts add up to what is owed, in the order of their dates, from today on; two to 12, or one once something is paid. What the rules or the gym's limits refuse is a `422` on `parts`, with the reason to show;
+  - `POST memberships/{id}/agreement/end` `{"reason"}` (and the other two) ends it, for owners and managers; the money is still owed, with no dates;
+  - `GET settings` has `pay_in_parts` (`most_parts`, `most_days`), what receptionists may agree, and owners change it with `PATCH settings` `{"pay_in_parts": {"most_parts"?: 0–12, "most_days"?: 1–366}}`, 0 parts leaving it to owners and managers;
+  - for the roles that see money, the dashboard's `money` has `late_parts` (`count` of sales, `amount` late) at their branches, `GET reports/late-parts` (`?branch_id=`) is a CSV of each, the longest late first, and an audience's `rules` take `late_with_a_part`.
 - **The platform's bill** isn't a topic staff choose: its messages always reach owners by inbox, push and SMS, waiting for 07:00 when sent at night, and they come even while the gym is paused.
 
 ### Reason codes
