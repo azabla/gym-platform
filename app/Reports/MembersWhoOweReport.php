@@ -5,15 +5,18 @@ declare(strict_types=1);
 namespace App\Reports;
 
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Shared\Money\Money;
+use Carbon\CarbonImmutable;
 
 /**
  * Every member who still owes money, by home branch, the most owed first
  * (ADR 0050): what they owe, the plan and start of the oldest membership not
- * paid in full, and when they last paid, to call them.
+ * paid in full, when they last paid, and what is late and due next of the
+ * parts they agreed to pay (ADR 0077), to call them.
  */
 final class MembersWhoOweReport extends Report
 {
@@ -32,7 +35,7 @@ final class MembersWhoOweReport extends Report
 
     public function headings(): array
     {
-        return ['Member', 'Phone', 'Home branch', 'Owes', 'Currency', 'Oldest unpaid plan', 'Unpaid since', 'Last paid on'];
+        return ['Member', 'Phone', 'Home branch', 'Owes', 'Currency', 'Oldest unpaid plan', 'Unpaid since', 'Last paid on', 'Late', 'Next part due'];
     }
 
     public function rows(): iterable
@@ -55,6 +58,8 @@ final class MembersWhoOweReport extends Report
             ->toBase()
             ->pluck('last_paid_on', 'member_id');
 
+        [$late, $nextDue] = $this->partsOf($memberIds);
+
         arsort($owing);
 
         foreach ($owing as $memberId => $owed) {
@@ -75,8 +80,39 @@ final class MembersWhoOweReport extends Report
                 (string) $oldestUnpaid?->plan?->name,
                 $this->day($oldestUnpaid?->starts_on),
                 (string) ($lastPaid[$memberId] ?? ''),
+                isset($late[$memberId]) ? $late[$memberId]->toDecimal() : '',
+                $this->day($nextDue[$memberId] ?? null),
             ];
         }
+    }
+
+    /**
+     * Of what the members agreed to pay in parts (ADR 0077), how much is late
+     * and the day of the first part not paid, by member.
+     *
+     * @param  list<int>  $memberIds
+     * @return array{0: array<int, Money>, 1: array<int, CarbonImmutable>}
+     */
+    private function partsOf(array $memberIds): array
+    {
+        $agreements = PaymentAgreement::query()->running()->whereIn('member_id', $memberIds)->get()->keyBy('id')->all();
+        $late = [];
+        $nextDue = [];
+
+        foreach (PaymentAgreement::standingsOf($agreements, $this->gym->today()) as $id => $standing) {
+            $memberId = $agreements[$id]->member_id;
+            $due = $standing->nextPart()?->part->due_on;
+
+            if ($standing->late->isPositive()) {
+                $late[$memberId] = isset($late[$memberId]) ? $late[$memberId]->add($standing->late) : $standing->late;
+            }
+
+            if ($due !== null && (! isset($nextDue[$memberId]) || $due->lessThan($nextDue[$memberId]))) {
+                $nextDue[$memberId] = $due;
+            }
+        }
+
+        return [$late, $nextDue];
     }
 
     /**

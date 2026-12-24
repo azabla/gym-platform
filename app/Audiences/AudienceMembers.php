@@ -3,6 +3,8 @@
 namespace App\Audiences;
 
 use App\Domains\Announcements\Models\Announcement;
+use App\Domains\Billing\Enums\AgreementStatus;
+use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Classes\Enums\ClassBookingStatus;
 use App\Domains\Classes\Models\ClassBooking;
 use App\Domains\Members\Audiences\AudienceRules;
@@ -108,6 +110,10 @@ final class AudienceMembers
             self::sentByAMember($query);
         }
 
+        if ($rules->lateWithAPart) {
+            self::lateWithAPart($query, $today);
+        }
+
         return $query;
     }
 
@@ -206,6 +212,17 @@ final class AudienceMembers
     public static function sentByAMember(Builder $query): Builder
     {
         return $query->whereNotNull('referred_by_member_id');
+    }
+
+    /**
+     * Members late with a part they agreed to pay (ADR 0077).
+     *
+     * @param  Builder<Member>  $query
+     * @return Builder<Member>
+     */
+    public static function lateWithAPart(Builder $query, CarbonImmutable $today): Builder
+    {
+        return $query->whereIn('id', PaymentAgreement::query()->withStatusOn(AgreementStatus::Late, $today)->select('member_id'));
     }
 
     /**

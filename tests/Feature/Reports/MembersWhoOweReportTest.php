@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Models\Plan;
@@ -43,11 +44,24 @@ it('lists every member who owes, the most owed first, with the oldest unpaid mem
     $rows = csvRowsOf($this->get('/api/v1/organizations/demo-gym/reports/members-who-owe')->assertOk());
 
     expect($rows)->toHaveCount(3)
-        ->and($rows[1])->toBe(['Abel Tesfaye', (string) $this->abel->phone, 'Main', '3000.00', 'ETB', 'Monthly', '2026-11-10', ''])
-        ->and($rows[2])->toBe(['Hana Girma', '+251911223344', 'Main', '2000.00', 'ETB', 'Monthly', '2026-11-01', '2026-11-05']);
+        ->and($rows[1])->toBe(['Abel Tesfaye', (string) $this->abel->phone, 'Main', '3000.00', 'ETB', 'Monthly', '2026-11-10', '', '', ''])
+        ->and($rows[2])->toBe(['Hana Girma', '+251911223344', 'Main', '2000.00', 'ETB', 'Monthly', '2026-11-01', '2026-11-05', '', '']);
 
     actingAsStaff($this->gym, StaffRole::Receptionist);
     $this->getJson('/api/v1/organizations/demo-gym/reports/members-who-owe')->assertForbidden();
+});
+
+it('says what is late and due next of the parts members agreed to pay', function () {
+    $membershipOf = fn (Member $member): Membership => Membership::query()->where('member_id', $member->id)->sole();
+    PaymentAgreement::factory()->about($membershipOf($this->hana))->withParts(['2026-11-20' => '500', '2026-12-05' => '1500'])->create(['agreed_on' => '2026-11-05']);
+    PaymentAgreement::factory()->about($membershipOf($this->abel))->withParts(['2026-12-10' => '3000'])->create(['agreed_on' => '2026-11-10']);
+    actingAsStaff($this->gym, StaffRole::Accountant);
+
+    $rows = csvRowsOf($this->get('/api/v1/organizations/demo-gym/reports/members-who-owe')->assertOk());
+
+    expect(array_slice($rows[0], -2))->toBe(['Late', 'Next part due'])
+        ->and(array_slice($rows[1], -2))->toBe(['', '2026-12-10'])
+        ->and(array_slice($rows[2], -2))->toBe(['500.00', '2026-11-20']);
 });
 
 it('filters the members list to those who owe, for the roles that see money', function () {

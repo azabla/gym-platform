@@ -40,6 +40,7 @@ final class AudienceFilters
             'to_win_back' => $on('lapsed'),
             'missed_classes' => $on('missed_classes'),
             'sent_by_a_member' => $on('sent_by_a_member'),
+            'late_with_a_part' => $on('late_with_a_part'),
         ]);
     }
 
@@ -60,6 +61,7 @@ final class AudienceFilters
             'lapsed' => $rules->toWinBack ? ['isActive' => true] : null,
             'missed_classes' => $rules->missedClasses ? ['isActive' => true] : null,
             'sent_by_a_member' => $rules->sentByAMember ? ['isActive' => true] : null,
+            'late_with_a_part' => $rules->lateWithAPart ? ['isActive' => true] : null,
         ]);
     }
 
@@ -89,6 +91,7 @@ final class AudienceFilters
             $rules->toWinBack ? __('To win back') : null,
             $rules->missedClasses ? __('Missed classes') : null,
             $rules->sentByAMember ? __('Sent by a member') : null,
+            $rules->lateWithAPart ? __('Late with a part') : null,
         ]));
     }
 

@@ -8,6 +8,7 @@ use App\Audiences\AudienceMembers;
 use App\Domains\Attendance\Enums\CheckInResult;
 use App\Domains\Attendance\Models\CheckIn;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Members\Enums\Gender;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Enums\MembershipStatus;
@@ -69,6 +70,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Gate;
 use UnitEnum;
 
 /**
@@ -349,6 +351,11 @@ class MemberResource extends Resource
                     ->label(__('Sent by a member'))
                     ->toggle()
                     ->query(fn (Builder $query): Builder => AudienceMembers::sentByAMember($query)),
+                Filter::make('late_with_a_part')
+                    ->label(__('Late with a part'))
+                    ->toggle()
+                    ->visible(fn (): bool => Gate::allows('viewAny', PaymentAgreement::class))
+                    ->query(fn (Builder $query): Builder => AudienceMembers::lateWithAPart($query, self::today())),
                 Filter::make('being_erased')
                     ->label(__('Being erased'))
                     ->toggle()

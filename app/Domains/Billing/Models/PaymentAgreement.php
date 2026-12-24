@@ -362,8 +362,8 @@ class PaymentAgreement extends Model
         $sale = $this->sale();
 
         return match (true) {
-            $sale instanceof TrainingPack => $sale->packageName(),
-            $sale instanceof ClassPass => $sale->typeName(),
+            $sale instanceof TrainingPack => (string) $sale->package?->name,
+            $sale instanceof ClassPass => (string) $sale->passType?->name,
             default => (string) $sale->plan?->name,
         };
     }
@@ -431,6 +431,22 @@ class PaymentAgreement extends Model
             AgreementStatus::OnTime => $query->whereRaw($counts)->whereRaw(self::OWED_SQL.' > 0', [$refund])
                 ->whereRaw('NOT ('.self::LATE_SQL.')', [$today->toDateString(), $refund, $today->toDateString()]),
         };
+    }
+
+    /**
+     * Agreements with a part still to pay that is due on those days, both
+     * included; a day left out doesn't narrow it.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function withAPartToPayBetween(Builder $query, ?CarbonImmutable $from, ?CarbonImmutable $to): void
+    {
+        $query->running()->whereRaw(
+            'EXISTS (SELECT 1 FROM agreed_parts WHERE agreed_parts.payment_agreement_id = payment_agreements.id AND agreed_parts.due_on >= ? AND agreed_parts.due_on <= ? AND '
+            .self::OWED_SQL.' > (SELECT COALESCE(SUM(later.amount_minor), 0) FROM agreed_parts later WHERE later.payment_agreement_id = payment_agreements.id AND later.number > agreed_parts.number))',
+            [$from?->toDateString() ?? '-infinity', $to?->toDateString() ?? 'infinity', PaymentType::Refund->value],
+        );
     }
 
     /** @return HasMany<AgreedPart, $this> */
