@@ -167,13 +167,7 @@ final class Rota
             return app(TrainerWeeks::class)->weekOf($staff->id);
         }
 
-        return array_values(StaffHour::query()->where('staff_id', $staff->id)->orderBy('weekday')->orderBy('starts_at')->get()
-            ->map(fn (StaffHour $hour): array => [
-                'weekday' => $hour->weekday,
-                'branch_id' => (int) $hour->branch_id,
-                'starts_at' => $hour->starts_at,
-                'ends_at' => $hour->ends_at,
-            ])->all());
+        return StaffHour::weekOf($staff);
     }
 
     /**

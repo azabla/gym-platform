@@ -9,6 +9,7 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\Shifts\Events\DaysChanged;
 use App\Domains\Shifts\Exceptions\ShiftRefused;
 use App\Domains\Shifts\Rota;
 use Carbon\CarbonImmutable;
@@ -37,6 +38,7 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $note
  * @property CarbonImmutable|null $taken_off_at
  * @property int|null $staff_time_off_id
+ * @property CarbonImmutable|null $late_told_at
  */
 #[UseFactory(ShiftFactory::class)]
 class Shift extends Model
@@ -65,6 +67,7 @@ class Shift extends Model
             $shift = new self;
             $shift->forceFill(['organization_id' => $staff->organization_id, 'staff_id' => $staff->id, 'day' => $day->toDateString()]);
             $shift->putAt($branch, $from, $until, $note, $by, $now);
+            DaysChanged::dispatch($staff, $shift->day, $shift->day, $by);
 
             return $shift;
         });
@@ -101,6 +104,7 @@ class Shift extends Model
             }
 
             $this->putAt($branch, $from, $until, $note, $by, $now);
+            DaysChanged::dispatch($this->staff()->firstOrFail(), $this->day, $this->day, $by);
         });
     }
 
@@ -137,6 +141,11 @@ class Shift extends Model
                 'changed_by_staff_id' => $by->id,
                 'note' => self::tidy($note),
             ])->save();
+
+            // One that is over was only put right, so there is nothing for them to know.
+            if ($this->ends_at->greaterThan($now)) {
+                DaysChanged::dispatch($this->staff()->firstOrFail(), $this->day, $this->day, $by);
+            }
         });
     }
 
@@ -156,9 +165,9 @@ class Shift extends Model
      *
      * @throws ShiftRefused
      */
-    public function undoChange(CarbonImmutable $now): void
+    public function undoChange(Staff $by, CarbonImmutable $now): void
     {
-        DB::transaction(function () use ($now): void {
+        DB::transaction(function () use ($by, $now): void {
             $staff = Rota::lock($this->staff()->firstOrFail());
             $this->refresh();
 
@@ -169,6 +178,7 @@ class Shift extends Model
             if (! $this->hasStarted($now)) {
                 static::query()->where('staff_id', $this->staff_id)->onDays($this->day, $this->day)->whereNotNull('changed_at')->where('starts_at', '>', $now->utc())->delete();
                 Rota::make($staff, $now);
+                DaysChanged::dispatch($staff, $this->day, $this->day, $by);
 
                 return;
             }
@@ -340,6 +350,7 @@ class Shift extends Model
             'changed_at' => 'immutable_datetime',
             'taken_off_at' => 'immutable_datetime',
             'staff_time_off_id' => 'integer',
+            'late_told_at' => 'immutable_datetime',
         ];
     }
 }

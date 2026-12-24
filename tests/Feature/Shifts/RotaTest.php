@@ -31,7 +31,7 @@ beforeEach(function () {
     $this->trainer = Staff::factory()->for($this->gym)->create(['role' => StaffRole::Trainer]);
     $this->day = fn (string $date): CarbonImmutable => CarbonImmutable::parse($date);
     $this->window = fn (int $weekday, string $from, string $until, ?Branch $branch = null): array => ['weekday' => $weekday, 'branch_id' => ($branch ?? $this->main)->id, 'starts_at' => $from, 'ends_at' => $until];
-    $this->setWeek = fn (array ...$windows) => StaffHour::setFor($this->hana, $windows, CarbonImmutable::now());
+    $this->setWeek = fn (array ...$windows) => StaffHour::setFor($this->hana, $windows, $this->owner, CarbonImmutable::now());
     // The shifts they are expected on, such as "Main 14 Dec 06:00-14:00".
     $this->rotaOf = fn (Staff $staff): array => Shift::query()->with('branch')->where('staff_id', $staff->id)->onTheRota()->orderBy('starts_at')->get()
         ->map(fn (Shift $shift): string => $shift->branch?->name.' '.$shift->starts_at->setTimezone($this->gym->timezone)->format('j M H:i').'-'.$shift->ends_at->setTimezone($this->gym->timezone)->format('H:i'))
@@ -66,7 +66,7 @@ it('changes the shifts to come when the week changes, except days changed by han
 });
 
 it('refuses a week that can\'t be worked', function (Closure $week, string $message) {
-    expect(fn () => StaffHour::setFor(...[...$week->call($this), CarbonImmutable::now()]))->toThrow(ShiftRefused::class, $message);
+    expect(fn () => StaffHour::setFor(...[...$week->call($this), $this->owner, CarbonImmutable::now()]))->toThrow(ShiftRefused::class, $message);
 })->with([
     'no time at all' => [fn () => [$this->hana, [($this->window)(1, '06:00', '06:00')]], 'A shift can\'t end at the time it starts.'],
     'two at once' => [fn () => [$this->hana, [($this->window)(1, '06:00', '14:00'), ($this->window)(1, '13:00', '18:00', $this->bole)]], 'Two of these hours overlap.'],
@@ -98,7 +98,7 @@ it('takes their shifts away on days off, and gives them back when the time off i
         ->and(($this->rotaOf)($this->hana)[0])->toBe('Main 14 Dec 14:00-18:00')
         ->and(($this->shiftOn)('2026-12-07')->staff_time_off_id)->toBe($timeOff->id);
 
-    $timeOff->remove(CarbonImmutable::now());
+    $timeOff->remove($this->owner, CarbonImmutable::now());
 
     expect(array_slice(($this->rotaOf)($this->hana), 0, count($all)))->toBe($all)
         ->and(StaffTimeOff::query()->count())->toBe(0);
@@ -132,7 +132,7 @@ it('adds an extra shift beside the day\'s others, and undoes what was changed th
     ($this->shiftOn)('2026-12-08')->takeOff('Swapped with Selam', $this->owner, CarbonImmutable::now());
     expect(($this->rotaOf)($this->hana)[0])->toBe('Bole 8 Dec 16:00-20:00');
 
-    $extra->undoChange(CarbonImmutable::now());
+    $extra->undoChange($this->owner, CarbonImmutable::now());
     expect(array_slice(($this->rotaOf)($this->hana), 0, 2))->toBe(['Main 8 Dec 06:00-14:00', 'Main 15 Dec 06:00-14:00']);
 });
 
@@ -147,9 +147,9 @@ it('takes a missed shift off the rota, and puts it back', function () {
     expect(($this->rotaOf)($this->hana)[0])->toBe('Main 14 Dec 14:00-18:00')
         ->and(fn () => $missed->takeOff(null, $this->owner, CarbonImmutable::now()))->toThrow(ShiftRefused::class, 'This shift is already off the rota.');
 
-    $missed->undoChange(CarbonImmutable::now());
+    $missed->undoChange($this->owner, CarbonImmutable::now());
     expect(($this->rotaOf)($this->hana)[0])->toBe('Main 7 Dec 14:00-18:00')
-        ->and(fn () => $missed->undoChange(CarbonImmutable::now()))->toThrow(ShiftRefused::class, 'This day follows the week already.');
+        ->and(fn () => $missed->undoChange($this->owner, CarbonImmutable::now()))->toThrow(ShiftRefused::class, 'This day follows the week already.');
 });
 
 it('refuses an extra shift that can\'t be worked', function (string $day, string $from, string $until, string $message, ?Closure $before = null) {

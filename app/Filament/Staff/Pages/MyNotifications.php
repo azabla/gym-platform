@@ -6,6 +6,7 @@ namespace App\Filament\Staff\Pages;
 
 use App\Domains\Identity\Models\User;
 use App\Domains\Notifications\Enums\StaffNotificationTopic;
+use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Language\Language;
@@ -147,6 +148,7 @@ class MyNotifications extends Page
             StaffNotificationTopic::Offers => __('Scheduled offers'),
             StaffNotificationTopic::Cash => __('Cash handed to you'),
             StaffNotificationTopic::Leads => __('Online sign-ups'),
+            StaffNotificationTopic::Shifts => __('Shifts'),
         };
     }
 
@@ -165,6 +167,9 @@ class MyNotifications extends Page
             StaffNotificationTopic::Offers => __('An offer you scheduled for later was given to its members.'),
             StaffNotificationTopic::Cash => __('A staff member handed you cash from their drawer, for you to confirm.'),
             StaffNotificationTopic::Leads => __('Someone signed up on the gym\'s public page, at your branches.'),
+            StaffNotificationTopic::Shifts => in_array(self::staff()->role, [StaffRole::Owner, StaffRole::Manager], true)
+                ? __('Someone at your branches is late for their shift, or someone else changed your shifts.')
+                : __('Someone else changed your week or a day of your shifts.'),
         };
     }
 

@@ -72,6 +72,10 @@ Schedule::command('classes:make-ahead')->dailyAt('00:30')->withoutOverlapping();
 // Everyone's shifts are made four weeks ahead from their week (ADR 0079).
 Schedule::command('shifts:make-ahead')->dailyAt('00:40')->withoutOverlapping();
 
+// Tell owners and managers who hasn't come for their shift, and clock out who forgot to (ADR 0079).
+Schedule::command('shifts:tell-who-is-late')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('shifts:close-forgotten')->everyFifteenMinutes()->withoutOverlapping();
+
 // / Members hear of a class they booked about two hours before it (ADR 0055).
 Schedule::command('classes:remind')->everyFifteenMinutes()->withoutOverlapping();
 

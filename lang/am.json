@@ -2316,5 +2316,8 @@
     "That is more than 24 hours. Enter when they went.": "ይህ ከ24 ሰዓት በላይ ነው። የወጡበትን ሰዓት ያስገቡ።",
     "Times can be recorded or corrected up to :days days back.": "ሰዓት መመዝገብ ወይም ማስተካከል የሚቻለው እስከ :days ቀናት ወደኋላ ነው።",
     "This person is already clocked in for part of that time.": "ይህ ሰራተኛ በዚያ ጊዜ በከፊል አስቀድሞ መግቢያ ተመዝግቦለታል።",
-    "This clock-in was removed.": "ይህ የመግቢያ መዝገብ ተወግዷል።"
+    "This clock-in was removed.": "ይህ የመግቢያ መዝገብ ተወግዷል።",
+    "Shifts": "ፈረቃዎች",
+    "Someone at your branches is late for their shift, or someone else changed your shifts.": "በቅርንጫፎችዎ አንድ ሰራተኛ ለፈረቃው ሲያረፍድ ወይም ሌላ ሰው ፈረቃዎን ሲቀይር።",
+    "Someone else changed your week or a day of your shifts.": "ሌላ ሰው ሳምንታዊ ፈረቃዎን ወይም የአንድ ቀን ፈረቃዎን ሲቀይር።"
 }

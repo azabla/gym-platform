@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Shifts\Standings;
 
+use App\Domains\Organizations\Models\GymSuspension;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Shifts\Enums\ShiftState;
 use App\Domains\Shifts\Models\ClockIn;
@@ -18,14 +19,12 @@ use Illuminate\Support\Collection;
  * branches: being in at any time during a shift counts as coming to it. Ask
  * for a whole list at once, so its clock-ins are looked up once.
  *
- * Nobody is late or missed a shift that started while no screen at the branch
- * showed a code, so a gym may keep a rota without clocking in.
+ * Nobody is late, leaves early or misses a shift that started while no screen
+ * at the branch showed a code, so a gym may keep a rota without clocking in;
+ * nor one during which the gym was paused, when nobody could clock in.
  */
 final class ShiftStandings
 {
-    /** How long before a shift someone who clocks in has come for it. */
-    public const HOURS_BEFORE = 2;
-
     /**
      * @param  Collection<int, Shift>  $shifts  the gym's own, any staff and days
      * @return array<int, ShiftStanding> by shift id
@@ -39,12 +38,14 @@ final class ShiftStandings
         $grace = ShiftSettings::of($gym)->late_after_minutes;
         $clockIns = self::clockInsAround($shifts);
         $screens = ClockInScreen::query()->whereIn('branch_id', $shifts->pluck('branch_id')->unique()->all())->get()->groupBy('branch_id');
+        $pauses = GymSuspension::query()->where('suspended_at', '<', $shifts->max('ends_at'))->get();
         $standings = [];
 
         foreach ($shifts as $shift) {
             $theirs = ($clockIns->get($shift->staff_id) ?? collect())
                 ->filter(fn (ClockIn $clockIn): bool => $clockIn->branch_id === $shift->branch_id && self::isFor($clockIn, $shift, $now));
-            $isChecked = ($screens->get($shift->branch_id) ?? collect())->contains(fn (ClockInScreen $screen): bool => $screen->workedAt($shift->starts_at));
+            $isChecked = ($screens->get($shift->branch_id) ?? collect())->contains(fn (ClockInScreen $screen): bool => $screen->workedAt($shift->starts_at))
+                && ! $pauses->contains(fn (GymSuspension $pause): bool => $pause->suspended_at->lessThan($shift->ends_at) && ($pause->resumed_at === null || $pause->resumed_at->greaterThan($shift->starts_at)));
 
             $standings[$shift->id] = self::standingOf($shift, $theirs->sortBy('clocked_in_at')->values(), $isChecked, $grace, $now);
         }
@@ -64,7 +65,7 @@ final class ShiftStandings
     private static function isFor(ClockIn $clockIn, Shift $shift, CarbonImmutable $now): bool
     {
         if (! $shift->hasStarted($now)) {
-            return $clockIn->clocked_out_at === null && $clockIn->clocked_in_at->greaterThanOrEqualTo($shift->starts_at->subHours(self::HOURS_BEFORE));
+            return $clockIn->clocked_out_at === null && $clockIn->clocked_in_at->greaterThanOrEqualTo($shift->starts_at->subHours(ClockIn::HOURS_BEFORE_A_SHIFT));
         }
 
         return $clockIn->clocked_in_at->lessThan($shift->ends_at)
@@ -103,8 +104,8 @@ final class ShiftStandings
             },
             cameAt: $first->clocked_in_at,
             wentAt: $last->clocked_out_at,
-            minutesLate: self::minutesPast($shift->starts_at, $first->clocked_in_at, $grace),
-            minutesEarly: $isOver && $last->clocked_out_at !== null ? self::minutesPast($last->clocked_out_at, $shift->ends_at, $grace) : 0,
+            minutesLate: $isChecked ? self::minutesPast($shift->starts_at, $first->clocked_in_at, $grace) : 0,
+            minutesEarly: $isChecked && $isOver && $last->clocked_out_at !== null ? self::minutesPast($last->clocked_out_at, $shift->ends_at, $grace) : 0,
         );
     }
 
@@ -133,7 +134,7 @@ final class ShiftStandings
         return ClockIn::query()
             ->whereIn('staff_id', $shifts->pluck('staff_id')->unique()->all())
             ->counted()
-            ->during($from->subHours(self::HOURS_BEFORE), $until)
+            ->during($from->subHours(ClockIn::HOURS_BEFORE_A_SHIFT), $until)
             ->get()
             ->toBase()
             ->groupBy('staff_id');

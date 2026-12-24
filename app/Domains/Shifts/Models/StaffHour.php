@@ -8,6 +8,7 @@ use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\Shifts\Events\WeekSet;
 use App\Domains\Shifts\Exceptions\ShiftRefused;
 use App\Domains\Shifts\Rota;
 use Carbon\CarbonImmutable;
@@ -40,7 +41,7 @@ class StaffHour extends Model
      *
      * @throws ShiftRefused
      */
-    public static function setFor(Staff $staff, array $week, CarbonImmutable $now): void
+    public static function setFor(Staff $staff, array $week, Staff $by, CarbonImmutable $now): void
     {
         $refusal = static::refusalToSet($staff, $week);
 
@@ -48,7 +49,9 @@ class StaffHour extends Model
             throw $refusal;
         }
 
-        DB::transaction(function () use ($staff, $week, $now): void {
+        DB::transaction(function () use ($staff, $week, $by, $now): void {
+            Rota::lock($staff);
+            $before = static::weekOf($staff);
             static::query()->where('staff_id', $staff->id)->delete();
 
             foreach ($week as $window) {
@@ -64,7 +67,27 @@ class StaffHour extends Model
             }
 
             Rota::make($staff, $now);
+
+            if (static::weekOf($staff) !== $before) {
+                WeekSet::dispatch($staff, $by);
+            }
         });
+    }
+
+    /**
+     * The hours set for the staff member, through the week.
+     *
+     * @return list<array{weekday: int, branch_id: int, starts_at: string, ends_at: string}>
+     */
+    public static function weekOf(Staff $staff): array
+    {
+        return array_values(static::query()->where('staff_id', $staff->id)->orderBy('weekday')->orderBy('starts_at')->get()
+            ->map(fn (self $hour): array => [
+                'weekday' => $hour->weekday,
+                'branch_id' => (int) $hour->branch_id,
+                'starts_at' => $hour->starts_at,
+                'ends_at' => $hour->ends_at,
+            ])->all());
     }
 
     /**

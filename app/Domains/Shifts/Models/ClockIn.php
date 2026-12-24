@@ -50,6 +50,15 @@ class ClockIn extends Model
     /** How many minutes they then wait. */
     public const WAIT_MINUTES = 10;
 
+    /** How long before a shift someone who clocks in has come for it. */
+    public const HOURS_BEFORE_A_SHIFT = 2;
+
+    /** How long after their shift someone still in has forgotten to clock out. */
+    public const FORGOTTEN_AFTER_HOURS = 2;
+
+    /** ... and after clocking in, when it was for no shift. */
+    public const FORGOTTEN_WITHOUT_A_SHIFT_AFTER_HOURS = 16;
+
     /** How many days back a time can still be recorded or corrected. */
     public const DAYS_BACK = 62;
 
@@ -195,6 +204,63 @@ class ClockIn extends Model
     public function closeForThem(CarbonImmutable $outAt, CarbonImmutable $now): void
     {
         $this->forceFill(['clocked_out_at' => $outAt->max($this->clocked_in_at)->utc(), 'closed_for_them_at' => $now->utc()])->save();
+    }
+
+    /**
+     * Close it when they forgot to clock out: at the end of the shift it was
+     * for, two hours after, or with no hours at all when it was for none.
+     */
+    public function closeIfForgotten(CarbonImmutable $now): bool
+    {
+        return DB::transaction(function () use ($now): bool {
+            Rota::lock($this->staff()->firstOrFail());
+            $this->refresh();
+
+            if ($this->clocked_out_at !== null || $this->removed_at !== null) {
+                return false;
+            }
+
+            $shiftEnds = $this->endOfItsShifts();
+            $forgottenAt = $shiftEnds === null
+                ? $this->clocked_in_at->addHours(self::FORGOTTEN_WITHOUT_A_SHIFT_AFTER_HOURS)
+                : $shiftEnds->addHours(self::FORGOTTEN_AFTER_HOURS);
+
+            if ($now->lessThan($forgottenAt)) {
+                return false;
+            }
+
+            $this->closeForThem($shiftEnds ?? $this->clocked_in_at, $now);
+
+            return true;
+        });
+    }
+
+    /**
+     * When the shift they came for ends, or the last of several that follow
+     * one another, as nobody clocks out between those. Null when it was for
+     * none.
+     */
+    private function endOfItsShifts(): ?CarbonImmutable
+    {
+        $shifts = Shift::query()
+            ->where('staff_id', $this->staff_id)
+            ->where('branch_id', $this->branch_id)
+            ->onTheRota()
+            ->where('ends_at', '>', $this->clocked_in_at->utc())
+            ->where('starts_at', '<', $this->clocked_in_at->addDay()->utc())
+            ->orderBy('starts_at')
+            ->get();
+        $end = null;
+
+        foreach ($shifts as $shift) {
+            if ($shift->starts_at->greaterThan(($end ?? $this->clocked_in_at)->addHours(self::HOURS_BEFORE_A_SHIFT))) {
+                break;
+            }
+
+            $end = $shift->ends_at;
+        }
+
+        return $end;
     }
 
     public function isToCheck(): bool

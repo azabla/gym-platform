@@ -409,11 +409,14 @@ The staff app registers its push token like the members app, with `"app": "staff
 | `staff_session_cancelled` | a member cancelled a session in the app, to their trainer | `training_pack_id`, `training_session_id` | that training |
 | `staff_classes_need_a_trainer` | classes at the branch were left without their trainer, who is off, for owners and managers there (ADR 0056) | `group_class_id` (the first) | that class |
 | `staff_new_lead` | someone signed up on the gym's public page, for owners, and managers and receptionists at the branch they want (ADR 0075); it doesn't name them | `lead_id` | that lead |
+| `staff_week_changed` | someone else changed the staff member's weekly shifts (ADR 0079) | `shifts_from`, a date | their own shifts from that day |
+| `staff_day_changed`, `staff_days_changed` | someone else changed their shifts on one day, or on several in a row, by hand or with time off | `shifts_from`, the first of the days | their own shifts from that day |
+| `staff_late` | someone hasn't clocked in for a shift that started longer ago than the gym lets pass, for owners and managers of the branch, once a shift | `shift_id` | that shift on the rota |
 | `staff_bill_issued`, `staff_bill_due_today`, `staff_bill_overdue`, `staff_bill_pauses_tomorrow`, `staff_bill_paused`, `staff_bill_paid`, `staff_bill_paid_reopened` | the platform's invoice to the gym, for owners only (ADR 0045) | `gym_invoice_id` | the platform bill |
 
 - **Every push** also has `notification_id` (mark it read with `POST notifications/{id}/read`) and `gym`, the gym's slug. Its title and body are in the staff member's message language.
 - **The Inbox** is `GET notifications`, as in the panel.
-- **Choices.** `GET notification-preferences` returns, for this gym, `{"data": {"online_payments": {"push": true, "sms": false}, "refunds": {…}, "app_freezes": {…}, "members_to_call": {…}, "turned_away": {…}, "training": {…}, "classes": {…}, "offers": {…}, "cash": {…}, "leads": {…}}}` (`classes` for owners and managers; `leads` for them and receptionists).
+- **Choices.** `GET notification-preferences` returns, for this gym, `{"data": {"online_payments": {"push": true, "sms": false}, "refunds": {…}, "app_freezes": {…}, "members_to_call": {…}, "turned_away": {…}, "training": {…}, "classes": {…}, "offers": {…}, "cash": {…}, "leads": {…}, "shifts": {…}}}` (`classes` for owners and managers; `leads` for them and receptionists; `shifts` for everyone).
   - `PATCH` with any of those topics, each with `push`, `sms` or both as `true` or `false`, returns them all.
   - An unknown topic or another value gets a `422`.
 - **Defaults.** Push is on and SMS off until changed. No SMS goes out between 21:00 and 07:00 gym time.

@@ -8,6 +8,7 @@ use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\Shifts\Events\DaysChanged;
 use App\Domains\Shifts\Exceptions\ShiftRefused;
 use App\Domains\Shifts\Rota;
 use Carbon\CarbonImmutable;
@@ -70,6 +71,7 @@ class StaffTimeOff extends Model
             $theirs()->onTheRota()->update(['taken_off_at' => $now->utc(), 'staff_time_off_id' => $timeOff->id]);
 
             Rota::make($staff, $now);
+            $timeOff->announce($endsOn, $addedBy);
 
             return $timeOff;
         });
@@ -91,9 +93,9 @@ class StaffTimeOff extends Model
     /**
      * Remove the time off: they work on those days again, as their week says.
      */
-    public function remove(CarbonImmutable $now): void
+    public function remove(Staff $by, CarbonImmutable $now): void
     {
-        DB::transaction(function () use ($now): void {
+        DB::transaction(function () use ($by, $now): void {
             $staff = $this->staff()->firstOrFail();
             Rota::lock($staff);
 
@@ -107,7 +109,22 @@ class StaffTimeOff extends Model
             $this->delete();
 
             Rota::make($staff, $now);
+            // Their shifts after that aren't made yet.
+            $this->announce($this->ends_on->min(Rota::lastDay($this->organization()->firstOrFail())), $by);
         });
+    }
+
+    /**
+     * Tell of the days from today on; those that have passed change nothing
+     * for them.
+     */
+    private function announce(CarbonImmutable $lastDay, Staff $by): void
+    {
+        $firstDay = $this->starts_on->max(CarbonImmutable::parse($this->organization()->firstOrFail()->today()->toDateString()));
+
+        if ($lastDay->toDateString() >= $firstDay->toDateString()) {
+            DaysChanged::dispatch($this->staff()->firstOrFail(), $firstDay, $lastDay, $by);
+        }
     }
 
     /**
