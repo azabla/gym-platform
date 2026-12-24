@@ -2254,5 +2254,16 @@
     "No parts are agreed on this.": "በዚህ ላይ በዙር ለመክፈል ስምምነት የለም።",
     "Changed to :plan.": "ወደ :plan ተቀይሯል።",
     "The member is already on this plan. Renew it instead.": "አባሉ አስቀድሞ በዚህ ጥቅል ላይ ናቸው። በምትኩ ያድሱት።",
-    "This plan isn't on sale at the member's home branch.": "ይህ ጥቅል አባሉ በተመዘገቡበት ቅርንጫፍ አይሸጥም።"
+    "This plan isn't on sale at the member's home branch.": "ይህ ጥቅል አባሉ በተመዘገቡበት ቅርንጫፍ አይሸጥም።",
+    "Moved between plans": "ከጥቅል ወደ ጥቅል የተዛወረ",
+    "Plan changed": "ጥቅል ተቀይሯል",
+    "Only :amount is left to refund on this membership.": "በዚህ አባልነት ላይ የቀረው ተመላሽ ገንዘብ :amount ብቻ ነው።",
+    "Nothing is left to refund on this membership.": "በዚህ አባልነት ላይ የቀረ ተመላሽ ገንዘብ የለም።",
+    "This change leaves :amount to give back, so an owner or manager has to make it.": "ይህ ለውጥ የሚመለስ :amount ስለሚያስቀር፣ ባለቤት ወይም ስራ አስኪያጅ ሊያደርገው ይገባል።",
+    "This moved money to a new plan when the membership was changed, so it can't be voided on its own.": "ይህ አባልነቱ ሲቀየር ወደ አዲሱ ጥቅል የተዛወረ ገንዘብ ስለሆነ ለብቻው ውድቅ ሊደረግ አይችልም።",
+    "Part of this payment moved to the plan the membership was changed to, so it can't be voided.": "የዚህ ክፍያ ከፊሉ አባልነቱ ወደተቀየረበት ጥቅል ስለተዛወረ ውድቅ ሊደረግ አይችልም።",
+    ":from changed to :to at :price, until :ends_on": ":from ወደ :to ተቀይሯል፣ በ:price፣ እስከ :ends_on",
+    ":unused unused, :credit moved to the new plan": "ያልተጠቀሙበት :unused፣ ወደ አዲሱ ጥቅል የተዛወረ :credit",
+    ":amount left to refund": "የቀረ ተመላሽ :amount",
+    ":amount still owed on the old plan": "በቀድሞው ጥቅል ላይ ያልተከፈለ :amount"
 }

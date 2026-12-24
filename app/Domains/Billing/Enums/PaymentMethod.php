@@ -14,6 +14,10 @@ namespace App\Domains\Billing\Enums;
  * recorded when the gym imports its members: it counts towards what they
  * still owe, never towards money taken, and is never chosen by hand
  * (ADR 0044).
+ *
+ * Plan change is money already paid, moved from a membership to the plan it
+ * was changed to: out of the one and into the other. It never counts as money
+ * taken either (ADR 0078).
  */
 enum PaymentMethod: string
 {
@@ -23,10 +27,11 @@ enum PaymentMethod: string
     case BankTransfer = 'bank_transfer';
     case Chapa = 'chapa';
     case BroughtIn = 'brought_in';
+    case PlanChange = 'plan_change';
 
     public function hasReference(): bool
     {
-        return $this !== self::Cash && $this !== self::BroughtIn;
+        return $this !== self::Cash && $this->isMoneyTaken();
     }
 
     /**
@@ -47,8 +52,18 @@ enum PaymentMethod: string
     }
 
     /**
+     * Whether a payment by it is money the gym took: not one brought in by an
+     * import, nor one moved from another plan.
+     */
+    public function isMoneyTaken(): bool
+    {
+        return $this !== self::BroughtIn && $this !== self::PlanChange;
+    }
+
+    /**
      * What staff can choose at the desk: not Chapa, which Chapa confirms,
-     * and not brought in, which only an import records.
+     * not brought in, which only an import records, and not a plan change,
+     * which only changing a plan does.
      *
      * @return list<self>
      */
@@ -59,13 +74,23 @@ enum PaymentMethod: string
 
     /**
      * The methods that count as money taken, in takings, reports and
-     * insights: every one but brought in.
+     * insights: every one but brought in and plan change.
      *
      * @return list<self>
      */
     public static function moneyTaken(): array
     {
-        return array_values(array_filter(self::cases(), fn (self $method): bool => ! $method->isBroughtIn()));
+        return array_values(array_filter(self::cases(), fn (self $method): bool => $method->isMoneyTaken()));
+    }
+
+    /**
+     * The methods that don't, to leave them out of a query.
+     *
+     * @return list<self>
+     */
+    public static function notMoneyTaken(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $method): bool => ! $method->isMoneyTaken()));
     }
 
     /**
@@ -80,6 +105,7 @@ enum PaymentMethod: string
             self::BankTransfer => 'Bank transfer',
             self::Chapa => 'Chapa',
             self::BroughtIn => 'Brought in',
+            self::PlanChange => 'Moved between plans',
         };
     }
 }

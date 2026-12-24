@@ -116,6 +116,27 @@ class Payment extends Model
     }
 
     /**
+     * Move money the member already paid from a membership to the one it was
+     * changed to: out of the old one and into the new one, on the same day
+     * (ADR 0078). No money changes hands, so it is never money taken, and the
+     * change logs it. Called only by PlanChange::make(), which works out how
+     * much.
+     */
+    public static function moveToTheNewPlan(Membership $from, Membership $to, Money $amount, Branch $branch, CarbonImmutable $movedOn, Staff $movedBy): void
+    {
+        DB::transaction(function () use ($from, $to, $amount, $branch, $movedOn, $movedBy): void {
+            $refusal = static::refusalToRefund(self::lock($from), $amount) ?? static::refusalToReceive(self::lock($to), $amount);
+
+            if ($refusal !== null) {
+                throw $refusal;
+            }
+
+            self::record(PaymentType::Refund, $from, $amount, PaymentMethod::PlanChange, null, $branch, $movedOn, $movedBy);
+            self::record(PaymentType::Payment, $to, $amount, PaymentMethod::PlanChange, null, $branch, $movedOn, $movedBy);
+        });
+    }
+
+    /**
      * Why the member can't pay this amount towards the membership or training
      * pack, or null when they can: a cancelled one owes nothing more, and a
      * payment can't be more than the balance due.
@@ -147,10 +168,17 @@ class Payment extends Model
     /**
      * Why this amount can't be refunded for the membership or training pack, or
      * null when it can: only a cancelled one is refunded, and never for more
-     * than was paid towards it.
+     * than was paid towards it, or a membership changed to another plan, for
+     * no more than the change left to give back (ADR 0078).
      */
     public static function refusalToRefund(Membership|TrainingPack|ClassPass|Invoice $paidFor, Money $amount): ?PaymentRefused
     {
+        if ($paidFor instanceof Membership && $paidFor->changed_to_id !== null) {
+            $leftToRefund = static::balanceOf($paidFor)->leftToRefund;
+
+            return $amount->isGreaterThan($leftToRefund) ? PaymentRefused::moreThanLeftToRefund($leftToRefund) : null;
+        }
+
         if ($paidFor->cancelled_at === null) {
             return match (true) {
                 $paidFor instanceof TrainingPack => PaymentRefused::trainingNotCancelled(),
@@ -399,7 +427,8 @@ class Payment extends Model
      * the total received, the total refunded, the net, and the net for each
      * method. Every method that counts as money taken is listed, even with
      * nothing taken. Money brought in by an import is no money taken: it is
-     * left out of all of these and totalled on its own (ADR 0044).
+     * left out of all of these and totalled on its own (ADR 0044). Money moved
+     * between plans is left out altogether (ADR 0078).
      *
      * @param  Builder<self>  $payments
      * @return array{received: Money, refunded: Money, net: Money, by_method: array<string, Money>, brought_in: Money}
@@ -423,6 +452,10 @@ class Payment extends Model
         }
 
         foreach ($sums as $sum) {
+            if ($sum->method === PaymentMethod::PlanChange->value) {
+                continue;
+            }
+
             $total = Money::ofMinor((int) $sum->total_minor, Currency::from($sum->currency));
 
             if ($sum->method === PaymentMethod::BroughtIn->value) {
@@ -489,12 +522,13 @@ class Payment extends Model
 
     /**
      * Whether its receipt can be texted to the member now: a payment, not
-     * voided, and not texted in the last minute.
+     * voided, moved between plans or texted in the last minute.
      */
     public function canTextReceipt(): bool
     {
         return $this->type === PaymentType::Payment
             && $this->member_id !== null
+            && $this->method !== PaymentMethod::PlanChange
             && $this->voided_at === null
             && ($this->receipt_texted_at === null || $this->receipt_texted_at->addSeconds(self::RECEIPT_TEXT_EVERY_SECONDS)->isPast());
     }
@@ -552,8 +586,15 @@ class Payment extends Model
             return PaymentRefused::voidTheSale();
         }
 
+        // Money moved between plans stays moved: change the plan again instead (ADR 0078).
+        if ($this->method === PaymentMethod::PlanChange) {
+            return PaymentRefused::movedBetweenPlans();
+        }
+
         if ($this->type === PaymentType::Payment && $this->amount->isGreaterThan(static::balanceOf($this->paidFor())->amountPaid)) {
-            return PaymentRefused::voidLeavesMoreRefundedThanPaid();
+            return $this->membership?->changed_to_id === null
+                ? PaymentRefused::voidLeavesMoreRefundedThanPaid()
+                : PaymentRefused::movedToTheNewPlan();
         }
 
         return null;
@@ -686,14 +727,15 @@ class Payment extends Model
 
     /**
      * Payments that count as money taken: not voided, and not money brought
-     * in by an import, which was paid before the gym joined (ADR 0044).
+     * in by an import, which was paid before the gym joined (ADR 0044), or
+     * moved from another plan, which was counted when it was paid (ADR 0078).
      *
      * @param  Builder<self>  $query
      */
     #[Scope]
     protected function moneyTaken(Builder $query): void
     {
-        $query->whereNull('voided_at')->where('method', '<>', PaymentMethod::BroughtIn);
+        $query->whereNull('voided_at')->whereNotIn('method', PaymentMethod::notMoneyTaken());
     }
 
     /**
@@ -745,6 +787,13 @@ class Payment extends Model
         $payment->branch()->associate($branch);
         $payment->receivedBy()->associate($receivedBy);
         $payment->save();
+
+        // The change of plan logs the money it moves, on one line (ADR 0078).
+        if ($method === PaymentMethod::PlanChange) {
+            PaymentRecorded::dispatch($payment);
+
+            return $payment;
+        }
 
         // Who took or gave back money, flagged when it is dated before today (ADR 0046).
         $backdated = $paidOn->lessThan(Organization::query()->findOrFail($paidFor->organization_id)->today());

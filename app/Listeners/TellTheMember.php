@@ -74,7 +74,7 @@ final class TellTheMember
 
         // Money brought in by an import was paid long ago: telling every imported member would flood them (ADR 0044).
         // A walk-in's sale at the desk shop names no member to tell (ADR 0073).
-        if ($payment->type !== PaymentType::Payment || $payment->method->isBroughtIn() || $payment->member_id === null) {
+        if ($payment->type !== PaymentType::Payment || ! $payment->method->isMoneyTaken() || $payment->member_id === null) {
             return;
         }
 

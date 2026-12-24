@@ -33,6 +33,10 @@ final class MoneyLogText
             ActivityAction::MembershipSold => __(':plan from :starts_on at :price', ['plan' => $text('plan'), 'starts_on' => $date('starts_on'), 'price' => $text('price')])
                 .(($details['discounted'] ?? false) === true ? ' '.__('(plan price :plan_price; :reason)', ['plan_price' => $text('plan_price'), 'reason' => $text('discount_reason') === '' ? __('no reason given') : $text('discount_reason')]) : ''),
             ActivityAction::MembershipCancelled => __(':plan at :price cancelled: :reason', ['plan' => $text('plan'), 'price' => $text('price'), 'reason' => $text('reason')]),
+            ActivityAction::MembershipChanged => __(':from changed to :to at :price, until :ends_on', ['from' => $text('from'), 'to' => $text('to'), 'price' => $text('price'), 'ends_on' => $date('ends_on')])
+                .' · '.__(':unused unused, :credit moved to the new plan', ['unused' => $text('unused'), 'credit' => $text('credit')])
+                .($text('left_to_refund') === '' ? '' : ' · '.__(':amount left to refund', ['amount' => $text('left_to_refund')]))
+                .($text('still_owed') === '' ? '' : ' · '.__(':amount still owed on the old plan', ['amount' => $text('still_owed')])),
             ActivityAction::MembershipFrozen => trans_choice('Frozen :count day from :starts_on: :reason|Frozen :count days from :starts_on: :reason', (int) $text('days'), ['starts_on' => $date('starts_on'), 'reason' => $text('reason')]),
             ActivityAction::MembershipExtendedForPause => trans_choice('Extended by :count day because the gym was paused from :from to :until|Extended by :count days because the gym was paused from :from to :until', (int) $text('days'), ['from' => $date('paused_from'), 'until' => $date('paused_until')]),
             ActivityAction::MemberDataCopied => ($details['by_member'] ?? false) === true

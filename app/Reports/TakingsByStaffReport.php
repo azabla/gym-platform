@@ -38,7 +38,7 @@ final class TakingsByStaffReport extends Report
             ->where('paid_on', '>=', $this->period->from->toDateString())
             ->where('paid_on', '<=', $this->period->to->toDateString())
             ->takenAtAnyOf($this->period->branchIds)
-            ->where('method', '<>', PaymentMethod::BroughtIn)
+            ->whereNotIn('method', PaymentMethod::notMoneyTaken())
             ->whereNotNull('received_by_staff_id')
             ->groupBy('received_by_staff_id', 'method', 'currency')
             ->selectRaw('received_by_staff_id, method, currency')

@@ -83,8 +83,8 @@ final class PaymentsReport extends Report
             ->where('paid_on', '<=', $this->period->to->toDateString())
             ->takenAtAnyOf($branchIds)
             ->when($this->method !== null, fn (Builder $query) => $query->where('method', $this->method))
-            // Money brought in by an import isn't money taken in the period; ask for it by its method (ADR 0044).
-            ->when($this->method === null, fn (Builder $query) => $query->where('method', '<>', PaymentMethod::BroughtIn))
+            // Money brought in by an import or moved between plans isn't money taken in the period; ask for it by its method (ADR 0044, 0078).
+            ->when($this->method === null, fn (Builder $query) => $query->whereNotIn('method', PaymentMethod::notMoneyTaken()))
             ->when($this->memberId !== null, fn (Builder $query) => $query->where('member_id', $this->memberId))
             ->with(['member', 'membership.plan', 'trainingPack.package', 'classPass.passType', 'invoice', 'shopSale', 'branch', 'receivedBy.user'])
             ->orderBy('paid_on')

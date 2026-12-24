@@ -165,6 +165,8 @@ class StorePaymentRequest extends FormRequest
                 $fail('Chapa can\'t be chosen by hand. Chapa payments are recorded when Chapa confirms them.');
             } elseif ($method?->isBroughtIn()) {
                 $fail('Money brought in is recorded only by importing members.');
+            } elseif ($method === PaymentMethod::PlanChange) {
+                $fail('Money is moved between plans only by changing a member\'s plan.');
             }
         };
     }
