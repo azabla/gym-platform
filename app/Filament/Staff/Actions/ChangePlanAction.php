@@ -267,8 +267,7 @@ class ChangePlanAction extends Action
         }
 
         $unused = $quote->unused;
-        $queued = Membership::query()->where('member_id', $quote->membership->member_id)->notCancelled()
-            ->where('starts_on', '>', $quote->membership->ends_on->toDateString())->count();
+        $queued = $quote->queuedAfterIt();
 
         return array_values(array_filter([
             __('Unused: :left of :days days', ['left' => $unused->daysLeft, 'days' => $unused->days])

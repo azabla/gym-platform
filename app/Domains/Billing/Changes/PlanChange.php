@@ -140,6 +140,19 @@ final readonly class PlanChange
     }
 
     /**
+     * How many of the member's memberships are queued after it, which move to
+     * follow the new plan.
+     */
+    public function queuedAfterIt(): int
+    {
+        return Membership::query()
+            ->where('member_id', $this->membership->member_id)
+            ->notCancelled()
+            ->where('starts_on', '>', $this->membership->ends_on->toDateString())
+            ->count();
+    }
+
+    /**
      * Whether the staff member may make it: leaving money to give back is for
      * owners and managers, as cancelling a membership is (ADR 0006).
      */

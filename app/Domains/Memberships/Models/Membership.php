@@ -491,14 +491,15 @@ class Membership extends Model
 
     /**
      * Why the membership can't be changed to the plan, or null when it can: it
-     * must be going on or still to come, and the plan another one on sale at
-     * the member's home branch (ADR 0078).
+     * must be going on or still to come, its member not archived, and the plan
+     * another one on sale at the member's home branch (ADR 0078).
      */
     public function refusalToChangeTo(Plan $plan, CarbonImmutable $today): ?MembershipRefused
     {
         return match (true) {
             $this->cancelled_at !== null => MembershipRefused::cancelled(),
             $this->statusOn($today) === MembershipStatus::Expired => MembershipRefused::alreadyEnded(),
+            $this->member()->firstOrFail()->trashed() => MembershipRefused::memberArchived(),
             $plan->for_trials => MembershipRefused::planForTrials(),
             $plan->id === $this->plan_id => MembershipRefused::alreadyOnThePlan(),
             ! Plan::query()->onSaleAt((int) $this->homeBranchIdOfTheMember())->whereKey($plan->id)->exists() => MembershipRefused::planNotSoldAtTheirBranch(),

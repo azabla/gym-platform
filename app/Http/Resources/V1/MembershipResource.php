@@ -24,9 +24,10 @@ class MembershipResource extends JsonResource
 {
     /**
      * The relations a full membership response shows. Without them, the
-     * response leaves out who sold or cancelled it and its branches.
+     * response leaves out who sold or cancelled it, its branches and the
+     * memberships it was changed to or from.
      */
-    private const RELATIONS = ['plan', 'branches', 'freezes.frozenBy.user', 'soldBy.user', 'cancelledBy.user'];
+    private const RELATIONS = ['plan', 'branches', 'freezes.frozenBy.user', 'soldBy.user', 'cancelledBy.user', 'changedTo.plan', 'changedFrom.plan'];
 
     /**
      * Load everything a full membership response shows: the relations above
@@ -139,12 +140,33 @@ class MembershipResource extends JsonResource
                 'cancelled_by' => $this->whenLoaded('cancelledBy', fn (Staff $staff) => $this->staffMember($staff)),
                 'reason' => $this->cancellation_reason,
             ],
+            // A change of plan (ADR 0078): the membership on the other side of it, what the part not
+            // used was worth, and what of the money paid is still to give back.
+            'changed_to' => $this->whenLoaded('changedTo', fn (Membership $changedTo): array => self::changed($changedTo)),
+            'changed_from' => $this->whenLoaded('changedFrom', fn (Membership $changedFrom): array => self::changed($changedFrom)),
+            'unused_value' => $this->changed_to_id === null ? null : $this->unusedValue(),
+            'left_to_refund' => $this->whenLoaded('balance', fn (MembershipBalance $balance) => $balance->leftToRefund),
             'open_payment_link' => $this->whenLoaded('openPaymentLink', fn (PaymentLink $paymentLink) => [
                 'id' => $paymentLink->id,
                 'amount' => $paymentLink->amount,
                 'checkout_url' => $paymentLink->checkout_url,
                 'created_at' => $paymentLink->created_at?->toIso8601String(),
             ]),
+        ];
+    }
+
+    /**
+     * The membership on the other side of a change of plan, in short.
+     *
+     * @return array{id: int, plan: array{id: int, name: string}, starts_on: string, ends_on: string}
+     */
+    public static function changed(Membership $membership): array
+    {
+        return [
+            'id' => $membership->id,
+            'plan' => ['id' => $membership->plan_id, 'name' => (string) $membership->plan?->name],
+            'starts_on' => $membership->starts_on->toDateString(),
+            'ends_on' => $membership->ends_on->toDateString(),
         ];
     }
 

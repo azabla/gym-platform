@@ -21,7 +21,8 @@ class StoreRefundRequest extends StorePaymentRequest
 
     /**
      * Why the refund can't be given, or null when it can: only a cancelled
-     * membership is refunded, and never for more than was paid towards it.
+     * membership is refunded, never for more than was paid towards it, or one
+     * changed to another plan, for what is left to give back (ADR 0078).
      */
     protected function refusal(): ?PaymentRefused
     {

@@ -68,6 +68,7 @@ use App\Http\Controllers\Api\V1\Organizations\OrganizationSettingsController;
 use App\Http\Controllers\Api\V1\Organizations\PaymentAgreementController;
 use App\Http\Controllers\Api\V1\Organizations\PaymentController;
 use App\Http\Controllers\Api\V1\Organizations\PaymentLinkController;
+use App\Http\Controllers\Api\V1\Organizations\PlanChangeController;
 use App\Http\Controllers\Api\V1\Organizations\PlanController;
 use App\Http\Controllers\Api\V1\Organizations\ProductController;
 use App\Http\Controllers\Api\V1\Organizations\PromoCodeController;
@@ -374,6 +375,11 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                     ->shallow();
                 Route::post('memberships/{membership}/cancellation', [MembershipCancellationController::class, 'store'])
                     ->name('memberships.cancellation.store');
+                // Changing to another plan: what it comes to, and making it (ADR 0078).
+                Route::get('memberships/{membership}/plan-change', [PlanChangeController::class, 'show'])
+                    ->name('memberships.plan-change.show');
+                Route::post('memberships/{membership}/plan-change', [PlanChangeController::class, 'store'])
+                    ->name('memberships.plan-change.store');
                 Route::post('memberships/{membership}/freezes', [MembershipFreezeController::class, 'store'])
                     ->name('memberships.freezes.store');
                 Route::post('memberships/{membership}/freezes/{freeze}/end', [MembershipFreezeController::class, 'end'])
