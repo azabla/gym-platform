@@ -2,8 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Domains\Billing\Models\AgreedPart;
 use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Classes\Enums\ClassBookingStatus;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Members\Models\Member;
@@ -11,6 +13,7 @@ use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Training\Enums\TrainingSessionStatus;
 use App\Domains\Training\Models\TrainingPack;
+use App\Notifications\AgreedPartReminder;
 use App\Notifications\ClassPassReminder;
 use App\Notifications\InvoiceReminder;
 use App\Notifications\MemberNotification;
@@ -42,10 +45,11 @@ class SendPackReminders extends Command
     private const USED_UP_WITHIN_DAYS = 2;
 
     /**
-     * The days before an invoice's due date when its member is reminded of
-     * what is still owed: 3 days before, on the day and 3 days after.
+     * The days before an invoice or an agreed part is due when its member is
+     * reminded of what is still owed: 3 days before, on the day and 3 days
+     * after.
      */
-    private const INVOICE_DAYS_BEFORE_DUE = [3, 0, -3];
+    private const DAYS_BEFORE_DUE = [3, 0, -3];
 
     /**
      * The name and signature of the console command.
@@ -59,7 +63,7 @@ class SendPackReminders extends Command
      *
      * @var string
      */
-    protected $description = 'Tell members their training pack or class pass is running low, used up or ending soon, or an invoice is coming due or overdue';
+    protected $description = 'Tell members their training pack or class pass is running low, used up or ending soon, or an invoice or a part they agreed to pay is coming due or late';
 
     /**
      * Execute the console command. It runs every hour; each gym's reminders
@@ -69,7 +73,7 @@ class SendPackReminders extends Command
      * something left to book, nor "running low" about a single session or
      * class, such as a drop-in. See ADR 0059. Invoices still owed on are
      * reminded of 3 days before they are due, on the day and 3 days after
-     * (ADR 0072).
+     * (ADR 0072), and so are the parts members agreed to pay (ADR 0077).
      */
     public function handle(CurrentOrganization $currentOrganization): int
     {
@@ -80,7 +84,7 @@ class SendPackReminders extends Command
                 continue;
             }
 
-            $sent += (int) $currentOrganization->run($organization, fn (): int => $this->remindAboutTraining($organization) + $this->remindAboutClassPasses($organization) + $this->remindAboutInvoices($organization));
+            $sent += (int) $currentOrganization->run($organization, fn (): int => $this->remindAboutTraining($organization) + $this->remindAboutClassPasses($organization) + $this->remindAboutInvoices($organization) + $this->remindAboutAgreedParts($organization));
         }
 
         $this->info("Sent {$sent} pack ".Str::plural('reminder', $sent).'.');
@@ -191,7 +195,7 @@ class SendPackReminders extends Command
         /** @var array<int, Invoice> $invoices */
         $invoices = Invoice::query()
             ->notCancelled()
-            ->whereIn('due_on', array_map(fn (int $days): string => $today->addDays($days)->toDateString(), self::INVOICE_DAYS_BEFORE_DUE))
+            ->whereIn('due_on', array_map(fn (int $days): string => $today->addDays($days)->toDateString(), self::DAYS_BEFORE_DUE))
             ->whereHas('member', fn (Builder $query) => $query->whereNull('deleted_at'))
             ->with(['member', 'organization'])
             ->orderBy('id')
@@ -216,6 +220,49 @@ class SendPackReminders extends Command
                     ? $this->sendOnce($invoice, 'invoice_due_soon', $daysBeforeDue, fn (): MemberNotification => InvoiceReminder::dueSoon($invoice, $owed))
                     : $this->sendOnce($invoice, 'invoice_overdue', $daysBeforeDue, fn (): MemberNotification => InvoiceReminder::overdue($invoice, $owed)),
             };
+        }
+
+        return $sent;
+    }
+
+    /**
+     * The parts due on one of the days with something still owed on them,
+     * but for agreements made today, which the member was just told about.
+     */
+    private function remindAboutAgreedParts(Organization $organization): int
+    {
+        $today = $organization->today();
+        $days = array_map(fn (int $days): string => $today->addDays($days)->toDateString(), self::DAYS_BEFORE_DUE);
+
+        /** @var array<int, PaymentAgreement> $agreements */
+        $agreements = PaymentAgreement::query()
+            ->running()
+            ->whereDate('agreed_on', '<', $today->toDateString())
+            ->whereHas('parts', fn (Builder $query) => $query->whereIn('due_on', $days))
+            ->whereHas('member', fn (Builder $query) => $query->whereNull('deleted_at'))
+            ->with(['member', 'organization'])
+            ->orderBy('id')
+            ->get()
+            ->keyBy('id')
+            ->all();
+
+        $sent = 0;
+
+        foreach (PaymentAgreement::standingsOf($agreements, $today) as $agreementId => $standing) {
+            $agreement = $agreements[$agreementId];
+
+            foreach ($standing->parts as $part) {
+                if (! $part->owed->isPositive() || ! in_array($part->part->due_on->toDateString(), $days, true)) {
+                    continue;
+                }
+
+                $daysBeforeDue = (int) $today->diffInDays($part->part->due_on, false);
+                $sent += match (true) {
+                    $daysBeforeDue > 0 => $this->sendOnce($part->part, 'part_due_soon', $daysBeforeDue, fn (): MemberNotification => AgreedPartReminder::dueSoon($agreement, $part), $agreement->member),
+                    $daysBeforeDue === 0 => $this->sendOnce($part->part, 'part_due_today', 0, fn (): MemberNotification => AgreedPartReminder::dueToday($agreement, $part), $agreement->member),
+                    default => $this->sendOnce($part->part, 'part_late', $daysBeforeDue, fn (): MemberNotification => AgreedPartReminder::late($agreement, $part), $agreement->member),
+                };
+            }
         }
 
         return $sent;
@@ -247,23 +294,25 @@ class SendPackReminders extends Command
     }
 
     /**
-     * Send the reminder unless it was sent before. Returns 1 if it was sent now.
+     * Send the reminder unless it was sent before. Returns 1 if it was sent
+     * now. An agreed part doesn't name its member, so they are given.
      *
      * @param  Closure(): MemberNotification  $reminder
      */
-    private function sendOnce(TrainingPack|ClassPass|Invoice $pack, string $type, int $daysBeforeEnd, Closure $reminder): int
+    private function sendOnce(TrainingPack|ClassPass|Invoice|AgreedPart $pack, string $type, int $daysBeforeEnd, Closure $reminder, ?Member $member = null): int
     {
         $isNew = DB::table('sent_pack_reminders')->insertOrIgnore([
             'organization_id' => $pack->organization_id,
             'training_pack_id' => $pack instanceof TrainingPack ? $pack->id : null,
             'class_pass_id' => $pack instanceof ClassPass ? $pack->id : null,
             'invoice_id' => $pack instanceof Invoice ? $pack->id : null,
+            'agreed_part_id' => $pack instanceof AgreedPart ? $pack->id : null,
             'type' => $type,
             'days_before_end' => $daysBeforeEnd,
             'sent_at' => CarbonImmutable::now(),
         ]) === 1;
 
-        $member = $pack->member;
+        $member ??= $pack instanceof AgreedPart ? null : $pack->member;
 
         if ($isNew && $member instanceof Member) {
             $member->notify($reminder());

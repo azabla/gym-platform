@@ -10,6 +10,7 @@ use App\Domains\Billing\Balances\AgreementStanding;
 use App\Domains\Billing\Balances\MembershipBalance;
 use App\Domains\Billing\Enums\AgreementStatus;
 use App\Domains\Billing\Enums\PaymentType;
+use App\Domains\Billing\Events\PartsAgreed;
 use App\Domains\Billing\Exceptions\AgreementRefused;
 use App\Domains\Billing\Policies\PaymentAgreementPolicy;
 use App\Domains\Classes\Models\ClassPass;
@@ -153,6 +154,8 @@ class PaymentAgreement extends Model
                 'replaced' => $running !== null,
                 'past_the_limits' => $pastTheLimits !== null,
             ], flagged: $pastTheLimits !== null);
+
+            PartsAgreed::dispatch($agreement);
 
             return $agreement;
         });

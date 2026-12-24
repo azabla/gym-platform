@@ -10,6 +10,7 @@ use App\Domains\Billing\Enums\PaymentType;
 use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\InvoiceLine;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Members\Models\Member;
 use App\Domains\Members\Photos\MemberPhoto;
 use App\Domains\Memberships\Models\Membership;
@@ -65,6 +66,7 @@ final class MemberData
         $zip->addFromString('memberships.csv', Csv::text(...$this->memberships()));
         $zip->addFromString('payments.csv', Csv::text(...$this->payments()));
         $zip->addFromString('invoices.csv', Csv::text(...$this->invoices()));
+        $zip->addFromString('agreed-parts.csv', Csv::text(...$this->agreedParts()));
         $zip->addFromString('visits.csv', Csv::text(...$this->visits()));
         $zip->addFromString('measurements.csv', Csv::text(...$this->measurements()));
         $zip->addFromString('goals.csv', Csv::text(...$this->goals()));
@@ -189,6 +191,33 @@ final class MemberData
         }
 
         return [['Invoice', 'Raised on', 'Due by', 'Lines', 'Total', 'Currency', 'Note', 'Branch', 'Cancelled at'], $rows];
+    }
+
+    /**
+     * What the member agreed to pay in parts, one row a part (ADR 0077).
+     *
+     * @return array{0: list<string>, 1: list<list<string>>}
+     */
+    private function agreedParts(): array
+    {
+        $rows = [];
+
+        foreach (PaymentAgreement::query()->where('member_id', $this->member->getKey())->with(['parts', 'membership.plan', 'trainingPack', 'classPass'])->orderBy('id')->get() as $agreement) {
+            foreach ($agreement->parts as $part) {
+                $rows[] = [
+                    $agreement->saleName(),
+                    $agreement->agreed_on->format('Y-m-d'),
+                    (string) $part->number,
+                    $part->due_on->format('Y-m-d'),
+                    $part->amount->toDecimal(),
+                    $part->amount->currency->value,
+                    (string) $agreement->note,
+                    $this->moment($agreement->ended_at),
+                ];
+            }
+        }
+
+        return [['For', 'Agreed on', 'Part', 'Due by', 'Amount', 'Currency', 'Note', 'Ended at'], $rows];
     }
 
     /**
