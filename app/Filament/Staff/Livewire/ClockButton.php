@@ -126,7 +126,7 @@ class ClockButton extends Component implements HasActions, HasSchemas
      */
     private static function aboutTheirShift(): string
     {
-        $shift = self::shiftForNow();
+        $shift = Shift::nowOrSoon(self::staff(), CarbonImmutable::now());
         $last = ClockIn::query()->where('staff_id', self::staff()->id)->counted()->orderByDesc('clocked_in_at')->first();
         $lines = [$shift === null
             ? __('You have no shift now. Your time still counts, as extra.')
@@ -140,28 +140,12 @@ class ClockButton extends Component implements HasActions, HasSchemas
     }
 
     /**
-     * The shift going on, or starting within two hours.
-     */
-    private static function shiftForNow(): ?Shift
-    {
-        $now = CarbonImmutable::now();
-
-        return Shift::query()->with('branch')
-            ->where('staff_id', self::staff()->id)
-            ->onTheRota()
-            ->where('ends_at', '>', $now->utc())
-            ->where('starts_at', '<=', $now->addHours(ClockIn::HOURS_BEFORE_A_SHIFT)->utc())
-            ->orderBy('starts_at')
-            ->first();
-    }
-
-    /**
      * The branch of the shift, or the only one there is.
      */
     private static function branchForNow(): ?int
     {
         $branches = self::branchesWithAScreen();
-        $branchId = self::shiftForNow()?->branch_id;
+        $branchId = Shift::nowOrSoon(self::staff(), CarbonImmutable::now())?->branch_id;
 
         return match (true) {
             $branchId !== null && isset($branches[$branchId]) => $branchId,
@@ -177,13 +161,7 @@ class ClockButton extends Component implements HasActions, HasSchemas
      */
     private static function branchesWithAScreen(): array
     {
-        $branchIds = ClockInScreen::query()->working()->distinct()->pluck('branch_id')->map(fn (mixed $id): int => (int) $id)->all();
-
-        if ($branchIds === []) {
-            return [];
-        }
-
-        return self::staff()->branchesWorkedAt()->whereIn('id', $branchIds)->mapWithKeys(fn (Branch $branch): array => [(int) $branch->id => (string) $branch->name])->all();
+        return ClockInScreen::branchesOf(self::staff())->mapWithKeys(fn (Branch $branch): array => [(int) $branch->id => (string) $branch->name])->all();
     }
 
     private static function timeOf(?CarbonImmutable $moment): string

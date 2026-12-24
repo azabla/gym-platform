@@ -12,6 +12,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
@@ -77,6 +78,18 @@ class ClockInScreen extends Model
     public static function holding(string $token): ?self
     {
         return $token === '' ? null : static::query()->working()->where('token_hash', hash('sha256', $token))->first();
+    }
+
+    /**
+     * The staff member's branches where a screen shows the code.
+     *
+     * @return Collection<int, Branch>
+     */
+    public static function branchesOf(Staff $staff): Collection
+    {
+        $branchIds = static::query()->working()->distinct()->pluck('branch_id')->map(fn (mixed $id): int => (int) $id)->all();
+
+        return $branchIds === [] ? new Collection : $staff->branchesWorkedAt()->whereIn('id', $branchIds)->values();
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Organizations;
 use App\Domains\Billing\Models\AgreementLimits;
 use App\Domains\Memberships\Models\ReferralTerms;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Shifts\Models\ShiftSettings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Organizations\UpdateOrganizationSettingsRequest;
 use App\Http\Resources\V1\OrganizationSettingsResource;
@@ -30,9 +31,10 @@ class OrganizationSettingsController extends Controller
     /**
      * Change what is sent: the language the gym's members get messages in,
      * unless a member chose their own (ADR 0034), what each side gets for
-     * bringing a friend, null for nothing (ADR 0076), and the most parts and
+     * bringing a friend, null for nothing (ADR 0076), the most parts and
      * days receptionists may agree when a member pays in parts, 0 parts for
-     * none (ADR 0077). Owners only.
+     * none (ADR 0077), and after how many minutes staff are late for a shift
+     * (ADR 0079). Owners only.
      */
     public function update(UpdateOrganizationSettingsRequest $request): OrganizationSettingsResource
     {
@@ -55,6 +57,10 @@ class OrganizationSettingsController extends Controller
                     $request->integer('pay_in_parts.most_parts', $limits->most_parts),
                     $request->integer('pay_in_parts.most_days', $limits->most_days),
                 );
+            }
+
+            if ($request->has('shifts')) {
+                ShiftSettings::of($organization)->set($request->integer('shifts.late_after_minutes'));
             }
         });
 

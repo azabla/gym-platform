@@ -118,6 +118,24 @@ class ClockIn extends Model
     }
 
     /**
+     * What a list of them can be narrowed to; those removed only when asked
+     * for.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function narrowedTo(Builder $query, ?string $status): void
+    {
+        match ($status) {
+            'to_check' => $query->counted()->whereNotNull('closed_for_them_at'),
+            'in' => $query->counted()->whereNull('clocked_out_at'),
+            'by_hand' => $query->counted()->whereHas('changes'),
+            'removed' => $query->whereNotNull('removed_at'),
+            default => $query->counted(),
+        };
+    }
+
+    /**
      * The clock-in the staff member hasn't clocked out of, if any.
      */
     public static function openOf(Staff $staff): ?self

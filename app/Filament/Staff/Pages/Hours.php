@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Pages;
 
-use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
@@ -150,22 +149,11 @@ class Hours extends Page implements HasTable
     }
 
     /**
-     * The staff at the branches shown, and anyone archived who worked there in
-     * the month, by name.
-     *
      * @return Builder<Staff>
      */
     private function people(): Builder
     {
-        $worked = array_keys($this->hours());
-
-        return Staff::query()->withTrashed()
-            ->where(fn (Builder $query) => $query
-                ->whereKey($worked)
-                ->orWhere(fn (Builder $query) => $query
-                    ->whereNull('deleted_at')
-                    ->whereIn('id', Staff::query()->atAnyOfBranches($this->period()->branchIds)->select('id'))))
-            ->orderBy(User::query()->select('name')->whereColumn('users.id', 'staff.user_id'));
+        return StaffHours::people($this->period()->branchIds, $this->hours());
     }
 
     private function hoursOf(Staff $staff): HoursWorked

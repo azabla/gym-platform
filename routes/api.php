@@ -44,6 +44,7 @@ use App\Http\Controllers\Api\V1\Organizations\ChargeController;
 use App\Http\Controllers\Api\V1\Organizations\CheckInController;
 use App\Http\Controllers\Api\V1\Organizations\ClassesController;
 use App\Http\Controllers\Api\V1\Organizations\ClassPassController;
+use App\Http\Controllers\Api\V1\Organizations\ClockInController;
 use App\Http\Controllers\Api\V1\Organizations\DashboardController;
 use App\Http\Controllers\Api\V1\Organizations\DiscountGroupController;
 use App\Http\Controllers\Api\V1\Organizations\DoorListController;
@@ -79,9 +80,11 @@ use App\Http\Controllers\Api\V1\Organizations\RepeatingExpenseController;
 use App\Http\Controllers\Api\V1\Organizations\RepeatingInvoiceController;
 use App\Http\Controllers\Api\V1\Organizations\RepeatingOfferController;
 use App\Http\Controllers\Api\V1\Organizations\ReportController;
+use App\Http\Controllers\Api\V1\Organizations\RotaController;
 use App\Http\Controllers\Api\V1\Organizations\ScheduledOfferController;
 use App\Http\Controllers\Api\V1\Organizations\ShopSaleController;
 use App\Http\Controllers\Api\V1\Organizations\StaffController;
+use App\Http\Controllers\Api\V1\Organizations\StaffHoursController;
 use App\Http\Controllers\Api\V1\Organizations\StaffNotificationController;
 use App\Http\Controllers\Api\V1\Organizations\StaffNotificationPreferenceController;
 use App\Http\Controllers\Api\V1\Organizations\StockController;
@@ -280,6 +283,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::get('reports/members', [ReportController::class, 'members'])->name('reports.members');
                 Route::get('reports/leads', [ReportController::class, 'leads'])->name('reports.leads');
                 Route::get('reports/referrals', [ReportController::class, 'referrals'])->name('reports.referrals');
+                Route::get('reports/staff-hours', [ReportController::class, 'staffHours'])->name('reports.staff-hours');
                 Route::get('reports/members-who-owe', [ReportController::class, 'membersWhoOwe'])->name('reports.members-who-owe');
                 Route::get('reports/overdue-invoices', [ReportController::class, 'overdueInvoices'])->name('reports.overdue-invoices');
                 Route::get('reports/late-parts', [ReportController::class, 'lateParts'])->name('reports.late-parts');
@@ -473,6 +477,26 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::post('trainer-time-off', [TrainerHoursController::class, 'addTimeOff'])->name('trainer-time-off.store');
                 Route::delete('trainer-time-off/{time_off}', [TrainerHoursController::class, 'removeTimeOff'])->name('trainer-time-off.destroy');
                 Route::get('training-sessions', [TrainingSessionController::class, 'index'])->name('training-sessions.index');
+                // The rota, clocking in and hours (ADR 0079).
+                Route::get('rota', [RotaController::class, 'index'])->name('rota.index');
+                Route::get('my-shifts', [RotaController::class, 'mine'])->name('my-shifts.index');
+                Route::get('staff/{staff}/week', [RotaController::class, 'week'])->name('staff.week.show');
+                Route::put('staff/{staff}/week', [RotaController::class, 'setWeek'])->name('staff.week.update');
+                Route::put('staff/{staff}/shifts', [RotaController::class, 'setDay'])->name('staff.shifts.update');
+                Route::post('staff/{staff}/time-off', [RotaController::class, 'addTimeOff'])->name('staff.time-off.store');
+                Route::delete('staff-time-off/{time_off}', [RotaController::class, 'removeTimeOff'])->name('staff-time-off.destroy');
+                Route::post('shifts/{shift}/take-off', [RotaController::class, 'takeOff'])->name('shifts.take-off');
+                Route::post('shifts/{shift}/undo', [RotaController::class, 'undo'])->name('shifts.undo');
+                Route::get('clock-in', [ClockInController::class, 'mine'])->name('clock-in.show');
+                Route::post('clock-in', [ClockInController::class, 'in'])->middleware('throttle:30,1')->name('clock-in.store');
+                Route::post('clock-out', [ClockInController::class, 'out'])->middleware('throttle:30,1')->name('clock-out.store');
+                Route::get('staff-in-now', [ClockInController::class, 'inNow'])->name('staff-in-now.index');
+                Route::get('clock-ins', [ClockInController::class, 'index'])->name('clock-ins.index');
+                Route::post('clock-ins', [ClockInController::class, 'store'])->name('clock-ins.store');
+                Route::patch('clock-ins/{clock_in}', [ClockInController::class, 'update'])->name('clock-ins.update');
+                Route::post('clock-ins/{clock_in}/remove', [ClockInController::class, 'remove'])->name('clock-ins.remove');
+                Route::get('staff-hours', [StaffHoursController::class, 'index'])->name('staff-hours.index');
+                Route::get('staff-hours/mine', [StaffHoursController::class, 'mine'])->name('staff-hours.mine');
                 foreach (['done' => 'done', 'no-show' => 'noShow', 'confirm' => 'confirm', 'decline' => 'decline', 'cancel' => 'cancel'] as $path => $method) {
                     Route::post("training-sessions/{training_session}/{$path}", [TrainingSessionController::class, $method])->name("training-sessions.{$path}");
                 }

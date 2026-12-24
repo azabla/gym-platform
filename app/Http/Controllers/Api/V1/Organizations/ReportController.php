@@ -18,6 +18,7 @@ use App\Http\Requests\Api\V1\Reports\OverdueInvoicesReportRequest;
 use App\Http\Requests\Api\V1\Reports\PaymentsReportRequest;
 use App\Http\Requests\Api\V1\Reports\ReferralsReportRequest;
 use App\Http\Requests\Api\V1\Reports\ShopSalesReportRequest;
+use App\Http\Requests\Api\V1\Reports\StaffHoursReportRequest;
 use App\Http\Requests\Api\V1\Reports\StockReportRequest;
 use App\Http\Requests\Api\V1\Reports\TakingsByStaffReportRequest;
 use App\Reports\CheckInsReport;
@@ -25,6 +26,7 @@ use App\Reports\Csv;
 use App\Reports\DailyClosing;
 use App\Reports\DailyClosingReport;
 use App\Reports\DiscountsReport;
+use App\Reports\HoursReport;
 use App\Reports\LapsedMembersReport;
 use App\Reports\LatePartsReport;
 use App\Reports\LeadsReport;
@@ -127,6 +129,16 @@ class ReportController extends Controller
     public function referrals(ReferralsReportRequest $request): StreamedResponse
     {
         return Csv::download(new ReferralsReport($request->period()));
+    }
+
+    /**
+     * What each staff member worked in the period, from their clock-ins:
+     * hours on the rota, worked and extra, times late or left early, and
+     * shifts missed, as a CSV file (ADR 0079).
+     */
+    public function staffHours(StaffHoursReportRequest $request): StreamedResponse
+    {
+        return Csv::download(new HoursReport($request->period()));
     }
 
     /**

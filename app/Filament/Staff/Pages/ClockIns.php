@@ -155,13 +155,7 @@ class ClockIns extends Page implements HasTable
                     ])
                     ->query(function (Builder $query, array $data): void {
                         /** @var Builder<ClockIn> $query */
-                        match ($data['value'] ?? null) {
-                            'to_check' => $query->counted()->whereNotNull('closed_for_them_at'),
-                            'in' => $query->counted()->whereNull('clocked_out_at'),
-                            'by_hand' => $query->counted()->whereHas('changes'),
-                            'removed' => $query->whereNotNull('removed_at'),
-                            default => $query->counted(),
-                        };
+                        $query->narrowedTo($data['value'] ?? null);
                     }),
                 SelectFilter::make('staff_id')->label(__('Staff member'))
                     ->native(false)

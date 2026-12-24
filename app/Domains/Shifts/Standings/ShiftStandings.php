@@ -53,6 +53,28 @@ final class ShiftStandings
         return $standings;
     }
 
+    /**
+     * The shifts going on now that nobody has come for, with who and where.
+     *
+     * @param  list<int>|null  $branchIds  every branch when null
+     * @return Collection<int, Shift>
+     */
+    public static function lateNow(Organization $gym, ?array $branchIds, CarbonImmutable $now): Collection
+    {
+        $goingOn = Shift::query()
+            ->onTheRota()
+            ->where('starts_at', '<=', $now->utc())
+            ->where('ends_at', '>', $now->utc())
+            ->when($branchIds !== null, fn ($query) => $query->whereIn('branch_id', $branchIds))
+            ->with(['staff.user', 'branch'])
+            ->orderBy('starts_at')
+            ->get()
+            ->toBase();
+        $standings = self::of($gym, $goingOn, $now);
+
+        return $goingOn->filter(fn (Shift $shift): bool => $standings[$shift->id]->state === ShiftState::Late)->values();
+    }
+
     public static function on(Organization $gym, Shift $shift, CarbonImmutable $now): ShiftStanding
     {
         return self::of($gym, collect([$shift]), $now)[$shift->id];

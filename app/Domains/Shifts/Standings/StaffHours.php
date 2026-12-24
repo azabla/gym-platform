@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Domains\Shifts\Standings;
 
+use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Models\Staff;
 use App\Domains\Shifts\Enums\ShiftState;
 use App\Domains\Shifts\Models\ClockIn;
 use App\Domains\Shifts\Models\Shift;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -53,6 +56,25 @@ final class StaffHours
         }
 
         return $hours;
+    }
+
+    /**
+     * The people a list of hours shows: the staff at the branches, by name,
+     * and whoever has any there, archived since or moved to another branch.
+     *
+     * @param  list<int>|null  $branchIds  every branch when null
+     * @param  array<int, HoursWorked>  $hours
+     * @return Builder<Staff>
+     */
+    public static function people(?array $branchIds, array $hours): Builder
+    {
+        return Staff::query()->withTrashed()
+            ->where(fn (Builder $query) => $query
+                ->whereIn('id', array_keys($hours))
+                ->orWhere(fn (Builder $query) => $query
+                    ->whereNull('deleted_at')
+                    ->whereIn('id', Staff::query()->atAnyOfBranches($branchIds)->select('id'))))
+            ->orderBy(User::query()->select('name')->whereColumn('users.id', 'staff.user_id'));
     }
 
     /**

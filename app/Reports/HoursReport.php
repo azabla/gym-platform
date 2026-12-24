@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Reports;
 
 use App\Domains\Organizations\Models\Organization;
-use App\Domains\Organizations\Models\Staff;
 use App\Domains\Shifts\Standings\HoursWorked;
 use App\Domains\Shifts\Standings\StaffHours;
 use Carbon\CarbonImmutable;
@@ -33,14 +32,8 @@ final class HoursReport extends Report
     public function rows(): iterable
     {
         $hours = StaffHours::between($this->period->gym, $this->period->from, $this->period->to, $this->period->branchIds, CarbonImmutable::now());
-        $staff = Staff::query()->withTrashed()->with('user')
-            ->where(fn ($query) => $query
-                ->whereIn('id', array_keys($hours))
-                ->orWhere(fn ($query) => $query->whereNull('deleted_at')->whereIn('id', Staff::query()->atAnyOfBranches($this->period->branchIds)->select('id'))))
-            ->get()
-            ->sortBy(fn (Staff $staff): string => (string) $staff->user?->name);
 
-        foreach ($staff as $person) {
+        foreach (StaffHours::people($this->period->branchIds, $hours)->with('user')->get() as $person) {
             $worked = $hours[$person->id] ?? new HoursWorked;
 
             yield [

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Widgets;
 
-use App\Domains\Shifts\Enums\ShiftState;
 use App\Domains\Shifts\Models\ClockIn;
 use App\Domains\Shifts\Models\ClockInScreen;
 use App\Domains\Shifts\Models\Shift;
@@ -73,17 +72,7 @@ class OnNow extends TableWidget
      */
     private function notInYet(): ?string
     {
-        $now = CarbonImmutable::now();
-        $goingOn = Shift::query()
-            ->onTheRota()
-            ->where('starts_at', '<=', $now->utc())
-            ->where('ends_at', '>', $now->utc())
-            ->when($this->branchIds() !== null, fn (Builder $query) => $query->whereIn('branch_id', $this->branchIds() ?? []))
-            ->with(['staff.user', 'branch'])
-            ->orderBy('starts_at')
-            ->get();
-        $standings = ShiftStandings::of($this->gym(), $goingOn->toBase(), $now);
-        $late = $goingOn->filter(fn (Shift $shift): bool => $standings[$shift->id]->state === ShiftState::Late)
+        $late = ShiftStandings::lateNow($this->gym(), $this->branchIds(), CarbonImmutable::now())
             ->map(fn (Shift $shift): string => "{$shift->staff?->user?->name} (".ShiftTexts::hours($shift, $this->gym()->timezone).", {$shift->branch?->name})");
 
         return $late->isEmpty() ? null : __('Not in yet: :people', ['people' => $late->implode(', ')]);

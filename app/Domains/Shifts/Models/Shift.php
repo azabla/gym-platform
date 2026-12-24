@@ -126,6 +126,21 @@ class Shift extends Model
     }
 
     /**
+     * The shift the staff member would clock in for now: the one going on, or
+     * starting within two hours.
+     */
+    public static function nowOrSoon(Staff $staff, CarbonImmutable $now): ?self
+    {
+        return self::query()->with('branch')
+            ->where('staff_id', $staff->id)
+            ->onTheRota()
+            ->where('ends_at', '>', $now->utc())
+            ->where('starts_at', '<=', $now->addHours(ClockIn::HOURS_BEFORE_A_SHIFT)->utc())
+            ->orderBy('starts_at')
+            ->first();
+    }
+
+    /**
      * Take the shift off the rota: they aren't expected, or no longer count
      * as missing when it has passed. A trainer's shift still to come is
      * changed in their Trainer hours.
