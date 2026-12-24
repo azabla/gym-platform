@@ -53,7 +53,8 @@ beforeEach(function () {
     CheckIn::factory()->for($member)->for($this->branch)->create(['checked_in_at' => CarbonImmutable::parse('2026-11-23 06:30', 'UTC')]);
     Announcement::factory()->for($this->gym)->create(['title' => 'የበዓል ማስታወቂያ', 'body' => 'ሰኞ ሁለቱም ቅርንጫፎች ዝግ ናቸው።']);
     PromoCode::factory()->for($this->gym)->create();
-    DiscountGroup::factory()->for($this->gym)->create();
+    // A name also found inside a word kept in Latin letters, Excel.
+    DiscountGroup::factory()->for($this->gym)->create(['name' => 'Ex']);
     BranchClosure::factory()->for($this->branch)->create(['starts_on' => '2026-12-01', 'ends_on' => '2026-12-01']);
     ChapaAccount::factory()->for($this->gym)->create();
     PaymentLink::factory()->for($membership)->create();
@@ -88,7 +89,10 @@ function latinWordsShownIn(string $html): array
     $text = str_replace(['Members to call: 3 members to call…', '/staff/', url('join').'/'], ' ', $text);
 
     foreach (dataOfTheGym() as $value) {
-        $text = str_replace($value, ' ', $text);
+        // A short one only as a whole word: a group named Ex would leave "cel" of Excel.
+        $text = strlen($value) > 3
+            ? str_replace($value, ' ', $text)
+            : (string) preg_replace('/(?<![A-Za-z])'.preg_quote($value, '/').'(?![A-Za-z])/', ' ', $text);
     }
 
     preg_match_all('/\b[A-Za-z][A-Za-z_]+\b/', $text, $words);
