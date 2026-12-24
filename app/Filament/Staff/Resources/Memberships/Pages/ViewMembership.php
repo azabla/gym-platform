@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Resources\Memberships\Pages;
 
+use App\Filament\Staff\Actions\AgreePartsAction;
 use App\Filament\Staff\Actions\CancelMembershipAction;
 use App\Filament\Staff\Actions\CreatePaymentLinkAction;
+use App\Filament\Staff\Actions\EndAgreementAction;
 use App\Filament\Staff\Actions\EndFreezeAction;
 use App\Filament\Staff\Actions\FreezeMembershipAction;
 use App\Filament\Staff\Actions\RefundAction;
@@ -24,6 +26,8 @@ class ViewMembership extends ViewRecord
             TakePaymentAction::make(),
             CreatePaymentLinkAction::make(),
             SendPaymentLinkAction::make(),
+            AgreePartsAction::make(),
+            EndAgreementAction::make(),
             RefundAction::make(),
             FreezeMembershipAction::make(),
             EndFreezeAction::make(),

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Pages;
 
+use App\Domains\Billing\Models\AgreementLimits;
 use App\Domains\Memberships\Models\ReferralTerms;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shared\Language\Language;
+use App\Filament\Staff\Actions\AgreementLimitsAction;
 use App\Filament\Staff\Actions\ReferralTermsAction;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Support\Languages;
@@ -29,9 +31,10 @@ use UnitEnum;
 /**
  * The gym's own settings: its name, address in the panel and time zone, and
  * the language its members get texts in unless they chose their own, and
- * the link of its public sign-up page (ADR 0075), and what
- * it gives for bringing a friend (ADR 0076). Every staff member sees them;
- * owners change the last two. See ADR 0034.
+ * the link of its public sign-up page (ADR 0075), what it gives for bringing
+ * a friend (ADR 0076), and how far receptionists may go when a member pays
+ * in parts (ADR 0077). Every staff member sees them; owners change the
+ * language and the last two. See ADR 0034.
  */
 class GymSettings extends Page
 {
@@ -54,6 +57,7 @@ class GymSettings extends Page
     {
         $gym = self::gym();
         $terms = ReferralTerms::of($gym);
+        $limits = AgreementLimits::of($gym);
 
         return $schema->components([
             Section::make(__('The gym'))
@@ -79,6 +83,17 @@ class GymSettings extends Page
                     TextEntry::make('reward')->label(__('The member gets'))->state(self::inWords($terms->reward))->placeholder(__('Nothing')),
                     TextEntry::make('welcome')->label(__('The friend gets'))->state(self::inWords($terms->welcome))->placeholder(__('Nothing')),
                 ]),
+            Section::make(__('Paying in parts'))
+                ->description(__('A member can agree with the desk to pay for a membership, training or a class pass in parts, and is reminded of each. Owners and managers can go past these limits.'))
+                ->icon(Heroicon::OutlinedCalendarDays)
+                ->columns(['default' => 1, 'md' => 2])
+                ->schema([
+                    TextEntry::make('most_parts')->label(__('Receptionists agree at most'))
+                        ->state($limits->most_parts === 0 ? __('No parts: owners and managers only') : trans_choice('{1} 1 part|[2,*] :count parts', $limits->most_parts)),
+                    TextEntry::make('most_days')->label(__('The last part within'))
+                        ->visible($limits->most_parts > 0)
+                        ->state(trans_choice('{1} 1 day|[2,*] :count days', $limits->most_days)),
+                ]),
             Section::make(__('Messages'))
                 ->description(__('The language members get texts in, unless the desk or the members app chose another for them. Pushes and the app\'s inbox follow the language of each member\'s phone.'))
                 ->icon(Heroicon::OutlinedLanguage)
@@ -96,6 +111,7 @@ class GymSettings extends Page
     {
         return [
             ReferralTermsAction::make(),
+            AgreementLimitsAction::make(),
             Action::make('changeMessageLanguage')
                 ->label(__('Change message language'))
                 ->icon(Heroicon::OutlinedLanguage)

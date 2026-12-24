@@ -264,6 +264,38 @@ class PaymentAgreement extends Model
     }
 
     /**
+     * What to pay on the sale now: what is late or due today, or the next
+     * part; everything owed when no parts are agreed.
+     */
+    public static function dueNowOn(Membership|TrainingPack|ClassPass $sale): Money
+    {
+        $running = self::runningFor($sale);
+
+        return $running === null
+            ? Payment::balanceOf($sale)->balanceDue
+            : $running->standingOn(Organization::query()->findOrFail($sale->organization_id)->today())->dueNow;
+    }
+
+    /**
+     * What the members are late with, for the desk: for each member with a
+     * late part, their late agreements and how they stand.
+     *
+     * @param  array<int, int>  $memberIds
+     * @return array<int, list<array{agreement: self, standing: AgreementStanding}>>
+     */
+    public static function lateOfMembers(array $memberIds, CarbonImmutable $today): array
+    {
+        $agreements = self::query()->whereIn('member_id', $memberIds)->withStatusOn(AgreementStatus::Late, $today)->orderBy('id')->get()->keyBy('id')->all();
+        $late = [];
+
+        foreach (self::standingsOf($agreements, $today) as $id => $standing) {
+            $late[$agreements[$id]->member_id][] = ['agreement' => $agreements[$id], 'standing' => $standing];
+        }
+
+        return $late;
+    }
+
+    /**
      * How each of the agreements stands on the gym's day, keyed by agreement
      * id: the balances of all their sales are looked up together.
      *

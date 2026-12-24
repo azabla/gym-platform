@@ -7,6 +7,7 @@ namespace App\Domains\Billing\Models;
 use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Activity\LogsMoneyChanges;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -52,6 +53,14 @@ class AgreementLimits extends Model
     public function set(int $mostParts, int $mostDays): void
     {
         $this->forceFill(['most_parts' => $mostParts, 'most_days' => $mostDays])->save();
+    }
+
+    /**
+     * Whether the staff member may agree any parts, as far as the limits go.
+     */
+    public function letAgree(Staff $staff): bool
+    {
+        return $this->most_parts > 0 || PaymentAgreement::mayGoPastTheLimits($staff);
     }
 
     /**
