@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Actions;
 
+use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Exceptions\PaymentRefused;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
@@ -34,7 +35,7 @@ class VoidPaymentAction extends Action
             ->modalIcon(Heroicon::OutlinedNoSymbol)
             ->color('danger')
             ->requiresConfirmation()
-            ->visible(fn (Payment $record): bool => Gate::allows('void', $record) && $record->voided_at === null)
+            ->visible(fn (Payment $record): bool => Gate::allows('void', $record) && $record->voided_at === null && $record->method !== PaymentMethod::PlanChange)
             ->schema([
                 Textarea::make('reason')->label(__('Reason'))->required()->maxLength(500),
             ])

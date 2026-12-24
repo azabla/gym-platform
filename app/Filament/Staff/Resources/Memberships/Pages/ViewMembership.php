@@ -6,6 +6,7 @@ namespace App\Filament\Staff\Resources\Memberships\Pages;
 
 use App\Filament\Staff\Actions\AgreePartsAction;
 use App\Filament\Staff\Actions\CancelMembershipAction;
+use App\Filament\Staff\Actions\ChangePlanAction;
 use App\Filament\Staff\Actions\CreatePaymentLinkAction;
 use App\Filament\Staff\Actions\EndAgreementAction;
 use App\Filament\Staff\Actions\EndFreezeAction;
@@ -29,6 +30,7 @@ class ViewMembership extends ViewRecord
             AgreePartsAction::make(),
             EndAgreementAction::make(),
             RefundAction::make(),
+            ChangePlanAction::make(),
             FreezeMembershipAction::make(),
             EndFreezeAction::make(),
             CancelMembershipAction::make(),

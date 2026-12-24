@@ -13,6 +13,7 @@ use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Models\Measurement;
+use App\Filament\Staff\Actions\ChangePlanAction;
 use App\Filament\Staff\Actions\CheckInAction;
 use App\Filament\Staff\Actions\DiscountGroupAction;
 use App\Filament\Staff\Actions\GivePromoCodeAction;
@@ -75,6 +76,7 @@ class ViewMember extends ViewRecord
         return [
             CheckInAction::make(),
             RenewMembershipAction::make(),
+            ChangePlanAction::make(),
             SellMembershipAction::make(),
             SellTrainingAction::make(),
             SellClassPassAction::make(),

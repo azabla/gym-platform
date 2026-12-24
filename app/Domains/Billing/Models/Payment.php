@@ -241,6 +241,24 @@ class Payment extends Model
     }
 
     /**
+     * The ids of the memberships changed to another plan with money still to
+     * give back (ADR 0078): paid, less what moved and was refunded, more than
+     * the part used.
+     *
+     * @return Builder<Membership>
+     */
+    public static function membershipsWithCreditLeft(): Builder
+    {
+        return Membership::query()
+            ->select('memberships.id')
+            ->whereNotNull('memberships.changed_to_id')
+            ->whereRaw(
+                '(SELECT COALESCE(SUM(CASE WHEN payments.type = ? THEN -payments.amount_minor ELSE payments.amount_minor END), 0) FROM payments WHERE payments.membership_id = memberships.id AND payments.voided_at IS NULL) > memberships.price_minor - memberships.unused_minor',
+                [PaymentType::Refund->value],
+            );
+    }
+
+    /**
      * Where each of the training packs stands with its money, keyed by pack
      * id, as balancesOf() does for memberships.
      *

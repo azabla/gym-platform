@@ -19,7 +19,8 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Give money back on a cancelled membership, up to what was paid. Owners,
+ * Give money back on a cancelled membership, up to what was paid, or on one
+ * changed to another plan, up to what the change left (ADR 0078). Owners,
  * managers and accountants only.
  */
 class RefundAction extends MoneyAction
@@ -37,7 +38,8 @@ class RefundAction extends MoneyAction
             ->icon(Heroicon::OutlinedArrowUturnLeft)
             ->modalIcon(Heroicon::OutlinedArrowUturnLeft)
             ->color('danger')
-            ->visible(fn (Membership|TrainingPack|ClassPass|Invoice $record): bool => Gate::allows('refund', Payment::class) && $record->cancelled_at !== null);
+            ->visible(fn (Membership|TrainingPack|ClassPass|Invoice $record): bool => Gate::allows('refund', Payment::class)
+                && ($record->cancelled_at !== null || Payment::balanceOf($record)->leftToRefund->isPositive()));
     }
 
     protected function refusal(Membership|TrainingPack|ClassPass|Invoice $paidFor, Money $amount): ?PaymentRefused
@@ -52,7 +54,7 @@ class RefundAction extends MoneyAction
 
     protected function suggestedAmount(Membership|TrainingPack|ClassPass|Invoice $paidFor): Money
     {
-        return Payment::balanceOf($paidFor)->amountPaid;
+        return Payment::balanceOf($paidFor)->leftToRefund;
     }
 
     protected function doneMessage(Payment $payment): string

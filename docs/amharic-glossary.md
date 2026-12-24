@@ -60,6 +60,10 @@ Ethiopian date first, with the Gregorian date beside it.
 | English | Amharic | Button | Status | Notes |
 |---|---|---|---|---|
 | plan | ጥቅል (ጥቅሎች) | ጥቅል አክል | | as in ethio telecom's ጥቅል; not ዕቅድ, which means a scheme |
+| change plan (ADR 0078) | ጥቅል መቀየር, የጥቅል ለውጥ | ጥቅል ቀይር | ተቀይሯል | the old one is የቀድሞ, the new one አዲሱ ጥቅል |
+| unused part (of a plan) | ያልተጠቀሙበት |  |  | what was paid and not used |
+| moved between plans (a payment) | ከጥቅል ወደ ጥቅል የተዛወረ |  |  | never "collected" (ተሰበሰበ): it was counted when it was paid |
+| left to give back | የሚመለስ ቀሪ |  |  | the refund itself is ተመላሽ ገንዘብ |
 | visit pack | የጉብኝት ጥቅል | | | a ጥቅል with a number of visits |
 | visit | ጉብኝት (ጉብኝቶች) | | | |
 | membership | አባልነት (አባልነቶች) | አባልነት ሽጥ | | |

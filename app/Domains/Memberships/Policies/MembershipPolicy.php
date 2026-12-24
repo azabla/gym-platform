@@ -79,6 +79,15 @@ final class MembershipPolicy
     }
 
     /**
+     * Change it to another plan (ADR 0078). A change that leaves money to
+     * give back needs an owner or manager, which Billing checks.
+     */
+    public function change(User $user, Membership $membership): bool
+    {
+        return $this->hasRole($this->staffFor($user, $membership), self::ROLES_THAT_SELL_MEMBERSHIPS);
+    }
+
+    /**
      * Freeze the membership, or end one of its freezes early.
      */
     public function freeze(User $user, Membership $membership): bool
