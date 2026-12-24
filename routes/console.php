@@ -69,6 +69,9 @@ Schedule::command('cash-handovers:flag-unconfirmed')->hourly()->withoutOverlappi
 // // Each weekly class is put on the timetable two weeks ahead (ADR 0055).
 Schedule::command('classes:make-ahead')->dailyAt('00:30')->withoutOverlapping();
 
+// Everyone's shifts are made four weeks ahead from their week (ADR 0079).
+Schedule::command('shifts:make-ahead')->dailyAt('00:40')->withoutOverlapping();
+
 // / Members hear of a class they booked about two hours before it (ADR 0055).
 Schedule::command('classes:remind')->everyFifteenMinutes()->withoutOverlapping();
 

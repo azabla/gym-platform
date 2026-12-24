@@ -42,8 +42,10 @@ use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Organizations\Tenancy\CurrentSupportVisit;
 use App\Domains\Organizations\Trainers\TrainerCalendar;
+use App\Domains\Organizations\Trainers\TrainerWeeks;
 use App\Domains\Shared\PhoneNumber\Exceptions\InvalidPhoneNumber;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
+use App\Domains\Training\Calendar\TrainerHoursAsWeeks;
 use App\Domains\Training\Calendar\TrainingOnTheCalendar;
 use App\Domains\Training\Models\TrainingPack;
 use App\Domains\Training\Models\TrainingPackage;
@@ -94,6 +96,9 @@ class AppServiceProvider extends ServiceProvider
             new TrainingOnTheCalendar,
             new ClassesOnTheCalendar,
         ]));
+
+        // Trainers' hours are their shifts (ADR 0079).
+        $this->app->bind(TrainerWeeks::class, TrainerHoursAsWeeks::class);
     }
 
     /**

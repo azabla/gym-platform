@@ -259,6 +259,15 @@ Ethiopian date first, with the Gregorian date beside it.
 | end an agreement | ማቋረጥ | ስምምነቱን አቋርጥ | ያበቃ | never ሰርዝ, as the money is still owed; the money log says ተቋርጧል |
 | still owed | ቀሪ ዕዳ | | | |
 
+### Staff shifts (ADR 0079)
+
+| English | Amharic | Button | Status | Notes |
+|---|---|---|---|---|
+| shift | ፈረቃ (ፈረቃዎች) | ፈረቃ አክል | | |
+| rota | የፈረቃ ሰሌዳ | | | |
+| week (someone's usual hours) | ሳምንታዊ ፈረቃ | ሳምንታዊ ፈረቃ ወስን | | a trainer's is የስራ ሰዓት, as in Trainer hours |
+| off the rota | | ከሰሌዳው አውጣ | ከሰሌዳው ወጥቷል | not እረፍት, which is time off |
+
 ### Progress (ADR 0074)
 
 | English | Amharic | Button | Status | Notes |

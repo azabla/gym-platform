@@ -22,6 +22,7 @@ use App\Domains\Organizations\Exceptions\BranchClosureRefused;
 use App\Domains\Organizations\Exceptions\GymSuspended;
 use App\Domains\Organizations\Exceptions\StaffRefused;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Shifts\Exceptions\ShiftRefused;
 use App\Domains\Training\Exceptions\ProgressRefused;
 use App\Domains\Training\Exceptions\TrainingRefused;
 use App\Http\Middleware\ActAsMember;
@@ -140,6 +141,10 @@ return Application::configure(basePath: dirname(__DIR__))
         ]));
 
         // Training a sale, booking or session change refuses (ADR 0052).
+        $exceptions->map(fn (ShiftRefused $exception) => ValidationException::withMessages([
+            $exception->field => $exception->getMessage(),
+        ]));
+
         $exceptions->map(fn (TrainingRefused $exception) => ValidationException::withMessages([
             $exception->field => $exception->getMessage(),
         ]));

@@ -8,9 +8,10 @@ use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**
- * Staff took back a closure the branch's members had been told about, before
- * it ended, so the branch keeps its usual hours those days (ADR 0039). The
- * closure is gone by the time this is heard, so its days come with it.
+ * Staff took back a closure, so the branch keeps its usual hours those days
+ * (ADR 0039), and whether its members had been told about it and it hadn't
+ * ended, so they hear of this too. The closure is gone by the time this is
+ * heard, so its days come with it.
  */
 final class BranchClosureTakenBack implements ShouldDispatchAfterCommit
 {
@@ -21,5 +22,6 @@ final class BranchClosureTakenBack implements ShouldDispatchAfterCommit
         public readonly int $branchId,
         public readonly string $startsOn,
         public readonly string $endsOn,
+        public readonly bool $membersKnew,
     ) {}
 }
