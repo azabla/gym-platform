@@ -69,14 +69,15 @@ it('tells someone their week was changed by someone else, once it really changed
 
 it('tells someone what they work on a day that someone else changed', function () {
     ($this->setWeek)([2]);
-    $now = CarbonImmutable::now();
-    $shift = Shift::query()->where('staff_id', $this->hana->id)->orderBy('starts_at')->firstOrFail();
+    $tuesday = CarbonImmutable::parse('2026-12-08');
+    $setDay = fn (array $hours, Staff $by) => Shift::setDay($this->hana, $tuesday, array_map(fn (array $one): array => ['branch_id' => $one[2]->id, 'starts_at' => $one[0], 'ends_at' => $one[1]], $hours), null, $by, CarbonImmutable::now());
 
-    $shift->change($this->bole, '08:00', '12:00', 'Covering', $this->owner, $now);
-    Shift::add($this->hana, $this->main, $shift->day, '13:00', '15:00', null, $this->owner, $now);
-    Shift::add($this->hana, $this->main, $shift->day, '16:00', '17:00', null, $this->hana, $now);
-    $shift->undoChange($this->owner, $now);
-    Shift::query()->where('staff_id', $this->hana->id)->orderBy('starts_at')->firstOrFail()->takeOff(null, $this->owner, $now);
+    $setDay([['08:00', '12:00', $this->bole]], $this->owner);
+    $setDay([['08:00', '12:00', $this->bole]], $this->owner);
+    $setDay([['08:00', '12:00', $this->bole], ['13:00', '15:00', $this->main]], $this->owner);
+    $setDay([['13:00', '15:00', $this->main]], $this->hana);
+    Shift::query()->onTheRota()->onDays($tuesday, $tuesday)->sole()->undoChange($this->owner, CarbonImmutable::now());
+    $setDay([], $this->owner);
 
     expect(($this->told)($this->hana, DaysChangedForYou::class))->toBe([
         'Sara changed your day on 8 December 2026. You work 08:00 to 12:00 at Bole.',
@@ -218,7 +219,7 @@ it('counts nothing against anyone for a shift during a pause, and makes the rota
 it('forgets why staff were off, and why their times changed, when a closed gym is erased', function () {
     ($this->setWeek)([2]);
     $now = CarbonImmutable::now();
-    Shift::query()->firstOrFail()->change($this->main, '08:00', '12:00', 'Hana is unwell', $this->owner, $now);
+    Shift::setDay($this->hana, CarbonImmutable::parse('2026-12-08'), [], 'Hana is unwell', $this->owner, $now);
     StaffTimeOff::add($this->hana, CarbonImmutable::parse('2026-12-20'), CarbonImmutable::parse('2026-12-21'), 'Operation', $this->owner, $now);
     ClockIn::record($this->hana, $this->main, $now->subHours(5), $now->subHour(), 'Hana was ill', $this->owner, $now);
 

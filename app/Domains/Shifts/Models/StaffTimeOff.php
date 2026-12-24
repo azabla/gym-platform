@@ -101,7 +101,7 @@ class StaffTimeOff extends Model
 
             foreach (Shift::query()->where('staff_time_off_id', $this->id)->get() as $shift) {
                 // One they were given another shift over since stays off the rota.
-                Shift::anotherAt($shift->staff_id, $shift->starts_at, $shift->ends_at, $shift) === null
+                Shift::anotherAt($shift->staff_id, $shift->starts_at, $shift->ends_at, [$shift->id]) === null
                     ? $shift->putBack()
                     : $shift->forceFill(['staff_time_off_id' => null])->save();
             }

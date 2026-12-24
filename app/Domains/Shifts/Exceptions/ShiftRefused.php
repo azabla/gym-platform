@@ -28,29 +28,29 @@ final class ShiftRefused extends DomainException
         return new self(__('A trainer\'s shifts follow their Trainer hours and time off. Change them there.'), 'staff_id');
     }
 
-    public static function lastsNoTime(string $field = 'ends_at'): self
+    public static function lastsNoTime(string $field): self
     {
         return new self(__('A shift can\'t end at the time it starts.'), $field);
     }
 
-    public static function notAtTheirBranch(string $field = 'branch_id'): self
+    public static function notAtTheirBranch(string $field): self
     {
         return new self(__('Choose a branch this person works at.'), $field);
     }
 
-    public static function hoursOverlap(): self
+    public static function hoursOverlap(string $field = 'hours'): self
     {
-        return new self(__('Two of these hours overlap.'), 'hours');
+        return new self(__('Two of these hours overlap.'), $field);
     }
 
-    public static function overlapsAnother(): self
+    public static function overlapsAnother(string $field): self
     {
-        return new self(__('This person already has a shift at that time.'), 'starts_at');
+        return new self(__('This person already has a shift at that time.'), $field);
     }
 
-    public static function inThePast(): self
+    public static function inThePast(string $field): self
     {
-        return new self(__('A shift can start now at the earliest.'), 'starts_at');
+        return new self(__('A shift can start now at the earliest.'), $field);
     }
 
     public static function tooFarAhead(int $weeks): self
@@ -65,7 +65,7 @@ final class ShiftRefused extends DomainException
 
     public static function alreadyStarted(): self
     {
-        return new self(__('This shift has started, so its hours can\'t change.'), 'shift');
+        return new self(__('This shift has started, so it can\'t change.'), 'shift');
     }
 
     public static function alreadyTakenOff(): self

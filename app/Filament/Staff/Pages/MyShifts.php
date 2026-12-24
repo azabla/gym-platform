@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Staff\Pages;
+
+use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Shifts\Models\Shift;
+use App\Domains\Shifts\Standings\ShiftStanding;
+use App\Domains\Shifts\Standings\ShiftStandings;
+use App\Filament\Staff\NavigationGroup;
+use App\Filament\Staff\Support\Dates;
+use App\Filament\Staff\Support\ShiftTexts;
+use App\Filament\Staff\Support\Tables;
+use App\Filament\Staff\Support\TranslatesItsTitle;
+use BackedEnum;
+use Carbon\CarbonImmutable;
+use Filament\Pages\Page;
+use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Schema;
+use Filament\Support\Enums\FontWeight;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
+use UnitEnum;
+
+/**
+ * A staff member's own shifts (ADR 0079): those to come, four weeks ahead,
+ * or the last ones and how they went.
+ */
+class MyShifts extends Page implements HasTable
+{
+    use InteractsWithTable;
+    use TranslatesItsTitle;
+
+    /** How many days back the shifts gone by are shown. */
+    private const DAYS_BACK = 62;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserCircle;
+
+    protected static string|UnitEnum|null $navigationGroup = NavigationGroup::Shifts;
+
+    protected static ?int $navigationSort = 2;
+
+    protected static ?string $title = 'My shifts';
+
+    protected ?string $subheading = 'When and where you work, four weeks ahead. You are told when someone else changes it.';
+
+    /**
+     * How the shifts on the page stand, looked up once.
+     *
+     * @var array<int, ShiftStanding>|null
+     */
+    private ?array $standings = null;
+
+    public static function canAccess(): bool
+    {
+        return Gate::allows('viewOwn', Shift::class);
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([
+            EmbeddedTable::make(),
+        ]);
+    }
+
+    public function table(Table $table): Table
+    {
+        return Tables::standard($table, Heroicon::OutlinedCalendarDays, __('No shifts'), __('Your shifts show here once an owner or manager sets your week.'))
+            ->query(fn (): Builder => Shift::query()
+                ->where('staff_id', app(CurrentStaff::class)->get()->id)
+                ->onTheRota())
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('branch')->orderBy('starts_at', $this->isShowingPast() ? 'desc' : 'asc'))
+            ->columns([
+                TextColumn::make('day')->label(__('Day'))
+                    ->weight(FontWeight::SemiBold)
+                    ->formatStateUsing(fn (Shift $record): string => Dates::dayOfWeek($record->day)),
+                TextColumn::make('hours')->label(__('Shift'))
+                    ->state(fn (Shift $record): string => ShiftTexts::hours($record, app(CurrentOrganization::class)->get()->timezone))
+                    ->description(fn (Shift $record): string => ShiftTexts::duration((int) $record->starts_at->diffInMinutes($record->ends_at))),
+                TextColumn::make('branch.name')->label(__('Branch')),
+                TextColumn::make('standing')->label(__('How it went'))
+                    ->badge()
+                    ->state(fn (Shift $record): ?string => ShiftTexts::standing($this->standingOf($record)))
+                    ->color(fn (Shift $record): string => ShiftTexts::color($this->standingOf($record)))
+                    ->placeholder('–'),
+                TextColumn::make('note')->label(__('Note'))->placeholder('–')->wrap(),
+            ])
+            ->filters([
+                SelectFilter::make('when')->label(__('When'))
+                    ->native(false)
+                    ->options(['to_come' => __('To come'), 'past' => __('The last two months')])
+                    ->default('to_come')
+                    ->selectablePlaceholder(false)
+                    ->query(fn (Builder $query): Builder => $this->isShowingPast()
+                        ? $query->where('ends_at', '<=', CarbonImmutable::now()->utc())->where('ends_at', '>', CarbonImmutable::now()->subDays(self::DAYS_BACK)->utc())
+                        : $query->where('ends_at', '>', CarbonImmutable::now()->utc())),
+            ]);
+    }
+
+    private function isShowingPast(): bool
+    {
+        return ($this->tableFilters['when']['value'] ?? null) === 'past';
+    }
+
+    private function standingOf(Shift $shift): ShiftStanding
+    {
+        $this->standings ??= ShiftStandings::of(
+            app(CurrentOrganization::class)->get(),
+            collect(Tables::pageRecords($this))->filter(fn (mixed $record): bool => $record instanceof Shift)->values(),
+            CarbonImmutable::now(),
+        );
+
+        return $this->standings[$shift->id];
+    }
+}

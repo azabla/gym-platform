@@ -11,12 +11,15 @@ use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shifts\Events\DaysChanged;
 use App\Domains\Shifts\Exceptions\ShiftRefused;
+use App\Domains\Shifts\Policies\ShiftPolicy;
 use App\Domains\Shifts\Rota;
 use Carbon\CarbonImmutable;
 use Database\Factories\ShiftFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -41,80 +44,85 @@ use Illuminate\Support\Facades\DB;
  * @property CarbonImmutable|null $late_told_at
  */
 #[UseFactory(ShiftFactory::class)]
+#[UsePolicy(ShiftPolicy::class)]
 class Shift extends Model
 {
     /** @use HasFactory<ShiftFactory> */
     use BelongsToOrganization, HasFactory;
 
     /**
-     * Give the staff member an extra shift on the day, "HH:MM" to "HH:MM" in
-     * the gym's time zone.
+     * Set what the staff member works on one day instead of what their week
+     * gives, "HH:MM" to "HH:MM" in the gym's time zone; nothing when they
+     * don't work. Shifts that have started, and those that stay as they are,
+     * are left alone.
+     *
+     * @param  list<array{branch_id: int, starts_at: string, ends_at: string}>  $hours
      *
      * @throws ShiftRefused
      */
-    public static function add(Staff $staff, Branch $branch, CarbonImmutable $day, string $from, string $until, ?string $note, Staff $by, CarbonImmutable $now): self
+    public static function setDay(Staff $staff, CarbonImmutable $day, array $hours, ?string $note, Staff $by, CarbonImmutable $now): void
     {
-        return DB::transaction(function () use ($staff, $branch, $day, $from, $until, $note, $by, $now): self {
-            // The day's other shifts are made first, as a changed day is then left alone.
+        DB::transaction(function () use ($staff, $day, $hours, $note, $by, $now): void {
+            // The day's shifts are made first, as a changed day is then left alone.
             Rota::make($staff, $now);
 
-            $refusal = static::refusalToAdd($staff, $branch, $day, $from, $until, $now);
+            $refusal = static::refusalToSetDay($staff, $day, $hours, $now);
 
             if ($refusal !== null) {
                 throw $refusal;
             }
 
-            $shift = new self;
-            $shift->forceFill(['organization_id' => $staff->organization_id, 'staff_id' => $staff->id, 'day' => $day->toDateString()]);
-            $shift->putAt($branch, $from, $until, $note, $by, $now);
-            DaysChanged::dispatch($staff, $shift->day, $shift->day, $by);
+            $toCome = static::toComeOn($staff, $day, $now);
+            $wanted = collect(self::windowsOn($staff, $day, $hours));
+            $going = $toCome->reject(fn (self $shift): bool => $wanted->contains(fn (array $window): bool => $shift->isAt($window)));
+            $new = $wanted->reject(fn (array $window): bool => $toCome->contains(fn (self $shift): bool => $shift->isAt($window)));
 
-            return $shift;
+            if ($going->isEmpty() && $new->isEmpty()) {
+                return;
+            }
+
+            foreach ($going as $shift) {
+                $shift->changeByHand(['taken_off_at' => $now->utc()], $note, $by, $now);
+            }
+
+            foreach ($new as $window) {
+                (new self)->changeByHand([...$window, 'organization_id' => $staff->organization_id, 'staff_id' => $staff->id, 'day' => $day->toDateString()], $note, $by, $now);
+            }
+
+            DaysChanged::dispatch($staff, $day, $day, $by);
         });
-    }
-
-    public static function refusalToAdd(Staff $staff, Branch $branch, CarbonImmutable $day, string $from, string $until, CarbonImmutable $now): ?ShiftRefused
-    {
-        if ($staff->trashed()) {
-            return ShiftRefused::staffArchived();
-        }
-
-        if (Rota::isOff($staff, $day)) {
-            return ShiftRefused::hasTimeOff();
-        }
-
-        return self::refusalToPut($staff, $branch, $day, $from, $until, $now);
     }
 
     /**
-     * Change the branch or the hours of this shift alone. One that has
-     * started keeps its hours; what was worked is on the clock-ins.
+     * Why the day can't be set to the hours, or null when it can: nobody is
+     * moved into the past, too far ahead, to a branch they don't work at or
+     * over another of their shifts, and trainers keep to their Trainer hours.
      *
-     * @throws ShiftRefused
+     * @param  list<array{branch_id: int, starts_at: string, ends_at: string}>  $hours
      */
-    public function change(Branch $branch, string $from, string $until, ?string $note, Staff $by, CarbonImmutable $now): void
+    public static function refusalToSetDay(Staff $staff, CarbonImmutable $day, array $hours, CarbonImmutable $now): ?ShiftRefused
     {
-        DB::transaction(function () use ($branch, $from, $until, $note, $by, $now): void {
-            Rota::lock($this->staff()->firstOrFail());
-            $this->refresh();
-            $refusal = $this->refusalToChange($branch, $from, $until, $now);
+        $gym = Organization::query()->findOrFail($staff->organization_id);
 
-            if ($refusal !== null) {
-                throw $refusal;
-            }
-
-            $this->putAt($branch, $from, $until, $note, $by, $now);
-            DaysChanged::dispatch($this->staff()->firstOrFail(), $this->day, $this->day, $by);
-        });
+        return match (true) {
+            $staff->trashed() => ShiftRefused::staffArchived(),
+            $staff->role === StaffRole::Trainer => ShiftRefused::trainersKeepTrainerHours(),
+            $day->toDateString() < $gym->today()->toDateString() => ShiftRefused::inThePast('day'),
+            $day->toDateString() > Rota::lastDay($gym)->toDateString() => ShiftRefused::tooFarAhead(intdiv(Rota::DAYS_AHEAD, 7)),
+            Rota::isOff($staff, $day) => ShiftRefused::hasTimeOff(),
+            default => self::refusalOfHours($staff, $day, $hours, $now),
+        };
     }
 
-    public function refusalToChange(Branch $branch, string $from, string $until, CarbonImmutable $now): ?ShiftRefused
+    /**
+     * The staff member's shifts on the day that haven't started: those
+     * setDay() changes.
+     *
+     * @return Collection<int, self>
+     */
+    public static function toComeOn(Staff $staff, CarbonImmutable $day, CarbonImmutable $now): Collection
     {
-        return match (true) {
-            $this->taken_off_at !== null => ShiftRefused::alreadyTakenOff(),
-            $this->hasStarted($now) => ShiftRefused::alreadyStarted(),
-            default => self::refusalToPut($this->staff()->firstOrFail(), $branch, $this->day, $from, $until, $now, $this),
-        };
+        return self::query()->where('staff_id', $staff->id)->onTheRota()->onDays($day, $day)->where('starts_at', '>', $now->utc())->orderBy('starts_at')->get();
     }
 
     /**
@@ -135,12 +143,7 @@ class Shift extends Model
                 throw $refusal;
             }
 
-            $this->forceFill([
-                'taken_off_at' => $now->utc(),
-                'changed_at' => $now->utc(),
-                'changed_by_staff_id' => $by->id,
-                'note' => self::tidy($note),
-            ])->save();
+            $this->changeByHand(['taken_off_at' => $now->utc()], $note, $by, $now);
 
             // One that is over was only put right, so there is nothing for them to know.
             if ($this->ends_at->greaterThan($now)) {
@@ -198,8 +201,8 @@ class Shift extends Model
      */
     public function putBack(): void
     {
-        if (static::anotherAt($this->staff_id, $this->starts_at, $this->ends_at, $this) !== null) {
-            throw ShiftRefused::overlapsAnother();
+        if (static::anotherAt($this->staff_id, $this->starts_at, $this->ends_at, [$this->id]) !== null) {
+            throw ShiftRefused::overlapsAnother('shift');
         }
 
         $this->forceFill([
@@ -222,63 +225,81 @@ class Shift extends Model
     }
 
     /**
-     * The staff member's other shift during the time, if any.
+     * The staff member's shift during the time, if any, but for those left
+     * out.
+     *
+     * @param  list<int>  $exceptIds
      */
-    public static function anotherAt(int $staffId, CarbonImmutable $startsAt, CarbonImmutable $endsAt, ?self $except = null): ?self
+    public static function anotherAt(int $staffId, CarbonImmutable $startsAt, CarbonImmutable $endsAt, array $exceptIds = []): ?self
     {
         return static::query()
             ->where('staff_id', $staffId)
             ->onTheRota()
             ->where('starts_at', '<', $endsAt->utc())
             ->where('ends_at', '>', $startsAt->utc())
-            ->when($except !== null, fn (Builder $query) => $query->whereKeyNot($except?->id))
+            ->whereKeyNot($exceptIds)
             ->first();
     }
 
     /**
-     * Why a shift can't be put at the branch and hours on the day, or null
-     * when it can: nobody is moved into the past, too far ahead, to a branch
-     * they don't work at or over another of their shifts, and trainers keep
-     * to their Trainer hours.
+     * @param  list<array{branch_id: int, starts_at: string, ends_at: string}>  $hours
      */
-    private static function refusalToPut(Staff $staff, Branch $branch, CarbonImmutable $day, string $from, string $until, CarbonImmutable $now, ?self $except = null): ?ShiftRefused
+    private static function refusalOfHours(Staff $staff, CarbonImmutable $day, array $hours, CarbonImmutable $now): ?ShiftRefused
     {
-        $gym = Organization::query()->findOrFail($staff->organization_id);
+        $theirBranches = $staff->branchesWorkedAt()->modelKeys();
+        $toCome = array_values(array_map(intval(...), static::toComeOn($staff, $day, $now)->modelKeys()));
+        $windows = self::windowsOn($staff, $day, $hours);
 
-        if ($staff->role === StaffRole::Trainer) {
-            return ShiftRefused::trainersKeepTrainerHours();
+        foreach ($windows as $index => $window) {
+            $refusal = match (true) {
+                StaffHour::time($hours[$index]['starts_at']) === StaffHour::time($hours[$index]['ends_at']) => ShiftRefused::lastsNoTime('shifts'),
+                ! in_array($window['branch_id'], $theirBranches, true) => ShiftRefused::notAtTheirBranch('shifts'),
+                $window['starts_at']->lessThan($now->startOfMinute()) => ShiftRefused::inThePast('shifts'),
+                collect($windows)->skip($index + 1)->contains(fn (array $other): bool => $window['starts_at']->lessThan($other['ends_at']) && $other['starts_at']->lessThan($window['ends_at'])) => ShiftRefused::hoursOverlap('shifts'),
+                static::anotherAt($staff->id, $window['starts_at'], $window['ends_at'], $toCome) !== null => ShiftRefused::overlapsAnother('shifts'),
+                default => null,
+            };
+
+            if ($refusal !== null) {
+                return $refusal;
+            }
         }
 
-        if (! $staff->worksAt($branch)) {
-            return ShiftRefused::notAtTheirBranch();
-        }
-
-        if (StaffHour::time($from) === StaffHour::time($until)) {
-            return ShiftRefused::lastsNoTime();
-        }
-
-        if ($day->greaterThan(Rota::lastDay($gym))) {
-            return ShiftRefused::tooFarAhead(intdiv(Rota::DAYS_AHEAD, 7));
-        }
-
-        [$startsAt, $endsAt] = Rota::moments($day, $from, $until, $gym->timezone);
-
-        return match (true) {
-            $startsAt->lessThan($now->startOfMinute()) => ShiftRefused::inThePast(),
-            static::anotherAt($staff->id, $startsAt, $endsAt, $except) !== null => ShiftRefused::overlapsAnother(),
-            default => null,
-        };
+        return null;
     }
 
-    private function putAt(Branch $branch, string $from, string $until, ?string $note, Staff $by, CarbonImmutable $now): void
+    /**
+     * The hours on the day as moments, in UTC.
+     *
+     * @param  list<array{branch_id: int, starts_at: string, ends_at: string}>  $hours
+     * @return list<array{branch_id: int, starts_at: CarbonImmutable, ends_at: CarbonImmutable}>
+     */
+    private static function windowsOn(Staff $staff, CarbonImmutable $day, array $hours): array
     {
-        $timezone = Organization::query()->findOrFail($this->organization_id)->timezone;
-        [$startsAt, $endsAt] = Rota::moments($this->day, $from, $until, $timezone);
+        $timezone = Organization::query()->findOrFail($staff->organization_id)->timezone;
 
+        return array_map(function (array $window) use ($day, $timezone): array {
+            [$startsAt, $endsAt] = Rota::moments($day, $window['starts_at'], $window['ends_at'], $timezone);
+
+            return ['branch_id' => $window['branch_id'], 'starts_at' => $startsAt, 'ends_at' => $endsAt];
+        }, $hours);
+    }
+
+    /**
+     * @param  array{branch_id: int, starts_at: CarbonImmutable, ends_at: CarbonImmutable}  $window
+     */
+    private function isAt(array $window): bool
+    {
+        return $this->branch_id === $window['branch_id'] && $this->starts_at->equalTo($window['starts_at']) && $this->ends_at->equalTo($window['ends_at']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function changeByHand(array $attributes, ?string $note, Staff $by, CarbonImmutable $now): void
+    {
         $this->forceFill([
-            'branch_id' => $branch->id,
-            'starts_at' => $startsAt,
-            'ends_at' => $endsAt,
+            ...$attributes,
             'changed_at' => $now->utc(),
             'changed_by_staff_id' => $by->id,
             'note' => self::tidy($note),
