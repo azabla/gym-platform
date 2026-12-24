@@ -8,6 +8,7 @@ use App\Http\Requests\Api\V1\Reports\CheckInsReportRequest;
 use App\Http\Requests\Api\V1\Reports\DailyClosingReportRequest;
 use App\Http\Requests\Api\V1\Reports\DiscountsReportRequest;
 use App\Http\Requests\Api\V1\Reports\LapsedMembersReportRequest;
+use App\Http\Requests\Api\V1\Reports\LatePartsReportRequest;
 use App\Http\Requests\Api\V1\Reports\LeadsReportRequest;
 use App\Http\Requests\Api\V1\Reports\MembershipsReportRequest;
 use App\Http\Requests\Api\V1\Reports\MembersReportRequest;
@@ -25,6 +26,7 @@ use App\Reports\DailyClosing;
 use App\Reports\DailyClosingReport;
 use App\Reports\DiscountsReport;
 use App\Reports\LapsedMembersReport;
+use App\Reports\LatePartsReport;
 use App\Reports\LeadsReport;
 use App\Reports\MembershipsReport;
 use App\Reports\MembersReport;
@@ -147,7 +149,8 @@ class ReportController extends Controller
 
     /**
      * Every member who still owes money, the most owed first, with the
-     * oldest unpaid membership and when they last paid, as a CSV file (ADR 0050).
+     * oldest unpaid membership, when they last paid, and what is late and
+     * due next of parts agreed, as a CSV file (ADR 0050, 0077).
      */
     public function membersWhoOwe(MembersWhoOweReportRequest $request, CurrentOrganization $currentOrganization): StreamedResponse
     {
@@ -162,6 +165,16 @@ class ReportController extends Controller
     public function overdueInvoices(OverdueInvoicesReportRequest $request, CurrentOrganization $currentOrganization): StreamedResponse
     {
         return Csv::download(new OverdueInvoicesReport($currentOrganization->get(), $request->branchIds()));
+    }
+
+    /**
+     * Every sale paid in parts with one late, the longest late first, with
+     * the member's phone, how much is late and what is still owed, as a CSV
+     * file (ADR 0077).
+     */
+    public function lateParts(LatePartsReportRequest $request, CurrentOrganization $currentOrganization): StreamedResponse
+    {
+        return Csv::download(new LatePartsReport($currentOrganization->get(), $request->branchIds()));
     }
 
     /**

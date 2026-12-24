@@ -4,15 +4,18 @@ namespace App\Http\Resources\V1;
 
 use App\Domains\Billing\Balances\MembershipBalance;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Visits\Visits;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Shared\Money\Money;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * @mixin Membership
@@ -35,6 +38,7 @@ class MembershipResource extends JsonResource
         self::attachBalances(...$memberships);
         self::attachVisitsUsed(...$memberships);
         self::attachOpenPaymentLinks(...$memberships);
+        AgreedParts::attachTo(...$memberships);
     }
 
     /**
@@ -95,6 +99,8 @@ class MembershipResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $seesParts = Gate::allows('viewAny', PaymentAgreement::class);
+
         return [
             'id' => $this->id,
             'member_id' => $this->member_id,
@@ -113,6 +119,10 @@ class MembershipResource extends JsonResource
             ],
             'amount_paid' => $this->whenLoaded('balance', fn (MembershipBalance $balance) => $balance->amountPaid),
             'balance_due' => $this->whenLoaded('balance', fn (MembershipBalance $balance) => $balance->balanceDue),
+            // What the member agreed to pay in parts; trainers aren't shown it (ADR 0077).
+            'due_now' => $seesParts ? $this->when($this->relationLoaded('agreementStanding'), fn (): ?Money => AgreedParts::dueNowOn($this->resource)) : null,
+            'parts' => $seesParts ? $this->when($this->relationLoaded('agreementStanding'), fn (): array => AgreedParts::of($this->resource)) : null,
+            'agreement' => $seesParts ? $this->when($this->relationLoaded('agreementStanding'), fn (): ?array => AgreedParts::agreementOn($this->resource)) : null,
             'valid_at_all_branches' => $this->valid_at_all_branches,
             'branches' => BranchResource::collection($this->whenLoaded('branches')),
             'visit_limit' => $this->visit_limit,

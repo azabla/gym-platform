@@ -83,6 +83,11 @@ final class AgreementRefused extends DomainException
         return new self(__('This agreement has already ended.'), 'agreement');
     }
 
+    public static function noneRunning(): self
+    {
+        return new self(__('No parts are agreed on this.'), 'agreement');
+    }
+
     public static function noReason(): self
     {
         return new self(__('Say why the agreement ends.'), 'reason');

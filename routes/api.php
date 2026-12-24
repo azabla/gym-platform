@@ -65,6 +65,7 @@ use App\Http\Controllers\Api\V1\Organizations\MembershipFreezeController;
 use App\Http\Controllers\Api\V1\Organizations\MoneyLogController;
 use App\Http\Controllers\Api\V1\Organizations\OfflineCheckInController;
 use App\Http\Controllers\Api\V1\Organizations\OrganizationSettingsController;
+use App\Http\Controllers\Api\V1\Organizations\PaymentAgreementController;
 use App\Http\Controllers\Api\V1\Organizations\PaymentController;
 use App\Http\Controllers\Api\V1\Organizations\PaymentLinkController;
 use App\Http\Controllers\Api\V1\Organizations\PlanController;
@@ -280,6 +281,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::get('reports/referrals', [ReportController::class, 'referrals'])->name('reports.referrals');
                 Route::get('reports/members-who-owe', [ReportController::class, 'membersWhoOwe'])->name('reports.members-who-owe');
                 Route::get('reports/overdue-invoices', [ReportController::class, 'overdueInvoices'])->name('reports.overdue-invoices');
+                Route::get('reports/late-parts', [ReportController::class, 'lateParts'])->name('reports.late-parts');
                 Route::get('reports/shop-sales', [ReportController::class, 'shopSales'])->name('reports.shop-sales');
                 Route::get('reports/stock', [ReportController::class, 'stock'])->name('reports.stock');
                 Route::get('reports/lapsed-members', [ReportController::class, 'lapsedMembers'])->name('reports.lapsed-members');
@@ -381,6 +383,13 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                     ->name('memberships.payments.store');
                 Route::post('memberships/{membership}/refunds', [RefundController::class, 'store'])
                     ->name('memberships.refunds.store');
+                // Paying what is owed in parts (ADR 0077).
+                Route::post('memberships/{membership}/agreement', [PaymentAgreementController::class, 'store'])->name('memberships.agreement.store');
+                Route::post('memberships/{membership}/agreement/end', [PaymentAgreementController::class, 'end'])->name('memberships.agreement.end');
+                Route::post('training-packs/{training_pack}/agreement', [PaymentAgreementController::class, 'storeForTraining'])->name('training-packs.agreement.store');
+                Route::post('training-packs/{training_pack}/agreement/end', [PaymentAgreementController::class, 'endForTraining'])->name('training-packs.agreement.end');
+                Route::post('class-passes/{class_pass}/agreement', [PaymentAgreementController::class, 'storeForClassPass'])->name('class-passes.agreement.store');
+                Route::post('class-passes/{class_pass}/agreement/end', [PaymentAgreementController::class, 'endForClassPass'])->name('class-passes.agreement.end');
                 Route::apiResource('payments', PaymentController::class)->only(['index', 'show']);
                 Route::post('payments/{payment}/void', [PaymentController::class, 'void'])
                     ->name('payments.void');

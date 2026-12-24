@@ -75,6 +75,7 @@ class CheckInController extends Controller
     private function answer(CheckIn $checkIn): JsonResponse
     {
         CheckInResource::loadDetails($checkIn);
+        CheckInResource::attachLateParts($checkIn);
 
         return (new CheckInResource($checkIn))->response()->setStatusCode(Response::HTTP_OK);
     }
