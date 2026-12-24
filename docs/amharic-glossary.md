@@ -244,6 +244,17 @@ Ethiopian date first, with the Gregorian date beside it.
 | sent by | የጋበዛቸው | የጋበዛቸውን መዝግብ | | |
 | invite code, invite link | የግብዣ ኮድ, የግብዣ ሊንክ | | | the staff invite is also ግብዣ; the page says which |
 
+### Paying in parts (ADR 0077)
+
+| English | Amharic | Button | Status | Notes |
+|---|---|---|---|---|
+| paying in parts | በዙር መክፈል | በዙር ክፈል | | |
+| part | ዙር (ዙሮች) | | የተከፈለ, ቀኑ ገና ያልደረሰ | also a run of a repeat (ADR 0066); the page says which |
+| to agree parts, agreement | መስማማት, በዙር የመክፈል ስምምነት | በዙር ለመክፈል ተስማማ | ስምምነት ተደርጓል | |
+| late | የመክፈያ ጊዜው ያለፈ | | | as an overdue invoice; not ዘግይቷል |
+| end an agreement | ማቋረጥ | ስምምነቱን አቋርጥ | ያበቃ | never ሰርዝ, as the money is still owed; the money log says ተቋርጧል |
+| still owed | ቀሪ ዕዳ | | | |
+
 ### Progress (ADR 0074)
 
 | English | Amharic | Button | Status | Notes |

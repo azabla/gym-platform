@@ -114,6 +114,8 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Sign-up page | A gym's public page, `/join/{gym}`, where people leave their name and phone and become leads (ADR 0075). |
 | Invite code | A member's own code, six letters and digits, for friends they send to the gym, typed at the desk or carried by their link to the sign-up page (ADR 0076). |
 | Refer a friend | What a gym gives when a member brings someone new: a promo code for the member once the friend's first plan is paid in full, and one for the friend when they are registered. Owners set both, or neither (ADR 0076). |
+| Agreement (paying in parts) | What a member and the desk agreed about the money owed on one membership, training pack or class pass: parts, each an amount by a day. Payments fill them in order, and one is late from the day after its date (ADR 0077). |
+| Due now | What a member paying in parts should pay today: what is late or due today or, with neither, the next part. Everything owed when no parts are agreed (ADR 0077). |
 | Visit pack | A plan that allows a number of visits within its dates, such as 10 visits in 60 days. A visit is a day with a check-in that let the member in (ADR 0016). |
 | Opening hours | When a branch is open, by weekday, in the gym's time zone. A branch without any is always open. Check-ins outside them are turned away. A closing time earlier than the opening time means after midnight, such as Friday 18:00–02:00 (ADR 0037). |
 | Closure | Days a branch is closed, or open other hours, such as a holiday or repairs, with a reason. It overrides the weekly hours on those days, and members of the branch are told by push when it starts within 14 days (ADR 0037), again at 09:00 the day before, and when it is taken back. A closure marked every year comes back on the same Ethiopian date (ADR 0039). |
@@ -236,6 +238,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0074](adr/0074-member-progress.md) | Member progress: body measurements and goals, recorded by the member, their trainers, owners and managers, seen only by them, with a chart and a message when a goal is reached |
 | [0075](adr/0075-leads-and-trials.md) | Leads and trials: people who ask about joining, their follow-ups and free trials, a public sign-up page, and who joined |
 | [0076](adr/0076-refer-a-friend.md) | Refer a friend: invite codes and links, who sent whom from lead to member, and a promo code for each side once the friend is registered and has paid for a first plan |
+| [0077](adr/0077-paying-in-parts.md) | Paying in parts: dates and amounts agreed for what is owed on a sale, within limits the owner sets, with reminders, who is late, and paying the next part in the app |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 
