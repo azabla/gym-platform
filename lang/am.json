@@ -2251,5 +2251,8 @@
     "{0} Everyone pays on time|{1} On 1 sale paid in parts|[2,*] On :count sales paid in parts": "{0} ሁሉም በጊዜው እየከፈሉ ነው|{1} በዙር በሚከፈል 1 ሽያጭ ላይ|[2,*] በዙር በሚከፈሉ :count ሽያጮች ላይ",
     "Every sale paid in parts with one late, the longest late first, with the member's phone, how much is late and what is still owed.": "የመክፈያ ጊዜው ያለፈ ዙር ያለው በዙር የሚከፈል እያንዳንዱ ሽያጭ፣ ብዙ የዘገየው ቀድሞ፣ ከአባሉ ስልክ፣ ጊዜው ካለፈው መጠንና ከቀሪው ዕዳ ጋር።",
     "Agreed Parts": "በዙር የመክፈል ስምምነቶች",
-    "No parts are agreed on this.": "በዚህ ላይ በዙር ለመክፈል ስምምነት የለም።"
+    "No parts are agreed on this.": "በዚህ ላይ በዙር ለመክፈል ስምምነት የለም።",
+    "Changed to :plan.": "ወደ :plan ተቀይሯል።",
+    "The member is already on this plan. Renew it instead.": "አባሉ አስቀድሞ በዚህ ጥቅል ላይ ናቸው። በምትኩ ያድሱት።",
+    "This plan isn't on sale at the member's home branch.": "ይህ ጥቅል አባሉ በተመዘገቡበት ቅርንጫፍ አይሸጥም።"
 }

@@ -14,6 +14,7 @@ use App\Domains\Memberships\Events\MembershipFrozen;
 use App\Domains\Memberships\Exceptions\MembershipRefused;
 use App\Domains\Memberships\Policies\MembershipPolicy;
 use App\Domains\Memberships\Pricing\PriceChoice;
+use App\Domains\Memberships\Pricing\UnusedPart;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
@@ -32,6 +33,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -40,9 +42,12 @@ use Illuminate\Support\Facades\DB;
  * is sold, and owners and managers may sell it at a discount. A member has at
  * most one membership on any day (cancelled ones don't count), which the
  * database enforces. Freezing it moves its end date later. See ADR 0006 and ADR 0007.
+ * Changing it to another plan ends it the day before and leaves its unused
+ * part unowed (ADR 0078).
  *
  * @property Money $list_price The plan's price on the day of sale (list_price_minor and currency).
  * @property Money $price What the member paid (price_minor and currency).
+ * @property int|null $unused_minor What the unused part was worth when it was changed to another plan, null unless it was.
  */
 #[UseFactory(MembershipFactory::class)]
 #[UsePolicy(MembershipPolicy::class)]
@@ -485,6 +490,92 @@ class Membership extends Model
     }
 
     /**
+     * Why the membership can't be changed to the plan, or null when it can: it
+     * must be going on or still to come, and the plan another one on sale at
+     * the member's home branch (ADR 0078).
+     */
+    public function refusalToChangeTo(Plan $plan, CarbonImmutable $today): ?MembershipRefused
+    {
+        return match (true) {
+            $this->cancelled_at !== null => MembershipRefused::cancelled(),
+            $this->statusOn($today) === MembershipStatus::Expired => MembershipRefused::alreadyEnded(),
+            $plan->for_trials => MembershipRefused::planForTrials(),
+            $plan->id === $this->plan_id => MembershipRefused::alreadyOnThePlan(),
+            ! Plan::query()->onSaleAt((int) $this->homeBranchIdOfTheMember())->whereKey($plan->id)->exists() => MembershipRefused::planNotSoldAtTheirBranch(),
+            default => null,
+        };
+    }
+
+    /**
+     * The day a plan it is changed to starts: today, or its own first day
+     * when that is still to come.
+     */
+    public function changesOn(CarbonImmutable $today): CarbonImmutable
+    {
+        return $this->starts_on->max($today);
+    }
+
+    /**
+     * Change the membership to another plan, which starts today for its full
+     * length, at the price Pricing chose or a discount staff typed (ADR 0078).
+     * This one ends yesterday, or is cancelled when it has no day before the
+     * change, and its freezes from then on are ended. Memberships queued after
+     * it move to follow the new one. Its unused part is no longer owed; the
+     * money paid for it is moved by Billing, so call it only through
+     * PlanChange::make(), which logs it too. See refusalToChangeTo().
+     */
+    public function changeTo(Plan $plan, PriceChoice|Discount $price, Staff $changedBy, CarbonImmutable $today): self
+    {
+        return DB::transaction(function () use ($plan, $price, $changedBy, $today): self {
+            $changesOn = $this->changesOn($today);
+            $unused = UnusedPart::of($this, $today);
+            $daysLater = (int) $this->ends_on->diffInDays($plan->endsOnFor($changesOn));
+
+            $this->endFreezesFrom($changesOn);
+
+            if ($this->starts_on->isBefore($changesOn)) {
+                $this->ends_on = $changesOn->subDay();
+            } else {
+                $this->cancelled_at = CarbonImmutable::now();
+                $this->cancelledBy()->associate($changedBy);
+                $this->cancellation_reason = __('Changed to :plan.', ['plan' => $plan->name]);
+            }
+
+            $this->save();
+            $this->moveQueuedMemberships($daysLater);
+
+            $member = $this->member()->firstOrFail();
+            $new = $price instanceof Discount
+                ? self::sell($member, $plan, $changesOn, $changedBy, $price)
+                : self::sellAt($price, $member, $plan, $changesOn, $changedBy);
+
+            $this->changedTo()->associate($new);
+            $this->unused_minor = $unused->value->minor;
+            $this->save();
+
+            return $new;
+        });
+    }
+
+    /**
+     * What the member owes for the membership in all, paid or not: its price,
+     * less the unused part once it was changed to another plan.
+     */
+    public function charged(): Money
+    {
+        return $this->price->subtract($this->unusedValue());
+    }
+
+    /**
+     * What the part not used was worth when it was changed to another plan,
+     * nothing unless it was.
+     */
+    public function unusedValue(): Money
+    {
+        return Money::ofMinor($this->unused_minor ?? 0, $this->price->currency);
+    }
+
+    /**
      * The member's home branch, for the money log: read by id, so it works
      * outside a request too.
      */
@@ -539,6 +630,26 @@ class Membership extends Model
     public function discountGroup(): BelongsTo
     {
         return $this->belongsTo(DiscountGroup::class)->withTrashed();
+    }
+
+    /**
+     * The membership it was changed to, if it was (ADR 0078).
+     *
+     * @return BelongsTo<self, $this>
+     */
+    public function changedTo(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'changed_to_id');
+    }
+
+    /**
+     * The membership it was changed from, if it was (ADR 0078).
+     *
+     * @return HasOne<self, $this>
+     */
+    public function changedFrom(): HasOne
+    {
+        return $this->hasOne(self::class, 'changed_to_id');
     }
 
     /** @return BelongsTo<Staff, $this> */
@@ -615,6 +726,24 @@ class Membership extends Model
     }
 
     /**
+     * End the freezes from the day on: one going on ends the day before, and
+     * those still to come are removed. The end date is left as it is.
+     */
+    private function endFreezesFrom(CarbonImmutable $day): void
+    {
+        foreach ($this->freezes as $freeze) {
+            if (! $freeze->starts_on->isBefore($day)) {
+                $freeze->delete();
+            } elseif (! $freeze->ends_on->isBefore($day)) {
+                $freeze->ends_on = $day->subDay();
+                $freeze->save();
+            }
+        }
+
+        $this->unsetRelation('freezes');
+    }
+
+    /**
      * Move the member's memberships queued after this one by the given number of
      * days (later when positive), together with their freezes. When moving later
      * the furthest moves first, and when moving earlier the nearest moves first,
@@ -655,6 +784,7 @@ class Membership extends Model
             'ends_on' => 'immutable_date',
             'freeze_days_allowed' => 'integer',
             'visit_limit' => 'integer',
+            'unused_minor' => 'integer',
             'list_price' => AsMoney::class.':list_price_minor,currency',
             'price' => AsMoney::class.':price_minor,currency',
             'cancelled_at' => 'immutable_datetime',
