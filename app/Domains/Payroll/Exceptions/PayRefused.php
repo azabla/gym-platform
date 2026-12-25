@@ -88,6 +88,66 @@ final class PayRefused extends DomainException
         return new self(__('Say why.'), 'reason');
     }
 
+    public static function notApprovedYet(): self
+    {
+        return new self(__('This pay isn\'t approved yet. An owner approves it first.'), 'month');
+    }
+
+    public static function alreadyPaid(): self
+    {
+        return new self(__('This pay is already marked paid.'), 'month');
+    }
+
+    public static function notPaidYet(): self
+    {
+        return new self(__('This pay isn\'t marked paid.'), 'month');
+    }
+
+    public static function paidInTheFuture(): self
+    {
+        return new self(__('The day it was paid can\'t be after today.'), 'paid_on');
+    }
+
+    public static function methodNotForPay(): self
+    {
+        return new self(__('Choose cash, Telebirr, CBE Birr or a bank transfer.'), 'method');
+    }
+
+    public static function notPaidHereNow(): self
+    {
+        return new self(__('This person isn\'t paid here now. Set their pay first.'), 'staff_id');
+    }
+
+    public static function tooManyMonths(int $most): self
+    {
+        return new self(__('An advance is taken back over 1 to :most months.', ['most' => $most]), 'months');
+    }
+
+    public static function moreThanTheAdvance(string $left): self
+    {
+        return new self(__('Only :left of their advances is left to take back.', ['left' => $left]), 'amount');
+    }
+
+    public static function advanceAlreadyCancelled(): self
+    {
+        return new self(__('This advance is already cancelled.'), 'advance');
+    }
+
+    public static function advanceTakenBack(): self
+    {
+        return new self(__('Some of this advance was taken back from their pay already, so it can\'t be cancelled.'), 'advance');
+    }
+
+    public static function nothingLeftToPayOver(): self
+    {
+        return new self(__('Nothing is left to pay over for this month.'), 'month');
+    }
+
+    public static function alreadyUndone(): self
+    {
+        return new self(__('This is already undone.'), 'payment');
+    }
+
     public static function nothingToPay(): self
     {
         return new self(__('There is nothing to pay for this month.'), 'net');

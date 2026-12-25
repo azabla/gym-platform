@@ -5,6 +5,7 @@ namespace App\Reports;
 use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Billing\Enums\PaymentMethod;
+use App\Domains\Billing\Enums\StaffPayExpense;
 use App\Domains\Payroll\Enums\PayBasis;
 use App\Domains\Shared\Dates\ReadableDate;
 use Carbon\CarbonImmutable;
@@ -22,6 +23,7 @@ final class MoneyLogText
         $details = $record->details;
         $text = fn (string $key): string => isset($details[$key]) ? (string) $details[$key] : '';
         $date = fn (string $key): string => $text($key) === '' ? '' : ReadableDate::short(CarbonImmutable::parse($text($key)), app()->getLocale());
+        $staffPay = fn (): string => __(StaffPayExpense::tryFrom($text('kind'))?->label() ?? '');
         $month = fn (): string => ReadableDate::month(CarbonImmutable::parse($text('month')), app()->getLocale());
         $method = fn (): string => self::methodName($text('method'));
         $repeats = fn (): string => $text('frequency') === 'weekly'
@@ -130,6 +132,12 @@ final class MoneyLogText
             ActivityAction::PayApproved => __(':person\'s pay for :month approved: :net', ['person' => $text('person'), 'month' => $month(), 'net' => $text('net')])
                 .(str_starts_with($text('taken_off'), '0.00') ? '' : ' '.__('(:earned less :taken_off)', ['earned' => $text('earned'), 'taken_off' => $text('taken_off')])),
             ActivityAction::PaySentBack => __(':person\'s pay of :net for :month sent back: :reason', ['person' => $text('person'), 'month' => $month(), 'net' => $text('net'), 'reason' => $text('reason')]),
+            ActivityAction::PayPaid => __(':person\'s pay for :month: :net by :method, paid on :paid_on', ['person' => $text('person'), 'month' => $month(), 'net' => $text('net'), 'method' => $method(), 'paid_on' => $date('paid_on')]),
+            ActivityAction::PayPaymentUndone => __(':person\'s pay of :net for :month no longer marked paid: :reason', ['person' => $text('person'), 'month' => $month(), 'net' => $text('net'), 'reason' => $text('reason')]),
+            ActivityAction::AdvanceGiven => trans_choice('{1} Advance of :amount to :person by :method, taken back in 1 month|[2,*] Advance of :amount to :person by :method, taken back over :count months', (int) $text('months'), ['amount' => $text('amount'), 'person' => $text('person'), 'method' => $method()]),
+            ActivityAction::AdvanceCancelled => __('Advance of :amount to :person cancelled: :reason', ['amount' => $text('amount'), 'person' => $text('person'), 'reason' => $text('reason')]),
+            ActivityAction::PayTaxPaid => __(':what for :month paid over: :amount by :method, on :paid_on', ['what' => $staffPay(), 'month' => $month(), 'amount' => $text('amount'), 'method' => $method(), 'paid_on' => $date('paid_on')]),
+            ActivityAction::PayTaxUndone => __(':what of :amount for :month no longer recorded as paid over: :reason', ['what' => $staffPay(), 'amount' => $text('amount'), 'month' => $month(), 'reason' => $text('reason')]),
         };
 
         return ($details['backdated'] ?? false) === true ? $line.' · '.__('backdated') : $line;

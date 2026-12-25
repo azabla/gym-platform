@@ -37,6 +37,7 @@ class ExpenseResource extends JsonResource
             'receipt_url' => app(ExpenseReceipt::class)->urlFor($this->resource),
             'recorded_by' => $this->recordedBy === null ? null : ['id' => $this->recordedBy->id, 'name' => $this->recordedBy->user->name],
             'repeating_expense_id' => $this->repeating_expense_id,
+            'staff_pay' => $this->staff_pay_kind === null ? null : ['kind' => $this->staff_pay_kind->value, 'month' => $this->staff_pay_month?->format('Y-m')],
             'voided' => $this->voided_at !== null,
             'voided_at' => $this->voided_at?->toIso8601String(),
             'void_reason' => $this->void_reason,

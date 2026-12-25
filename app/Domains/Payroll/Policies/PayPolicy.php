@@ -50,7 +50,25 @@ final class PayPolicy
     }
 
     /**
-     * Approve months of pay, and send them back.
+     * Mark the person's approved pay as paid.
+     */
+    public function payPerson(User $user, Staff $person): bool
+    {
+        return $this->seePayOf($user, $person);
+    }
+
+    /**
+     * Record the month's income tax and pension as paid over, which is
+     * everyone's.
+     */
+    public function payAuthorities(User $user): bool
+    {
+        return $this->seePay($user) && $this->staffFor($user)?->works_at_all_branches === true;
+    }
+
+    /**
+     * Approve months of pay and send them back, give advances, and undo what
+     * was recorded as paid.
      */
     public function approvePay(User $user): bool
     {

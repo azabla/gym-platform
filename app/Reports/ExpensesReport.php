@@ -42,7 +42,7 @@ final class ExpensesReport extends Report
                 $expense->method->label(),
                 (string) $expense->payee,
                 (string) $expense->reference,
-                (string) $expense->note,
+                (string) ($expense->staffPayText() ?? $expense->note),
                 (string) $expense->recordedBy?->user?->name,
                 $expense->repeating_expense_id === null ? 'No' : 'Yes',
                 $expense->receipt_path === null ? 'No' : 'Yes',

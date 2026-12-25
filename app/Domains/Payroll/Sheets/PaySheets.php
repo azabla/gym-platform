@@ -16,6 +16,7 @@ use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Models\MonthPayLine;
 use App\Domains\Payroll\Models\PaySettings;
 use App\Domains\Payroll\Models\PayTerms;
+use App\Domains\Payroll\Models\SalaryAdvance;
 use App\Domains\Payroll\Statutory\IncomeTax;
 use App\Domains\Payroll\Statutory\Pension;
 use App\Domains\Shared\Money\Money;
@@ -54,6 +55,9 @@ final class PaySheets
         $toCarry = array_filter(PayTerms::inMonth($before, array_keys($open)), fn (PayTerms $one): bool => $approvedBefore->has($one->staff_id));
         $factsBefore = $this->factsOf($gym, $before, $toCarry, $people, $now);
         $settings = PaySettings::of($gym);
+        $openIds = array_keys($open);
+        $advancesDue = SalaryAdvance::dueBy($month, $openIds);
+        $advancesLeft = SalaryAdvance::leftOf($openIds);
         $extraPercent = $settings->extra_hours_percent;
         $sheets = [];
 
@@ -69,7 +73,7 @@ final class PaySheets
                     $suggested[] = self::carried($gym, $toCarry[$id], $before, $person, $approvedBefore->get($id), $factsBefore[$id], $extraPercent);
                 }
 
-                $sheets[$id] = self::workedOut($gym, $open[$id], $month, $person, $facts[$id], $suggested, $pay, $settings);
+                $sheets[$id] = self::workedOut($gym, $open[$id], $month, $person, $facts[$id], $suggested, $pay, $settings, self::hasLeftBy($gym, $person, $month) ? $advancesLeft[$id] : $advancesDue[$id], $advancesLeft[$id]);
             }
         }
 
@@ -215,7 +219,7 @@ final class PaySheets
      *
      * @param  list<Suggestion>  $suggested
      */
-    private static function workedOut(Organization $gym, PayTerms $terms, CarbonImmutable $month, Staff $person, MonthFacts $facts, array $suggested, ?MonthPay $pay, PaySettings $settings): PaySheet
+    private static function workedOut(Organization $gym, PayTerms $terms, CarbonImmutable $month, Staff $person, MonthFacts $facts, array $suggested, ?MonthPay $pay, PaySettings $settings, Money $advanceDue, Money $advanceLeft): PaySheet
     {
         $status = $pay === null ? MonthPayStatus::Preparing : $pay->status();
         $id = $pay?->id;
@@ -224,17 +228,7 @@ final class PaySheets
         $suggestions = [];
 
         foreach ($suggested as $suggestion) {
-            if ($suggestion->amount->isZero()) {
-                continue;
-            }
-
-            $decision = $kept->first(fn (MonthPayLine $line): bool => $line->kind === $suggestion->kind);
-            $stands = $decision !== null && $decision->suggested_minor === $suggestion->amount->minor;
-            $suggestions[] = new Suggestion($suggestion->kind, $suggestion->amount, $suggestion->details, $stands ? $decision->amount : null, $decision !== null && ! $stands);
-
-            if ($stands && ! $decision->amount->isZero()) {
-                $lines[] = new SheetLine($suggestion->kind, $decision->amount, $suggestion->details, note: $decision->note, id: $decision->id);
-            }
+            [$suggestions, $lines] = self::withDecision($suggestion, $kept, $suggestions, $lines);
         }
 
         foreach ($kept as $line) {
@@ -243,6 +237,12 @@ final class PaySheets
             }
         }
 
+        $lines = [...$lines, ...self::takenByLaw($lines, $terms, $settings, $month)];
+        // An advance is taken back only from what is left of the pay after everything else.
+        $payLeft = array_reduce($lines, fn (int $sum, SheetLine $line): int => $sum + $line->amount->minor, 0);
+        $advance = new Suggestion(PayLineKind::Advance, Money::ofMinor(-min($advanceDue->minor, max(0, $payLeft))), ['left_minor' => $advanceLeft->minor]);
+        [$suggestions, $lines] = self::withDecision($advance, $kept, $suggestions, $lines);
+
         return new PaySheet(
             staffId: $person->id,
             month: $month,
@@ -250,10 +250,45 @@ final class PaySheets
             basis: $terms->basis,
             rate: $terms->amount,
             facts: $facts,
-            lines: self::inOrder([...$lines, ...self::takenByLaw($lines, $terms, $settings, $month)]),
+            lines: self::inOrder($lines),
             suggestions: $suggestions,
             id: $id,
         );
+    }
+
+    /**
+     * The suggestion with what was decided about it, and the line it counts
+     * as. One of nothing isn't suggested, and a decision about another
+     * amount no longer stands.
+     *
+     * @param  Collection<int, MonthPayLine>  $kept
+     * @param  list<Suggestion>  $suggestions
+     * @param  list<SheetLine>  $lines
+     * @return array{0: list<Suggestion>, 1: list<SheetLine>}
+     */
+    private static function withDecision(Suggestion $suggestion, Collection $kept, array $suggestions, array $lines): array
+    {
+        if ($suggestion->amount->isZero()) {
+            return [$suggestions, $lines];
+        }
+
+        $decision = $kept->first(fn (MonthPayLine $line): bool => $line->kind === $suggestion->kind);
+        $stands = $decision !== null && $decision->suggested_minor === $suggestion->amount->minor;
+        $suggestions[] = new Suggestion($suggestion->kind, $suggestion->amount, $suggestion->details, $stands ? $decision->amount : null, $decision !== null && ! $stands);
+
+        if ($stands && ! $decision->amount->isZero()) {
+            $lines[] = new SheetLine($suggestion->kind, $decision->amount, $suggestion->details, isTaxed: $suggestion->kind !== PayLineKind::Advance, note: $decision->note, id: $decision->id);
+        }
+
+        return [$suggestions, $lines];
+    }
+
+    /**
+     * Whether the month is the last one the person is paid here.
+     */
+    private static function hasLeftBy(Organization $gym, Staff $person, CarbonImmutable $month): bool
+    {
+        return $person->deleted_at !== null && $person->deleted_at->setTimezone($gym->timezone)->format('Y-m') <= $month->format('Y-m');
     }
 
     /**

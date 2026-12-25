@@ -7,6 +7,9 @@ namespace App\Domains\Payroll\Models;
 use App\Casts\AsMoney;
 use App\Domains\Activity\Activity;
 use App\Domains\Activity\Enums\ActivityAction;
+use App\Domains\Billing\Enums\PaymentMethod;
+use App\Domains\Billing\Enums\StaffPayExpense;
+use App\Domains\Billing\Models\Expense;
 use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
@@ -15,6 +18,7 @@ use App\Domains\Payroll\Enums\MonthPayStatus;
 use App\Domains\Payroll\Enums\PayBasis;
 use App\Domains\Payroll\Enums\PayLineKind;
 use App\Domains\Payroll\Exceptions\PayRefused;
+use App\Domains\Payroll\PaidHow;
 use App\Domains\Payroll\Policies\PayPolicy;
 use App\Domains\Payroll\Sheets\PaySheet;
 use App\Domains\Payroll\Sheets\PaySheets;
@@ -34,7 +38,7 @@ use Illuminate\Support\Facades\DB;
  * One person's pay for one month (ADR 0080). Until an owner approves it, only
  * what people decided and typed is kept, and PaySheets works out the rest;
  * approving fixes every line. What changes in the month afterwards is
- * suggested in the next one.
+ * suggested in the next one. Paying it records one expense, once.
  *
  * @property int $id
  * @property int $organization_id
@@ -48,6 +52,12 @@ use Illuminate\Support\Facades\DB;
  * @property PayBasis|null $basis
  * @property Money|null $rate
  * @property array<string, int>|null $facts
+ * @property CarbonImmutable|null $paid_at
+ * @property int|null $paid_by_staff_id
+ * @property CarbonImmutable|null $paid_on
+ * @property PaymentMethod|null $paid_method
+ * @property string|null $paid_reference
+ * @property int|null $expense_id
  * @property-read Staff $staff
  * @property-read Collection<int, MonthPayLine> $lines
  */
@@ -59,6 +69,7 @@ class MonthPay extends Model
     public function status(): MonthPayStatus
     {
         return match (true) {
+            $this->paid_at !== null => MonthPayStatus::Paid,
             $this->approved_at !== null => MonthPayStatus::Approved,
             $this->sent_at !== null => MonthPayStatus::Waiting,
             default => MonthPayStatus::Preparing,
@@ -108,6 +119,11 @@ class MonthPay extends Model
         DB::transaction(function () use ($person, $month, $kind, $amount, $by, $note): void {
             $pay = self::opened($person, $month);
             $suggestion = $pay->sheet()->suggestionOf($kind) ?? throw PayRefused::nothingSuggested();
+            $left = SalaryAdvance::leftOf([$person->id])[$person->id];
+
+            if ($kind === PayLineKind::Advance && $amount->isGreaterThan($left)) {
+                throw PayRefused::moreThanTheAdvance($left->format());
+            }
 
             $pay->keepDecision($kind, $suggestion->amount, $suggestion->amount->isNegative() ? $amount->negate() : $amount, $suggestion->details, $by, $note);
         });
@@ -257,6 +273,84 @@ class MonthPay extends Model
     }
 
     /**
+     * Mark approved pay as paid out, which records it as an expense of the
+     * whole gym. Pay an advance took all of has nothing to pay out, and no
+     * expense.
+     *
+     * @throws PayRefused when it isn't approved, or was paid already
+     */
+    public function markPaid(PaidHow $how, Staff $by): void
+    {
+        DB::transaction(function () use ($how, $by): void {
+            $pay = self::lock($this);
+
+            if ($pay->approved_at === null) {
+                throw PayRefused::notApprovedYet();
+            }
+
+            if ($pay->paid_at !== null) {
+                throw PayRefused::alreadyPaid();
+            }
+
+            $net = $pay->sheet()->net();
+            $pay->forceFill([
+                'paid_at' => CarbonImmutable::now(),
+                'paid_by_staff_id' => $by->id,
+                'paid_on' => $how->on,
+                'paid_method' => $how->method,
+                'paid_reference' => $how->reference,
+                'expense_id' => $net->isPositive() ? Expense::recordStaffPay($by, StaffPayExpense::Pay, $pay->month, $net, $how->on, $how->method, $how->reference)->id : null,
+            ])->save();
+
+            Activity::record(ActivityAction::PayPaid, $pay, $by, null, [
+                'person' => $pay->staff->user->name,
+                'month' => $pay->month,
+                'net' => $net,
+                'method' => $how->method->value,
+                'paid_on' => $how->on,
+            ]);
+        });
+
+        $this->refresh();
+    }
+
+    /**
+     * Undo pay marked paid by mistake: its expense is voided, and it is
+     * approved and waiting to be paid again.
+     *
+     * @throws PayRefused
+     */
+    public function undoPayment(Staff $by, string $reason): void
+    {
+        if (trim($reason) === '') {
+            throw PayRefused::noReason();
+        }
+
+        DB::transaction(function () use ($by, $reason): void {
+            $pay = self::lock($this);
+
+            if ($pay->paid_at === null) {
+                throw PayRefused::notPaidYet();
+            }
+
+            if ($pay->expense_id !== null) {
+                Expense::query()->findOrFail($pay->expense_id)->voidStaffPay($by, $reason);
+            }
+
+            Activity::record(ActivityAction::PayPaymentUndone, $pay, $by, null, [
+                'person' => $pay->staff->user->name,
+                'month' => $pay->month,
+                'net' => $pay->sheet()->net(),
+                'reason' => trim($reason),
+            ]);
+
+            $pay->forceFill(['paid_at' => null, 'paid_by_staff_id' => null, 'paid_on' => null, 'paid_method' => null, 'paid_reference' => null, 'expense_id' => null])->save();
+        });
+
+        $this->refresh();
+    }
+
+    /**
      * Send the month back to be prepared again, approved or not: its amounts
      * are worked out afresh, and what was decided and typed stays.
      *
@@ -270,6 +364,10 @@ class MonthPay extends Model
 
         DB::transaction(function () use ($by, $reason): void {
             $pay = self::lock($this);
+
+            if ($pay->paid_at !== null) {
+                throw PayRefused::alreadyPaid();
+            }
 
             if ($pay->approved_at === null && $pay->sent_at === null) {
                 throw PayRefused::notSentYet();
@@ -345,6 +443,12 @@ class MonthPay extends Model
     public function approvedBy(): BelongsTo
     {
         return $this->belongsTo(Staff::class, 'approved_by_staff_id')->withTrashed();
+    }
+
+    /** @return BelongsTo<Staff, $this> */
+    public function paidBy(): BelongsTo
+    {
+        return $this->belongsTo(Staff::class, 'paid_by_staff_id')->withTrashed();
     }
 
     /**
@@ -451,6 +555,11 @@ class MonthPay extends Model
             'basis' => PayBasis::class,
             'rate' => AsMoney::class.':rate_minor,currency',
             'facts' => 'array',
+            'paid_at' => 'immutable_datetime',
+            'paid_by_staff_id' => 'integer',
+            'paid_on' => 'immutable_date',
+            'paid_method' => PaymentMethod::class,
+            'expense_id' => 'integer',
         ];
     }
 }

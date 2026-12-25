@@ -109,7 +109,7 @@ class ExpenseResource extends Resource
                 TextColumn::make('branch.name')->label(__('Branch'))->badge()->color('gray')->placeholder(__('The whole gym')),
                 Tables::badge('method'),
                 IconColumn::make('from_drawer')->label(__('From the drawer'))->boolean()->trueIcon(Heroicon::OutlinedInboxArrowDown)->falseIcon(null)->toggleable(),
-                TextColumn::make('payee')->label(__('Paid to'))->placeholder(__('None'))->searchable(['payee', 'reference', 'note']),
+                TextColumn::make('payee')->label(__('Paid to'))->placeholder(fn (Expense $record): string => $record->staffPayText() ?? __('None'))->searchable(['payee', 'reference', 'note']),
                 IconColumn::make('receipt_path')->label(__('Receipt'))->boolean()->state(fn (Expense $record): bool => $record->receipt_path !== null)->toggleable(),
                 TextColumn::make('recordedBy.user.name')->label(__('Recorded by'))->placeholder(__('Repeating'))->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('voided_at')->label(__('Voided'))->formatStateUsing(Dates::asDate(self::gymTimezone()))->badge()->color('danger')->placeholder(__('No'))->toggleable(),
@@ -155,7 +155,7 @@ class ExpenseResource extends Resource
                     TextEntry::make('paid_on')->label(__('Paid on'))->formatStateUsing(Dates::asDate()),
                     TextEntry::make('branch.name')->label(__('Branch'))->placeholder(__('The whole gym')),
                     TextEntry::make('method')->label(__('Method'))->badge()->formatStateUsing(fn (PaymentMethod $state): string => Badges::label($state)),
-                    TextEntry::make('payee')->label(__('Paid to'))->placeholder(__('None')),
+                    TextEntry::make('payee')->label(__('Paid to'))->placeholder(fn (Expense $record): string => $record->staffPayText() ?? __('None')),
                     TextEntry::make('reference')->label(__('Reference'))->placeholder(__('None'))->copyable(),
                     TextEntry::make('recordedBy.user.name')->label(__('Recorded by'))->placeholder(__('Repeating')),
                     TextEntry::make('note')->label(__('Note'))->placeholder(__('None'))->columnSpanFull(),
@@ -325,7 +325,7 @@ class ExpenseResource extends Resource
             ->label(__('Void'))
             ->icon(Heroicon::OutlinedXCircle)
             ->color('danger')
-            ->visible(fn (Expense $record): bool => $record->voided_at === null && Gate::allows('void', $record))
+            ->visible(fn (Expense $record): bool => $record->voided_at === null && $record->staff_pay_kind === null && Gate::allows('void', $record))
             ->modalIcon(Heroicon::OutlinedXCircle)
             ->modalHeading(__('Void this expense?'))
             ->modalDescription(fn (Expense $record): string => __(':amount for :category stays listed, but no longer counts towards what was spent.', ['amount' => $record->amount->format(), 'category' => $record->category->displayName()]))

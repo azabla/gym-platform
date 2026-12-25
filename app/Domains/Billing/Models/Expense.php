@@ -8,6 +8,7 @@ use App\Casts\AsMoney;
 use App\Domains\Activity\Activity;
 use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Billing\Enums\PaymentMethod;
+use App\Domains\Billing\Enums\StaffPayExpense;
 use App\Domains\Billing\Exceptions\ExpenseRefused;
 use App\Domains\Billing\Policies\ExpensePolicy;
 use App\Domains\Organizations\Enums\StaffRole;
@@ -15,6 +16,7 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\Shared\Dates\ReadableDate;
 use App\Domains\Shared\Money\Money;
 use Carbon\CarbonImmutable;
 use Database\Factories\ExpenseFactory;
@@ -26,6 +28,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 
 /**
  * Money the gym spent (ADR 0047): on a category, at a branch or for the whole
@@ -51,6 +54,8 @@ use Illuminate\Support\Facades\DB;
  * @property int|null $repeating_expense_id
  * @property CarbonImmutable|null $voided_at
  * @property string|null $void_reason
+ * @property StaffPayExpense|null $staff_pay_kind
+ * @property CarbonImmutable|null $staff_pay_month
  * @property-read ExpenseCategory $category
  * @property-read Branch|null $branch
  * @property-read Staff|null $recordedBy
@@ -106,6 +111,36 @@ class Expense extends Model
     public static function recordRepeating(RepeatingExpense $repeating, CarbonImmutable $paidOn): self
     {
         return self::store(null, $repeating, $repeating->category, $repeating->amount, $paidOn, $repeating->method, $repeating->branch_id, $repeating->payee, null, $repeating->note, false);
+    }
+
+    /**
+     * Record money of staff pay (ADR 0080), for the whole gym and naming
+     * nobody: managers see their branches' expenses, never what someone is
+     * paid. Staff pay calls it in its own transaction and writes the money
+     * log itself; only it voids the expense again.
+     *
+     * @throws ExpenseRefused when the amount isn't above zero
+     */
+    public static function recordStaffPay(Staff $by, StaffPayExpense $for, CarbonImmutable $month, Money $amount, CarbonImmutable $paidOn, PaymentMethod $method, ?string $reference): self
+    {
+        if (! $amount->isPositive()) {
+            throw ExpenseRefused::nothingSpent();
+        }
+
+        $expense = new self;
+        $expense->forceFill([
+            'organization_id' => $by->organization_id,
+            'expense_category_id' => ExpenseCategory::defaultOf($by->organization_id, $for->category())->getKey(),
+            'amount' => $amount,
+            'paid_on' => $paidOn,
+            'method' => $method,
+            'reference' => self::tidy($reference),
+            'staff_pay_kind' => $for,
+            'staff_pay_month' => $month->startOfMonth(),
+            'recorded_by_staff_id' => $by->getKey(),
+        ])->save();
+
+        return $expense;
     }
 
     /**
@@ -177,11 +212,15 @@ class Expense extends Model
                 throw ExpenseRefused::alreadyVoided();
             }
 
+            if ($expense->staff_pay_kind !== null) {
+                throw ExpenseRefused::undoneInStaffPay();
+            }
+
             if ($by->role === StaffRole::Receptionist && $expense->cash_count_id !== null) {
                 throw ExpenseRefused::alreadyCounted();
             }
 
-            $this->forceFill(['voided_at' => CarbonImmutable::now(), 'voided_by_staff_id' => $by->getKey(), 'void_reason' => trim($reason)])->save();
+            $this->markVoided($by, $reason);
 
             Activity::record(ActivityAction::ExpenseVoided, $this, $by, $this->branch_id, [
                 'category' => $this->category()->withTrashed()->first()?->displayName(),
@@ -189,6 +228,35 @@ class Expense extends Model
                 'reason' => trim($reason),
             ]);
         });
+    }
+
+    /**
+     * Void an expense of staff pay, when the payment it was for is undone
+     * there; staff pay writes the money log.
+     */
+    public function voidStaffPay(Staff $by, string $reason): void
+    {
+        if ($this->staff_pay_kind === null) {
+            throw new LogicException('Only an expense of staff pay is voided by staff pay.');
+        }
+
+        $this->markVoided($by, $reason);
+    }
+
+    /**
+     * What of staff pay it was for, such as "Staff pay for Dec 2026", in the
+     * reader's language, or null when it was for something else.
+     */
+    public function staffPayText(): ?string
+    {
+        return $this->staff_pay_kind === null || $this->staff_pay_month === null
+            ? null
+            : __(':what for :month', ['what' => __($this->staff_pay_kind->label()), 'month' => ReadableDate::month($this->staff_pay_month, app()->getLocale())]);
+    }
+
+    private function markVoided(Staff $by, string $reason): void
+    {
+        $this->forceFill(['voided_at' => CarbonImmutable::now(), 'voided_by_staff_id' => $by->getKey(), 'void_reason' => trim($reason)])->save();
     }
 
     /**
@@ -343,6 +411,8 @@ class Expense extends Model
             'recorded_by_staff_id' => 'integer',
             'repeating_expense_id' => 'integer',
             'voided_at' => 'immutable_datetime',
+            'staff_pay_kind' => StaffPayExpense::class,
+            'staff_pay_month' => 'immutable_date',
         ];
     }
 }

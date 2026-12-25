@@ -45,8 +45,10 @@ use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Organizations\Tenancy\CurrentSupportVisit;
 use App\Domains\Organizations\Trainers\TrainerCalendar;
 use App\Domains\Organizations\Trainers\TrainerWeeks;
+use App\Domains\Payroll\Models\AuthorityPayment;
 use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Models\PaySettings;
+use App\Domains\Payroll\Models\SalaryAdvance;
 use App\Domains\Shared\PhoneNumber\Exceptions\InvalidPhoneNumber;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
 use App\Domains\Shifts\Standings\HoursForPay;
@@ -277,6 +279,8 @@ class AppServiceProvider extends ServiceProvider
             'class_pass' => ClassPass::class,
             'pay_settings' => PaySettings::class,
             'month_pay' => MonthPay::class,
+            'salary_advance' => SalaryAdvance::class,
+            'authority_payment' => AuthorityPayment::class,
         ]);
     }
 

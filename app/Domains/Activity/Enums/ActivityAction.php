@@ -63,6 +63,12 @@ enum ActivityAction: string
     case PaySettingsSet = 'pay_settings_set';
     case PayApproved = 'pay_approved';
     case PaySentBack = 'pay_sent_back';
+    case PayPaid = 'pay_paid';
+    case PayPaymentUndone = 'pay_payment_undone';
+    case AdvanceGiven = 'advance_given';
+    case AdvanceCancelled = 'advance_cancelled';
+    case PayTaxPaid = 'pay_tax_paid';
+    case PayTaxUndone = 'pay_tax_undone';
 
     public function label(): string
     {
@@ -121,6 +127,12 @@ enum ActivityAction: string
             self::PaySettingsSet => 'Staff pay settings changed',
             self::PayApproved => 'Staff pay approved',
             self::PaySentBack => 'Staff pay sent back',
+            self::PayPaid => 'Staff paid',
+            self::PayPaymentUndone => 'Staff payment undone',
+            self::AdvanceGiven => 'Salary advance given',
+            self::AdvanceCancelled => 'Salary advance cancelled',
+            self::PayTaxPaid => 'Tax or pension paid over',
+            self::PayTaxUndone => 'Tax or pension payment undone',
         };
     }
 
@@ -131,7 +143,7 @@ enum ActivityAction: string
      */
     public static function aboutStaffPay(): array
     {
-        return [self::PayTermsSet, self::PaySettingsSet, self::PayApproved, self::PaySentBack];
+        return [self::PayTermsSet, self::PaySettingsSet, self::PayApproved, self::PaySentBack, self::PayPaid, self::PayPaymentUndone, self::AdvanceGiven, self::AdvanceCancelled, self::PayTaxPaid, self::PayTaxUndone];
     }
 
     /**
@@ -150,6 +162,6 @@ enum ActivityAction: string
      */
     public function isAlwaysFlagged(): bool
     {
-        return in_array($this, [self::PaymentRefunded, self::PaymentVoided, self::MembershipCancelled, self::PaymentLinkRefunded, self::ExpenseVoided, self::TrainingPackCancelled, self::ClassPassCancelled, self::CashHandoverCancelled, self::CashHandoverUnconfirmed, self::InvoiceCancelled], true);
+        return in_array($this, [self::PaymentRefunded, self::PaymentVoided, self::MembershipCancelled, self::PaymentLinkRefunded, self::ExpenseVoided, self::TrainingPackCancelled, self::ClassPassCancelled, self::CashHandoverCancelled, self::CashHandoverUnconfirmed, self::InvoiceCancelled, self::PayPaymentUndone, self::AdvanceCancelled, self::PayTaxUndone], true);
     }
 }
