@@ -404,7 +404,9 @@ class MonthPay extends Model
      */
     public function sheet(): PaySheet
     {
-        return app(PaySheets::class)->for($this->staff, $this->month, CarbonImmutable::now()) ?? throw PayRefused::notPaidHere();
+        return $this->approved_at === null
+            ? app(PaySheets::class)->for($this->staff, $this->month, CarbonImmutable::now()) ?? throw PayRefused::notPaidHere()
+            : PaySheets::fixed($this);
     }
 
     /**

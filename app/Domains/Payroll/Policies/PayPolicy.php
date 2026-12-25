@@ -8,6 +8,7 @@ use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Payroll\Models\MonthPay;
 
 /**
  * Staff pay (ADR 0080). Owners see and set everyone's; accountants see that
@@ -47,6 +48,25 @@ final class PayPolicy
         return $staff !== null
             && $this->seePayOf($user, $person)
             && ($staff->role === StaffRole::Owner || ($person->role !== StaffRole::Owner && ! $person->is($staff)));
+    }
+
+    /**
+     * Open My pay, with their own paid months.
+     */
+    public function seeOwnPay(User $user): bool
+    {
+        return $this->staffFor($user) !== null;
+    }
+
+    /**
+     * Read or print a payslip: their own once it is paid, and one of someone
+     * whose pay they see once it is approved.
+     */
+    public function seePayslip(User $user, MonthPay $pay): bool
+    {
+        $isTheirs = $pay->staff_id === $this->staffFor($user)?->id;
+
+        return ($isTheirs && $pay->paid_at !== null) || ($pay->approved_at !== null && $this->seePayOf($user, $pay->staff));
     }
 
     /**

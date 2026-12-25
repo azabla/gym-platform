@@ -24,6 +24,7 @@ use App\Domains\Payroll\Enums\PayLineKind;
 use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Models\PaySettings;
 use App\Domains\Payroll\Models\PayTerms;
+use App\Domains\Payroll\Sheets\PaySheets;
 use App\Domains\PlatformBilling\Models\GymInvoice;
 use App\Domains\PlatformBilling\Models\GymSubscription;
 use App\Domains\PlatformBilling\Models\PlatformPlan;
@@ -33,6 +34,8 @@ use App\Domains\Shifts\Models\ClockIn;
 use App\Domains\Shifts\Models\ClockInScreen;
 use App\Domains\Shifts\Models\Shift;
 use App\Filament\Staff\Pages\MyEarnings;
+use App\Filament\Staff\Pages\MyPay;
+use App\Filament\Staff\Pages\StaffPay;
 use App\Filament\Staff\Pages\StaffPayMonth;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
@@ -178,7 +181,14 @@ it('shows one person\'s pay for a month in Amharic', function () {
     expect($page->html())->toContain('የገቢ ግብር')
         ->and(latinWordsShownIn($page->html()))->toBe([])
         ->and(latinWordsShownIn($page->mountAction('approvePay')->getMountedActionModalHtml()))->toBe([])
-        ->and(latinWordsShownIn($page->unmountAction()->mountAction('setPay')->getMountedActionModalHtml()))->toBe([]);
+        ->and(latinWordsShownIn($page->unmountAction()->mountAction('setPay')->getMountedActionModalHtml()))->toBe([])
+        ->and(latinWordsShownIn($page->unmountAction()->mountAction('giveAdvance')->getMountedActionModalHtml()))->toBe([]);
+
+    $pay = MonthPay::approve($this->staff, $month, app(PaySheets::class)->for($this->staff, $month, CarbonImmutable::now())->net(), true, $this->staff);
+    $payslip = (string) $this->get(MyPay::payslipOf($pay))->assertOk()->getContent();
+    expect($payslip)->toContain('የገቢ ግብር')
+        ->and(latinWordsShownIn($payslip))->toBe([])
+        ->and(latinWordsShownIn(Livewire::test(StaffPay::class)->html()))->toBe([]);
 });
 
 it('shows every custom page and widget in Amharic', function () {

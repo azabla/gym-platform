@@ -40,7 +40,7 @@ final readonly class PaySheet
      */
     public function earned(): Money
     {
-        return $this->sumOf(fn (SheetLine $line): bool => $line->amount->isPositive());
+        return $this->totalOf(fn (SheetLine $line): bool => $line->amount->isPositive());
     }
 
     /**
@@ -48,7 +48,7 @@ final readonly class PaySheet
      */
     public function takenOff(): Money
     {
-        return $this->sumOf(fn (SheetLine $line): bool => $line->amount->isNegative())->negate();
+        return $this->totalOf(fn (SheetLine $line): bool => $line->amount->isNegative())->negate();
     }
 
     /**
@@ -57,7 +57,7 @@ final readonly class PaySheet
      */
     public function takenOffByTheGym(): Money
     {
-        return $this->sumOf(fn (SheetLine $line): bool => $line->amount->isNegative() && ! $line->kind->isStatutory())->negate();
+        return $this->totalOf(fn (SheetLine $line): bool => $line->amount->isNegative() && ! $line->kind->isStatutory())->negate();
     }
 
     /**
@@ -71,7 +71,7 @@ final readonly class PaySheet
         $pension = array_find($this->lines, fn (SheetLine $line): bool => $line->kind === PayLineKind::Pension);
 
         return [
-            'tax' => $this->sumOf(fn (SheetLine $line): bool => $line->kind === PayLineKind::IncomeTax)->negate(),
+            'tax' => $this->totalOf(fn (SheetLine $line): bool => $line->kind === PayLineKind::IncomeTax)->negate(),
             'pension' => $pension === null ? Money::zero() : $pension->amount->negate(),
             'gym_pension' => Money::ofMinor((int) ($pension->details['gym_minor'] ?? 0)),
         ];
@@ -82,7 +82,7 @@ final readonly class PaySheet
      */
     public function net(): Money
     {
-        return $this->sumOf(fn (SheetLine $line): bool => true);
+        return $this->totalOf(fn (SheetLine $line): bool => true);
     }
 
     /**
@@ -107,9 +107,11 @@ final readonly class PaySheet
     }
 
     /**
+     * The lines that count so, added up.
+     *
      * @param  callable(SheetLine): bool  $counts
      */
-    private function sumOf(callable $counts): Money
+    public function totalOf(callable $counts): Money
     {
         return array_reduce(
             array_filter($this->lines, $counts),

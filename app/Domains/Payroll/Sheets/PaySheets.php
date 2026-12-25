@@ -370,7 +370,7 @@ final class PaySheets
     /**
      * Pay approved, as it was fixed. A suggestion left out isn't a line.
      */
-    private static function fixed(MonthPay $pay): PaySheet
+    public static function fixed(MonthPay $pay): PaySheet
     {
         return new PaySheet(
             staffId: $pay->staff_id,

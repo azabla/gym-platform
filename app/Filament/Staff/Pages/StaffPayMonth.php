@@ -13,6 +13,7 @@ use App\Domains\Payroll\Exceptions\PayRefused;
 use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Models\MonthPayLine;
 use App\Domains\Payroll\Models\PaySettings;
+use App\Domains\Payroll\Models\SalaryAdvance;
 use App\Domains\Payroll\Sheets\PaySheet;
 use App\Domains\Payroll\Sheets\PaySheets;
 use App\Domains\Payroll\Sheets\SalariesElsewhere;
@@ -20,6 +21,8 @@ use App\Domains\Payroll\Sheets\SheetLine;
 use App\Domains\Payroll\Sheets\Suggestion;
 use App\Domains\Shared\Money\Money;
 use App\Filament\Staff\Actions\ApprovePayAction;
+use App\Filament\Staff\Actions\GiveAdvanceAction;
+use App\Filament\Staff\Actions\MarkPaidAction;
 use App\Filament\Staff\Actions\Refusals;
 use App\Filament\Staff\Actions\SetPayAction;
 use App\Filament\Staff\Support\Badges;
@@ -34,6 +37,7 @@ use Carbon\CarbonImmutable;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -143,6 +147,7 @@ class StaffPayMonth extends Page implements HasTable
                     ]),
                 ]),
             EmbeddedTable::make(),
+            $this->advancesSection(),
             Section::make(__('What they worked'))
                 ->description(__('From their clock-ins against the rota, on the days they are paid for.'))
                 ->icon(Heroicon::OutlinedClock)
@@ -236,7 +241,20 @@ class StaffPayMonth extends Page implements HasTable
                 ->visible(fn (): bool => $this->mayPrepare() && $this->sheet()->undecided() !== [])
                 ->action(fn (Action $action) => $this->try($action, fn () => MonthPay::acceptAll($this->staffOrFail(), $this->monthShown(), app(CurrentStaff::class)->get()))),
             $this->addAmountAction(),
+            MarkPaidAction::make()
+                ->record(fn (): ?Staff => $this->staff())
+                ->inMonth(fn (): CarbonImmutable => $this->monthShown())
+                ->visible(fn (): bool => $this->sheetOrNull()?->status === MonthPayStatus::Approved && Gate::allows('payPerson', [MonthPay::class, $this->staffOrFail()]))
+                ->after(fn () => $this->forget()),
+            Action::make('payslip')->label(__('Payslip'))
+                ->icon(Heroicon::OutlinedPrinter)
+                ->color('gray')
+                ->visible(fn (): bool => $this->sheetOrNull() !== null && ! $this->isOpen())
+                ->url(fn (): string => MyPay::payslipOf($this->payOrFail()), shouldOpenInNewTab: true),
             ActionGroup::make([
+                GiveAdvanceAction::make()
+                    ->record(fn (): ?Staff => $this->staff())
+                    ->after(fn () => $this->forget()),
                 SetPayAction::make()
                     ->record(fn (): ?Staff => $this->staff())
                     ->inMonth(fn (): CarbonImmutable => $this->monthShown())
@@ -248,6 +266,7 @@ class StaffPayMonth extends Page implements HasTable
                         }
                     }),
                 $this->sendBackAction(),
+                $this->undoPaymentAction(),
             ]),
         ];
     }
@@ -328,6 +347,80 @@ class StaffPayMonth extends Page implements HasTable
                 Textarea::make('reason')->label(__('Reason'))->required()->maxLength(200)->rows(2)->placeholder(__('The bonus is missing')),
             ])
             ->action(fn (array $data, Action $action) => $this->try($action, fn () => $this->payOrFail()->sendBack(app(CurrentStaff::class)->get(), (string) $data['reason']), __('Sent back.')));
+    }
+
+    private function undoPaymentAction(): Action
+    {
+        return Action::make('undoPayment')->label(__('Not paid after all'))
+            ->icon(Heroicon::OutlinedArrowUturnLeft)
+            ->color('danger')
+            ->modalIcon(Heroicon::OutlinedArrowUturnLeft)
+            ->modalWidth(Width::Medium)
+            ->modalDescription(__('For pay marked paid by mistake: its expense is voided, and it waits to be paid again.'))
+            ->visible(fn (): bool => $this->sheetOrNull()?->status === MonthPayStatus::Paid && Gate::allows('approvePay', MonthPay::class))
+            ->schema([
+                Textarea::make('reason')->label(__('Reason'))->required()->maxLength(200)->rows(2)->placeholder(__('The transfer failed')),
+            ])
+            ->action(fn (array $data, Action $action) => $this->try($action, fn () => $this->payOrFail()->undoPayment(app(CurrentStaff::class)->get(), (string) $data['reason']), __('Undone.')));
+    }
+
+    /**
+     * The advances they were given and what is left to take back.
+     */
+    private function advancesSection(): Section
+    {
+        return Section::make(__('Advances'))
+            ->key('advances')
+            ->icon(Heroicon::OutlinedForward)
+            ->visible(fn (): bool => $this->advances()->isNotEmpty())
+            ->headerActions([
+                Action::make('cancelAdvance')->label(__('Cancel an advance'))
+                    ->icon(Heroicon::OutlinedXMark)
+                    ->color('danger')
+                    ->modalIcon(Heroicon::OutlinedXMark)
+                    ->modalWidth(Width::Medium)
+                    ->modalDescription(__('For one recorded by mistake, before any of it was taken back. Its expense is voided too.'))
+                    ->visible(fn (): bool => Gate::allows('approvePay', MonthPay::class))
+                    ->schema(fn (): array => [
+                        Select::make('advance_id')->label(__('Advance'))
+                            ->required()
+                            ->native(false)
+                            ->options($this->advances()->mapWithKeys(fn (SalaryAdvance $advance): array => [$advance->id => self::describe($advance)])->all()),
+                        Textarea::make('reason')->label(__('Reason'))->required()->maxLength(200)->rows(2)->placeholder(__('Never handed over')),
+                    ])
+                    ->action(fn (array $data, Action $action) => $this->try($action, fn () => $this->advances()->firstOrFail(fn (SalaryAdvance $advance): bool => $advance->id === (int) $data['advance_id'])->cancel(app(CurrentStaff::class)->get(), (string) $data['reason']), __('Advance cancelled.'))),
+            ])
+            ->schema([
+                TextEntry::make('advances')->hiddenLabel()
+                    ->state(fn (): array => $this->advances()->map(fn (SalaryAdvance $advance): string => self::describe($advance))->values()->all())
+                    ->listWithLineBreaks()
+                    ->bulleted(),
+                TextEntry::make('advances_left')->label(__('Still to take back'))
+                    ->state(fn (): string => SalaryAdvance::leftOf([$this->staffOrFail()->id])[$this->staffOrFail()->id]->format())
+                    ->helperText(__('After the months approved so far.'))
+                    ->weight(FontWeight::Bold),
+            ]);
+    }
+
+    /**
+     * Their advances not cancelled, newest first.
+     *
+     * @return Collection<int, SalaryAdvance>
+     */
+    private function advances(): Collection
+    {
+        $staff = $this->staff();
+
+        return $staff === null ? new Collection : SalaryAdvance::query()->running()->where('staff_id', $staff->id)->orderByDesc('given_on')->orderByDesc('id')->get()->toBase();
+    }
+
+    /**
+     * "3,000.00 ETB on 20 Nov 2026, taken back over 3 months".
+     */
+    private static function describe(SalaryAdvance $advance): string
+    {
+        return trans_choice('{1} :amount on :date, taken back in 1 month|[2,*] :amount on :date, taken back over :count months', $advance->months, ['amount' => $advance->amount->format(), 'date' => Dates::short($advance->given_on)])
+            .($advance->note === null ? '' : " ({$advance->note})");
     }
 
     /**
@@ -470,6 +563,7 @@ class StaffPayMonth extends Page implements HasTable
 
         return match (true) {
             $pay === null => null,
+            $pay->paid_on !== null => __('On :date', ['date' => Dates::short($pay->paid_on)]).($pay->expense_id === null ? '' : ', '.Badges::label($pay->paid_method)),
             $pay->approved_at !== null => __('By :name, :when', ['name' => (string) $pay->approvedBy?->user?->name, 'when' => Dates::asDateTime($timezone)($pay->approved_at)]),
             $pay->sent_at !== null => __('Sent by :name, :when', ['name' => (string) $pay->sentBy?->user?->name, 'when' => Dates::asDateTime($timezone)($pay->sent_at)]),
             default => null,
