@@ -25,6 +25,7 @@ use App\Domains\Memberships\Enums\LeadStatus;
 use App\Domains\Memberships\Enums\MembershipStatus;
 use App\Domains\Memberships\Enums\ScheduledOfferStatus;
 use App\Domains\Organizations\Enums\StaffRole;
+use App\Domains\Payroll\Enums\MonthPayStatus;
 use App\Domains\Training\Enums\TrainingPackStatus;
 use App\Domains\Training\Enums\TrainingSessionStatus;
 use BackedEnum;
@@ -65,6 +66,7 @@ final class Badges
             $value instanceof LeadNoteKind => $value->label(),
             $value instanceof AgreementStatus => $value->label(),
             $value instanceof AgreedPartStatus => $value->label(),
+            $value instanceof MonthPayStatus => $value->label(),
             $value instanceof StaffRole => Str::headline($value->value),
             $value instanceof TrainingSessionStatus && $value === TrainingSessionStatus::NoShow => 'No-show',
             $value instanceof ClassBookingStatus && $value === ClassBookingStatus::NoShow => 'No-show',
@@ -101,6 +103,12 @@ final class Badges
                 AgreedPartStatus::DueToday => 'warning',
                 AgreedPartStatus::Paid => 'success',
                 AgreedPartStatus::Upcoming, AgreedPartStatus::Ended => 'gray',
+            },
+            $value instanceof MonthPayStatus => match ($value) {
+                MonthPayStatus::Preparing => 'gray',
+                MonthPayStatus::Waiting => 'warning',
+                MonthPayStatus::Approved => 'info',
+                MonthPayStatus::Paid => 'success',
             },
             $value instanceof InvoiceStatus => match ($value) {
                 InvoiceStatus::Open => 'warning',
@@ -219,6 +227,12 @@ final class Badges
                 AgreedPartStatus::DueToday, AgreedPartStatus::Upcoming => Heroicon::OutlinedClock,
                 AgreedPartStatus::Paid => Heroicon::OutlinedCheckCircle,
                 AgreedPartStatus::Ended => Heroicon::OutlinedXCircle,
+            },
+            $value instanceof MonthPayStatus => match ($value) {
+                MonthPayStatus::Preparing => Heroicon::OutlinedPencilSquare,
+                MonthPayStatus::Waiting => Heroicon::OutlinedClock,
+                MonthPayStatus::Approved => Heroicon::OutlinedCheckBadge,
+                MonthPayStatus::Paid => Heroicon::OutlinedCheckCircle,
             },
             $value instanceof InvoiceStatus => match ($value) {
                 InvoiceStatus::Open => Heroicon::OutlinedClock,
