@@ -127,6 +127,24 @@ describe('allocation', function () {
     ]);
 });
 
+describe('a share', function () {
+    it('takes a part of a whole, rounded to the nearest santim', function (string $amount, int $part, int $whole, string $expected) {
+        expect(Money::of($amount)->share($part, $whole)->toDecimal())->toBe($expected);
+    })->with([
+        'half a month' => ['10000', 15, 30, '5000.00'],
+        'rounded down' => ['100', 1, 3, '33.33'],
+        'rounded up' => ['100', 2, 3, '66.67'],
+        'half a santim, away from zero' => ['0.01', 1, 2, '0.01'],
+        'below zero' => ['-0.01', 1, 2, '-0.01'],
+        'nothing' => ['10000', 0, 30, '0.00'],
+        'more than the whole' => ['100', 3, 2, '150.00'],
+    ]);
+
+    it('rejects a part of nothing', function () {
+        Money::of('100')->share(1, 0);
+    })->throws(InvalidMoneyAmount::class);
+});
+
 describe('comparison', function () {
     it('compares amounts', function () {
         $small = Money::of('10');

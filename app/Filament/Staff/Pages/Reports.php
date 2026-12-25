@@ -138,7 +138,7 @@ class Reports extends Page
                     __('Who did what with the gym\'s money in the period: payments, refunds, voids, sales, discounts, price changes, cash counts and expenses, with flagged ones marked.'),
                     Heroicon::OutlinedClipboardDocumentList,
                     DownloadReportAction::make('downloadMoneyLog')
-                        ->report(ActivityRecord::class, fn (ReportPeriod $period): MoneyLogReport => new MoneyLogReport($period)),
+                        ->report(ActivityRecord::class, fn (ReportPeriod $period): MoneyLogReport => new MoneyLogReport($period, app(CurrentStaff::class)->get())),
                     ActivityRecord::class,
                 ),
                 self::card(

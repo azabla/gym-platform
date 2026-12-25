@@ -59,6 +59,8 @@ enum ActivityAction: string
     case ClassPassTypePriced = 'class_pass_type_priced';
     case ClassPassSold = 'class_pass_sold';
     case ClassPassCancelled = 'class_pass_cancelled';
+    case PayTermsSet = 'pay_terms_set';
+    case PaySettingsSet = 'pay_settings_set';
 
     public function label(): string
     {
@@ -113,7 +115,30 @@ enum ActivityAction: string
             self::ClassPassTypePriced => 'Class pass price set',
             self::ClassPassSold => 'Class pass sold',
             self::ClassPassCancelled => 'Class pass cancelled',
+            self::PayTermsSet => 'Staff pay set',
+            self::PaySettingsSet => 'Staff pay settings changed',
         };
+    }
+
+    /**
+     * What staff are paid, which only owners and accountants see (ADR 0080).
+     *
+     * @return list<self>
+     */
+    public static function aboutStaffPay(): array
+    {
+        return [self::PayTermsSet, self::PaySettingsSet];
+    }
+
+    /**
+     * What was spent. The whole gym's, not one branch's, is seen only by
+     * owners and accountants, as the expenses themselves are (ADR 0047).
+     *
+     * @return list<self>
+     */
+    public static function aboutExpenses(): array
+    {
+        return [self::ExpenseRecorded, self::ExpenseVoided, self::RepeatingExpenseStarted, self::RepeatingExpenseChanged, self::RepeatingExpenseStopped];
     }
 
     /**

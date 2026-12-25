@@ -64,6 +64,7 @@ arch('organization-owned models are scoped to the current organization')
         'App\Domains\Training\Models',
         'App\Domains\Classes\Models',
         'App\Domains\Shifts\Models',
+        'App\Domains\Payroll\Models',
     ])
     ->toUseTrait(BelongsToOrganization::class)
     ->ignoring([Organization::class, PlatformPlan::class, AnnouncedHoliday::class]);
@@ -131,6 +132,14 @@ arch('Shifts, the rota (ADR 0079), knows gyms, branches and staff only, and is t
 arch('no domain depends on Shifts')
     ->expect(['App\Domains\Identity', 'App\Domains\Organizations', 'App\Domains\Members', 'App\Domains\Memberships', 'App\Domains\Billing', 'App\Domains\Attendance', 'App\Domains\Notifications', 'App\Domains\Announcements', 'App\Domains\Imports', 'App\Domains\PlatformBilling', 'App\Domains\Activity', 'App\Domains\Training', 'App\Domains\Classes'])
     ->not->toUse('App\Domains\Shifts');
+
+arch('Payroll, what staff are paid (ADR 0080), knows gyms, staff and Billing, which keeps the expense, and is told of hours and session earnings')
+    ->expect('App\Domains\Payroll')
+    ->not->toUse(['App\Domains\Members', 'App\Domains\Memberships', 'App\Domains\Attendance', 'App\Domains\Announcements', 'App\Domains\Imports', 'App\Domains\PlatformBilling', 'App\Domains\Training', 'App\Domains\Classes', 'App\Domains\Shifts']);
+
+arch('no domain depends on Payroll')
+    ->expect(['App\Domains\Identity', 'App\Domains\Organizations', 'App\Domains\Members', 'App\Domains\Memberships', 'App\Domains\Billing', 'App\Domains\Attendance', 'App\Domains\Notifications', 'App\Domains\Announcements', 'App\Domains\Imports', 'App\Domains\PlatformBilling', 'App\Domains\Activity', 'App\Domains\Training', 'App\Domains\Classes', 'App\Domains\Shifts'])
+    ->not->toUse('App\Domains\Payroll');
 
 arch('Activity, the money log every domain writes to, depends on no domain but Organizations, Identity and Shared (ADR 0046)')
     ->expect('App\Domains\Activity')

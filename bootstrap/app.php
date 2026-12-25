@@ -22,6 +22,7 @@ use App\Domains\Organizations\Exceptions\BranchClosureRefused;
 use App\Domains\Organizations\Exceptions\GymSuspended;
 use App\Domains\Organizations\Exceptions\StaffRefused;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Payroll\Exceptions\PayRefused;
 use App\Domains\Shifts\Exceptions\ClockInRefused;
 use App\Domains\Shifts\Exceptions\ShiftRefused;
 use App\Domains\Training\Exceptions\ProgressRefused;
@@ -141,7 +142,7 @@ return Application::configure(basePath: dirname(__DIR__))
             $exception->field => $exception->getMessage(),
         ]));
 
-        // Training a sale, booking or session change refuses (ADR 0052).
+        // A change to the rota it refuses, or a clock-in (ADR 0079).
         $exceptions->map(fn (ShiftRefused $exception) => ValidationException::withMessages([
             $exception->field => $exception->getMessage(),
         ]));
@@ -150,6 +151,12 @@ return Application::configure(basePath: dirname(__DIR__))
             $exception->field => $exception->getMessage(),
         ]));
 
+        // Something staff pay refuses (ADR 0080).
+        $exceptions->map(fn (PayRefused $exception) => ValidationException::withMessages([
+            $exception->field => $exception->getMessage(),
+        ]));
+
+        // Training a sale, booking or session change refuses (ADR 0052).
         $exceptions->map(fn (TrainingRefused $exception) => ValidationException::withMessages([
             $exception->field => $exception->getMessage(),
         ]));

@@ -6,6 +6,7 @@ namespace App\Filament\Staff\Support;
 
 use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Organizations\Tenancy\CurrentStaff;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Support\Icons\Heroicon;
@@ -46,7 +47,7 @@ final class ActivityHistory
         $timezone = app(CurrentOrganization::class)->get()->timezone;
         $lines = [];
 
-        foreach (ActivityRecord::query()->about($record)->with('staff.user')->limit(50)->get() as $activity) {
+        foreach (ActivityRecord::query()->about($record)->seenBy(app(CurrentStaff::class)->get())->with('staff.user')->limit(50)->get() as $activity) {
             $lines[] = implode(' · ', [
                 Dates::short($activity->occurred_at->setTimezone($timezone)).' '.$activity->occurred_at->setTimezone($timezone)->format('H:i'),
                 $activity->staff === null ? __('Online, or the platform') : $activity->staff->user->name,

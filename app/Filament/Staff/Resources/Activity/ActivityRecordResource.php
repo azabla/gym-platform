@@ -7,6 +7,8 @@ namespace App\Filament\Staff\Resources\Activity;
 use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Payroll\Models\PayTerms;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Resources\Activity\Pages\ListActivityRecords;
 use App\Filament\Staff\Resources\Concerns\LimitsToTheStaffMembersBranches;
@@ -23,6 +25,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
 use UnitEnum;
 
 /**
@@ -92,7 +95,10 @@ class ActivityRecordResource extends Resource
             ->filters([
                 Tables::dateRange('occurred_at', 'occurred_at', __('Done'), isMoment: true),
                 SelectFilter::make('action')->label(__('What'))->native(false)->multiple()
-                    ->options(collect(ActivityAction::cases())->mapWithKeys(fn (ActivityAction $action): array => [$action->value => __($action->label())])->all()),
+                    ->options(fn (): array => collect(ActivityAction::cases())
+                        ->reject(fn (ActivityAction $action): bool => in_array($action, ActivityAction::aboutStaffPay(), true) && Gate::denies('seePay', PayTerms::class))
+                        ->mapWithKeys(fn (ActivityAction $action): array => [$action->value => __($action->label())])
+                        ->all()),
                 SelectFilter::make('staff')->label(__('Who'))->native(false)->searchable()
                     ->options(fn (): array => Staff::query()->withTrashed()->with('user')->get()
                         ->mapWithKeys(fn (Staff $staff): array => [$staff->id => (string) $staff->user?->name])
@@ -115,7 +121,7 @@ class ActivityRecordResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        return ActivityRecord::query()->seenAtBranches(self::staffBranchIds());
+        return ActivityRecord::query()->seenAtBranches(self::staffBranchIds())->seenBy(app(CurrentStaff::class)->get());
     }
 
     public static function getPages(): array

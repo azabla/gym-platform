@@ -57,6 +57,7 @@ class ListActivityRecords extends ListRecords
                 filled($to) ? CarbonImmutable::parse((string) $to) : $today,
                 filled($branch) ? [(int) $branch] : app(CurrentStaff::class)->get()->limitedToBranchIds(),
             ),
+            app(CurrentStaff::class)->get(),
             filled($staff) ? (int) $staff : null,
             array_values(array_filter(array_map(fn (mixed $action): ?ActivityAction => ActivityAction::tryFrom((string) $action), (array) ($filters['action']['values'] ?? [])))),
             $flagged === null || $flagged === '' ? null : (bool) $flagged,

@@ -5,6 +5,7 @@ namespace App\Reports;
 use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Billing\Enums\PaymentMethod;
+use App\Domains\Payroll\Enums\PayBasis;
 use App\Domains\Shared\Dates\ReadableDate;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -117,6 +118,14 @@ final class MoneyLogText
             ActivityAction::RepeatingExpenseStarted => __(':category: :amount every month on day :day, from :starts_on', ['category' => $text('category'), 'amount' => $text('amount'), 'day' => $text('day'), 'starts_on' => $date('starts_on')]),
             ActivityAction::RepeatingExpenseChanged => __(':category every month changed from :from to :to', ['category' => $text('category'), 'from' => $text('from'), 'to' => $text('to')]),
             ActivityAction::RepeatingExpenseStopped => __(':category of :amount every month stopped', ['category' => $text('category'), 'amount' => $text('amount')]),
+            ActivityAction::PayTermsSet => $text('was_basis') === ''
+                ? __(':person\'s pay from :starts_on: :pay', ['person' => $text('person'), 'pay' => self::pay($text('basis'), $text('amount')), 'starts_on' => $date('starts_on')])
+                : __(':person\'s pay from :starts_on: :pay, was :was', ['person' => $text('person'), 'was' => self::pay($text('was_basis'), $text('was_amount')), 'pay' => self::pay($text('basis'), $text('amount')), 'starts_on' => $date('starts_on')]),
+            ActivityAction::PaySettingsSet => __('Income tax: :tax. Pension: :pension. Extra hours at :percent%', [
+                'tax' => ($details['takes_tax'] ?? false) === true ? __('taken') : __('not taken'),
+                'pension' => ($details['takes_pension'] ?? false) === true ? __('taken') : __('not taken'),
+                'percent' => $text('extra_hours_percent'),
+            ]),
         };
 
         return ($details['backdated'] ?? false) === true ? $line.' · '.__('backdated') : $line;
@@ -149,6 +158,19 @@ final class MoneyLogText
             ($details['created'] ?? false) === true => __(':what added: :discount', ['what' => $what, 'discount' => $discount]),
             $was !== '' => __(':what changed from :was to :discount', ['what' => $what, 'was' => $was, 'discount' => $discount]),
             default => __(':what changed: :discount', ['what' => $what, 'discount' => $discount]),
+        };
+    }
+
+    /**
+     * "12,000.00 ETB a month", what someone is paid (ADR 0080).
+     */
+    private static function pay(string $basis, string $amount): string
+    {
+        return match (PayBasis::tryFrom($basis)) {
+            PayBasis::Monthly => __(':amount a month', ['amount' => $amount]),
+            PayBasis::Hourly => __(':amount an hour', ['amount' => $amount]),
+            PayBasis::Sessions => __('for sessions only'),
+            PayBasis::None, null => __('not paid here'),
         };
     }
 

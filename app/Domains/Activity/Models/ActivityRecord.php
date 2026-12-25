@@ -6,6 +6,7 @@ namespace App\Domains\Activity\Models;
 
 use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Activity\Policies\ActivityRecordPolicy;
+use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
@@ -74,6 +75,48 @@ class ActivityRecord extends Model
         if ($branchIds !== null) {
             $query->where(fn (Builder $query) => $query->whereNull('branch_id')->orWhereIn('branch_id', $branchIds));
         }
+    }
+
+    /**
+     * What the staff member may see of the log, whichever branches they look
+     * at: managers don't see what the whole gym spent, as they don't see
+     * those expenses (ADR 0047), nor anything of staff pay (ADR 0080).
+     * Accountants limited to some branches see only what they did themselves
+     * with staff pay, and a platform support visit sees none of it.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function seenBy(Builder $query, Staff $staff): void
+    {
+        if (! in_array($staff->role, [StaffRole::Owner, StaffRole::Accountant], true)) {
+            $query->where(fn (Builder $query) => $query->whereNotNull('branch_id')->orWhereNotIn('action', self::valuesOf(ActivityAction::aboutExpenses())));
+        }
+
+        if (! self::showsStaffPayTo($staff)) {
+            $query->where(fn (Builder $query) => $query
+                ->whereNotIn('action', self::valuesOf(ActivityAction::aboutStaffPay()))
+                ->when($staff->exists && $staff->role === StaffRole::Accountant, fn (Builder $query) => $query->orWhere('staff_id', $staff->getKey())));
+        }
+    }
+
+    /**
+     * Whether everything about staff pay in the log is the staff member's to
+     * see: owners, and accountants at every branch. The owner a support visit
+     * acts as is never a saved staff record (ADR 0048).
+     */
+    public static function showsStaffPayTo(Staff $staff): bool
+    {
+        return $staff->exists && ($staff->role === StaffRole::Owner || ($staff->role === StaffRole::Accountant && $staff->works_at_all_branches));
+    }
+
+    /**
+     * @param  list<ActivityAction>  $actions
+     * @return list<string>
+     */
+    private static function valuesOf(array $actions): array
+    {
+        return array_map(fn (ActivityAction $action): string => $action->value, $actions);
     }
 
     /** @return BelongsTo<Staff, $this> */

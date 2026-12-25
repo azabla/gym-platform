@@ -20,7 +20,8 @@ class MoneyLogController extends Controller
     /**
      * The money log, newest first, 50 per page (ADR 0046, 0069): owners and
      * accountants see it all, managers their branches' and the gym-wide
-     * records. Filters: ?from= and ?to= (the gym's days), ?branch_id=,
+     * records, though not what the whole gym spent or what staff are paid
+     * (ADR 0080). Filters: ?from= and ?to= (the gym's days), ?branch_id=,
      * ?staff_id=, ?action[]= and ?flagged=0|1.
      */
     public function index(Request $request, CurrentStaff $currentStaff, CurrentOrganization $currentOrganization): AnonymousResourceCollection
@@ -47,6 +48,7 @@ class MoneyLogController extends Controller
             $request->filled('flagged') ? $request->boolean('flagged') : null,
         )
             ->seenAtBranches($request->filled('branch_id') ? [$request->integer('branch_id')] : $currentStaff->get()->limitedToBranchIds())
+            ->seenBy($currentStaff->get())
             ->when($request->filled('from'), fn ($query) => $query->where('occurred_at', '>=', CarbonImmutable::parse($request->string('from')->toString(), $timezone)->utc()))
             ->when($request->filled('to'), fn ($query) => $query->where('occurred_at', '<', CarbonImmutable::parse($request->string('to')->toString(), $timezone)->addDay()->utc()))
             ->with(['staff.user', 'branch'])

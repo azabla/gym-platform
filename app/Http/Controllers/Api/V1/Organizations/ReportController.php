@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Organizations;
 
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Reports\CheckInsReportRequest;
 use App\Http\Requests\Api\V1\Reports\DailyClosingReportRequest;
@@ -62,9 +63,9 @@ class ReportController extends Controller
      * what with the gym's money, optionally one staff member's, some
      * actions, or the flagged ones.
      */
-    public function moneyLog(MoneyLogReportRequest $request): StreamedResponse
+    public function moneyLog(MoneyLogReportRequest $request, CurrentStaff $currentStaff): StreamedResponse
     {
-        return Csv::download(new MoneyLogReport($request->period(), $request->staffId(), $request->actions(), $request->flagged()));
+        return Csv::download(new MoneyLogReport($request->period(), $currentStaff->get(), $request->staffId(), $request->actions(), $request->flagged()));
     }
 
     /**
