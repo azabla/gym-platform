@@ -21,6 +21,8 @@ enum PayLineKind: string
     case Missed = 'missed';
     case Late = 'late';
     case Deduction = 'deduction';
+    case IncomeTax = 'income_tax';
+    case Pension = 'pension';
 
     public function label(): string
     {
@@ -34,6 +36,8 @@ enum PayLineKind: string
             self::Missed => 'Missed shifts',
             self::Late => 'Late or gone early',
             self::Deduction => 'Deduction',
+            self::IncomeTax => 'Income tax',
+            self::Pension => 'Pension',
         };
     }
 
@@ -51,6 +55,14 @@ enum PayLineKind: string
     public function isTyped(): bool
     {
         return $this === self::Addition || $this === self::Deduction;
+    }
+
+    /**
+     * Whether the law takes it, rather than the gym.
+     */
+    public function isStatutory(): bool
+    {
+        return $this === self::IncomeTax || $this === self::Pension;
     }
 
     /**

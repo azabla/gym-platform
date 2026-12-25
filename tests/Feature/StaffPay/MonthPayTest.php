@@ -192,7 +192,7 @@ it('fixes what was approved, and suggests what changed afterwards in the next mo
     expect(($this->lines)())->toBe(['salary 8000.00', 'missed -800.00'])
         ->and(($this->sheet)()->net()->toDecimal())->toBe('7200.00')
         ->and(($this->undecided)($this->december))->toBe(['carried 1100.00'])
-        ->and(($this->sheet)($this->december)->suggestionOf(PayLineKind::Carried)->details)->toBe(['month' => '2026-11-01', 'sessions' => 0, 'extra_minutes' => 120, 'missed_minutes' => -480]);
+        ->and(($this->sheet)($this->december)->suggestionOf(PayLineKind::Carried)->details)->toBe(['month' => '2026-11-01', 'sessions' => 0, 'extra_minutes' => 120, 'missed_minutes' => -480, 'normal_minor' => 80_000]);
 
     MonthPay::acceptAll($this->hana, $this->december, $this->owner);
     expect(($this->sheet)($this->december)->net()->toDecimal())->toBe('9100.00')
@@ -233,7 +233,7 @@ it('refuses to approve what it can\'t, or what changed since the owner looked', 
     expect($approve('7,200'))->toBe('net: The pay changed while you looked at it: it is now 8,000.00 ETB. Check it again.');
 
     $uniform = MonthPay::addLine($this->hana, $this->november, PayLineKind::Deduction, Money::of('2,700'), 'Uniform', false, $this->owner);
-    expect($approve('5,300'))->toBe('agreed_in_writing: More than a third of the pay is taken off. That needs the person\'s agreement in writing.')
+    expect($approve('5,300'))->toBe('agreed_in_writing: The gym takes more than a third of the pay off. That needs the person\'s agreement in writing.')
         ->and($approve('5,300', true))->toBe('not refused')
         ->and($approve('5,300', true))->toBe('month: This pay is approved, so it can\'t change. An owner can send it back.')
         ->and(($this->refusal)(fn () => MonthPay::removeLine($uniform)))->toStartWith('month: This pay is approved')
@@ -314,4 +314,54 @@ it('lists who is paid in a month, those left before it out, and who has no pay s
         ->and($names(MonthPay::withoutPaySet($this->gym, $this->november, $accountant)))->toBe(['No pay set', 'The accountant'])
         ->and($unset->exists)->toBeTrue()
         ->and(MonthPayLine::query()->count())->toBe(0);
+});
+
+it('takes income tax and pension only when the gym and the person\'s pay both say so', function (array $gym, array $person, array $lines) {
+    PaySettings::of($this->gym)->set($gym[0], $gym[1], 150);
+    PayTerms::setFor($this->hana, PayBasis::Monthly, Money::of('10,000'), $this->november, $person[0], $person[1], $this->owner);
+
+    expect(($this->lines)())->toBe($lines);
+})->with([
+    'both' => [[true, true], [true, true], ['salary 10000.00', 'income_tax -1650.00', 'pension -700.00']],
+    'only tax for the person' => [[true, true], [true, false], ['salary 10000.00', 'income_tax -1650.00']],
+    'only pension for the gym' => [[false, true], [true, true], ['salary 10000.00', 'pension -700.00']],
+    'neither for the gym' => [[false, false], [true, true], ['salary 10000.00']],
+]);
+
+it('taxes sessions, extra hours and taxed additions, and takes pension on normal hours only', function () {
+    PaySettings::of($this->gym)->set(true, true, 150);
+    PayTerms::setFor($this->hana, PayBasis::Monthly, Money::of('8,000'), $this->november, true, true, $this->owner);
+    ($this->tenShifts)(3);
+    ($this->in)('2026-11-20', '10:00', '12:00');
+    ($this->session)($this->hana, '2026-11-05', '1,000');
+    MonthPay::acceptAll($this->hana, $this->november, $this->owner);
+    MonthPay::addLine($this->hana, $this->november, PayLineKind::Addition, Money::of('500'), 'Bonus', true, $this->owner);
+    MonthPay::addLine($this->hana, $this->november, PayLineKind::Addition, Money::of('600'), 'Taxi money paid back', false, $this->owner);
+    MonthPay::addLine($this->hana, $this->november, PayLineKind::Deduction, Money::of('100'), 'Lost key', false, $this->owner);
+
+    // Taxed: 8,000 + 1,000 + 300 + 500 - 800 = 9,000, so 1,400. Pension: 7% of 7,200.
+    $sheet = ($this->sheet)();
+    expect(($this->lines)())->toBe(['salary 8000.00', 'sessions 1000.00', 'extra_hours 300.00', 'addition 500.00', 'addition 600.00', 'missed -800.00', 'deduction -100.00', 'income_tax -1400.00', 'pension -504.00'])
+        ->and($sheet->net()->toDecimal())->toBe('7596.00')
+        ->and($sheet->takenOffByTheGym()->toDecimal())->toBe('900.00')
+        ->and(array_map(fn (Money $owed): string => $owed->toDecimal(), $sheet->owedToTheAuthorities()))->toBe(['tax' => '1400.00', 'pension' => '504.00', 'gym_pension' => '792.00']);
+
+    // Fixed once approved, whatever the gym turns off afterwards.
+    ($this->approve)();
+    PaySettings::of($this->gym)->set(false, false, 150);
+    expect(($this->sheet)()->net()->toDecimal())->toBe('7596.00');
+});
+
+it('takes pension on hours carried from the month before, not on sessions carried with them', function () {
+    $this->travelTo(($this->at)('2026-11-25 18:00'));
+    PaySettings::of($this->gym)->set(false, true, 150);
+    PayTerms::setFor($this->hana, PayBasis::Hourly, Money::of('100'), $this->november, false, true, $this->owner);
+    ($this->in)('2026-11-24');
+    ($this->approve)();
+    $this->travelTo(($this->at)('2026-12-02 10:00'));
+    ($this->in)('2026-11-27', '08:00', '12:00');
+    ($this->session)($this->hana, '2026-11-28', '300');
+    MonthPay::acceptAll($this->hana, $this->december, $this->owner);
+
+    expect(($this->lines)($this->december))->toBe(['hours 0.00', 'carried 700.00', 'pension -28.00']);
 });

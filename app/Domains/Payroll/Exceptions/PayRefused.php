@@ -100,7 +100,7 @@ final class PayRefused extends DomainException
 
     public static function needsTheirWrittenWord(): self
     {
-        return new self(__('More than a third of the pay is taken off. That needs the person\'s agreement in writing.'), 'agreed_in_writing');
+        return new self(__('The gym takes more than a third of the pay off. That needs the person\'s agreement in writing.'), 'agreed_in_writing');
     }
 
     public static function changedSinceSeen(string $net): self

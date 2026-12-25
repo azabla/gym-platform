@@ -16,6 +16,8 @@ use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Models\MonthPayLine;
 use App\Domains\Payroll\Models\PaySettings;
 use App\Domains\Payroll\Models\PayTerms;
+use App\Domains\Payroll\Statutory\IncomeTax;
+use App\Domains\Payroll\Statutory\Pension;
 use App\Domains\Shared\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -51,7 +53,8 @@ final class PaySheets
         $facts = $this->factsOf($gym, $month, $open, $people, $now);
         $toCarry = array_filter(PayTerms::inMonth($before, array_keys($open)), fn (PayTerms $one): bool => $approvedBefore->has($one->staff_id));
         $factsBefore = $this->factsOf($gym, $before, $toCarry, $people, $now);
-        $extraPercent = PaySettings::of($gym)->extra_hours_percent;
+        $settings = PaySettings::of($gym);
+        $extraPercent = $settings->extra_hours_percent;
         $sheets = [];
 
         foreach ($people as $id => $person) {
@@ -66,7 +69,7 @@ final class PaySheets
                     $suggested[] = self::carried($gym, $toCarry[$id], $before, $person, $approvedBefore->get($id), $factsBefore[$id], $extraPercent);
                 }
 
-                $sheets[$id] = self::workedOut($gym, $open[$id], $month, $person, $facts[$id], $suggested, $pay);
+                $sheets[$id] = self::workedOut($gym, $open[$id], $month, $person, $facts[$id], $suggested, $pay, $settings);
             }
         }
 
@@ -173,10 +176,13 @@ final class PaySheets
         $then = MonthFacts::fromArray($approved->facts ?? []);
         $amount = $now->sessionsEarned->subtract($then->sessionsEarned);
         $details = ['month' => $month->toDateString(), 'sessions' => $now->sessions - $then->sessions];
+        // The part for normal hours, which pension is taken from.
+        $normal = Money::zero();
 
         if ($terms->basis === PayBasis::Hourly) {
             $minutes = $now->hours->workedMinutes - $then->hours->workedMinutes;
-            $amount = $amount->add(self::hoursAt($terms->amount ?? Money::zero(), abs($minutes))->multiply($minutes <=> 0));
+            $normal = self::hoursAt($terms->amount ?? Money::zero(), abs($minutes))->multiply($minutes <=> 0);
+            $amount = $amount->add($normal);
             $details['worked_minutes'] = $minutes;
         }
 
@@ -192,13 +198,15 @@ final class PaySheets
                 $counted = $approved->lines->contains(fn (MonthPayLine $line): bool => $line->kind === $kind && ! $line->amount->isZero());
 
                 if ($minutes > 0 || ($minutes < 0 && $counted)) {
-                    $amount = $amount->add($salary->share(abs($minutes), $now->hours->rotaMinutes)->multiply($minutes <=> 0)->percentage($percent * 100));
+                    $change = $salary->share(abs($minutes), $now->hours->rotaMinutes)->multiply($minutes <=> 0)->percentage($percent * 100);
+                    $amount = $amount->add($change);
+                    $normal = $kind === PayLineKind::ExtraHours ? $normal : $normal->add($change);
                     $details[$detail] = $minutes;
                 }
             }
         }
 
-        return new Suggestion(PayLineKind::Carried, $amount, $details);
+        return new Suggestion(PayLineKind::Carried, $amount, [...$details, 'normal_minor' => $normal->minor]);
     }
 
     /**
@@ -207,7 +215,7 @@ final class PaySheets
      *
      * @param  list<Suggestion>  $suggested
      */
-    private static function workedOut(Organization $gym, PayTerms $terms, CarbonImmutable $month, Staff $person, MonthFacts $facts, array $suggested, ?MonthPay $pay): PaySheet
+    private static function workedOut(Organization $gym, PayTerms $terms, CarbonImmutable $month, Staff $person, MonthFacts $facts, array $suggested, ?MonthPay $pay, PaySettings $settings): PaySheet
     {
         $status = $pay === null ? MonthPayStatus::Preparing : $pay->status();
         $id = $pay?->id;
@@ -242,7 +250,7 @@ final class PaySheets
             basis: $terms->basis,
             rate: $terms->amount,
             facts: $facts,
-            lines: self::inOrder($lines),
+            lines: self::inOrder([...$lines, ...self::takenByLaw($lines, $terms, $settings, $month)]),
             suggestions: $suggestions,
             id: $id,
         );
@@ -273,6 +281,55 @@ final class PaySheets
         }
 
         return $lines;
+    }
+
+    /**
+     * The income tax and pension the law takes, for a gym that takes them
+     * and a person whose pay says so. Tax is on everything taxed, before the
+     * pension; pension only on what they earned in their normal hours.
+     *
+     * @param  list<SheetLine>  $lines
+     * @return list<SheetLine>
+     */
+    private static function takenByLaw(array $lines, PayTerms $terms, PaySettings $settings, CarbonImmutable $month): array
+    {
+        $taken = [];
+        $taxed = array_reduce($lines, fn (Money $sum, SheetLine $line): Money => $line->isTaxed ? $sum->add($line->amount) : $sum, Money::zero());
+        $normal = array_reduce($lines, fn (Money $sum, SheetLine $line): Money => $sum->add(self::forNormalHours($line)), Money::zero());
+
+        if ($settings->takes_tax && $terms->takes_tax && $taxed->isPositive()) {
+            $tax = IncomeTax::on($taxed, $month);
+
+            if ($tax->isPositive()) {
+                $taken[] = new SheetLine(PayLineKind::IncomeTax, $tax->negate(), ['on_minor' => $taxed->minor], isTaxed: false);
+            }
+        }
+
+        if ($settings->takes_pension && $terms->takes_pension && $normal->isPositive()) {
+            $pension = Pension::on($normal, $month);
+            $percentages = Pension::percentages($month);
+            $taken[] = new SheetLine(PayLineKind::Pension, $pension['person']->negate(), ['on_minor' => $normal->minor, 'percent' => $percentages['person'], 'gym_minor' => $pension['gym']->minor, 'gym_percent' => $percentages['gym']], isTaxed: false);
+        }
+
+        return $taken;
+    }
+
+    /**
+     * How much of the line is for the person's normal hours: their salary or
+     * hourly pay, less what they missed. Of what was carried from the month
+     * before, the part that was, and no more than was counted of it.
+     */
+    private static function forNormalHours(SheetLine $line): Money
+    {
+        if ($line->kind !== PayLineKind::Carried) {
+            return in_array($line->kind, [PayLineKind::Salary, PayLineKind::Hours, PayLineKind::Missed, PayLineKind::Late], true) ? $line->amount : Money::zero();
+        }
+
+        $normal = (int) ($line->details['normal_minor'] ?? 0);
+
+        return ($normal <=> 0) === ($line->amount->minor <=> 0)
+            ? Money::ofMinor(min(abs($normal), abs($line->amount->minor)) * ($normal <=> 0))
+            : Money::zero();
     }
 
     /**

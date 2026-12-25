@@ -2493,7 +2493,7 @@
     "Say why.": "ምክንያቱን ይጻፉ።",
     "There is nothing to pay for this month.": "ለዚህ ወር የሚከፈል ነገር የለም።",
     "More is taken off than the pay comes to. Leave some of it for next month.": "የሚቀነሰው ከደመወዙ ይበልጣል። የተወሰነውን ለቀጣዩ ወር ያቆዩ።",
-    "More than a third of the pay is taken off. That needs the person's agreement in writing.": "ከደመወዙ ከሲሶ በላይ እየተቀነሰ ነው። ይህ የሰውየውን የጽሑፍ ስምምነት ይፈልጋል።",
+    "The gym takes more than a third of the pay off. That needs the person's agreement in writing.": "ጂሙ ከደመወዙ ከሲሶ በላይ እየቀነሰ ነው። ይህ የሰውየውን የጽሑፍ ስምምነት ይፈልጋል።",
     "The pay changed while you looked at it: it is now :net. Check it again.": "ደመወዙ እየተመለከቱት ሳለ ተቀይሯል፤ አሁን :net ነው። እንደገና ያረጋግጡ።",
     "Staff pay approved": "የሰራተኛ ደመወዝ ጸድቋል",
     "Staff pay sent back": "የሰራተኛ ደመወዝ ተመልሷል",
@@ -2510,5 +2510,7 @@
     "Waiting for approval": "ማጽደቅ በመጠበቅ ላይ",
     "Approved": "የጸደቀ",
     "Addition": "ጭማሪ",
-    "Deduction": "ቅነሳ"
+    "Deduction": "ቅነሳ",
+    "Income tax": "የገቢ ግብር",
+    "Pension": "ጡረታ"
 }

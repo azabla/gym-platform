@@ -52,6 +52,32 @@ final readonly class PaySheet
     }
 
     /**
+     * What the gym takes off, above zero: what is taken off but for income
+     * tax and pension.
+     */
+    public function takenOffByTheGym(): Money
+    {
+        return $this->sumOf(fn (SheetLine $line): bool => $line->amount->isNegative() && ! $line->kind->isStatutory())->negate();
+    }
+
+    /**
+     * What the law takes from the pay and the gym owes for it, all above
+     * zero: the income tax, the person's pension and the gym's own part.
+     *
+     * @return array{tax: Money, pension: Money, gym_pension: Money}
+     */
+    public function owedToTheAuthorities(): array
+    {
+        $pension = array_find($this->lines, fn (SheetLine $line): bool => $line->kind === PayLineKind::Pension);
+
+        return [
+            'tax' => $this->sumOf(fn (SheetLine $line): bool => $line->kind === PayLineKind::IncomeTax)->negate(),
+            'pension' => $pension === null ? Money::zero() : $pension->amount->negate(),
+            'gym_pension' => Money::ofMinor((int) ($pension->details['gym_minor'] ?? 0)),
+        ];
+    }
+
+    /**
      * What the person is paid.
      */
     public function net(): Money
@@ -60,11 +86,11 @@ final readonly class PaySheet
     }
 
     /**
-     * Whether more than a third of the pay is taken off.
+     * Whether the gym takes more than a third of the pay off.
      */
     public function takesOffMoreThanAThird(): bool
     {
-        return $this->takenOff()->multiply(self::MOST_TAKEN_OFF)->isGreaterThan($this->earned());
+        return $this->takenOffByTheGym()->multiply(self::MOST_TAKEN_OFF)->isGreaterThan($this->earned());
     }
 
     /**
