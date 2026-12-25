@@ -71,15 +71,15 @@ class DemoTrainingSeeder extends Seeder
 
                 // A session a week since it started, at 07:00 where the gym is: the second missed.
                 for ($week = 0; $week < 3; $week++) {
-                    $session = $pack->book(CarbonImmutable::parse($startsOn->addWeeks($week)->addDays(1)->toDateString().' 07:00', $gym->timezone), 60, $owner, $now);
+                    $session = $pack->book(CarbonImmutable::parse(self::openDaysAfter($startsOn->addWeeks($week), 1)->toDateString().' 07:00', $gym->timezone), 60, $owner, $now);
                     $week === 1 ? $session->markNoShow($trainer, $now) : $session->markDone($trainer, $now);
                 }
 
-                $pack->book(CarbonImmutable::parse($today->addDays(2 + $index)->toDateString().' 18:00', $gym->timezone), 60, $owner, $now);
+                $pack->book(CarbonImmutable::parse(self::openDaysAfter($today, 2 + $index)->toDateString().' 18:00', $gym->timezone), 60, $owner, $now);
             }
 
             $pack = TrainingPack::query()->where('member_id', $members->first()?->id)->firstOrFail();
-            $pack->book(CarbonImmutable::parse($today->addDays(6)->toDateString().' 07:00', $gym->timezone), 60, null, $now);
+            $pack->book(CarbonImmutable::parse(self::openDaysAfter($today, 6)->toDateString().' 07:00', $gym->timezone), 60, null, $now);
 
             $this->command?->info('Demo Gym sells personal training: 2 trainers, 2 packages and 3 members\' training.');
 
@@ -146,6 +146,18 @@ class DemoTrainingSeeder extends Seeder
         $this->command?->info("{$member->full_name} bought 5 sessions with Abebe in the app.");
 
         return true;
+    }
+
+    /**
+     * The day so many open days after another: Main is closed on Sundays.
+     */
+    private static function openDaysAfter(CarbonImmutable $day, int $days): CarbonImmutable
+    {
+        for ($open = 0; $open < $days; $open += $day->isSunday() ? 0 : 1) {
+            $day = $day->addDay();
+        }
+
+        return $day;
     }
 
     private function trainer(Organization $gym, string $email, string $name, string $phone): Staff

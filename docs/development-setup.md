@@ -660,6 +660,14 @@ Staff shifts (ADR 0079): `make demo` gives the receptionist (`0911000002`) morni
 - **Jobs,** all in the scheduler: `php artisan shifts:make-ahead` (daily) keeps the rota four weeks ahead, `shifts:tell-who-is-late` (every 5 minutes) tells the branch's owners and managers once a shift, and `shifts:close-forgotten` (every 15 minutes) closes clock-outs forgotten two hours after the shift.
 - **The staff app:** `GET /api/v1/organizations/demo-gym/clock-in`, `POST …/clock-in` and `…/clock-out`, `GET …/my-shifts`, `…/rota`, `…/clock-ins`, `…/staff-hours` and `…/staff-in-now`.
 
+Staff pay (ADR 0080): `make demo` sets the pay of the receptionist (8,000 ETB a month), Marta (7,000) and Abebe (5,000, his sessions on top) from the 1st of last month, with that month's shifts: Marta missed one and is paid, Abebe waits for the owner, and the receptionist, late three times and given an advance of 2,000, is still to prepare. Selam and the others have no pay set.
+- **As the accountant** (`0911000003`): **Money > Staff pay**, and last month. Open the receptionist: accept or change what is suggested for being late and the advance, **Add an amount** (a bonus), then **Send for approval**. The list warns of the repeating Salaries expenses the demo also has.
+- **As the owner** (`0911000001`): **Approve** Abebe and the receptionist, one or several at once, then **Mark paid**; each is a Salaries expense of the whole gym that names nobody. Their pages have **Payslip**, **Give an advance** and **Not paid after all**. **Gym setup > Gym settings > Staff pay** turns income tax and pension on; have an accountant confirm the pension first.
+- **As Marta** (`0911000008`): **Shifts > My pay**, with the payslip to print. The receptionist's is there once they are paid.
+- **As the manager** (`0911000004`): no salary shows, neither in **Expenses** nor the **Money log**.
+- **Trainer pay** refuses **Record pay** for Abebe from last month on, as his sessions are in his staff pay; Selam's works as before.
+- **The staff app:** `GET /api/v1/organizations/demo-gym/staff-pay?month=`, `…/staff-pay/{staff id}`, `POST …/approve` and `…/mark-paid`, and `GET …/my-pay`.
+
 Personal training (ADR 0052): `make demo` adds two trainers, Abebe Kebede (`0911000006`, Main only, paid 40%) and Selam Tesfaye (`0911000007`, paid 250 ETB a session), the packages **10 sessions** and **5 sessions**, and three members' training sold three weeks ago with sessions done, missed, booked and one asked for in the app; staff passwords are `password`.
 - **As the owner** (`0911000001`): **Personal training > Training packages** manages what is sold. On a member's page, **Sell training** picks a package, branch, trainer and first day; the training's page then has **Take payment**, **Book session** and its sessions with what is used, booked and left.
 - **Sessions** lists today's, those to mark done or no-show, and those asked for in the app (counted on the menu), to **Confirm** or **Decline**.

@@ -58,21 +58,21 @@ class DemoShiftsSeeder extends Seeder
             ])->save();
 
             foreach ($days as $index => $day) {
-                $this->shift($gym, $desk, $main, $day, '06:00', '14:00');
-                $clockIn = $this->clockIn($desk, $main, $at($day, $index === 1 ? '06:25' : '05:57'), $at($day, $index === 3 ? '14:00' : '14:03'));
+                self::shift($gym, $desk, $main, $day, '06:00', '14:00');
+                $clockIn = self::clockIn($desk, $main, $at($day, $index === 1 ? '06:25' : '05:57'), $at($day, $index === 3 ? '14:00' : '14:03'));
 
                 if ($index === 3) {
                     $clockIn->closeForThem($at($day, '14:00'), $at($day, '16:00'));
                 }
 
-                $this->shift($gym, $marta, $main, $day, '14:00', '21:00');
+                self::shift($gym, $marta, $main, $day, '14:00', '21:00');
 
                 if ($index !== 2) {
-                    $this->clockIn($marta, $main, $at($day, '13:55'), $at($day, '21:01'));
+                    self::clockIn($marta, $main, $at($day, '13:55'), $at($day, '21:01'));
                 }
             }
 
-            $this->clockIn($marta, $main, $at($days[0], '08:00'), $at($days[0], '10:30'));
+            self::clockIn($marta, $main, $at($days[0], '08:00'), $at($days[0], '10:30'));
 
             foreach ([[$desk, '06:00', '14:00'], [$marta, '14:00', '21:00']] as [$staff, $from, $until]) {
                 StaffHour::setFor($staff, array_map(fn (int $weekday): array => ['weekday' => $weekday, 'branch_id' => $main->id, 'starts_at' => $from, 'ends_at' => $until], range(1, 6)), $owner, $now);
@@ -102,7 +102,7 @@ class DemoShiftsSeeder extends Seeder
     /**
      * A shift gone by: the rota only makes those to come.
      */
-    private function shift(Organization $gym, Staff $staff, Branch $branch, CarbonImmutable $day, string $from, string $until): void
+    public static function shift(Organization $gym, Staff $staff, Branch $branch, CarbonImmutable $day, string $from, string $until): void
     {
         [$startsAt, $endsAt] = Rota::moments($day, $from, $until, $gym->timezone);
 
@@ -116,7 +116,7 @@ class DemoShiftsSeeder extends Seeder
         ])->save();
     }
 
-    private function clockIn(Staff $staff, Branch $branch, CarbonImmutable $inAt, CarbonImmutable $outAt): ClockIn
+    public static function clockIn(Staff $staff, Branch $branch, CarbonImmutable $inAt, CarbonImmutable $outAt): ClockIn
     {
         $clockIn = new ClockIn;
         $clockIn->forceFill([

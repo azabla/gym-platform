@@ -16,8 +16,8 @@ use Database\Seeders\DemoActivitySeeder;
 use Database\Seeders\DemoTrainingSeeder;
 use Illuminate\Support\Facades\Notification;
 
-it('sells Demo Gym personal training with sessions done, missed, booked and asked for, once, telling no member', function () {
-    $this->travelTo(CarbonImmutable::parse('2026-12-01 10:00', 'Africa/Addis_Ababa'));
+it('sells Demo Gym personal training with sessions done, missed, booked and asked for, once, telling no member', function (string $today) {
+    $this->travelTo(CarbonImmutable::parse("{$today} 10:00", 'Africa/Addis_Ababa'));
     Notification::fake();
     $this->seed();
     $this->seed(DemoActivitySeeder::class);
@@ -40,4 +40,4 @@ it('sells Demo Gym personal training with sessions done, missed, booked and aske
         ->and(TrainingSession::query()->where('status', TrainingSessionStatus::Requested)->count())->toBe(1);
 
     Notification::assertNothingSent();
-});
+})->with(['Tuesday' => '2026-12-01', 'Friday' => '2026-12-04', 'Saturday' => '2026-12-05']);

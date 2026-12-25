@@ -278,6 +278,24 @@ Ethiopian date first, with the Gregorian date beside it.
 | extra (time) | ተጨማሪ | | | |
 | missed (a shift) | | | አልመጣም, ያልመጣባቸው ፈረቃዎች | አልተሳካም is a goal not reached |
 
+### Staff pay (ADR 0080)
+
+| English | Amharic | Button | Status | Notes |
+|---|---|---|---|---|
+| staff pay, salary | የሰራተኞች ደመወዝ, ደመወዝ | | | not ክፍያ, which is a member's payment |
+| my pay | የእኔ ደመወዝ | | | |
+| payslip | የደመወዝ ወረቀት | | | not ደረሰኝ, a receipt |
+| hourly rate | የሰዓት ክፍያ | | | |
+| income tax, pension | የገቢ ግብር, ጡረታ | | | |
+| paid over (tax, pension) | | | ገቢ ተደርጓል | |
+| salary advance | የደመወዝ ቅድሚያ | | | |
+| addition, bonus | ጭማሪ, ጉርሻ | | | ተጨማሪ ክፍያ is a charge |
+| deduction | ቅነሳ (ቅነሳዎች) | | | የተነሳ is taken off a list or the rota |
+| suggested | የታሰበ | | | |
+| approve | ማጽደቅ | አጽድቅ | የጸደቀ | |
+| waiting for approval | | | ማጽደቅ በመጠበቅ ላይ | |
+| send back | | መልሰህ ላክ | | |
+
 ### Progress (ADR 0074)
 
 | English | Amharic | Button | Status | Notes |
