@@ -38,6 +38,7 @@ use BackedEnum;
 use Carbon\CarbonImmutable;
 use Closure;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
@@ -63,6 +64,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection as BaseCollection;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Url;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use UnitEnum;
 
@@ -75,6 +77,14 @@ class StaffPay extends Page implements HasTable
 {
     use InteractsWithTable;
     use TranslatesItsTitle;
+
+    /**
+     * From the address, so a link can open it filtered.
+     *
+     * @var array<string, mixed>|null
+     */
+    #[Url(as: 'filters')]
+    public ?array $tableFilters = null;
 
     /** The status filter's value for people whose pay isn't set. */
     private const NOT_SET = 'not_set';
@@ -208,17 +218,19 @@ class StaffPay extends Page implements HasTable
                     }),
             ])
             ->recordActions([
-                ApprovePayAction::make()
-                    ->inMonth(fn (): CarbonImmutable => $this->month())
-                    ->visible(fn (Staff $record): bool => $this->isToApprove($record))
-                    ->after(fn () => $this->forget()),
-                MarkPaidAction::make()
-                    ->inMonth(fn (): CarbonImmutable => $this->month())
-                    ->visible(fn (Staff $record): bool => $this->isToPay($record))
-                    ->after(fn () => $this->forget()),
-                SetPayAction::make()
-                    ->inMonth(fn (): CarbonImmutable => $this->month())
-                    ->after(fn () => $this->forget()),
+                ActionGroup::make([
+                    ApprovePayAction::make()
+                        ->inMonth(fn (): CarbonImmutable => $this->month())
+                        ->visible(fn (Staff $record): bool => $this->isToApprove($record))
+                        ->after(fn () => $this->forget()),
+                    MarkPaidAction::make()
+                        ->inMonth(fn (): CarbonImmutable => $this->month())
+                        ->visible(fn (Staff $record): bool => $this->isToPay($record))
+                        ->after(fn () => $this->forget()),
+                    SetPayAction::make()
+                        ->inMonth(fn (): CarbonImmutable => $this->month())
+                        ->after(fn () => $this->forget()),
+                ]),
             ])
             ->toolbarActions([
                 $this->approveSelectedAction(),

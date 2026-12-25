@@ -140,7 +140,7 @@ class StaffPayMonth extends Page implements HasTable
                             ->state(fn (): string => $this->sheet()->earned()->format()),
                         TextEntry::make('taken_off')->label(__('Deductions'))
                             ->state(fn (): string => $this->sheet()->takenOff()->format()),
-                        TextEntry::make('net')->label(__('To pay'))
+                        TextEntry::make('net')->label(fn (): string => $this->sheet()->status === MonthPayStatus::Paid ? __('Paid') : __('To pay'))
                             ->state(fn (): string => $this->sheet()->net()->format())
                             ->weight(FontWeight::Bold)
                             ->helperText(fn (): ?string => $this->gymsPension()),

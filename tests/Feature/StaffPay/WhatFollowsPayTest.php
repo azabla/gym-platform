@@ -148,6 +148,10 @@ it('opens the month from an owner\'s inbox, and their own pay from anyone\'s', f
         ->assertSee('Staff pay to approve')
         ->callTableAction('open', $this->owner->notifications()->firstOrFail())
         ->assertRedirect(StaffPay::getUrl(['filters' => ['month' => ['value' => '2026-11']]]));
+    Livewire::withQueryParams(['filters' => ['month' => ['value' => '2026-11']]])->test(StaffPay::class)
+        ->assertSet('tableFilters.month.value', '2026-11')
+        ->assertTableActionHidden('approvePay', $this->hana);
+    Livewire::withQueryParams([])->test(StaffPay::class)->assertTableActionVisible('approvePay', $this->hana);
     Livewire::test(MyNotifications::class)->assertSee('Staff pay waits for you to approve it');
 
     $signIn($this->hana);
