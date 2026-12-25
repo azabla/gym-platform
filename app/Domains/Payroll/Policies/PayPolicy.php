@@ -50,6 +50,14 @@ final class PayPolicy
     }
 
     /**
+     * Approve months of pay, and send them back.
+     */
+    public function approvePay(User $user): bool
+    {
+        return $this->staffFor($user)?->role === StaffRole::Owner;
+    }
+
+    /**
      * Change how the gym works out pay: tax, pension and extra hours.
      */
     public function changePaySettings(User $user): bool

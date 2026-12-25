@@ -39,17 +39,22 @@ use App\Domains\Notifications\Sms\LogSmsSender;
 use App\Domains\Notifications\Sms\SmsSender;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Pay\SessionEarnings;
+use App\Domains\Organizations\Pay\WorkedHours;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Organizations\Tenancy\CurrentSupportVisit;
 use App\Domains\Organizations\Trainers\TrainerCalendar;
 use App\Domains\Organizations\Trainers\TrainerWeeks;
+use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Models\PaySettings;
 use App\Domains\Shared\PhoneNumber\Exceptions\InvalidPhoneNumber;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
+use App\Domains\Shifts\Standings\HoursForPay;
 use App\Domains\Training\Calendar\TrainerHoursAsWeeks;
 use App\Domains\Training\Calendar\TrainingOnTheCalendar;
 use App\Domains\Training\Models\TrainingPack;
 use App\Domains\Training\Models\TrainingPackage;
+use App\Domains\Training\Pay\EarningsForPay;
 use App\Filament\Staff\Support\SupportAccess;
 use App\Http\ApiDocs\DocumentTheGymInThePath;
 use App\Insights\Insight;
@@ -100,6 +105,10 @@ class AppServiceProvider extends ServiceProvider
 
         // Trainers' hours are their shifts (ADR 0079).
         $this->app->bind(TrainerWeeks::class, TrainerHoursAsWeeks::class);
+
+        // Staff pay is worked out from hours and session earnings (ADR 0080).
+        $this->app->bind(WorkedHours::class, HoursForPay::class);
+        $this->app->bind(SessionEarnings::class, EarningsForPay::class);
     }
 
     /**
@@ -267,6 +276,7 @@ class AppServiceProvider extends ServiceProvider
             'class_pass_type' => ClassPassType::class,
             'class_pass' => ClassPass::class,
             'pay_settings' => PaySettings::class,
+            'month_pay' => MonthPay::class,
         ]);
     }
 

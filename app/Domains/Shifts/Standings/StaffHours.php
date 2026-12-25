@@ -98,6 +98,7 @@ final class StaffHours
             earlyMinutes: (int) $of->sum(fn (ShiftStanding $standing): int => $standing->minutesEarly),
             missed: $of->filter(fn (ShiftStanding $standing): bool => $standing->state === ShiftState::Missed)->count(),
             toCheck: $clockIns->filter(fn (ClockIn $clockIn): bool => $clockIn->isToCheck())->count(),
+            missedMinutes: (int) $shifts->filter(fn (Shift $shift): bool => $standings[$shift->id]->state === ShiftState::Missed)->sum(fn (Shift $shift): int => $shift->minutes()),
         );
     }
 }

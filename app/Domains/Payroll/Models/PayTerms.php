@@ -92,6 +92,12 @@ class PayTerms extends Model
                 throw PayRefused::notPaidHereYet();
             }
 
+            $next = self::query()->where('staff_id', $person->id)->where('month', '>', $month->toDateString())->orderBy('month')->first();
+
+            if (MonthPay::anyApproved($person->id, $month, $next?->month)) {
+                throw PayRefused::monthsApproved();
+            }
+
             // A copy, as a model keeps the money it was asked for and would save it again.
             $was = $terms === null ? $before : clone $terms;
 

@@ -22,6 +22,7 @@ final class MoneyLogText
         $details = $record->details;
         $text = fn (string $key): string => isset($details[$key]) ? (string) $details[$key] : '';
         $date = fn (string $key): string => $text($key) === '' ? '' : ReadableDate::short(CarbonImmutable::parse($text($key)), app()->getLocale());
+        $month = fn (): string => ReadableDate::month(CarbonImmutable::parse($text('month')), app()->getLocale());
         $method = fn (): string => self::methodName($text('method'));
         $repeats = fn (): string => $text('frequency') === 'weekly'
             ? __('every :weekday', ['weekday' => ReadableDate::weekday((int) $text('day'), app()->getLocale())])
@@ -126,6 +127,9 @@ final class MoneyLogText
                 'pension' => ($details['takes_pension'] ?? false) === true ? __('taken') : __('not taken'),
                 'percent' => $text('extra_hours_percent'),
             ]),
+            ActivityAction::PayApproved => __(':person\'s pay for :month approved: :net', ['person' => $text('person'), 'month' => $month(), 'net' => $text('net')])
+                .(str_starts_with($text('taken_off'), '0.00') ? '' : ' '.__('(:earned less :taken_off)', ['earned' => $text('earned'), 'taken_off' => $text('taken_off')])),
+            ActivityAction::PaySentBack => __(':person\'s pay of :net for :month sent back: :reason', ['person' => $text('person'), 'month' => $month(), 'net' => $text('net'), 'reason' => $text('reason')]),
         };
 
         return ($details['backdated'] ?? false) === true ? $line.' · '.__('backdated') : $line;

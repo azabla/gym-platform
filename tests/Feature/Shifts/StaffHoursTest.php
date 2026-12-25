@@ -61,8 +61,9 @@ it('adds up a month: what was planned, worked, extra, late, left early, missed a
         earlyMinutes: 30,
         missed: 1,
         toCheck: 1,
+        missedMinutes: 8 * 60,
     ))
-        ->and(($this->hours)()[$this->selam->id])->toEqual(new HoursWorked(shifts: 1, plannedMinutes: 60, missed: 1))
+        ->and(($this->hours)()[$this->selam->id])->toEqual(new HoursWorked(shifts: 1, plannedMinutes: 60, missed: 1, missedMinutes: 60))
         ->and(($this->hours)([$this->bole->id]))->toEqual([$this->hana->id => new HoursWorked(workedMinutes: 135, extraMinutes: 135)]);
 });
 

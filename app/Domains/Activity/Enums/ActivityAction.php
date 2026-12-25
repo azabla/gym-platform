@@ -61,6 +61,8 @@ enum ActivityAction: string
     case ClassPassCancelled = 'class_pass_cancelled';
     case PayTermsSet = 'pay_terms_set';
     case PaySettingsSet = 'pay_settings_set';
+    case PayApproved = 'pay_approved';
+    case PaySentBack = 'pay_sent_back';
 
     public function label(): string
     {
@@ -117,6 +119,8 @@ enum ActivityAction: string
             self::ClassPassCancelled => 'Class pass cancelled',
             self::PayTermsSet => 'Staff pay set',
             self::PaySettingsSet => 'Staff pay settings changed',
+            self::PayApproved => 'Staff pay approved',
+            self::PaySentBack => 'Staff pay sent back',
         };
     }
 
@@ -127,7 +131,7 @@ enum ActivityAction: string
      */
     public static function aboutStaffPay(): array
     {
-        return [self::PayTermsSet, self::PaySettingsSet];
+        return [self::PayTermsSet, self::PaySettingsSet, self::PayApproved, self::PaySentBack];
     }
 
     /**
