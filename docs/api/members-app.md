@@ -412,6 +412,9 @@ The staff app registers its push token like the members app, with `"app": "staff
 | `staff_week_changed` | someone else changed the staff member's weekly shifts (ADR 0079) | `shifts_from`, a date | their own shifts from that day |
 | `staff_day_changed`, `staff_days_changed` | someone else changed their shifts on one day, or on several in a row, by hand or with time off | `shifts_from`, the first of the days | their own shifts from that day |
 | `staff_late` | someone hasn't clocked in for a shift that started longer ago than the gym lets pass, for owners and managers of the branch, once a shift | `shift_id` | that shift on the rota |
+| `staff_pay_to_approve` | staff pay for a month was sent for approval, for owners, once until nothing of the month waits (ADR 0080) | `pay_to_approve`, a month such as `2026-11` | that month of staff pay |
+| `staff_paid` | the staff member's month of pay was marked paid; it never says how much | `month_pay_id` | their own pay |
+| `staff_advance_given` | the staff member was given an advance on their salary; it never says how much | `salary_advance_id` | their own pay |
 | `staff_bill_issued`, `staff_bill_due_today`, `staff_bill_overdue`, `staff_bill_pauses_tomorrow`, `staff_bill_paused`, `staff_bill_paid`, `staff_bill_paid_reopened` | the platform's invoice to the gym, for owners only (ADR 0045) | `gym_invoice_id` | the platform bill |
 
 - **Every push** also has `notification_id` (mark it read with `POST notifications/{id}/read`) and `gym`, the gym's slug. Its title and body are in the staff member's message language.

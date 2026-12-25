@@ -71,6 +71,16 @@ final class StaffRecipients
     }
 
     /**
+     * Staff pay waiting for approval (ADR 0080): the owners.
+     *
+     * @return Collection<int, Staff>
+     */
+    public static function forPayToApprove(): Collection
+    {
+        return self::withRolesAt([StaffRole::Owner], null);
+    }
+
+    /**
      * Everyone who hears about members, at whatever branches they work: the
      * morning list is counted for each of them.
      *
@@ -95,7 +105,7 @@ final class StaffRecipients
     /**
      * The topics a role hears about, for choosing push and SMS (ADR 0035):
      * money for the roles that hear about money, members for those that hear
-     * about members, and everyone their own shifts (ADR 0079).
+     * about members, and everyone their own shifts and pay (ADR 0079, 0080).
      *
      * @return list<StaffNotificationTopic>
      */
@@ -123,6 +133,7 @@ final class StaffRecipients
         }
 
         $topics[] = StaffNotificationTopic::Shifts;
+        $topics[] = StaffNotificationTopic::Pay;
 
         return $topics;
     }

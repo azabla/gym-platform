@@ -149,6 +149,7 @@ class MyNotifications extends Page
             StaffNotificationTopic::Cash => __('Cash handed to you'),
             StaffNotificationTopic::Leads => __('Online sign-ups'),
             StaffNotificationTopic::Shifts => __('Shifts'),
+            StaffNotificationTopic::Pay => __('Pay'),
         };
     }
 
@@ -170,6 +171,9 @@ class MyNotifications extends Page
             StaffNotificationTopic::Shifts => in_array(self::staff()->role, [StaffRole::Owner, StaffRole::Manager], true)
                 ? __('Someone at your branches is late for their shift, or someone else changed your shifts.')
                 : __('Someone else changed your week or a day of your shifts.'),
+            StaffNotificationTopic::Pay => self::staff()->role === StaffRole::Owner
+                ? __('Staff pay waits for you to approve it, or you were paid or given an advance.')
+                : __('You were paid, or given an advance on your salary.'),
         };
     }
 

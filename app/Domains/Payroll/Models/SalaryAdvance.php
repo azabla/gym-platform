@@ -14,6 +14,7 @@ use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Payroll\Enums\PayLineKind;
+use App\Domains\Payroll\Events\AdvanceGiven;
 use App\Domains\Payroll\Exceptions\PayRefused;
 use App\Domains\Payroll\PaidHow;
 use App\Domains\Payroll\Policies\PayPolicy;
@@ -109,6 +110,7 @@ class SalaryAdvance extends Model
                 'given_on' => $how->on,
                 'months' => $months,
             ]);
+            AdvanceGiven::dispatch($advance, $by);
 
             return $advance;
         });

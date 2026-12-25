@@ -17,6 +17,8 @@ use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Payroll\Enums\MonthPayStatus;
 use App\Domains\Payroll\Enums\PayBasis;
 use App\Domains\Payroll\Enums\PayLineKind;
+use App\Domains\Payroll\Events\PaySentForApproval;
+use App\Domains\Payroll\Events\StaffPaid;
 use App\Domains\Payroll\Exceptions\PayRefused;
 use App\Domains\Payroll\PaidHow;
 use App\Domains\Payroll\Policies\PayPolicy;
@@ -198,7 +200,9 @@ class MonthPay extends Model
             $pay = self::opened($person, $month);
 
             if ($pay->sent_at === null) {
+                $othersWaiting = self::query()->where('month', $pay->month->toDateString())->whereNotNull('sent_at')->whereNull('approved_at')->exists();
                 $pay->forceFill(['sent_at' => CarbonImmutable::now(), 'sent_by_staff_id' => $by->id])->save();
+                PaySentForApproval::dispatch($pay, $othersWaiting, $by);
             }
 
             return $pay;
@@ -309,6 +313,7 @@ class MonthPay extends Model
                 'method' => $how->method->value,
                 'paid_on' => $how->on,
             ]);
+            StaffPaid::dispatch($pay, $by);
         });
 
         $this->refresh();

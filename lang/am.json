@@ -2700,5 +2700,7 @@
     "Nothing paid yet": "እስካሁን የተከፈለ የለም",
     "A month shows here once it is paid.": "ወሩ ከተከፈለ በኋላ እዚህ ይታያል።",
     "You have :left of an advance left to give back.": "ገና ያልመለሱት :left የደመወዝ ቅድሚያ አለዎት።",
-    "For the gym": "ስለ ጂሙ"
+    "For the gym": "ስለ ጂሙ",
+    "Staff pay waits for you to approve it, or you were paid or given an advance.": "የሰራተኞች ደመወዝ ማጽደቅዎን እየጠበቀ ነው፣ ወይም ደመወዝ ተከፍሎዎታል ወይም ቅድሚያ ተሰጥቶዎታል።",
+    "You were paid, or given an advance on your salary.": "ደመወዝ ተከፍሎዎታል፣ ወይም የደመወዝ ቅድሚያ ተሰጥቶዎታል።"
 }

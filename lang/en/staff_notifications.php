@@ -173,6 +173,25 @@ return [
         'sms' => ':gym: :name hasn\'t clocked in at :branch. The shift started at :from.',
     ],
 
+    // Staff pay (ADR 0080). Never how much: a push can show on a locked phone.
+    'staff_pay_to_approve' => [
+        'title' => 'Staff pay to approve',
+        'body' => ':by sent staff pay for :pay_month for you to approve.',
+        'sms' => ':gym: :by sent staff pay for :pay_month for you to approve. Open Staff pay in the panel.',
+    ],
+
+    'staff_paid' => [
+        'title' => 'Your pay for :pay_month',
+        'body' => '{0} Your payslip for :pay_month is ready, under My pay.|{1} You were paid for :pay_month. Your payslip is under My pay.',
+        'sms' => '{0} :gym: your payslip for :pay_month is ready. Open My pay in the panel.|{1} :gym: you were paid for :pay_month. Your payslip is under My pay in the panel.',
+    ],
+
+    'staff_advance_given' => [
+        'title' => 'Salary advance',
+        'body' => 'You were given an advance on your salary. It comes off your pay from :pay_month.',
+        'sms' => ':gym: you were given an advance on your salary. It comes off your pay from :pay_month.',
+    ],
+
     // Repeats whose audience was archived (ADR 0066): to who made them.
     'staff_repeat_stopped' => [
         'title' => 'Repeat stopped: :name',

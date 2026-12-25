@@ -18,11 +18,15 @@ use App\Domains\Memberships\Events\ScheduledOfferNotGiven;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Payroll\Events\AdvanceGiven;
+use App\Domains\Payroll\Events\PaySentForApproval;
+use App\Domains\Payroll\Events\StaffPaid;
 use App\Domains\Shifts\Events\DaysChanged;
 use App\Domains\Shifts\Events\WeekSet;
 use App\Domains\Training\Events\TrainingBoughtInApp;
 use App\Domains\Training\Events\TrainingSessionAsked;
 use App\Domains\Training\Events\TrainingSessionCancelled;
+use App\Notifications\AdvanceGivenToYou;
 use App\Notifications\CashHandedToYou;
 use App\Notifications\ClassesNeedATrainer;
 use App\Notifications\DaysChangedForYou;
@@ -35,11 +39,13 @@ use App\Notifications\NewTrainingClient;
 use App\Notifications\OfferGivenToMembers;
 use App\Notifications\OfferNotGiven;
 use App\Notifications\OnlinePaymentReceived;
+use App\Notifications\PayWaitsForYou;
 use App\Notifications\RefundNeeded;
 use App\Notifications\RepeatStopped;
 use App\Notifications\StaffRecipients;
 use App\Notifications\TurnedAwayAtTheDoor;
 use App\Notifications\WeekChangedForYou;
+use App\Notifications\YouWerePaid;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Facades\Cache;
@@ -293,6 +299,47 @@ final class TellTheStaff
         }
 
         $this->atTheGym($event->staff->organization_id, fn () => $event->staff->notify(DaysChangedForYou::for($event->staff, $event->firstDay, $event->lastDay, $event->by)));
+    }
+
+    /**
+     * Someone's month of pay was sent for approval (ADR 0080): the owners
+     * hear of the first of the month that waits, not of each person.
+     */
+    public function handlePaySentForApproval(PaySentForApproval $event): void
+    {
+        if ($event->othersWaiting) {
+            return;
+        }
+
+        $this->atTheGym($event->pay->organization_id, fn () => Notification::send(
+            StaffRecipients::forPayToApprove()->reject(fn (Staff $owner): bool => $owner->is($event->by)),
+            PayWaitsForYou::for($event->pay, $event->by),
+        ));
+    }
+
+    /**
+     * Someone's month of pay was marked paid by someone else (ADR 0080).
+     * Someone archived can't open the panel, and isn't told.
+     */
+    public function handleStaffPaid(StaffPaid $event): void
+    {
+        if ($event->pay->staff_id === $event->by->id) {
+            return;
+        }
+
+        $this->atTheGym($event->pay->organization_id, fn () => Staff::query()->find($event->pay->staff_id)?->notify(YouWerePaid::for($event->pay)));
+    }
+
+    /**
+     * Someone was given an advance on their salary by someone else (ADR 0080).
+     */
+    public function handleAdvanceGiven(AdvanceGiven $event): void
+    {
+        if ($event->advance->staff_id === $event->by->id) {
+            return;
+        }
+
+        $this->atTheGym($event->advance->organization_id, fn () => Staff::query()->find($event->advance->staff_id)?->notify(AdvanceGivenToYou::for($event->advance)));
     }
 
     /**

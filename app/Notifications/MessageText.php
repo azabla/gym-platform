@@ -17,6 +17,9 @@ final class MessageText
     /** Details kept as a date ("2026-11-27") and written out for the reader. */
     private const DATES = ['starts_on', 'ends_on', 'membership_ends_on', 'due_on', 'pauses_on', 'erase_on', 'session_on'];
 
+    /** Details kept as a month's first day ("2026-11-01") and written as the month. */
+    private const MONTHS = ['pay_month'];
+
     /**
      * "27 November 2026" in English; in Amharic the Ethiopian date, with the
      * Gregorian beside it except in an SMS, which stays short (ADR 0041).
@@ -89,6 +92,7 @@ final class MessageText
             $replace[$name] = match (true) {
                 is_array($value) && is_string($value['translate'] ?? null) => (string) __($value['translate'], [], $language),
                 in_array($name, self::DATES, true) && is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1 => self::dateIn($value, $language, $forSms),
+                in_array($name, self::MONTHS, true) && is_string($value) => ReadableDate::month(CarbonImmutable::parse($value), $language),
                 default => is_scalar($value) ? (string) $value : '',
             };
         }
