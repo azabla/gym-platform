@@ -15,6 +15,7 @@ enum NavigationGroup: string implements HasLabel
     case FrontDesk = 'front_desk';
     case Training = 'training';
     case Classes = 'classes';
+    case Shifts = 'shifts';
     case Money = 'money';
     case GymSetup = 'gym_setup';
     case Reports = 'reports';
@@ -25,6 +26,7 @@ enum NavigationGroup: string implements HasLabel
             self::FrontDesk => __('Front desk'),
             self::Training => __('Personal training'),
             self::Classes => __('Classes'),
+            self::Shifts => __('Shifts'),
             self::Money => __('Money'),
             self::GymSetup => __('Gym setup'),
             self::Reports => __('Reports'),

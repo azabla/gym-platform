@@ -48,8 +48,8 @@ it('offers only the topics the role hears about', function () {
     actingAsStaffInPanel($this->gym, StaffRole::Trainer);
 
     Livewire::test(MyNotifications::class)
-        ->assertSee('Language')
-        ->assertDontSee('At Demo Gym');
+        ->assertSee('Someone else changed your week or a day of your shifts.')
+        ->assertDontSee('Freezes in the app');
 });
 
 it('puts My notifications in the user menu', function () {

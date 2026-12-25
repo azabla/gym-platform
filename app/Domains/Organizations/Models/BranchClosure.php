@@ -182,6 +182,7 @@ class BranchClosure extends Model
      * Take the closure back: the branch keeps its weekly hours those days.
      * When its members were told of it and it hasn't ended, they hear that
      * the branch is open as usual (BranchClosureTakenBack). See ADR 0039.
+     * Staff get their shifts on those days back either way (ADR 0079).
      */
     public function takeBack(): void
     {
@@ -191,14 +192,13 @@ class BranchClosure extends Model
         DB::transaction(function () use ($membersKnew): void {
             $this->delete();
 
-            if ($membersKnew) {
-                BranchClosureTakenBack::dispatch(
-                    (int) $this->organization_id,
-                    (int) $this->branch_id,
-                    $this->starts_on->toDateString(),
-                    $this->ends_on->toDateString(),
-                );
-            }
+            BranchClosureTakenBack::dispatch(
+                (int) $this->organization_id,
+                (int) $this->branch_id,
+                $this->starts_on->toDateString(),
+                $this->ends_on->toDateString(),
+                $membersKnew,
+            );
         });
     }
 

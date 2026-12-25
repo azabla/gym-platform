@@ -21,6 +21,7 @@ it('shows every staff member the gym\'s settings', function () {
             'message_language' => 'en',
             'refer_a_friend' => ['on' => false, 'reward' => null, 'welcome' => null],
             'pay_in_parts' => ['most_parts' => 3, 'most_days' => 30],
+            'shifts' => ['late_after_minutes' => 10],
         ]]);
 });
 

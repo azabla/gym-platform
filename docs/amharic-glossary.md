@@ -259,6 +259,25 @@ Ethiopian date first, with the Gregorian date beside it.
 | end an agreement | ማቋረጥ | ስምምነቱን አቋርጥ | ያበቃ | never ሰርዝ, as the money is still owed; the money log says ተቋርጧል |
 | still owed | ቀሪ ዕዳ | | | |
 
+### Staff shifts (ADR 0079)
+
+| English | Amharic | Button | Status | Notes |
+|---|---|---|---|---|
+| shift | ፈረቃ (ፈረቃዎች) | ፈረቃ አክል | | |
+| rota | የፈረቃ ሰሌዳ | | | |
+| week (someone's usual hours) | ሳምንታዊ ፈረቃ | ሳምንታዊ ፈረቃ ወስን | | a trainer's is የስራ ሰዓት, as in Trainer hours |
+| off the rota | | ከሰሌዳው አውጣ | ከሰሌዳው ወጥቷል | not እረፍት, which is time off |
+| clock in, clock out | መግቢያ, መውጫ | መግቢያ መዝግብ, መውጫ መዝግብ | | |
+| late (for a shift) | | | አርፍዷል (ያረፈደ) | አርፍደዋል when naming the person in a message; a late payment is የመክፈያ ጊዜው ያለፈ |
+| clock-in code | የመግቢያ ኮድ | | | on the branch's ማሳያ, as the door screen is የበር ማሳያ |
+| clock-ins (the page) | የሰራተኞች መግቢያና መውጫ | ሰዓት መዝግብ | | not የመግቢያ መዝገብ, which is a member's check-in |
+| clock-in screen | የመግቢያ ኮድ ማሳያ (ማሳያዎች) | የመግቢያ ኮዱን እዚህ አሳይ | ተወግዷል | |
+| correct (a time) | ማረም | አርም | ታርሟል | not ቀይር, which is change |
+| to check | | | መታየት ያለበት | a clock-out forgotten, as for check-ins to review |
+| hours worked | የተሰሩ ሰዓቶች | | | |
+| extra (time) | ተጨማሪ | | | |
+| missed (a shift) | | | አልመጣም, ያልመጣባቸው ፈረቃዎች | አልተሳካም is a goal not reached |
+
 ### Progress (ADR 0074)
 
 | English | Amharic | Button | Status | Notes |

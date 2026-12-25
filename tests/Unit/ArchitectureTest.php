@@ -37,6 +37,8 @@ arch('value objects are final and readonly')
         'App\Domains\Billing\Chapa\ChapaTransaction',
         'App\Domains\Memberships\Pricing\UnusedPart',
         'App\Domains\Attendance\Access\AccessDecision',
+        'App\Domains\Shifts\Standings\ShiftStanding',
+        'App\Domains\Shifts\Standings\HoursWorked',
         'App\Domains\Notifications\Push\PushMessage',
         'App\Domains\Attendance\Credentials\Gq1Payload',
         'App\Domains\Organizations\Hours\OpeningWindow',
@@ -61,6 +63,7 @@ arch('organization-owned models are scoped to the current organization')
         'App\Domains\Activity\Models',
         'App\Domains\Training\Models',
         'App\Domains\Classes\Models',
+        'App\Domains\Shifts\Models',
     ])
     ->toUseTrait(BelongsToOrganization::class)
     ->ignoring([Organization::class, PlatformPlan::class, AnnouncedHoliday::class]);
@@ -120,6 +123,14 @@ arch('no domain but Billing depends on Classes, which takes payments for class p
 arch('no domain but Billing depends on Training, which takes payments for packs')
     ->expect(['App\Domains\Identity', 'App\Domains\Organizations', 'App\Domains\Members', 'App\Domains\Memberships', 'App\Domains\Attendance', 'App\Domains\Notifications', 'App\Domains\Announcements', 'App\Domains\Imports', 'App\Domains\PlatformBilling', 'App\Domains\Activity'])
     ->not->toUse('App\Domains\Training');
+
+arch('Shifts, the rota (ADR 0079), knows gyms, branches and staff only, and is told of trainers\' hours')
+    ->expect('App\Domains\Shifts')
+    ->not->toUse(['App\Domains\Members', 'App\Domains\Memberships', 'App\Domains\Billing', 'App\Domains\Attendance', 'App\Domains\Announcements', 'App\Domains\Imports', 'App\Domains\PlatformBilling', 'App\Domains\Training', 'App\Domains\Classes']);
+
+arch('no domain depends on Shifts')
+    ->expect(['App\Domains\Identity', 'App\Domains\Organizations', 'App\Domains\Members', 'App\Domains\Memberships', 'App\Domains\Billing', 'App\Domains\Attendance', 'App\Domains\Notifications', 'App\Domains\Announcements', 'App\Domains\Imports', 'App\Domains\PlatformBilling', 'App\Domains\Activity', 'App\Domains\Training', 'App\Domains\Classes'])
+    ->not->toUse('App\Domains\Shifts');
 
 arch('Activity, the money log every domain writes to, depends on no domain but Organizations, Identity and Shared (ADR 0046)')
     ->expect('App\Domains\Activity')

@@ -9,6 +9,7 @@ use App\Domains\Notifications\Enums\PushApp;
 use App\Domains\Notifications\Enums\StaffNotificationTopic;
 use App\Domains\Notifications\Models\PushToken;
 use App\Domains\Organizations\Enums\StaffRole;
+use App\Domains\Organizations\Events\StaffChanged;
 use App\Domains\Organizations\Exceptions\StaffRefused;
 use App\Domains\Organizations\Policies\StaffPolicy;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
@@ -47,6 +48,14 @@ class Staff extends Model
 {
     /** @use HasFactory<StaffFactory> */
     use BelongsToOrganization, HasFactory, Notifiable, SoftDeletes;
+
+    /**
+     * Restoring is Eloquent's own; adding, reassigning and archiving announce
+     * themselves.
+     *
+     * @var array<string, class-string>
+     */
+    protected $dispatchesEvents = ['restored' => StaffChanged::class];
 
     /**
      * Add the user to the current gym's staff with the role, at the given
@@ -93,6 +102,8 @@ class Staff extends Model
             } else {
                 $this->assignToBranches(...$onlyAtBranches);
             }
+
+            StaffChanged::dispatch($this);
         });
     }
 
@@ -107,6 +118,7 @@ class Staff extends Model
         DB::transaction(function (): void {
             $this->refuseToRemoveTheLastOwner();
             $this->delete();
+            StaffChanged::dispatch($this);
         });
     }
 

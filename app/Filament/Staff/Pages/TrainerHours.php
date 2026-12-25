@@ -253,7 +253,7 @@ class TrainerHours extends Page implements HasTable
             ->action(function (array $data, Staff $record): void {
                 $timeOff = TrainerTimeOff::query()->where('trainer_staff_id', $record->id)->findOrFail((int) $data['time_off_id']);
                 Gate::authorize('delete', $timeOff);
-                $timeOff->delete();
+                $timeOff->remove();
 
                 $this->week = null;
                 Notification::make()->success()->title(__('Time off removed.'))->send();

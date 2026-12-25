@@ -256,6 +256,10 @@ final class TellTheMember
      */
     public function handleBranchClosureTakenBack(BranchClosureTakenBack $event): void
     {
+        if (! $event->membersKnew) {
+            return;
+        }
+
         $this->atTheGym($event->organizationId, function () use ($event): void {
             $branch = Branch::query()->with('organization')->find($event->branchId);
 

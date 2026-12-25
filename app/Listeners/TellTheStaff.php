@@ -18,11 +18,14 @@ use App\Domains\Memberships\Events\ScheduledOfferNotGiven;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Shifts\Events\DaysChanged;
+use App\Domains\Shifts\Events\WeekSet;
 use App\Domains\Training\Events\TrainingBoughtInApp;
 use App\Domains\Training\Events\TrainingSessionAsked;
 use App\Domains\Training\Events\TrainingSessionCancelled;
 use App\Notifications\CashHandedToYou;
 use App\Notifications\ClassesNeedATrainer;
+use App\Notifications\DaysChangedForYou;
 use App\Notifications\MemberAskedForSession;
 use App\Notifications\MemberCancelledSession;
 use App\Notifications\MemberEndedFreeze;
@@ -36,6 +39,8 @@ use App\Notifications\RefundNeeded;
 use App\Notifications\RepeatStopped;
 use App\Notifications\StaffRecipients;
 use App\Notifications\TurnedAwayAtTheDoor;
+use App\Notifications\WeekChangedForYou;
+use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
@@ -263,6 +268,31 @@ final class TellTheStaff
         $lead = $event->lead;
 
         $this->atTheGym($lead->organization_id, fn () => Notification::send(StaffRecipients::forLeadsAt($lead->branch), NewLead::for($lead)));
+    }
+
+    /**
+     * Someone's usual week was changed by someone else (ADR 0079).
+     */
+    public function handleWeekSet(WeekSet $event): void
+    {
+        if ($event->staff->is($event->by)) {
+            return;
+        }
+
+        $this->atTheGym($event->staff->organization_id, fn () => $event->staff->notify(WeekChangedForYou::for($event->staff, $event->by, CarbonImmutable::now())));
+    }
+
+    /**
+     * Someone's shifts on a day or several were changed by someone else (ADR
+     * 0079), by hand or with time off.
+     */
+    public function handleDaysChanged(DaysChanged $event): void
+    {
+        if ($event->staff->is($event->by)) {
+            return;
+        }
+
+        $this->atTheGym($event->staff->organization_id, fn () => $event->staff->notify(DaysChangedForYou::for($event->staff, $event->firstDay, $event->lastDay, $event->by)));
     }
 
     /**

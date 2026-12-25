@@ -7,6 +7,7 @@ namespace App\Domains\Training\Models;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\Training\Events\TrainerHoursSet;
 use App\Domains\Training\Exceptions\TrainingRefused;
 use App\Domains\Training\Policies\TrainerHourPolicy;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
@@ -59,6 +60,8 @@ class TrainerHour extends Model
                     'ends_at' => self::time($window['ends_at']),
                 ])->save();
             }
+
+            TrainerHoursSet::dispatch($trainer);
         });
     }
 

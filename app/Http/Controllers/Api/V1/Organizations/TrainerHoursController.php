@@ -115,7 +115,7 @@ class TrainerHoursController extends Controller
     public function removeTimeOff(TrainerTimeOff $timeOff): Response
     {
         Gate::authorize('delete', $timeOff);
-        $timeOff->delete();
+        $timeOff->remove();
 
         return response()->noContent();
     }

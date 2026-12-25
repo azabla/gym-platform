@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Domains\Organizations\Models\Organization;
 use App\Filament\Staff\Auth\Login;
+use App\Filament\Staff\Livewire\ClockButton;
 use App\Filament\Staff\Middleware\ActAsTenant;
 use App\Filament\Staff\Middleware\ReadOnlyDuringSupport;
 use App\Filament\Staff\Middleware\UseStaffLanguage;
@@ -31,6 +32,7 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use Livewire\Livewire;
 
 /**
  * The staff panel at /staff: staff sign in with their email and password and
@@ -56,6 +58,9 @@ class StaffPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::PAGE_HEADER_WIDGETS_BEFORE, fn (): ?HtmlString => PlatformBillBanner::html())
             // A platform admin's support visit says so on every page, with a way to end it (ADR 0048).
             ->renderHook(PanelsRenderHook::BODY_START, fn (): ?HtmlString => SupportAccess::bannerHtml())
+            // Clock in or out from any page of a gym (ADR 0079).
+            ->livewireComponents([ClockButton::class])
+            ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn (): string => Filament::getTenant() instanceof Organization ? Livewire::mount(ClockButton::class) : '')
             ->authGuard('staff_panel')
             ->tenant(Organization::class, slugAttribute: 'slug', ownershipRelationship: 'organization')
             // The language first, so a paused gym's page is in the staff member's language (ADR 0043).

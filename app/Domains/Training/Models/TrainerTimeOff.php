@@ -9,6 +9,7 @@ use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Training\Enums\TrainingSessionStatus;
 use App\Domains\Training\Events\TrainerTimeOffAdded;
+use App\Domains\Training\Events\TrainerTimeOffRemoved;
 use App\Domains\Training\Exceptions\TrainingRefused;
 use App\Domains\Training\Policies\TrainerTimeOffPolicy;
 use Carbon\CarbonImmutable;
@@ -72,6 +73,19 @@ class TrainerTimeOff extends Model
             TrainerTimeOffAdded::dispatch($timeOff);
 
             return $timeOff;
+        });
+    }
+
+    /**
+     * Remove the time off: the trainer works on those days again. Sessions
+     * cancelled for it stay cancelled.
+     */
+    public function remove(): void
+    {
+        DB::transaction(function (): void {
+            $this->delete();
+
+            TrainerTimeOffRemoved::dispatch($this->trainer()->firstOrFail());
         });
     }
 

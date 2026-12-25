@@ -147,6 +147,32 @@ return [
         'sms' => ':gym: someone signed up online for :place. Open Leads in the panel to call them.',
     ],
 
+    // Shifts (ADR 0079): to the person, when someone else changed theirs.
+    'staff_week_changed' => [
+        'title' => 'Your weekly shifts changed',
+        'body' => '{0} :by changed your weekly shifts. You have none in the next four weeks.|{1} :by changed your weekly shifts. The next one is on :session_on, :from to :until at :branch.',
+        'sms' => '{0} :gym: :by changed your weekly shifts. You have none in the next four weeks.|{1} :gym: :by changed your weekly shifts. The next one is on :session_on, :from to :until at :branch.',
+    ],
+
+    'staff_day_changed' => [
+        'title' => 'Your shift changed',
+        'body' => '{0} :by changed your day on :starts_on. You aren\'t working.|{1} :by changed your day on :starts_on. You work :from to :until at :branch.|[2,*] :by changed your day on :starts_on. You have :count shifts, the first :from to :until at :branch.',
+        'sms' => '{0} :gym: :by changed your day on :starts_on. You aren\'t working.|{1} :gym: :by changed your day on :starts_on. You work :from to :until at :branch.|[2,*] :gym: :by changed your day on :starts_on. You have :count shifts, the first :from to :until at :branch.',
+    ],
+
+    'staff_days_changed' => [
+        'title' => 'Your shifts changed',
+        'body' => '{0} :by changed your shifts from :starts_on to :ends_on. You aren\'t working on those days.|{1} :by changed your shifts from :starts_on to :ends_on. You have 1 shift on those days.|[2,*] :by changed your shifts from :starts_on to :ends_on. You have :count shifts on those days.',
+        'sms' => '{0} :gym: :by changed your shifts from :starts_on to :ends_on. You aren\'t working on those days.|{1} :gym: :by changed your shifts from :starts_on to :ends_on. You have 1 shift on those days.|[2,*] :gym: :by changed your shifts from :starts_on to :ends_on. You have :count shifts on those days.',
+    ],
+
+    // To owners and managers of the branch, once a shift.
+    'staff_late' => [
+        'title' => ':name is late',
+        'body' => ':name hasn\'t clocked in at :branch. The shift started at :from.',
+        'sms' => ':gym: :name hasn\'t clocked in at :branch. The shift started at :from.',
+    ],
+
     // Repeats whose audience was archived (ADR 0066): to who made them.
     'staff_repeat_stopped' => [
         'title' => 'Repeat stopped: :name',

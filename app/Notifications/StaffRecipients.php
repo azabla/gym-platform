@@ -10,8 +10,8 @@ use Illuminate\Database\Eloquent\Collection;
 
 /**
  * Who among a gym's staff hears about something, by role and branch (ADR
- * 0027). Trainers hear nothing, and archived staff are left out. Run inside
- * the gym (CurrentOrganization).
+ * 0027). Trainers hear only of their own work, and archived staff are left
+ * out. Run inside the gym (CurrentOrganization).
  */
 final class StaffRecipients
 {
@@ -60,6 +60,17 @@ final class StaffRecipients
     }
 
     /**
+     * Someone late for their shift at the branch (ADR 0079): owners and
+     * managers who work there.
+     *
+     * @return Collection<int, Staff>
+     */
+    public static function forTheRotaAt(Branch $branch): Collection
+    {
+        return self::withRolesAt(self::ROLES_FOR_THE_ROTA, [$branch->getKey()]);
+    }
+
+    /**
      * Everyone who hears about members, at whatever branches they work: the
      * morning list is counted for each of them.
      *
@@ -84,7 +95,7 @@ final class StaffRecipients
     /**
      * The topics a role hears about, for choosing push and SMS (ADR 0035):
      * money for the roles that hear about money, members for those that hear
-     * about members. Trainers hear nothing.
+     * about members, and everyone their own shifts (ADR 0079).
      *
      * @return list<StaffNotificationTopic>
      */
@@ -111,6 +122,8 @@ final class StaffRecipients
             $topics[] = StaffNotificationTopic::Classes;
         }
 
+        $topics[] = StaffNotificationTopic::Shifts;
+
         return $topics;
     }
 
@@ -122,6 +135,9 @@ final class StaffRecipients
 
     /** The roles that hear about the class timetable (ADR 0056). */
     private const ROLES_FOR_THE_TIMETABLE = [StaffRole::Owner, StaffRole::Manager];
+
+    /** The roles that hear who is late for a shift (ADR 0079). */
+    private const ROLES_FOR_THE_ROTA = [StaffRole::Owner, StaffRole::Manager];
 
     /** The roles that hear about members. */
     private const ROLES_FOR_MEMBERS = [StaffRole::Owner, StaffRole::Manager, StaffRole::Receptionist];

@@ -144,6 +144,30 @@ return [
         'sms' => ':gym፦ አንድ ሰው ለ:place በኦንላይን ተመዝግቧል። ለመደወል በፓነሉ ውስጥ ተጠባባቂ ደንበኞችን ይክፈቱ።',
     ],
 
+    'staff_week_changed' => [
+        'title' => 'ሳምንታዊ ፈረቃዎ ተቀይሯል',
+        'body' => '{0} :by ሳምንታዊ ፈረቃዎን ቀይረዋል። በሚቀጥሉት አራት ሳምንታት ፈረቃ የለዎትም።|{1} :by ሳምንታዊ ፈረቃዎን ቀይረዋል። ቀጣዩ ፈረቃዎ :session_on ከ:from እስከ :until በ:branch ነው።',
+        'sms' => '{0} :gym፦ :by ሳምንታዊ ፈረቃዎን ቀይረዋል። በሚቀጥሉት አራት ሳምንታት ፈረቃ የለዎትም።|{1} :gym፦ :by ሳምንታዊ ፈረቃዎን ቀይረዋል። ቀጣዩ :session_on ከ:from እስከ :until በ:branch ነው።',
+    ],
+
+    'staff_day_changed' => [
+        'title' => 'ፈረቃዎ ተቀይሯል',
+        'body' => '{0} :by የ:starts_on ፈረቃዎን ቀይረዋል። በዚያ ቀን አይሰሩም።|{1} :by የ:starts_on ፈረቃዎን ቀይረዋል። ከ:from እስከ :until በ:branch ይሰራሉ።|[2,*] :by የ:starts_on ፈረቃዎን ቀይረዋል። :count ፈረቃዎች አሉዎት፤ የመጀመሪያው ከ:from እስከ :until በ:branch ነው።',
+        'sms' => '{0} :gym፦ :by የ:starts_on ፈረቃዎን ቀይረዋል። በዚያ ቀን አይሰሩም።|{1} :gym፦ :by የ:starts_on ፈረቃዎን ቀይረዋል። ከ:from እስከ :until በ:branch ይሰራሉ።|[2,*] :gym፦ :by የ:starts_on ፈረቃዎን ቀይረዋል። :count ፈረቃዎች አሉዎት፤ የመጀመሪያው ከ:from እስከ :until በ:branch ነው።',
+    ],
+
+    'staff_days_changed' => [
+        'title' => 'ፈረቃዎችዎ ተቀይረዋል',
+        'body' => '{0} :by ከ:starts_on እስከ :ends_on ያሉ ፈረቃዎችዎን ቀይረዋል። በእነዚህ ቀናት አይሰሩም።|{1} :by ከ:starts_on እስከ :ends_on ያሉ ፈረቃዎችዎን ቀይረዋል። በእነዚህ ቀናት 1 ፈረቃ አለዎት።|[2,*] :by ከ:starts_on እስከ :ends_on ያሉ ፈረቃዎችዎን ቀይረዋል። በእነዚህ ቀናት :count ፈረቃዎች አሉዎት።',
+        'sms' => '{0} :gym፦ :by ከ:starts_on እስከ :ends_on ያሉ ፈረቃዎችዎን ቀይረዋል። በእነዚህ ቀናት አይሰሩም።|{1} :gym፦ :by ከ:starts_on እስከ :ends_on ያሉ ፈረቃዎችዎን ቀይረዋል። በእነዚህ ቀናት 1 ፈረቃ አለዎት።|[2,*] :gym፦ :by ከ:starts_on እስከ :ends_on ያሉ ፈረቃዎችዎን ቀይረዋል። በእነዚህ ቀናት :count ፈረቃዎች አሉዎት።',
+    ],
+
+    'staff_late' => [
+        'title' => ':name አርፍደዋል',
+        'body' => ':name በ:branch መግቢያቸውን አልመዘገቡም። ፈረቃው በ:from ጀምሯል።',
+        'sms' => ':gym፦ :name በ:branch መግቢያቸውን አልመዘገቡም። ፈረቃው በ:from ጀምሯል።',
+    ],
+
     'staff_repeat_stopped' => [
         'title' => 'መደጋገሙ ቆሟል፦ :name',
         'body' => 'የአባላት ምድቡ :audience ወደ ማህደር ስለገባ :name መደጋገሙን አቁሟል። በሌላ የአባላት ምድብ እንደገና ይጀምሩት።',

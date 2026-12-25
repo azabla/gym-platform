@@ -11,11 +11,16 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\EthiopianCalendar\Holiday;
+use App\Domains\Shifts\Models\ClockInScreen;
 use App\Filament\Staff\NavigationGroup;
+use App\Filament\Staff\Support\ClockInCookie;
 use App\Filament\Staff\Support\Photos;
 use App\Filament\Staff\Support\TranslatesItsTitle;
 use BackedEnum;
 use Carbon\CarbonImmutable;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
@@ -28,7 +33,9 @@ use UnitEnum;
  * A screen for a tablet at the door (ADR 0050): the latest check-ins at a
  * branch with photo, name and let in or turned away, today's count and
  * about how many are in now, refreshing by itself every 5 seconds. Any
- * staff member at the branch opens it; it only shows.
+ * staff member at the branch opens it; it only shows. On a browser an owner
+ * or manager set up as a clock-in screen, it also shows the code staff at
+ * that branch clock in with (ADR 0079).
  */
 class DoorScreen extends Page
 {
@@ -61,7 +68,77 @@ class DoorScreen extends Page
 
     public function mount(): void
     {
+        ClockInCookie::keepAnew(app(CurrentOrganization::class)->get());
+
         $this->branch ??= $this->branches()->count() === 1 ? (int) $this->branches()->first()?->getKey() : null;
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('showCode')->label(__('Show the clock-in code here'))
+                ->icon(Heroicon::OutlinedClock)
+                ->color('gray')
+                ->modalIcon(Heroicon::OutlinedClock)
+                ->modalWidth(Width::Large)
+                ->modalDescription(__('Do this on the tablet or computer at the branch, not on your own phone: this browser will show the code staff clock in with.'))
+                ->visible(fn (): bool => $this->codeScreen() === null && Gate::allows('create', ClockInScreen::class))
+                ->fillForm(fn (): array => ['branch_id' => $this->branch])
+                ->schema([
+                    Select::make('branch_id')->label(__('Branch'))
+                        ->native(false)
+                        ->required()
+                        ->options(fn (): array => $this->branches()->pluck('name', 'id')->all()),
+                    TextInput::make('name')->label(__('Name of this screen'))
+                        ->required()
+                        ->maxLength(60)
+                        ->placeholder(__('Front desk tablet')),
+                ])
+                ->action(function (array $data): void {
+                    $gym = app(CurrentOrganization::class)->get();
+                    [, $token] = ClockInScreen::setUp($this->branches()->findOrFail((int) $data['branch_id']), (string) $data['name'], app(CurrentStaff::class)->get());
+                    ClockInCookie::keep($gym, $token);
+
+                    $this->redirect(self::getUrl(['branch' => (int) $data['branch_id']]));
+                }),
+            Action::make('stopCode')->label(__('Stop showing the code'))
+                ->icon(Heroicon::OutlinedEyeSlash)
+                ->color('gray')
+                ->requiresConfirmation()
+                ->modalDescription(__('Staff can\'t clock in with this screen after that. You can show the code here again any time.'))
+                ->visible(fn (): bool => $this->codeScreen() !== null && Gate::allows('delete', $this->codeScreen()))
+                ->action(function (): void {
+                    $this->codeScreen()?->remove(CarbonImmutable::now());
+                    ClockInCookie::forget(app(CurrentOrganization::class)->get());
+
+                    $this->redirect(self::getUrl(['branch' => $this->branch]));
+                }),
+        ];
+    }
+
+    /**
+     * The code to clock in with, on a browser set up to show it, and the
+     * branch it is for.
+     *
+     * @return array{branch: string, code: string, seconds: int}|null
+     */
+    public function clockInCode(): ?array
+    {
+        $screen = $this->codeScreen();
+        $now = CarbonImmutable::now();
+
+        if ($screen === null) {
+            return null;
+        }
+
+        $screen->seen($now);
+
+        return ['branch' => (string) $screen->branch?->name, 'code' => $screen->code($now), 'seconds' => $screen->secondsLeft($now)];
+    }
+
+    private function codeScreen(): ?ClockInScreen
+    {
+        return ClockInCookie::screen(app(CurrentOrganization::class)->get());
     }
 
     /**
