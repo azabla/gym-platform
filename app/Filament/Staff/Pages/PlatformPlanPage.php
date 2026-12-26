@@ -106,7 +106,9 @@ class PlatformPlanPage extends Page
                         self::orRefuse($action, fn () => PlanRequest::waitingOf($gym)?->withdraw());
 
                         Notification::make()->success()->title(__('Request taken back.'))->send();
-                    }),
+                    })
+                    // The page was put together before the change, so it is opened again.
+                    ->successRedirectUrl(fn (): string => self::getUrl()),
             ]);
     }
 
@@ -188,6 +190,11 @@ class PlatformPlanPage extends Page
                     ->state(self::priceLines($plan, $own ? $subscription : null))
                     ->listWithLineBreaks()
                     ->weight(FontWeight::SemiBold),
+                TextEntry::make('ahead_'.$plan->getKey())
+                    ->label(__('When you pay ahead'))
+                    ->state(self::aheadLines($plan))
+                    ->listWithLineBreaks()
+                    ->visible(self::aheadLines($plan) !== []),
                 TextEntry::make('limits_'.$plan->getKey())
                     ->label(__('Limits'))
                     ->state(self::limitLines($plan))
@@ -248,7 +255,8 @@ class PlatformPlanPage extends Page
                 self::orRefuse($action, fn () => PlanRequest::ask(app(CurrentStaff::class)->get(), $plan->refresh(), isset($data['note']) ? (string) $data['note'] : null));
 
                 Notification::make()->success()->title(__('Request sent to the platform.'))->send();
-            });
+            })
+            ->successRedirectUrl(fn (): string => self::getUrl());
     }
 
     /**
@@ -305,8 +313,7 @@ class PlatformPlanPage extends Page
     }
 
     /**
-     * The plan's prices, or the gym's own when it is on the plan, and what
-     * paying for months ahead takes off.
+     * The plan's prices, or the gym's own when it is on the plan.
      *
      * @return list<string>
      */
@@ -319,9 +326,21 @@ class PlatformPlanPage extends Page
             $lines[] = __(':amount for each extra branch', ['amount' => $extraBranch->format()]);
         }
 
+        return $lines;
+    }
+
+    /**
+     * What paying for months at once takes off.
+     *
+     * @return list<string>
+     */
+    private static function aheadLines(PlatformPlan $plan): array
+    {
+        $lines = [];
+
         foreach (GymCharge::MONTHS as $months) {
             if ($plan->discountFor($months) > 0) {
-                $lines[] = __(':percent% off when you pay :months months at once', ['percent' => $plan->discountFor($months), 'months' => $months]);
+                $lines[] = __(':months months: :percent% off', ['months' => $months, 'percent' => $plan->discountFor($months)]);
             }
         }
 
@@ -339,7 +358,7 @@ class PlatformPlanPage extends Page
             $most = $plan->limitOf($limit);
 
             if ($most !== null) {
-                $lines[] = __($limit->label()).': '.number_format($most);
+                $lines[] = __($limit->shortLabel()).': '.number_format($most);
             }
         }
 

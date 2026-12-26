@@ -52,7 +52,7 @@ it('shows owners what the gym has, how much of it is used and what other plans a
     Livewire::test(PlatformPlanPage::class)
         ->assertSeeInOrder(['What the gym has on Starter', 'Group classes', 'Included', 'Personal training', 'Not included'])
         ->assertSeeInOrder(['Members with a running membership', '0 of 100', 'Branches', '1, no limit'])
-        ->assertSeeInOrder(['Starter', 'Your plan', '900.00 ETB a month', 'Premium', '4,000.00 ETB a month', '15% off when you pay 12 months at once', 'More than your plan', 'Personal training', 'Offers and discounts', 'Not in it, but in yours', 'Desk shop'])
+        ->assertSeeInOrder(['Starter', 'Your plan', '900.00 ETB a month', 'Premium', '4,000.00 ETB a month', '12 months: 15% off', 'More than your plan', 'Personal training', 'Offers and discounts', 'Not in it, but in yours', 'Desk shop'])
         ->assertDontSee(['Old', 'Your request']);
 });
 
@@ -73,7 +73,8 @@ it('lets an owner ask for a plan once, see what would change, and take it back',
         ->assertMountedActionModalSee(['Opens at once: Personal training, Offers and discounts', 'Ends after 9 January 2027: Desk shop'])
         ->fillForm(['note' => 'We open in Bole'])
         ->callMountedAction()
-        ->assertNotified('Request sent to the platform.');
+        ->assertNotified('Request sent to the platform.')
+        ->assertRedirect(PlatformPlanPage::getUrl());
 
     $request = PlanRequest::query()->sole();
     expect($request->plan->is($this->premium))->toBeTrue()
@@ -86,7 +87,8 @@ it('lets an owner ask for a plan once, see what would change, and take it back',
         ->assertSee('You asked for Premium on 10 December 2026.')
         ->assertActionDisabled(($this->in)('ask', $this->premium))
         ->callAction(($this->in)('withdraw', 'request'))
-        ->assertNotified('Request taken back.');
+        ->assertNotified('Request taken back.')
+        ->assertRedirect(PlatformPlanPage::getUrl());
     expect($request->refresh()->outcome)->toBe(PlanRequestOutcome::Withdrawn);
 
     Livewire::test(PlatformPlanPage::class)->assertDontSee('You asked for Premium')->assertActionEnabled(($this->in)('ask', $this->premium));

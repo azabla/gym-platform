@@ -2774,9 +2774,10 @@
     "Not included": "አልተካተተም",
     "Not included: finish what is there": "አልተካተተም፦ ያለውን ይጨርሱ",
     ":amount for each extra branch": "ለእያንዳንዱ ተጨማሪ ቅርንጫፍ :amount",
-    ":percent% off when you pay :months months at once": "የ:months ወራት በአንድ ጊዜ ሲከፍሉ :percent% ቅናሽ",
     "The gym is on this plan already.": "ጂሙ ቀድሞውኑ በዚህ ጥቅል ላይ ነው።",
     "This plan isn't offered any more. Choose another.": "ይህ ጥቅል ከእንግዲህ አይቀርብም። ሌላ ይምረጡ።",
     "The gym has already asked for a plan. Take that request back to ask for another.": "ጂሙ ቀድሞውኑ ጥቅል ጠይቋል። ሌላ ለመጠየቅ ያንን ጥያቄ ያንሱ።",
-    "The platform has already answered this request.": "የሲስተሙ አስተዳዳሪዎች ለዚህ ጥያቄ ቀድሞውኑ መልስ ሰጥተዋል።"
+    "The platform has already answered this request.": "የሲስተሙ አስተዳዳሪዎች ለዚህ ጥያቄ ቀድሞውኑ መልስ ሰጥተዋል።",
+    "When you pay ahead": "ቀድመው ሲከፍሉ",
+    ":months months: :percent% off": "ለ:months ወራት፦ :percent% ቅናሽ"
 }
