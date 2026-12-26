@@ -482,7 +482,7 @@
     "Group": "ቡድን",
     "Group name": "የቡድኑ ስም",
     "Gym default (:language)": "የጂሙ ቋንቋ (:language)",
-    "Gym floor and group classes, any time the branch is open.": "የጂም ስፖርትና የቡድን ስልጠናዎች፣ ቅርንጫፉ ክፍት በሆነበት በማንኛውም ሰዓት።",
+    "The gym floor and showers, any time the branch is open.": "የጂም ስፖርትና ሻወር፣ ቅርንጫፉ ክፍት በሆነበት በማንኛውም ሰዓት።",
     "Gym settings": "የጂም ቅንብሮች",
     "Gym setup": "የጂም ማዋቀሪያ",
     "Has a valid membership": "የሚሰራ አባልነት ያለው",
@@ -2729,5 +2729,6 @@
     "Promo codes, discount groups, saved audiences, offers and announcements that repeat, and refer a friend.": "የቅናሽ ኮዶች፣ የቅናሽ ቡድኖች፣ የአባላት ምድቦች፣ የሚደጋገሙ የቅናሽ ዘመቻዎችና ማስታወቂያዎች፣ እና የጓደኛ ግብዣ።",
     "People who asked to join, free trials and the online sign-up page.": "ለመመዝገብ የጠየቁ ሰዎች፣ ነፃ ሙከራና የኦንላይን መመዝገቢያ ገጽ።",
     "Charts of income, members who stay and busy hours.": "የገቢ፣ የሚቆዩ አባላትና ሰው የሚበዛባቸው ሰዓቶች ገበታዎች።",
-    "Members with a running membership": "አባልነታቸው ያላበቃ አባላት"
+    "Members with a running membership": "አባልነታቸው ያላበቃ አባላት",
+    "Paying by the hour needs staff shifts, which the gym's platform plan doesn't include.": "በሰዓት ለመክፈል የሰራተኞች ፈረቃ ያስፈልጋል፤ የጂሙ የአገልግሎት ጥቅል ግን አያካትተውም።"
 }

@@ -75,6 +75,10 @@ class PayTerms extends Model
             throw PayRefused::notInPackage();
         }
 
+        if ($basis === PayBasis::Hourly && ! app(Packages::class)->includes(Feature::Shifts)) {
+            throw PayRefused::noHoursWithoutShifts();
+        }
+
         if ($basis->hasAmount() && ($amount === null || ! $amount->isPositive())) {
             throw PayRefused::amountNeeded();
         }

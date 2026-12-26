@@ -7,9 +7,12 @@ namespace App\Domains\Classes\Models;
 use App\Domains\Classes\Events\GroupClassesNeedATrainer;
 use App\Domains\Classes\Exceptions\ClassRefused;
 use App\Domains\Classes\Policies\ClassSchedulePolicy;
+use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Organizations\Trainers\BusyTime;
 use App\Domains\Organizations\Trainers\TrainerCalendar;
@@ -162,9 +165,9 @@ class ClassSchedule extends Model
      * closed or at a time already past. A class falling on the trainer's day
      * off, or over a session of theirs, is made without a trainer, and the
      * branch's managers are asked to put someone else on (ADR 0056).
-     * Returns how many were made.
+     * Returns how many were made. With a last day, none are made after it.
      */
-    public function makeClassesAhead(CarbonImmutable $now): int
+    public function makeClassesAhead(CarbonImmutable $now, ?CarbonImmutable $lastDay = null): int
     {
         if ($this->stopped_at !== null) {
             return 0;
@@ -179,6 +182,7 @@ class ClassSchedule extends Model
             $startsAt = CarbonImmutable::parse("{$day->toDateString()} {$this->starts_at}", $gym->timezone)->utc();
 
             if ($day->isoWeekday() !== $this->weekday || $day->lessThan($this->starts_on) || ($this->ends_on !== null && $day->greaterThan($this->ends_on))
+                || ($lastDay !== null && $day->greaterThan($lastDay))
                 || $startsAt->lessThanOrEqualTo($now) || $this->branch->windowOn($day) === null
                 || $this->classes()->where('starts_at', $startsAt)->exists()) {
                 continue;
@@ -209,6 +213,32 @@ class ClassSchedule extends Model
         }
 
         return $made;
+    }
+
+    /**
+     * The last day the gym's classes are still made for, once its platform
+     * plan no longer includes them (ADR 0081): when the last class pass with
+     * a class left, or membership with classes sold while it did, ends. Null
+     * when nothing is left to use them.
+     */
+    public static function lastDayStillUsed(Organization $gym): ?CarbonImmutable
+    {
+        $today = $gym->today()->toDateString();
+        $lastDayIncluded = app(Packages::class)->lastDayOf(Feature::Classes, $gym) ?? $gym->today();
+        $soldUntil = CarbonImmutable::parse($lastDayIncluded->addDay()->toDateString(), $gym->timezone)->utc();
+        $classTypes = ClassType::query()->get();
+
+        $passes = ClassPass::query()->notCancelled()->where('ends_on', '>=', $today)->withClassCounts()->get()
+            ->filter(fn (ClassPass $pass): bool => $pass->classesLeft() > 0);
+        $memberships = Membership::query()->notCancelled()->where('ends_on', '>=', $today)->where('created_at', '<', $soldUntil)
+            ->selectRaw('plan_id, max(ends_on) as ends_on')->groupBy('plan_id')->get()
+            ->filter(fn (Membership $longest): bool => $classTypes->contains(fn (ClassType $classType): bool => $classType->isInPlan($longest->plan_id)));
+
+        $lastDay = $passes->map(fn (ClassPass $pass): string => $pass->ends_on->toDateString())
+            ->concat($memberships->map(fn (Membership $longest): string => $longest->ends_on->toDateString()))
+            ->max();
+
+        return is_string($lastDay) ? CarbonImmutable::parse($lastDay) : null;
     }
 
     /**

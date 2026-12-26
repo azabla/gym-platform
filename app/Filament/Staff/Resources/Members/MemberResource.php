@@ -221,6 +221,7 @@ class MemberResource extends Resource
                             TextEntry::make('discount_group')
                                 ->label(__('Discount group'))
                                 ->state(fn (Member $record): ?string => self::discountGroupOf($record))
+                                ->visible(fn (): bool => app(Packages::class)->shows(Feature::Offers))
                                 ->badge()
                                 ->color('info')
                                 ->placeholder(__('None')),

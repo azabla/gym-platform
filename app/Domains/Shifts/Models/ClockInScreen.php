@@ -6,6 +6,8 @@ namespace App\Domains\Shifts\Models;
 
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shifts\Policies\ClockInScreenPolicy;
 use Carbon\CarbonImmutable;
@@ -81,12 +83,17 @@ class ClockInScreen extends Model
     }
 
     /**
-     * The staff member's branches where a screen shows the code.
+     * The staff member's branches where a screen shows the code to clock in
+     * with: none once the gym's platform plan doesn't include shifts (ADR 0081).
      *
      * @return Collection<int, Branch>
      */
     public static function branchesOf(Staff $staff): Collection
     {
+        if (! app(Packages::class)->includes(Feature::Shifts)) {
+            return new Collection;
+        }
+
         $branchIds = static::query()->working()->distinct()->pluck('branch_id')->map(fn (mixed $id): int => (int) $id)->all();
 
         return $branchIds === [] ? new Collection : $staff->branchesWorkedAt()->whereIn('id', $branchIds)->values();
@@ -124,6 +131,17 @@ class ClockInScreen extends Model
     {
         return $this->created_at?->lessThanOrEqualTo($moment) === true
             && ($this->removed_at === null || $this->removed_at->greaterThan($moment));
+    }
+
+    /**
+     * Whether it still shows its code: once the gym's platform plan doesn't
+     * include shifts, only while someone at the branch has yet to clock out
+     * (ADR 0081).
+     */
+    public function showsTheCode(): bool
+    {
+        return app(Packages::class)->includes(Feature::Shifts)
+            || ClockIn::query()->counted()->where('branch_id', $this->branch_id)->whereNull('clocked_out_at')->exists();
     }
 
     /**

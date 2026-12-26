@@ -6,6 +6,8 @@ namespace App\Filament\Staff\Actions;
 
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Payroll\Enums\PayBasis;
@@ -137,7 +139,7 @@ class SetPayAction extends Action
                 ->required()
                 ->native(false)
                 ->options(collect(PayBasis::cases())
-                    ->reject(fn (PayBasis $basis): bool => $basis === PayBasis::None && ! $isPaidHere)
+                    ->reject(fn (PayBasis $basis): bool => ($basis === PayBasis::None && ! $isPaidHere) || ($basis === PayBasis::Hourly && ! app(Packages::class)->includes(Feature::Shifts)))
                     ->mapWithKeys(fn (PayBasis $basis): array => [$basis->value => __($basis->label())])->all())
                 ->helperText($person->role === StaffRole::Trainer ? __('What they earn for sessions comes on top, at their pay on Trainer pay.') : null)
                 ->live(),

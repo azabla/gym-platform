@@ -7,6 +7,8 @@ namespace App\Domains\Billing\Models;
 use App\Domains\Billing\Enums\ChapaMode;
 use App\Domains\Billing\Policies\ChapaAccountPolicy;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use Database\Factories\ChapaAccountFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -50,6 +52,16 @@ class ChapaAccount extends Model
         $account->save();
 
         return $account;
+    }
+
+    /**
+     * Whether new payment links can be opened: the current gym has connected
+     * Chapa, and its platform plan includes online payments (ADR 0081). Links
+     * opened before can still be paid and checked.
+     */
+    public static function takesNewPayments(): bool
+    {
+        return static::query()->exists() && app(Packages::class)->includes(Feature::OnlinePayments);
     }
 
     /** @return BelongsTo<Staff, $this> */

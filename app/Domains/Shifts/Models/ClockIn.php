@@ -6,6 +6,9 @@ namespace App\Domains\Shifts\Models;
 
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Exceptions\NotInPackage;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shifts\Exceptions\ClockInRefused;
 use App\Domains\Shifts\Policies\ClockInPolicy;
@@ -69,9 +72,12 @@ class ClockIn extends Model
      * Clock the staff member in at the branch, with the code its screen shows.
      *
      * @throws ClockInRefused
+     * @throws NotInPackage when the gym's platform plan doesn't include shifts; clocking out always works
      */
     public static function in(Staff $staff, Branch $branch, string $code, CarbonImmutable $now): self
     {
+        app(Packages::class)->require(Feature::Shifts);
+
         if (! $staff->worksAt($branch)) {
             throw ClockInRefused::notAtTheirBranch();
         }

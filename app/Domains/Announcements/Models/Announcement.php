@@ -11,6 +11,9 @@ use App\Domains\Members\Models\Audience;
 use App\Domains\Members\Models\Member;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Exceptions\NotInPackage;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use Carbon\CarbonImmutable;
 use Database\Factories\AnnouncementFactory;
@@ -79,6 +82,8 @@ class Announcement extends Model
     /**
      * Post an announcement at the staff member's gym, to go out at the given
      * time, or now when none is given.
+     *
+     * @throws NotInPackage for a saved audience, when the gym's platform plan doesn't include offers (ADR 0081)
      */
     public static function post(
         Staff $postedBy,
@@ -89,6 +94,10 @@ class Announcement extends Model
         ?CarbonImmutable $sendAt = null,
         ?Audience $audience = null,
     ): self {
+        if ($audience !== null) {
+            app(Packages::class)->require(Feature::Offers);
+        }
+
         $announcement = new self;
         $announcement->forceFill([
             'organization_id' => $postedBy->organization_id,

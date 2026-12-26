@@ -8,6 +8,8 @@ use App\Domains\Members\CurrentMember;
 use App\Domains\Members\Models\Member;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Training\Models\TrainingPack;
 use App\Domains\Training\Models\TrainingPackage;
 use Closure;
@@ -22,6 +24,16 @@ use Illuminate\Validation\Validator;
  */
 class BuyTrainingRequest extends FormRequest
 {
+    /**
+     * Refused when the gym's platform plan no longer includes it (ADR 0081).
+     */
+    public function authorize(): bool
+    {
+        app(Packages::class)->requireForMembers(Feature::Training);
+
+        return true;
+    }
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -49,7 +61,7 @@ class BuyTrainingRequest extends FormRequest
                 $trainer = $this->trainer();
 
                 match (true) {
-                    ! ChapaAccount::query()->exists() => $validator->errors()->add('chapa_account', 'This gym doesn\'t take online payments yet.'),
+                    ! ChapaAccount::takesNewPayments() => $validator->errors()->add('chapa_account', 'This gym doesn\'t take online payments yet.'),
                     $branch === null || ! TrainingPackage::query()->onSaleAt($branch->id)->whereKey($this->package()->id)->exists() => $validator->errors()->add('branch_id', 'This training isn\'t sold at that branch.'),
                     $trainer === null || ! TrainingPack::canTrainAt($trainer, $branch) => $validator->errors()->add('trainer_staff_id', 'Choose a trainer who works at that branch.'),
                     ! $this->package()->price->isPositive() => $validator->errors()->add('training_package', 'This training is free. Get it at the desk.'),

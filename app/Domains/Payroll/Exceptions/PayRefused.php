@@ -24,6 +24,15 @@ final class PayRefused extends DomainException
     }
 
     /**
+     * Hours are counted from clocking in, which the gym's platform plan
+     * leaves out (ADR 0081).
+     */
+    public static function noHoursWithoutShifts(): self
+    {
+        return new self(__('Paying by the hour needs staff shifts, which the gym\'s platform plan doesn\'t include.'), 'basis');
+    }
+
+    /**
      * Staff pay isn't in the gym's platform plan any more (ADR 0081).
      */
     public static function notInPackage(): self

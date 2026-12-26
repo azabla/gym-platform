@@ -200,7 +200,7 @@ it('works out a whole list with the same few queries', function () {
     DB::enableQueryLog();
 
     expect(ShiftStandings::of($this->gym, $shifts, CarbonImmutable::now()))->toHaveCount(6)
-        ->and(DB::getQueryLog())->toHaveCount(4);
+        ->and(DB::getQueryLog())->toHaveCount(5);
 });
 
 it('records, corrects and removes a time for someone, keeping what it was, by whom and why', function () {

@@ -47,7 +47,7 @@ class BuyPlanRequest extends FormRequest
                     return;
                 }
 
-                if (! ChapaAccount::query()->exists()) {
+                if (! ChapaAccount::takesNewPayments()) {
                     $validator->errors()->add('chapa_account', 'This gym doesn\'t take online payments yet.');
                 } elseif (! Plan::query()->onSaleAt($this->member()->home_branch_id)->whereKey($this->plan()->id)->exists()) {
                     $validator->errors()->add('plan', 'This plan isn\'t sold at your branch. Ask the gym about it.');

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\V1\Me;
 
 use App\Domains\Members\CurrentMember;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Training\Enums\Measure;
 use App\Domains\Training\Models\Measurement;
 use App\Domains\Training\Models\ProgressGoal;
@@ -27,11 +29,13 @@ class MyProgressController extends Controller
     /**
      * Where the member stands: the measures there are (units and limits),
      * the latest of each measured with the first and the change since, the
-     * BMI, and the open goals.
+     * BMI, and the open goals. While can_record is false the gym's platform
+     * plan doesn't include progress (ADR 0081): what is there is shown, and
+     * recording or setting a goal is refused.
      */
-    public function show(CurrentMember $currentMember): JsonResponse
+    public function show(CurrentMember $currentMember, Packages $packages): JsonResponse
     {
-        return response()->json(['data' => ProgressFields::overviewOf($currentMember->get())]);
+        return response()->json(['data' => [...ProgressFields::overviewOf($currentMember->get()), 'can_record' => $packages->includes(Feature::Progress)]]);
     }
 
     /**
@@ -60,8 +64,9 @@ class MyProgressController extends Controller
      * and the member told. What the rules refuse (nothing measured, a value
      * out of its range) is a 422 on the field.
      */
-    public function record(Request $request, CurrentMember $currentMember): JsonResponse
+    public function record(Request $request, CurrentMember $currentMember, Packages $packages): JsonResponse
     {
+        $packages->requireForMembers(Feature::Progress);
         $measurement = ProgressFields::record($request, $currentMember->get(), null);
 
         return (new MeasurementResource($measurement))->response()->setStatusCode(Response::HTTP_CREATED);
@@ -101,8 +106,9 @@ class MyProgressController extends Controller
      * latest value. One open goal a measure; refused as a 422 when nothing
      * is measured to start from or the target is already reached.
      */
-    public function setGoal(Request $request, CurrentMember $currentMember): JsonResponse
+    public function setGoal(Request $request, CurrentMember $currentMember, Packages $packages): JsonResponse
     {
+        $packages->requireForMembers(Feature::Progress);
         $goal = ProgressFields::setGoal($request, $currentMember->get(), null);
         ProgressGoalResource::loadDetails($goal);
 

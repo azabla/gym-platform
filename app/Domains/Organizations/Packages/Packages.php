@@ -82,6 +82,18 @@ final class Packages
     }
 
     /**
+     * The same for the members app, whose members don't deal with the platform.
+     *
+     * @throws NotInPackage
+     */
+    public function requireForMembers(Feature $feature): void
+    {
+        if (! $this->includes($feature)) {
+            throw NotInPackage::forMembers();
+        }
+    }
+
+    /**
      * For what only shows the feature, such as its reports.
      *
      * @throws NotInPackage when the current gym has nothing of it to see either
