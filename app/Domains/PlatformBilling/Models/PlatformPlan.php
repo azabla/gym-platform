@@ -7,6 +7,7 @@ namespace App\Domains\PlatformBilling\Models;
 use App\Casts\AsMoney;
 use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Packages\Limit;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\PlatformBilling\Exceptions\BillingRefused;
 use App\Domains\PlatformBilling\GymCharge;
 use App\Domains\Shared\Money\Money;
@@ -67,6 +68,7 @@ class PlatformPlan extends Model
                 $plan->setToInclude(Feature::cases());
             }
         });
+        self::saved(fn () => app(Packages::class)->forget());
     }
 
     /**
@@ -197,11 +199,22 @@ class PlatformPlan extends Model
     }
 
     /**
-     * How many gyms are on the plan.
+     * How many gyms have what the plan includes: those on it, and those that
+     * left it but were invoiced on it for a time that hasn't ended.
      */
     public function gymsOnIt(): int
     {
-        return GymSubscription::query()->acrossOrganizations()->where('platform_plan_id', $this->getKey())->count();
+        $invoiced = GymInvoice::query()->acrossOrganizations()
+            ->where('platform_plan_id', $this->getKey())
+            ->whereNull('voided_at')
+            // A day back, for gyms whose today is behind the platform's.
+            ->where('period_ends_on', '>=', CarbonImmutable::now()->subDay()->toDateString());
+
+        return GymSubscription::query()->acrossOrganizations()
+            ->where(fn (Builder $subscriptions) => $subscriptions
+                ->where('platform_plan_id', $this->getKey())
+                ->orWhereIn('organization_id', $invoiced->select('organization_id')))
+            ->count();
     }
 
     public function retire(): void

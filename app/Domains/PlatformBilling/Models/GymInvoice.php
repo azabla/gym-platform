@@ -8,6 +8,7 @@ use App\Casts\AsMoney;
 use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\PlatformBilling\Enums\GymBillReminder;
 use App\Domains\PlatformBilling\Enums\GymPaymentMethod;
@@ -38,6 +39,7 @@ use Illuminate\Support\Facades\DB;
  * @property CarbonImmutable $issued_on
  * @property CarbonImmutable $due_on
  * @property CarbonImmutable $pauses_on
+ * @property int|null $platform_plan_id
  * @property string $plan_name
  * @property int $branches
  * @property int $months
@@ -52,6 +54,7 @@ use Illuminate\Support\Facades\DB;
  * @property CarbonImmutable|null $paused_gym_at
  * @property string|null $void_reason
  * @property-read User|null $voidedBy
+ * @property-read PlatformPlan|null $plan
  */
 class GymInvoice extends Model
 {
@@ -62,6 +65,11 @@ class GymInvoice extends Model
 
     /** The most invoices one run issues for a gym, catching up after missed runs. */
     private const MOST_AT_ONCE = 12;
+
+    protected static function booted(): void
+    {
+        self::saved(fn () => app(Packages::class)->forget());
+    }
 
     /**
      * Issue every invoice that has come due to be issued for the gym: each
@@ -117,6 +125,7 @@ class GymInvoice extends Model
                 'issued_on' => $today,
                 'due_on' => $startsOn,
                 'pauses_on' => $startsOn->addDays($subscription->grace_days),
+                'platform_plan_id' => $subscription->platform_plan_id,
                 'plan_name' => $subscription->plan->name,
                 'branches' => $branches,
                 'months' => $subscription->months_per_invoice,
@@ -402,6 +411,16 @@ class GymInvoice extends Model
     protected function open(Builder $query): void
     {
         $query->whereNull('paid_at')->whereNull('voided_at');
+    }
+
+    /**
+     * The plan it was issued on; one from before ADR 0081 may have none.
+     *
+     * @return BelongsTo<PlatformPlan, $this>
+     */
+    public function plan(): BelongsTo
+    {
+        return $this->belongsTo(PlatformPlan::class, 'platform_plan_id');
     }
 
     /** @return BelongsTo<User, $this> */

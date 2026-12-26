@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Dashboards\PackageUse;
 use App\Domains\Attendance\Access\CheckInsAsVisits;
 use App\Domains\Attendance\DoorList\DoorListSigner;
 use App\Domains\Billing\Models\AgreementLimits;
@@ -39,6 +40,8 @@ use App\Domains\Notifications\Sms\LogSmsSender;
 use App\Domains\Notifications\Sms\SmsSender;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\GymUse;
+use App\Domains\Organizations\Packages\IncludedInPlan;
 use App\Domains\Organizations\Pay\SessionEarnings;
 use App\Domains\Organizations\Pay\WorkedHours;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
@@ -49,6 +52,7 @@ use App\Domains\Payroll\Models\AuthorityPayment;
 use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Models\PaySettings;
 use App\Domains\Payroll\Models\SalaryAdvance;
+use App\Domains\PlatformBilling\PackageOfSubscription;
 use App\Domains\Shared\PhoneNumber\Exceptions\InvalidPhoneNumber;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
 use App\Domains\Shifts\Standings\HoursForPay;
@@ -111,6 +115,10 @@ class AppServiceProvider extends ServiceProvider
         // Staff pay is worked out from hours and session earnings (ADR 0080).
         $this->app->bind(WorkedHours::class, HoursForPay::class);
         $this->app->bind(SessionEarnings::class, EarningsForPay::class);
+
+        // What a gym may use comes from its platform plan (ADR 0081).
+        $this->app->bind(IncludedInPlan::class, PackageOfSubscription::class);
+        $this->app->bind(GymUse::class, PackageUse::class);
     }
 
     /**

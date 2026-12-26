@@ -6,6 +6,7 @@ namespace App\Domains\PlatformBilling\Models;
 
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\PlatformBilling\Exceptions\BillingRefused;
 use App\Domains\PlatformBilling\GymCharge;
@@ -48,6 +49,11 @@ class GymSubscription extends Model
 
     /** The longest trial, in days. */
     public const MOST_TRIAL_DAYS = 365;
+
+    protected static function booted(): void
+    {
+        self::saved(fn () => app(Packages::class)->forget());
+    }
 
     /**
      * Start billing a gym: from the day after a free trial of so many days,

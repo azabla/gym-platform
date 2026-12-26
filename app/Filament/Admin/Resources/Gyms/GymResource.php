@@ -261,6 +261,7 @@ class GymResource extends Resource
                     TextEntry::make('last_activity')->state(fn (Organization $record): ?CarbonImmutable => self::figuresOfOne($record)['last_activity'])->since()->placeholder('Nothing yet'),
                 ]),
             GymBilling::section(),
+            GymBilling::packageSection(),
             Section::make('The gym')
                 ->icon(Heroicon::OutlinedBuildingStorefront)
                 ->columns(['default' => 1, 'md' => 3])
