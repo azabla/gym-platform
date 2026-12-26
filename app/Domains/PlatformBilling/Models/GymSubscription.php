@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\PlatformBilling\Models;
 
+use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Packages\Packages;
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 
 /**
  * How the platform bills one gym (ADR 0045): its plan and any negotiated
@@ -101,17 +103,21 @@ class GymSubscription extends Model
     /**
      * Change the plan, prices, months per invoice, grace or TIN. It applies
      * from the next invoice. A gym may stay on its plan after it is retired,
-     * but can't be moved onto a retired one.
+     * but can't be moved onto a retired one. A request the gym has waiting for
+     * the plan is accepted (ADR 0081).
      *
      * @throws BillingRefused when moving onto a retired plan
      */
-    public function change(SubscriptionTerms $terms): void
+    public function change(SubscriptionTerms $terms, ?User $admin = null): void
     {
         if ($terms->plan->isRetired() && $terms->plan->getKey() !== $this->platform_plan_id) {
             throw BillingRefused::retiredPlan();
         }
 
-        $this->applyTerms($terms)->save();
+        DB::transaction(function () use ($terms, $admin): void {
+            $this->applyTerms($terms)->save();
+            PlanRequest::acceptedBy($this, $admin);
+        });
     }
 
     /**

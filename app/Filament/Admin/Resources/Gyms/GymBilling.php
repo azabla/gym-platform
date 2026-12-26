@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\Gyms;
 
+use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Packages\Feature;
@@ -14,14 +15,18 @@ use App\Domains\PlatformBilling\Exceptions\BillingRefused;
 use App\Domains\PlatformBilling\GymBills;
 use App\Domains\PlatformBilling\GymCharge;
 use App\Domains\PlatformBilling\Models\GymSubscription;
+use App\Domains\PlatformBilling\Models\PlanRequest;
 use App\Domains\PlatformBilling\Models\PlatformPlan;
+use App\Domains\PlatformBilling\PlanMove;
 use App\Domains\PlatformBilling\SubscriptionTerms;
 use App\Domains\Shared\Money\Exceptions\InvalidMoneyAmount;
 use App\Domains\Shared\Money\Money;
+use App\Filament\Admin\Resources\PlanRequests\PlanRequestResource;
 use App\Filament\Admin\Resources\PlatformPlans\PlatformPlanResource;
 use App\Rules\ValidMoneyAmount;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
@@ -122,7 +127,7 @@ final class GymBilling
                 }
 
                 try {
-                    $subscription->change(self::termsFrom($data));
+                    $subscription->change(self::termsFrom($data), self::admin());
                 } catch (BillingRefused $refused) {
                     Notification::make()->danger()->title($refused->getMessage())->send();
                     $action->halt();
@@ -186,6 +191,12 @@ final class GymBilling
                     ->label('Next invoice')
                     ->state(fn (Organization $record): ?string => self::nextInvoiceLine(GymSubscription::of($record)))
                     ->placeholder('—'),
+                TextEntry::make('bill_asked_for')
+                    ->label('Asked for')
+                    ->state(fn (Organization $record): ?string => ($request = PlanRequest::waitingOf($record)) === null ? null : $request->plan->name.', on '.$request->created_at->setTimezone($record->timezone)->format('j M Y'))
+                    ->url(fn (): string => PlanRequestResource::getUrl())
+                    ->color('warning')
+                    ->visible(fn (Organization $record): bool => PlanRequest::waitingOf($record) !== null),
                 TextEntry::make('bill_trial')
                     ->label('Trial ends')
                     ->state(fn (Organization $record): ?string => GymSubscription::of($record)?->trial_ends_on?->format('j M Y'))
@@ -283,7 +294,7 @@ final class GymBilling
     /**
      * @return array<string, mixed>
      */
-    private static function formStateOf(?GymSubscription $subscription): array
+    public static function formStateOf(?GymSubscription $subscription): array
     {
         if ($subscription === null) {
             return [];
@@ -379,24 +390,16 @@ final class GymBilling
             return ['Choose a plan to see what the gym gets.'];
         }
 
-        $package = app(Packages::class)->of($gym);
-        $opens = array_filter($plan->features(), fn (Feature $feature): bool => ! $package->includes($feature));
-        $lines = [];
+        $move = PlanMove::of($gym, $plan);
+        $lines = $move->opens === [] ? [] : ['Opens at once: '.self::named($move->opens).'.'];
 
-        if ($opens !== []) {
-            $lines[] = 'Opens at once: '.self::named($opens).'.';
-        }
-
-        $ends = [];
-
-        foreach ($package->features as $feature) {
-            if (! in_array($feature, $plan->features(), true)) {
-                $ends[self::endOf($feature, $gym, $current, $get)][] = $feature;
-            }
-        }
-
-        foreach ($ends as $when => $features) {
-            $lines[] = 'Ends '.$when.': '.self::named($features).'.';
+        foreach ($move->endings() as $ending) {
+            $when = match (true) {
+                $current === null && $get('start') === 'trial' => 'when the trial ends',
+                $current === null || $ending['last_day'] === null => 'at once',
+                default => 'after '.$ending['last_day']->format('j M Y'),
+            };
+            $lines[] = 'Ends '.$when.': '.self::named($ending['features']).'.';
         }
 
         $lines[] = 'Limits: '.lcfirst(PlatformPlanResource::limitsLine($plan)).'.';
@@ -411,21 +414,6 @@ final class GymBilling
         }
 
         return $lines;
-    }
-
-    /**
-     * When the gym would no longer have the feature: at once, or after the
-     * last day of its trial or of the invoices it has on a plan with it.
-     */
-    private static function endOf(Feature $feature, Organization $gym, ?GymSubscription $current, Get $get): string
-    {
-        if ($current === null) {
-            return $get('start') === 'trial' ? 'when the trial ends' : 'at once';
-        }
-
-        $last = app(Packages::class)->lastDayIfPlanWereWithout($feature, $gym);
-
-        return $last === null || $last->lessThan($gym->today()) ? 'at once' : 'after '.$last->format('j M Y');
     }
 
     /**
@@ -513,6 +501,17 @@ final class GymBilling
         $now = number_format(app(Packages::class)->countOf($limit, $gym));
 
         return $most === null ? $now.', no limit' : $now.' of '.number_format($most);
+    }
+
+    /**
+     * The platform admin signed in.
+     */
+    public static function admin(): User
+    {
+        $admin = Filament::auth()->user();
+        abort_unless($admin instanceof User, 403);
+
+        return $admin;
     }
 
     public static function chargeLine(GymCharge $charge): string

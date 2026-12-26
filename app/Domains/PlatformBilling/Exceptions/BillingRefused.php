@@ -42,6 +42,21 @@ final class BillingRefused extends DomainException
         return new self('The first billing day can\'t be before today, where the gym is.');
     }
 
+    public static function notBilled(): self
+    {
+        return new self('This gym isn\'t billed. Set up its billing instead.');
+    }
+
+    public static function requestAnswered(): self
+    {
+        return new self('This request is already answered, or the gym took it back.');
+    }
+
+    public static function noDeclineReason(): self
+    {
+        return new self('Say why, so the owner knows.');
+    }
+
     public static function notOnTrial(): self
     {
         return new self('This gym isn\'t on its trial any more.');

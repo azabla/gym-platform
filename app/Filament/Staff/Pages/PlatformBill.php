@@ -58,6 +58,17 @@ class PlatformBill extends Page implements HasTable
         return app(CurrentStaff::class)->get()->role === StaffRole::Owner;
     }
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('plans')
+                ->label(__('See what your plan includes'))
+                ->icon(Heroicon::OutlinedPuzzlePiece)
+                ->color('gray')
+                ->url(fn (): string => PlatformPlanPage::getUrl()),
+        ];
+    }
+
     public function content(Schema $schema): Schema
     {
         $gym = self::gym();

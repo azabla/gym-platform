@@ -183,8 +183,8 @@ it('opens every page and widget of a gym on the smallest plan without a word of 
         }
     }
 
-    // What the platform charges the gym is an invoice too.
-    unset($pages['PlatformBill']);
+    // What the platform charges the gym is an invoice too, and owners see what their plan lacks on its own page.
+    unset($pages['PlatformBill'], $pages['PlatformPlanPage']);
 
     expect(wordsOfWhatIsMissing($pages))->toBe([]);
 })->with(StaffRole::cases());
