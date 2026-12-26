@@ -24,6 +24,19 @@ final class BillingRefused extends DomainException
         return new self('This plan is retired. Choose a plan that is offered.');
     }
 
+    /**
+     * @param  list<string>  $lost  what they would no longer have, in words
+     */
+    public static function gymsWouldLose(int $gyms, array $lost): self
+    {
+        return new self(sprintf(
+            '%d %s on this plan and would lose: %s. A plan in use can be given more, never less. Retire it and add a smaller plan instead.',
+            $gyms,
+            $gyms === 1 ? 'gym is' : 'gyms are',
+            implode(', ', $lost),
+        ));
+    }
+
     public static function firstDayInThePast(): self
     {
         return new self('The first billing day can\'t be before today, where the gym is.');

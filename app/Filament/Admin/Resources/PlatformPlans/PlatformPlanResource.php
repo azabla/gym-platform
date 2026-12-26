@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\PlatformPlans;
 
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Limit;
 use App\Domains\PlatformBilling\GymCharge;
 use App\Domains\PlatformBilling\Models\PlatformPlan;
 use App\Domains\Shared\Money\Exceptions\InvalidMoneyAmount;
@@ -17,6 +19,7 @@ use BackedEnum;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
@@ -33,8 +36,9 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * What the platform charges gyms: plans with a monthly price for the first
- * branch, a price for each extra branch and discounts for paying ahead.
- * Being able to open the admin panel is the authorization. See ADR 0045.
+ * branch, a price for each extra branch and discounts for paying ahead, and
+ * the features and limits of each (ADR 0081). Being able to open the admin
+ * panel is the authorization. See ADR 0045.
  */
 class PlatformPlanResource extends Resource
 {
@@ -66,6 +70,13 @@ class PlatformPlanResource extends Resource
                     ->label('Paying ahead')
                     ->state(fn (PlatformPlan $record): string => self::discountsOf($record))
                     ->color('gray'),
+                TextColumn::make('includes')
+                    ->state(fn (PlatformPlan $record): string => self::featuresLine($record))
+                    ->tooltip(fn (PlatformPlan $record): ?string => self::missingLine($record)),
+                TextColumn::make('limits')
+                    ->state(fn (PlatformPlan $record): string => self::limitsLine($record))
+                    ->color('gray')
+                    ->toggleable(),
                 TextColumn::make('status')
                     ->state(fn (PlatformPlan $record): string => $record->isRetired() ? 'Retired' : 'Offered')
                     ->badge()
@@ -120,6 +131,28 @@ class PlatformPlanResource extends Resource
                         ->rules([new ValidMoneyAmount])
                         ->helperText('0 if extra branches cost nothing more.'),
                 ]),
+            Section::make('What it includes')
+                ->description(fn (?PlatformPlan $record): string => 'Every plan has members, memberships, check-ins, payments, cash counts, expenses, announcements, reports, branches and staff. Tick what this one adds.'
+                    .($record !== null && $record->gymsOnIt() > 0 ? ' Gyms are on this plan, so you can add to it but not take away.' : ''))
+                ->icon(Heroicon::OutlinedPuzzlePiece)
+                ->schema([
+                    CheckboxList::make('features')
+                        ->hiddenLabel()
+                        ->options(self::featureOptions())
+                        ->descriptions(self::featureDescriptions())
+                        ->default(array_keys(self::featureOptions()))
+                        ->bulkToggleable()
+                        ->columns(['default' => 1, 'md' => 2]),
+                ]),
+            Section::make('Limits')
+                ->description('The most a gym on this plan may have. Leave a box empty for no limit. A gym already over a limit keeps everything it has, but can\'t add more.')
+                ->icon(Heroicon::OutlinedArrowsPointingIn)
+                ->columns(['default' => 1, 'md' => 3])
+                ->schema([
+                    self::limitInput(Limit::Members, 'Members', '300')->helperText('Only members whose membership is running count. Renewing always works.'),
+                    self::limitInput(Limit::Branches, 'Branches', '1'),
+                    self::limitInput(Limit::Staff, 'Staff', '10')->helperText('Owners count too.'),
+                ]),
             Section::make('Paying ahead')
                 ->description('A discount for a gym that pays 3, 6 or 12 months in one invoice.')
                 ->icon(Heroicon::OutlinedReceiptPercent)
@@ -149,7 +182,36 @@ class PlatformPlanResource extends Resource
     }
 
     /**
-     * The plan's fields from the form, prices as Money.
+     * The features ticked in the form.
+     *
+     * @param  array<string, mixed>  $data
+     * @return list<Feature>
+     */
+    public static function featuresFrom(array $data): array
+    {
+        return Feature::listOf((array) ($data['features'] ?? []));
+    }
+
+    /**
+     * The limits from the form, by Limit value; null for no limit.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, int|null>
+     */
+    public static function limitsFrom(array $data): array
+    {
+        $limits = [];
+
+        foreach (Limit::cases() as $limit) {
+            $value = $data['most_'.$limit->value] ?? null;
+            $limits[$limit->value] = blank($value) ? null : (int) $value;
+        }
+
+        return $limits;
+    }
+
+    /**
+     * The plan's name, prices and discounts from the form, prices as Money.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -195,6 +257,91 @@ class PlatformPlanResource extends Resource
 
                 Notification::make()->success()->title('Plan offered again.')->send();
             });
+    }
+
+    private static function limitInput(Limit $limit, string $label, string $example): TextInput
+    {
+        return TextInput::make('most_'.$limit->value)
+            ->label($label)
+            ->integer()
+            ->minValue(1)
+            ->maxValue(1_000_000)
+            ->placeholder('No limit, or '.$example);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function featureOptions(): array
+    {
+        $options = [];
+
+        foreach (Feature::cases() as $feature) {
+            $options[$feature->value] = $feature->label();
+        }
+
+        return $options;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function featureDescriptions(): array
+    {
+        $descriptions = [];
+
+        foreach (Feature::cases() as $feature) {
+            $descriptions[$feature->value] = $feature->description();
+        }
+
+        return $descriptions;
+    }
+
+    /**
+     * "Everything", "The basics", or "7 of 11 features".
+     */
+    private static function featuresLine(PlatformPlan $plan): string
+    {
+        $has = count($plan->features());
+        $all = count(Feature::cases());
+
+        return match ($has) {
+            $all => 'Everything',
+            0 => 'The basics',
+            default => $has.' of '.$all.' features',
+        };
+    }
+
+    /**
+     * "Without Staff pay, Insights", or null when it has everything.
+     */
+    private static function missingLine(PlatformPlan $plan): ?string
+    {
+        $missing = array_filter(Feature::cases(), fn (Feature $feature): bool => ! in_array($feature, $plan->features(), true));
+
+        return $missing === [] ? null : 'Without '.implode(', ', array_map(fn (Feature $feature): string => $feature->label(), $missing));
+    }
+
+    /**
+     * "300 members · 1 branch", or "No limits".
+     */
+    public static function limitsLine(PlatformPlan $plan): string
+    {
+        $limits = [];
+
+        foreach (Limit::cases() as $limit) {
+            $most = $plan->limitOf($limit);
+
+            if ($most !== null) {
+                $limits[] = number_format($most).' '.match ($limit) {
+                    Limit::Members => $most === 1 ? 'member' : 'members',
+                    Limit::Branches => $most === 1 ? 'branch' : 'branches',
+                    Limit::Staff => 'staff',
+                };
+            }
+        }
+
+        return $limits === [] ? 'No limits' : implode(' · ', $limits);
     }
 
     private static function discountInput(string $name, string $label): TextInput

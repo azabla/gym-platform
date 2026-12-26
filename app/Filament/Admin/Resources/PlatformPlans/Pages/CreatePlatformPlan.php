@@ -20,7 +20,11 @@ class CreatePlatformPlan extends CreateRecord
      */
     protected function handleRecordCreation(array $data): Model
     {
-        return PlatformPlan::query()->create(PlatformPlanResource::fieldsFrom($data));
+        $plan = (new PlatformPlan(PlatformPlanResource::fieldsFrom($data)))
+            ->setToInclude(PlatformPlanResource::featuresFrom($data), PlatformPlanResource::limitsFrom($data));
+        $plan->save();
+
+        return $plan;
     }
 
     protected function getRedirectUrl(): string

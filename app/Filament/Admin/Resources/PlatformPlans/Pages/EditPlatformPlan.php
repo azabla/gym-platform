@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\PlatformPlans\Pages;
 
+use App\Domains\PlatformBilling\Exceptions\BillingRefused;
 use App\Domains\PlatformBilling\Models\PlatformPlan;
 use App\Filament\Admin\Resources\PlatformPlans\PlatformPlanResource;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Changing a plan's name, prices or discounts. Each gym on it pays the new
- * prices from its next invoice (ADR 0045).
+ * Changing a plan's name, prices or discounts, and what it includes. Each gym
+ * on it pays the new prices from its next invoice (ADR 0045), and has what is
+ * added at once; nothing can be taken from a plan with gyms on it (ADR 0081).
  */
 class EditPlatformPlan extends EditRecord
 {
@@ -48,7 +51,12 @@ class EditPlatformPlan extends EditRecord
      */
     protected function handleRecordUpdate(Model $record, array $data): PlatformPlan
     {
-        $record->update(PlatformPlanResource::fieldsFrom($data));
+        try {
+            $record->change(PlatformPlanResource::fieldsFrom($data), PlatformPlanResource::featuresFrom($data), PlatformPlanResource::limitsFrom($data));
+        } catch (BillingRefused $refused) {
+            Notification::make()->danger()->title($refused->getMessage())->persistent()->send();
+            $this->halt();
+        }
 
         return $record;
     }
