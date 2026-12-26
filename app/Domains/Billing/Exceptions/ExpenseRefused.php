@@ -92,6 +92,11 @@ final class ExpenseRefused extends DomainException
         return new self(__('This expense is already voided.'), 'expense');
     }
 
+    public static function undoneInStaffPay(): self
+    {
+        return new self(__('This expense is part of staff pay. Undo it there, and it is voided too.'), 'expense');
+    }
+
     public static function noReason(): self
     {
         return new self(__('Say why the expense is voided.'), 'reason');

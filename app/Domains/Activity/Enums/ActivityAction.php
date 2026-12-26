@@ -59,6 +59,16 @@ enum ActivityAction: string
     case ClassPassTypePriced = 'class_pass_type_priced';
     case ClassPassSold = 'class_pass_sold';
     case ClassPassCancelled = 'class_pass_cancelled';
+    case PayTermsSet = 'pay_terms_set';
+    case PaySettingsSet = 'pay_settings_set';
+    case PayApproved = 'pay_approved';
+    case PaySentBack = 'pay_sent_back';
+    case PayPaid = 'pay_paid';
+    case PayPaymentUndone = 'pay_payment_undone';
+    case AdvanceGiven = 'advance_given';
+    case AdvanceCancelled = 'advance_cancelled';
+    case PayTaxPaid = 'pay_tax_paid';
+    case PayTaxUndone = 'pay_tax_undone';
 
     public function label(): string
     {
@@ -113,7 +123,38 @@ enum ActivityAction: string
             self::ClassPassTypePriced => 'Class pass price set',
             self::ClassPassSold => 'Class pass sold',
             self::ClassPassCancelled => 'Class pass cancelled',
+            self::PayTermsSet => 'Staff pay set',
+            self::PaySettingsSet => 'Staff pay settings changed',
+            self::PayApproved => 'Staff pay approved',
+            self::PaySentBack => 'Staff pay sent back',
+            self::PayPaid => 'Staff paid',
+            self::PayPaymentUndone => 'Staff payment undone',
+            self::AdvanceGiven => 'Salary advance given',
+            self::AdvanceCancelled => 'Salary advance cancelled',
+            self::PayTaxPaid => 'Tax or pension paid over',
+            self::PayTaxUndone => 'Tax or pension payment undone',
         };
+    }
+
+    /**
+     * What staff are paid, which only owners and accountants see (ADR 0080).
+     *
+     * @return list<self>
+     */
+    public static function aboutStaffPay(): array
+    {
+        return [self::PayTermsSet, self::PaySettingsSet, self::PayApproved, self::PaySentBack, self::PayPaid, self::PayPaymentUndone, self::AdvanceGiven, self::AdvanceCancelled, self::PayTaxPaid, self::PayTaxUndone];
+    }
+
+    /**
+     * What was spent. The whole gym's, not one branch's, is seen only by
+     * owners and accountants, as the expenses themselves are (ADR 0047).
+     *
+     * @return list<self>
+     */
+    public static function aboutExpenses(): array
+    {
+        return [self::ExpenseRecorded, self::ExpenseVoided, self::RepeatingExpenseStarted, self::RepeatingExpenseChanged, self::RepeatingExpenseStopped];
     }
 
     /**
@@ -121,6 +162,6 @@ enum ActivityAction: string
      */
     public function isAlwaysFlagged(): bool
     {
-        return in_array($this, [self::PaymentRefunded, self::PaymentVoided, self::MembershipCancelled, self::PaymentLinkRefunded, self::ExpenseVoided, self::TrainingPackCancelled, self::ClassPassCancelled, self::CashHandoverCancelled, self::CashHandoverUnconfirmed, self::InvoiceCancelled], true);
+        return in_array($this, [self::PaymentRefunded, self::PaymentVoided, self::MembershipCancelled, self::PaymentLinkRefunded, self::ExpenseVoided, self::TrainingPackCancelled, self::ClassPassCancelled, self::CashHandoverCancelled, self::CashHandoverUnconfirmed, self::InvoiceCancelled, self::PayPaymentUndone, self::AdvanceCancelled, self::PayTaxUndone], true);
     }
 }

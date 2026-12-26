@@ -7,6 +7,7 @@ namespace App\Reports;
 use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Models\Staff;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -22,6 +23,7 @@ final class MoneyLogReport extends Report
      */
     public function __construct(
         private readonly ReportPeriod $period,
+        private readonly Staff $reader,
         private readonly ?int $staffId = null,
         private readonly array $actions = [],
         private readonly ?bool $flagged = null,
@@ -70,6 +72,7 @@ final class MoneyLogReport extends Report
     {
         return self::filtered(ActivityRecord::query(), $this->staffId, $this->actions, $this->flagged)
             ->seenAtBranches($this->period->branchIds)
+            ->seenBy($this->reader)
             ->where('occurred_at', '>=', $this->period->startsAt())
             ->where('occurred_at', '<', $this->period->endsBefore())
             ->with(['staff.user', 'branch'])

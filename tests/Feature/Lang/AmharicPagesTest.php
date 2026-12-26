@@ -19,13 +19,24 @@ use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\BranchClosure;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Payroll\Enums\PayBasis;
+use App\Domains\Payroll\Enums\PayLineKind;
+use App\Domains\Payroll\Models\MonthPay;
+use App\Domains\Payroll\Models\PaySettings;
+use App\Domains\Payroll\Models\PayTerms;
+use App\Domains\Payroll\Sheets\PaySheets;
 use App\Domains\PlatformBilling\Models\GymInvoice;
 use App\Domains\PlatformBilling\Models\GymSubscription;
 use App\Domains\PlatformBilling\Models\PlatformPlan;
 use App\Domains\PlatformBilling\SubscriptionTerms;
+use App\Domains\Shared\Money\Money;
 use App\Domains\Shifts\Models\ClockIn;
 use App\Domains\Shifts\Models\ClockInScreen;
+use App\Domains\Shifts\Models\Shift;
 use App\Filament\Staff\Pages\MyEarnings;
+use App\Filament\Staff\Pages\MyPay;
+use App\Filament\Staff\Pages\StaffPay;
+use App\Filament\Staff\Pages\StaffPayMonth;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Filament\Pages\Page;
@@ -159,6 +170,27 @@ it('shows every resource page in Amharic', function () {
     expect($found)->toBe([]);
 });
 
+it('shows one person\'s pay for a month in Amharic', function () {
+    PaySettings::of($this->gym)->set(true, true, 150);
+    $month = CarbonImmutable::parse('2026-11-01');
+    PayTerms::setFor($this->staff, PayBasis::Monthly, Money::of('20,000'), $month, true, true, $this->staff);
+    Shift::factory()->create(['staff_id' => $this->staff->id, 'branch_id' => $this->branch->id, 'day' => '2026-11-23', 'starts_at' => '2026-11-23 05:00', 'ends_at' => '2026-11-23 13:00']);
+    MonthPay::addLine($this->staff, $month, PayLineKind::Deduction, Money::of('9,000'), 'የጠፋ ቁልፍ', false, $this->staff);
+
+    $page = Livewire::withQueryParams(['person' => $this->staff->id, 'month' => '2026-11'])->test(StaffPayMonth::class);
+    expect($page->html())->toContain('የገቢ ግብር')
+        ->and(latinWordsShownIn($page->html()))->toBe([])
+        ->and(latinWordsShownIn($page->mountAction('approvePay')->getMountedActionModalHtml()))->toBe([])
+        ->and(latinWordsShownIn($page->unmountAction()->mountAction('setPay')->getMountedActionModalHtml()))->toBe([])
+        ->and(latinWordsShownIn($page->unmountAction()->mountAction('giveAdvance')->getMountedActionModalHtml()))->toBe([]);
+
+    $pay = MonthPay::approve($this->staff, $month, app(PaySheets::class)->for($this->staff, $month, CarbonImmutable::now())->net(), true, $this->staff);
+    $payslip = (string) $this->get(MyPay::payslipOf($pay))->assertOk()->getContent();
+    expect($payslip)->toContain('የገቢ ግብር')
+        ->and(latinWordsShownIn($payslip))->toBe([])
+        ->and(latinWordsShownIn(Livewire::test(StaffPay::class)->html()))->toBe([]);
+});
+
 it('shows every custom page and widget in Amharic', function () {
     $found = [];
     $panel = Filament::getPanel('staff');
@@ -172,6 +204,11 @@ it('shows every custom page and widget in Amharic', function () {
         if (is_subclass_of($class, Page::class) && ! $class::canAccess()) {
             $forTrainers[] = $class;
 
+            continue;
+        }
+
+        // One person's pay, which needs the person, has its own test above.
+        if ($class === StaffPayMonth::class) {
             continue;
         }
 

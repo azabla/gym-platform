@@ -8,10 +8,13 @@ use App\Domains\Billing\Models\AgreementLimits;
 use App\Domains\Memberships\Models\ReferralTerms;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Payroll\Models\MonthPay;
+use App\Domains\Payroll\Models\PaySettings;
 use App\Domains\Shared\Language\Language;
 use App\Domains\Shifts\Models\ShiftSettings;
 use App\Filament\Staff\Actions\AgreementLimitsAction;
 use App\Filament\Staff\Actions\LateMinutesAction;
+use App\Filament\Staff\Actions\PaySettingsAction;
 use App\Filament\Staff\Actions\ReferralTermsAction;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Support\Languages;
@@ -104,6 +107,16 @@ class GymSettings extends Page
                     TextEntry::make('late_after')->label(__('Late, or gone early, after'))
                         ->state(trans_choice('{0} Any minute|{1} 1 minute|[2,*] :count minutes', ShiftSettings::of($gym)->late_after_minutes)),
                 ]),
+            Section::make(__('Staff pay'))
+                ->description(__('What each person is paid is set under Money, on Staff pay.'))
+                ->icon(Heroicon::OutlinedWallet)
+                ->visible(fn (): bool => Gate::allows('seePay', MonthPay::class))
+                ->columns(['default' => 1, 'md' => 3])
+                ->schema([
+                    TextEntry::make('takes_tax')->label(__('Income tax'))->state(fn (): string => PaySettings::of($gym)->takes_tax ? __('Taken from pay') : __('Not taken')),
+                    TextEntry::make('takes_pension')->label(__('Pension'))->state(fn (): string => PaySettings::of($gym)->takes_pension ? __('Taken from pay') : __('Not taken')),
+                    TextEntry::make('extra_hours_percent')->label(__('An extra hour is paid at'))->state(fn (): string => PaySettings::of($gym)->extra_hours_percent.'%'),
+                ]),
             Section::make(__('Messages'))
                 ->description(__('The language members get texts in, unless the desk or the members app chose another for them. Pushes and the app\'s inbox follow the language of each member\'s phone.'))
                 ->icon(Heroicon::OutlinedLanguage)
@@ -123,6 +136,7 @@ class GymSettings extends Page
             ReferralTermsAction::make(),
             AgreementLimitsAction::make(),
             LateMinutesAction::make(),
+            PaySettingsAction::make(),
             Action::make('changeMessageLanguage')
                 ->label(__('Change message language'))
                 ->icon(Heroicon::OutlinedLanguage)

@@ -18,6 +18,7 @@ app/Domains/Memberships/   Plans a gym sells, and the memberships staff sell fro
 app/Domains/Classes/       Group classes: class types and the plans they are in, the weekly timetable and its classes, bookings with a waiting list, and attendance
 app/Domains/Training/      Personal training: packages a gym sells, members' training with a trainer, sessions booked and marked, and trainers' pay a session; members' body measurements and goals
 app/Domains/Shifts/        Staff shifts: each person's week and the rota made from it, time off, clocking in with the code a branch's screen shows, and hours worked
+app/Domains/Payroll/       Staff pay: what each person is paid, their month worked out, approved and paid, advances, and income tax and pension
 app/Domains/Billing/       Payments and refunds for memberships, training, class passes, invoices (with the price list of charges and repeating invoices) and shop sales, receipts and balances; the desk shop's products and stock; what the gym spends (expenses, categories, repeating expenses); Chapa/ talks to each gym's Chapa account
 app/Domains/Notifications/ Sending messages: SMS through AfroMessage, or to the log in development
 app/Domains/Announcements/ Announcements from a gym to its members, now or scheduled
@@ -127,6 +128,11 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Clock-in screen | A browser at a branch that an owner or manager set up to show the clock-in code, on the door screen (ADR 0079). |
 | Extra (time) | Time clocked in for no shift. It counts as hours worked (ADR 0079). |
 | To check | A clock-in closed for someone who forgot to clock out, until an owner or manager corrects it (ADR 0079). |
+| Staff pay | What each staff member is paid for a month: a salary or an hourly rate, their sessions, and what is added or taken off. An accountant prepares it, an owner approves it, then it is marked paid (ADR 0080). |
+| Suggested (pay) | An amount the month's hours or an advance suggest for someone's pay, such as a missed shift. It counts only once a person accepts or changes it (ADR 0080). |
+| Salary advance | Money given to a staff member before their pay, taken back from it over 1 to 12 months (ADR 0080). |
+| Payslip | One person's month of pay as it was approved, line by line, to read or print. They see their own once it is paid (ADR 0080). |
+| Paid over | Income tax or pension of a month sent to the tax office or the pension fund, recorded as an expense (ADR 0080). |
 | Visit pack | A plan that allows a number of visits within its dates, such as 10 visits in 60 days. A visit is a day with a check-in that let the member in (ADR 0016). |
 | Opening hours | When a branch is open, by weekday, in the gym's time zone. A branch without any is always open. Check-ins outside them are turned away. A closing time earlier than the opening time means after midnight, such as Friday 18:00–02:00 (ADR 0037). |
 | Closure | Days a branch is closed, or open other hours, such as a holiday or repairs, with a reason. It overrides the weekly hours on those days, and members of the branch are told by push when it starts within 14 days (ADR 0037), again at 09:00 the day before, and when it is taken back. A closure marked every year comes back on the same Ethiopian date (ADR 0039). |
@@ -252,6 +258,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0077](adr/0077-paying-in-parts.md) | Paying in parts: dates and amounts agreed for what is owed on a sale, within limits the owner sets, with reminders, who is late, and paying the next part in the app |
 | [0078](adr/0078-changing-plans.md) | Changing plans: the new one from today at full length, what was paid and not used moved to it and never counted as money taken, and what goes back left to owners and managers |
 | [0079](adr/0079-staff-shifts.md) | Staff shifts: a rota made from each person's week, clocking in with a code only the branch's screen shows, late and missed worked out, times put right with a reason, and hours without pay |
+| [0080](adr/0080-staff-pay.md) | Staff pay: salaries or hourly rates with sessions on top, amounts suggested from the hours, prepared by the accountant and approved by an owner, optional income tax and pension, advances, and payslips only the person sees |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 

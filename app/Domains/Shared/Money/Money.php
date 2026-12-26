@@ -111,6 +111,23 @@ final readonly class Money implements JsonSerializable, Stringable
     }
 
     /**
+     * A part of this amount out of a whole, such as 15 days of a month's 31.
+     *
+     * Rounds half away from zero to the nearest minor unit.
+     */
+    public function share(int $part, int $whole): self
+    {
+        if ($part < 0 || $whole <= 0) {
+            throw InvalidMoneyAmount::invalidRatios();
+        }
+
+        $product = $this->minor * $part;
+        $rounded = intdiv(2 * abs($product) + $whole, 2 * $whole);
+
+        return new self($product < 0 ? -$rounded : $rounded, $this->currency);
+    }
+
+    /**
      * Split this amount by ratios without losing or inventing a single santim.
      *
      * Money::of('100')->allocate(1, 1, 1) gives 33.34, 33.33, 33.33.

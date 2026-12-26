@@ -187,6 +187,7 @@ it('pushes every topic and texts none until the staff member chooses', function 
         'cash' => ['push' => true, 'sms' => false],
         'leads' => ['push' => true, 'sms' => false],
         'shifts' => ['push' => true, 'sms' => false],
+        'pay' => ['push' => true, 'sms' => false],
     ]);
 
     $staff->chooseNotifications(['refunds' => ['sms' => true], 'members_to_call' => ['push' => false]]);

@@ -87,6 +87,7 @@ use App\Http\Controllers\Api\V1\Organizations\StaffController;
 use App\Http\Controllers\Api\V1\Organizations\StaffHoursController;
 use App\Http\Controllers\Api\V1\Organizations\StaffNotificationController;
 use App\Http\Controllers\Api\V1\Organizations\StaffNotificationPreferenceController;
+use App\Http\Controllers\Api\V1\Organizations\StaffPayController;
 use App\Http\Controllers\Api\V1\Organizations\StockController;
 use App\Http\Controllers\Api\V1\Organizations\TrainerHoursController;
 use App\Http\Controllers\Api\V1\Organizations\TrainerPayController;
@@ -497,6 +498,12 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::post('clock-ins/{clock_in}/remove', [ClockInController::class, 'remove'])->name('clock-ins.remove');
                 Route::get('staff-hours', [StaffHoursController::class, 'index'])->name('staff-hours.index');
                 Route::get('staff-hours/mine', [StaffHoursController::class, 'mine'])->name('staff-hours.mine');
+                // Staff pay (ADR 0080). Someone who left still shows in the month they left.
+                Route::get('staff-pay', [StaffPayController::class, 'index'])->name('staff-pay.index');
+                Route::get('staff-pay/{staff}', [StaffPayController::class, 'show'])->withTrashed()->name('staff-pay.show');
+                Route::post('staff-pay/{staff}/approve', [StaffPayController::class, 'approve'])->withTrashed()->name('staff-pay.approve');
+                Route::post('staff-pay/{staff}/mark-paid', [StaffPayController::class, 'markPaid'])->withTrashed()->name('staff-pay.mark-paid');
+                Route::get('my-pay', [StaffPayController::class, 'mine'])->name('my-pay.index');
                 foreach (['done' => 'done', 'no-show' => 'noShow', 'confirm' => 'confirm', 'decline' => 'decline', 'cancel' => 'cancel'] as $path => $method) {
                     Route::post("training-sessions/{training_session}/{$path}", [TrainingSessionController::class, $method])->name("training-sessions.{$path}");
                 }

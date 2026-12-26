@@ -14,6 +14,7 @@ use App\Filament\Staff\Pages\MyDevices;
 use App\Filament\Staff\Pages\MyNotifications;
 use App\Filament\Staff\Support\PlatformBillBanner;
 use App\Filament\Staff\Support\SupportAccess;
+use App\Http\Controllers\PayslipController;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Http\Middleware\Authenticate;
@@ -30,6 +31,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Livewire\Livewire;
@@ -116,6 +118,10 @@ class StaffPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
-            ]);
+            ])
+            // A payslip to read or print, without the panel around it (ADR 0080).
+            ->authenticatedTenantRoutes(function (): void {
+                Route::get('payslips/{pay}', PayslipController::class)->whereNumber('pay')->name('payslip');
+            });
     }
 }

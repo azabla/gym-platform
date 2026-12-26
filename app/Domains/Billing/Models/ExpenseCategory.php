@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use LogicException;
 
 /**
  * What a gym spends money on, such as rent or salaries (ADR 0047). Every gym
@@ -49,6 +50,23 @@ class ExpenseCategory extends Model
                 $category->forceFill(['organization_id' => $gym->getKey(), 'default_key' => $default])->save();
             }
         }
+    }
+
+    /**
+     * The gym's own copy of a default category, archived or renamed as it
+     * may be, for expenses recorded by themselves (ADR 0080).
+     */
+    public static function defaultOf(int $organizationId, DefaultExpenseCategory $default): self
+    {
+        $find = fn (): ?self => self::query()->withTrashed()->where('organization_id', $organizationId)->where('default_key', $default)->first();
+        $category = $find();
+
+        if ($category === null) {
+            self::startListFor(Organization::query()->findOrFail($organizationId));
+            $category = $find();
+        }
+
+        return $category ?? throw new LogicException('Every gym has the default expense categories.');
     }
 
     /**

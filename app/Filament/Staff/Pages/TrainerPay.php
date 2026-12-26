@@ -14,6 +14,7 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Payroll\Models\PayTerms;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Enums\TrainerRateKind;
 use App\Domains\Training\Models\TrainerRate;
@@ -86,6 +87,14 @@ class TrainerPay extends Page implements HasTable
      * @var array<int, TrainerRate>|null
      */
     private ?array $rates = null;
+
+    /**
+     * The trainers paid through staff pay in the month, looked up once for
+     * the page.
+     *
+     * @var array{month: string, staff_ids: list<int>}|null
+     */
+    private ?array $onStaffPay = null;
 
     public static function canAccess(): bool
     {
@@ -214,7 +223,8 @@ class TrainerPay extends Page implements HasTable
                 'earned' => $this->earningsOf($record)['earned']->format(),
                 'month' => Dates::month($this->monthStart()),
             ]))
-            ->visible(fn (): bool => Gate::allows('create', Expense::class))
+            // From the month their staff pay starts, their sessions are paid with it (ADR 0080).
+            ->visible(fn (Staff $record): bool => Gate::allows('create', Expense::class) && ! $this->isOnStaffPay($record))
             ->fillForm(fn (Staff $record): array => [
                 'amount' => $this->earningsOf($record)['earned']->toDecimal(),
                 'expense_category_id' => ExpenseCategory::query()->where('default_key', DefaultExpenseCategory::Salaries)->value('id'),
@@ -266,6 +276,21 @@ class TrainerPay extends Page implements HasTable
 
                 Notification::make()->success()->title(__('Pay recorded as an expense.'))->send();
             });
+    }
+
+    /**
+     * Whether the trainer is paid through staff pay in the month shown, so
+     * paying their sessions here would pay them twice.
+     */
+    private function isOnStaffPay(Staff $trainer): bool
+    {
+        $month = $this->monthStart();
+
+        if ($this->onStaffPay === null || $this->onStaffPay['month'] !== $month->toDateString()) {
+            $this->onStaffPay = ['month' => $month->toDateString(), 'staff_ids' => array_keys(PayTerms::inMonth($month))];
+        }
+
+        return in_array($trainer->id, $this->onStaffPay['staff_ids'], true);
     }
 
     /**

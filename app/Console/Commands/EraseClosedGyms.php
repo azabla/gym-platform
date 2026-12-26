@@ -98,6 +98,11 @@ class EraseClosedGyms extends Command
             DB::table('shifts')->where('organization_id', $gymId)->update(['note' => null]);
             DB::table('staff_time_off')->where('organization_id', $gymId)->update(['reason' => null]);
             DB::table('clock_in_changes')->where('organization_id', $gymId)->update(['reason' => '']);
+            // Why staff got more or less pay or an advance, and what it was sent with (ADR 0080).
+            DB::table('month_pay_lines')->where('organization_id', $gymId)->whereNotNull('note')->update(['note' => '']);
+            DB::table('month_pays')->where('organization_id', $gymId)->update(['paid_reference' => null]);
+            DB::table('salary_advances')->where('organization_id', $gymId)->update(['reference' => null, 'note' => null]);
+            DB::table('salary_advances')->where('organization_id', $gymId)->whereNotNull('cancel_reason')->update(['cancel_reason' => '']);
 
             DB::table('staff')->where('organization_id', $gymId)->whereNull('deleted_at')->update(['deleted_at' => $now]);
 

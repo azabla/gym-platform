@@ -130,7 +130,8 @@ class Inbox extends Page implements HasTable
     /**
      * What the message is about: a payment, a payment link, a membership, a
      * member, a lead, the platform's bill, a support visit, their own shifts
-     * or the rota, or else the dashboard and its members to call.
+     * or the rota, staff pay or their own, or else the dashboard and its
+     * members to call.
      */
     private static function urlOf(DatabaseNotification $notification): string
     {
@@ -148,6 +149,8 @@ class Inbox extends Page implements HasTable
             isset($data['support_visit_id']) => SupportVisitResource::getUrl(),
             isset($data['shifts_from']) => MyShifts::getUrl(),
             isset($data['shift_id']) => WeeklyRota::getUrl(['week' => Shift::query()->find($data['shift_id'])?->day->toDateString()]),
+            isset($data['pay_to_approve']) => StaffPay::getUrl(['filters' => ['month' => ['value' => $data['pay_to_approve']]]]),
+            isset($data['month_pay_id']), isset($data['salary_advance_id']) => MyPay::getUrl(),
             default => Dashboard::getUrl(),
         };
     }
