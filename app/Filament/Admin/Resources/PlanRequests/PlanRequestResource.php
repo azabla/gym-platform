@@ -27,6 +27,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Livewire\Component;
 
 /**
  * Owners asking for another platform plan (ADR 0081), for platform admins:
@@ -81,20 +82,21 @@ class PlanRequestResource extends Resource
                     ->label('Gym')
                     ->weight(FontWeight::SemiBold)
                     ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereIn('organization_id', Organization::query()->whereRaw('name ILIKE ?', ['%'.$search.'%'])->select('id')))
+                    ->description(fn (PlanRequest $record): string => 'Asked '.$record->created_at->setTimezone('Africa/Addis_Ababa')->format('j M Y'))
                     ->url(fn (PlanRequest $record): string => GymResource::getUrl('view', ['record' => $record->organization_id])),
-                TextColumn::make('plan_now')
-                    ->label('Plan now')
-                    ->state(fn (PlanRequest $record, HasTable $livewire): ?string => self::planNamesOf($livewire)[(int) $record->organization_id] ?? null)
-                    ->placeholder('Not billed')
-                    ->color('gray'),
                 TextColumn::make('plan.name')
                     ->label('Asks for')
-                    ->description(fn (PlanRequest $record): string => $record->plan->monthly_price->format().' a month'),
-                TextColumn::make('note')->placeholder('—')->wrap()->lineClamp(3)->tooltip(fn (PlanRequest $record): ?string => $record->note),
+                    ->description(fn (PlanRequest $record, HasTable $livewire): string => (self::planNamesOf($livewire)[(int) $record->organization_id] ?? 'Not billed').' now'),
+                TextColumn::make('note')
+                    ->placeholder('—')
+                    ->wrap()
+                    ->lineClamp(3)
+                    ->extraAttributes(['style' => 'min-width: 13rem'])
+                    ->tooltip(fn (PlanRequest $record): ?string => $record->note),
                 TextColumn::make('askedBy.user.name')
                     ->label('Asked by')
                     ->description(fn (PlanRequest $record): ?string => $record->askedBy->user->phone),
-                TextColumn::make('created_at')->label('Asked on')->dateTime('j M Y, H:i', 'Africa/Addis_Ababa')->sortable(),
+                TextColumn::make('created_at')->label('Asked on')->dateTime('j M Y, H:i', 'Africa/Addis_Ababa')->sortable()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('status')
                     ->state(fn (PlanRequest $record): string => $record->outcome->value ?? 'waiting')
                     ->formatStateUsing(fn (string $state): string => self::STATUSES[$state])
@@ -156,9 +158,10 @@ class PlanRequestResource extends Resource
                 'extra_branch_price_override' => null,
             ])
             ->schema(fn (PlanRequest $record): array => GymBilling::termsFields($record->organization, GymSubscription::of($record->organization)))
-            ->action(function (PlanRequest $record, array $data, Action $action): void {
+            ->action(function (PlanRequest $record, array $data, Action $action, HasTable $livewire): void {
                 self::orRefuse($action, fn () => $record->accept(GymBilling::termsFrom($data), GymBilling::admin()));
 
+                self::recountTheMenu($livewire);
                 Notification::make()->success()->title('Plan changed. The price applies from the next invoice.')->send();
             });
     }
@@ -181,9 +184,10 @@ class PlanRequestResource extends Resource
                     ->required()
                     ->maxLength(300),
             ])
-            ->action(function (PlanRequest $record, array $data, Action $action): void {
+            ->action(function (PlanRequest $record, array $data, Action $action, HasTable $livewire): void {
                 self::orRefuse($action, fn () => $record->decline(GymBilling::admin(), (string) $data['reason']));
 
+                self::recountTheMenu($livewire);
                 Notification::make()->success()->title('Request declined.')->send();
             });
     }
@@ -198,6 +202,16 @@ class PlanRequestResource extends Resource
         } catch (BillingRefused $refused) {
             Notification::make()->danger()->title($refused->getMessage())->send();
             $action->halt();
+        }
+    }
+
+    /**
+     * The menu's number of requests waiting, which only a new page counts again by itself.
+     */
+    private static function recountTheMenu(HasTable $livewire): void
+    {
+        if ($livewire instanceof Component) {
+            $livewire->dispatch('refresh-sidebar');
         }
     }
 

@@ -115,14 +115,14 @@ it('lets an admin accept a request, which changes the plan at once', function ()
     Livewire::test(ViewGym::class, ['record' => $this->gym->id])->assertSee('Premium, on 10 Dec 2026');
     Livewire::test(ListPlanRequests::class)
         ->assertCanSeeTableRecords([$request])
-        ->assertTableColumnStateSet('plan_now', 'Starter', $request)
-        ->assertSee('We open in Bole')
+        ->assertSee(['Starter now', 'We open in Bole'])
         ->mountTableAction('accept', $request)
         // The price agreed for the old plan isn't carried over.
         ->assertTableActionDataSet(['plan' => $this->premium->id, 'monthly_price_override' => null])
         ->setTableActionData(['monthly_price_override' => '3,500'])
         ->callMountedTableAction()
-        ->assertHasNoTableActionErrors();
+        ->assertHasNoTableActionErrors()
+        ->assertDispatched('refresh-sidebar');
 
     $subscription = GymSubscription::of($this->gym);
     expect($subscription?->plan->is($this->premium))->toBeTrue()
