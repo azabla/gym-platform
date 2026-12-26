@@ -12,7 +12,7 @@ docker/render/             The staging image for Render (render.yaml at the root
 app/Domains/<Domain>/      Business code, one folder per domain
 app/Domains/Shared/        Small, framework-free building blocks used by every domain (Money, PhoneNumber, ...)
 app/Domains/Identity/      Users: identities that can log in, independent of any gym; sign-in codes and password links
-app/Domains/Organizations/ Gyms, branches and staff (who manages whom, archiving); Tenancy/ keeps each gym's data separate
+app/Domains/Organizations/ Gyms, branches and staff (who manages whom, archiving); Tenancy/ keeps each gym's data separate; Packages/ says what each gym's platform plan includes
 app/Domains/Members/       Gym customers: registering, finding, editing and archiving members
 app/Domains/Memberships/   Plans a gym sells, and the memberships staff sell from them; promo codes, discount groups and offers, now or scheduled; leads and their free trials
 app/Domains/Classes/       Group classes: class types and the plans they are in, the weekly timetable and its classes, bookings with a waiting list, and attendance
@@ -24,7 +24,7 @@ app/Domains/Notifications/ Sending messages: SMS through AfroMessage, or to the 
 app/Domains/Announcements/ Announcements from a gym to its members, now or scheduled
 app/Domains/Imports/       Bringing in the members a gym had before joining, from a CSV file, with their memberships and what they paid
 app/Domains/Activity/      The money log: who did what with a gym's money, written in the same transaction as each action, never changed
-app/Domains/PlatformBilling/ What the platform charges gyms: plans, each gym's subscription, invoices, payments, reminders and pausing for an unpaid bill
+app/Domains/PlatformBilling/ What the platform charges gyms: plans and what they include, each gym's subscription, requests for another plan, invoices, payments, reminders and pausing for an unpaid bill
 app/Http/                  The API: controllers, form requests, middleware and resources (v1); Me/ folders hold the members app's side
 app/Filament/Staff/        The staff panel at /staff (Filament): its user, tenant middleware, dashboard, widgets and lists
 app/Filament/Admin/        The admin panel at /admin, for platform admins: every gym, its figures, opening, pausing and closing gyms, support visits; signed in with an authenticator app (English)
@@ -86,7 +86,9 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Door screen | A page for a tablet at the door: the latest check-ins with photo and let in or turned away, today's counts and about how many are in now, refreshing every 5 seconds (ADR 0050). |
 | Public holiday | One of Ethiopia's public holidays: worked out for the fixed and Orthodox ones, announced for the Eids and Mawlid (which platform admins correct). Owners close branches for them with Add holidays on Closures (ADR 0051). |
 | Daily closing | One branch's day on one page to print: money taken by method, refunds, voids, expenses, cash counts, check-ins and sales (ADR 0050). |
-| Platform plan | What the platform charges a gym each month: a price for the first branch, one for each extra branch and discounts for paying 3, 6 or 12 months at once, VAT included (ADR 0045). |
+| Platform plan | What the platform charges a gym each month: a price for the first branch, one for each extra branch and discounts for paying 3, 6 or 12 months at once, VAT included (ADR 0045); and which features its gyms have and the most members, branches and staff (ADR 0081). |
+| Included, finishing, not included | Where a gym stands with a feature a platform plan may leave out: it has it; its plan lacks it but it has records to see and finish, with nothing new started; or it is hidden (ADR 0081). |
+| Plan request | An owner asking the platform for another platform plan, until an admin accepts or declines it or the owner takes it back (ADR 0081). |
 | Money log | Who did what with a gym's money: payments, refunds and voids, sales and cancellations, discounts, payment links, plan prices, promo codes and cash counts, each with what changed. Flagged entries are the ones an owner checks first. Owners and managers read it on the Activity page and in each record's History (ADR 0046). |
 | Cash count | A staff member's count, at the end of a shift, of the cash they took at a branch since their last count: what they should have, what they counted, and a note when it is off. Owners and managers mark it checked (ADR 0046). |
 | Expense | What a gym spent: a category, the amount, the day it was paid, how, who was paid and an optional receipt, at one branch or for the whole gym. Owners and accountants record every one, managers their branches'; a mistake is voided, never deleted (ADR 0047). |
@@ -259,6 +261,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0078](adr/0078-changing-plans.md) | Changing plans: the new one from today at full length, what was paid and not used moved to it and never counted as money taken, and what goes back left to owners and managers |
 | [0079](adr/0079-staff-shifts.md) | Staff shifts: a rota made from each person's week, clocking in with a code only the branch's screen shows, late and missed worked out, times put right with a reason, and hours without pay |
 | [0080](adr/0080-staff-pay.md) | Staff pay: salaries or hourly rates with sessions on top, amounts suggested from the hours, prepared by the accountant and approved by an owner, optional income tax and pension, advances, and payslips only the person sees |
+| [0081](adr/0081-platform-packages.md) | What each platform plan includes: features and limits, new ones at once and lost ones when the paid time ends, finishing what is there, and owners asking for another plan |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 

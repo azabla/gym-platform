@@ -338,6 +338,10 @@ Ethiopian date first, with the Gregorian date beside it.
 | English | Amharic | Button | Notes |
 |---|---|---|---|
 | platform bill (what the gym pays the platform) | የአገልግሎት ክፍያ | | never the members' ክፍያ alone, so the two don't mix |
+| platform plan (ADR 0081) | የአገልግሎት ጥቅል (የአገልግሎት ጥቅሎች) | | never ጥቅል alone where the gym's own plans could be meant |
+| included, not included | ተካቷል, አልተካተተም | | |
+| limit (of members, branches, staff) | ገደብ (ገደቦች) | | |
+| request (for a plan) | ጥያቄ | ይህን ጥቅል ጠይቅ, ጥያቄውን አንሳ | taking it back is not ሰርዝ |
 | invoice | የክፍያ መጠየቂያ (የክፍያ መጠየቂያዎች) | | not ደረሰኝ, which is a receipt for money taken |
 | charge (on the price list, ADR 0071) | ተጨማሪ ክፍያ (ተጨማሪ ክፍያዎች) | | what a gym charges for besides plans, such as a locker; not ክፍያ alone, which is a payment |
 | due (to be paid) / due on | የሚከፈል / የመክፈያ ቀን | | |

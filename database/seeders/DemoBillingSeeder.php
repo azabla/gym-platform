@@ -22,8 +22,8 @@ use Illuminate\Support\Facades\Event;
  * admin panel's gyms, invoices and figures and the owner's Platform bill
  * page (ADR 0045):
  *
- * - Demo Gym on Standard, its first invoice paid by bank transfer and the
- *   next one due today, so its owner sees the banner;
+ * - Demo Gym on Premium, which has every feature, its first invoice paid by
+ *   bank transfer and the next one due today, so its owner sees the banner;
  * - Bole Fitness on its free trial;
  * - Piassa Fitness overdue past its grace, so paused for an unpaid bill;
  * - Hawassa Fitness not billed yet.
@@ -58,7 +58,7 @@ class DemoBillingSeeder extends Seeder
 
             // Demo Gym joined 40 days ago, paid its first month, and its second is due today.
             $first = $this->at($now->subDays(40), function () use ($demo): GymInvoice {
-                GymSubscription::start($demo, new SubscriptionTerms($this->plan('Standard'), tin: '0012345678'), firstBillingDay: $demo->today()->addDays(7));
+                GymSubscription::start($demo, new SubscriptionTerms($this->plan('Premium'), tin: '0012345678'), firstBillingDay: $demo->today()->addDays(7));
 
                 return GymInvoice::issueDue($demo)[0];
             });
@@ -70,7 +70,7 @@ class DemoBillingSeeder extends Seeder
 
             // Piassa Fitness was due 25 days ago, paid only part, and is paused for the rest.
             $unpaid = $this->at($now->subDays(30), function () use ($piassa): GymInvoice {
-                GymSubscription::start($piassa, new SubscriptionTerms($this->plan('Premium')), firstBillingDay: $piassa->today()->addDays(5));
+                GymSubscription::start($piassa, new SubscriptionTerms($this->plan('Standard')), firstBillingDay: $piassa->today()->addDays(5));
 
                 return GymInvoice::issueDue($piassa)[0];
             });
