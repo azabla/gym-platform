@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Dashboards\PackageUse;
 use App\Domains\Attendance\Access\CheckInsAsVisits;
 use App\Domains\Attendance\DoorList\DoorListSigner;
 use App\Domains\Billing\Models\AgreementLimits;
@@ -39,6 +40,8 @@ use App\Domains\Notifications\Sms\LogSmsSender;
 use App\Domains\Notifications\Sms\SmsSender;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\GymUse;
+use App\Domains\Organizations\Packages\IncludedInPlan;
 use App\Domains\Organizations\Pay\SessionEarnings;
 use App\Domains\Organizations\Pay\WorkedHours;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
@@ -49,6 +52,7 @@ use App\Domains\Payroll\Models\AuthorityPayment;
 use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Models\PaySettings;
 use App\Domains\Payroll\Models\SalaryAdvance;
+use App\Domains\PlatformBilling\PackageOfSubscription;
 use App\Domains\Shared\PhoneNumber\Exceptions\InvalidPhoneNumber;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
 use App\Domains\Shifts\Standings\HoursForPay;
@@ -57,6 +61,7 @@ use App\Domains\Training\Calendar\TrainingOnTheCalendar;
 use App\Domains\Training\Models\TrainingPack;
 use App\Domains\Training\Models\TrainingPackage;
 use App\Domains\Training\Pay\EarningsForPay;
+use App\Filament\Staff\Support\PackageAbilities;
 use App\Filament\Staff\Support\SupportAccess;
 use App\Http\ApiDocs\DocumentTheGymInThePath;
 use App\Insights\Insight;
@@ -64,6 +69,7 @@ use Carbon\Translator as CarbonTranslator;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\SecurityScheme;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
@@ -111,6 +117,10 @@ class AppServiceProvider extends ServiceProvider
         // Staff pay is worked out from hours and session earnings (ADR 0080).
         $this->app->bind(WorkedHours::class, HoursForPay::class);
         $this->app->bind(SessionEarnings::class, EarningsForPay::class);
+
+        // What a gym may use comes from its platform plan (ADR 0081).
+        $this->app->bind(IncludedInPlan::class, PackageOfSubscription::class);
+        $this->app->bind(GymUse::class, PackageUse::class);
     }
 
     /**
@@ -135,6 +145,7 @@ class AppServiceProvider extends ServiceProvider
         $this->describeApiCallsAsTakingBearerTokens();
         $this->letRolesSeeTheirInsights();
         $this->letSupportVisitsOnlySee();
+        $this->keepStaffToTheGymsPackage();
         $this->spellAmharicDatesInFull();
         $this->letUnusedSignInsExpire();
     }
@@ -199,6 +210,15 @@ class AppServiceProvider extends ServiceProvider
 
             return in_array($ability, SupportAccess::ABILITIES_TO_SEE, true) ? null : false;
         });
+    }
+
+    /**
+     * What a gym's platform plan doesn't include can be finished but not
+     * started, in the staff panel and the staff API alike (ADR 0081).
+     */
+    private function keepStaffToTheGymsPackage(): void
+    {
+        Gate::before(fn (mixed $user, string $ability, array $arguments = []): ?Response => PackageAbilities::refusal($ability, $arguments));
     }
 
     /**

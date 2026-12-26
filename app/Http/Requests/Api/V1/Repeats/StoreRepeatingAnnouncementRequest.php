@@ -3,8 +3,10 @@
 namespace App\Http\Requests\Api\V1\Repeats;
 
 use App\Domains\Announcements\Models\RepeatingAnnouncement;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 class StoreRepeatingAnnouncementRequest extends FormRequest
 {
@@ -13,9 +15,9 @@ class StoreRepeatingAnnouncementRequest extends FormRequest
     /**
      * Owners and managers make announcements repeat (ADR 0066).
      */
-    public function authorize(): bool
+    public function authorize(): Response|bool
     {
-        return $this->user()->can('create', RepeatingAnnouncement::class);
+        return Gate::inspect('create', RepeatingAnnouncement::class);
     }
 
     /**

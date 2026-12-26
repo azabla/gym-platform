@@ -69,7 +69,7 @@ class PayMyMembershipRequest extends FormRequest
     {
         $openPaymentLink = $this->openPaymentLink();
 
-        if ($openPaymentLink === null && ! ChapaAccount::query()->exists()) {
+        if ($openPaymentLink === null && ! ChapaAccount::takesNewPayments()) {
             return ['chapa_account', 'This gym doesn\'t take online payments yet.'];
         }
 

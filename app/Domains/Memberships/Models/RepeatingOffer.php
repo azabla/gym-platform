@@ -11,6 +11,8 @@ use App\Domains\Memberships\Policies\RepeatingOfferPolicy;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shared\Discount\Discount;
 use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
@@ -160,10 +162,16 @@ class RepeatingOffer extends Model
     }
 
     /**
-     * Make the runs due within a day, at the gym. Returns how many were made.
+     * Make the runs due within a day, at the gym. Returns how many were made:
+     * none while its platform plan doesn't include offers (ADR 0081), and
+     * those missed then are skipped, as when it was paused.
      */
     public static function makeDue(Organization $gym): int
     {
+        if (! app(Packages::class)->includes(Feature::Offers, $gym)) {
+            return 0;
+        }
+
         $made = 0;
 
         self::query()->running()

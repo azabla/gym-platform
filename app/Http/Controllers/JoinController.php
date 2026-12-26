@@ -10,6 +10,8 @@ use App\Domains\Memberships\Models\ReferralTerms;
 use App\Domains\Memberships\Referrals\Referrals;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shared\Language\Language;
 use App\Domains\Shared\PhoneNumber\Exceptions\InvalidPhoneNumber;
@@ -31,7 +33,8 @@ use Illuminate\Validation\Rule;
  * chosen on it. A sign-up becomes a lead the desk follows up. Everyone gets
  * the same answer, in the same time, so nobody can use the page to find out
  * who is a member. A member's link carries their invite code (ADR 0076); the
- * page says a member invited them, never which.
+ * page says a member invited them, never which. A gym whose platform plan
+ * doesn't include leads has no page: it says to ask at the gym (ADR 0081).
  */
 class JoinController extends Controller
 {
@@ -43,7 +46,7 @@ class JoinController extends Controller
 
     private const LONGEST_INVITE_CODE = 20;
 
-    public function __construct(private CurrentOrganization $currentOrganization) {}
+    public function __construct(private CurrentOrganization $currentOrganization, private Packages $packages) {}
 
     /**
      * The page with the member's invite code on it, for them to share (ADR 0076).
@@ -59,11 +62,18 @@ class JoinController extends Controller
         app()->setLocale($language->value);
 
         if ($gym->isSuspended() || $gym->isClosed()) {
-            return response()->view('join.closed', ['gym' => $gym, 'language' => $language], 403);
+            return response()->view('join.closed', ['gym' => $gym, 'language' => $language, 'why' => __('join.closed', ['gym' => $gym->name])], 403);
+        }
+
+        if (! $this->packages->includes(Feature::Leads, $gym)) {
+            return response()->view('join.closed', ['gym' => $gym, 'language' => $language, 'why' => __('join.ask_at_the_gym', ['gym' => $gym->name])], 403);
         }
 
         $inviteCode = $this->inviteCodeIn($request);
-        [$terms, $invited] = $this->currentOrganization->run($gym, fn (): array => [ReferralTerms::of($gym), Member::findByReferralCode($inviteCode) !== null]);
+        [$terms, $invited] = $this->currentOrganization->run($gym, fn (): array => [
+            ['on' => ReferralTerms::of($gym)->areOn(), 'welcome' => ReferralTerms::of($gym)->welcome],
+            Member::findByReferralCode($inviteCode) !== null,
+        ]);
 
         return response()->view('join.form', [
             'gym' => $gym,
@@ -71,14 +81,14 @@ class JoinController extends Controller
             'branches' => $this->branchesOf($gym),
             'inviteCode' => $inviteCode,
             'invited' => $invited,
-            'asksForACode' => $terms->areOn(),
-            'welcome' => $invited && $terms->welcome !== null ? PromoCodeGiven::discountOf($terms->welcome) : null,
+            'asksForACode' => $terms['on'],
+            'welcome' => $invited && $terms['on'] && $terms['welcome'] !== null ? PromoCodeGiven::discountOf($terms['welcome']) : null,
         ]);
     }
 
     public function store(Request $request, Organization $gym, Timebox $timebox): RedirectResponse|Response
     {
-        if ($gym->isSuspended() || $gym->isClosed()) {
+        if ($gym->isSuspended() || $gym->isClosed() || ! $this->packages->includes(Feature::Leads, $gym)) {
             return $this->show($request, $gym);
         }
 

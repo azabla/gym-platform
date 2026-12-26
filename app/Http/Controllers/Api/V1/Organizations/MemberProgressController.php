@@ -64,7 +64,7 @@ class MemberProgressController extends Controller
      */
     public function record(Request $request, Member $member, CurrentStaff $currentStaff): JsonResponse
     {
-        Gate::authorize('track', [Measurement::class, $member]);
+        Gate::authorize('record', [Measurement::class, $member]);
 
         $measurement = ProgressFields::record($request, $member, $currentStaff->get());
 
@@ -107,7 +107,7 @@ class MemberProgressController extends Controller
      */
     public function setGoal(Request $request, Member $member, CurrentStaff $currentStaff): JsonResponse
     {
-        Gate::authorize('track', [Measurement::class, $member]);
+        Gate::authorize('record', [Measurement::class, $member]);
 
         $goal = ProgressFields::setGoal($request, $member, $currentStaff->get());
         ProgressGoalResource::loadDetails($goal);

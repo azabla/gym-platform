@@ -8,6 +8,8 @@ use App\Domains\Memberships\Models\MemberDiscount;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Referrals\Referrals;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Packages\Limit;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
@@ -26,7 +28,7 @@ use Illuminate\Support\Facades\Gate;
 
 class MemberController extends Controller
 {
-    public function __construct(private CurrentOrganization $currentOrganization) {}
+    public function __construct(private CurrentOrganization $currentOrganization, private Packages $packages) {}
 
     /**
      * The gym's members in alphabetical order, 25 per page. Staff limited to
@@ -59,10 +61,13 @@ class MemberController extends Controller
     /**
      * Register a member at a branch the staff member works at. The member who
      * sent them, if one did, is their referral_code or referred_by_member_id
-     * (ADR 0076); someone who was a lead keeps whoever sent them then.
+     * (ADR 0076); someone who was a lead keeps whoever sent them then. A gym
+     * whose platform plan has no room for another is refused with `403
+     * PACKAGE_LIMIT` (ADR 0081).
      */
     public function store(StoreMemberRequest $request): MemberResource
     {
+        $this->packages->requireRoomFor(Limit::Members);
         $member = new Member($request->safe()->except(['home_branch_id', ...WhoSentThem::FIELDS]));
         $member->homeBranch()->associate(Branch::query()->findOrFail($request->integer('home_branch_id')));
 

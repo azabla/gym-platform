@@ -127,7 +127,7 @@ class DoorScreen extends Page
         $screen = $this->codeScreen();
         $now = CarbonImmutable::now();
 
-        if ($screen === null) {
+        if ($screen === null || ! $screen->showsTheCode()) {
             return null;
         }
 

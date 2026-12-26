@@ -22,6 +22,15 @@ final class ReferralRefused extends DomainException
         return new self(__('No member has this invite code.'), 'referral_code');
     }
 
+    /**
+     * Refer a friend is part of offers, which the gym's platform plan may
+     * leave out (ADR 0081).
+     */
+    public static function notInPackage(): self
+    {
+        return new self(__('The gym\'s platform plan doesn\'t include refer a friend.'), 'referred_by_member_id');
+    }
+
     public static function themselves(): self
     {
         return new self(__('Someone can\'t be sent by themselves.'), 'referred_by_member_id');

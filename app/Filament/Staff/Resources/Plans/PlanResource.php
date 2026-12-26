@@ -8,6 +8,8 @@ use App\Domains\Classes\Models\ClassType;
 use App\Domains\Memberships\Enums\DurationUnit;
 use App\Domains\Memberships\Models\Plan;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Exceptions\InvalidMoneyAmount;
@@ -89,7 +91,7 @@ class PlanResource extends Resource
                             ->helperText(__('A new price applies to future sales only.'))
                             ->rules(fn (): array => [new ValidMoneyAmount]),
                         Textarea::make('description')->label(__('Description'))
-                            ->placeholder(__('Gym floor and group classes, any time the branch is open.'))
+                            ->placeholder(__('The gym floor and showers, any time the branch is open.'))
                             ->maxLength(1000)
                             ->rows(2)
                             ->autosize()
@@ -157,13 +159,14 @@ class PlanResource extends Resource
                             ->helperText(__('The desk sells it with just a name and phone, and lets the visitor in at once. For a day pass.')),
                         Toggle::make('for_trials')
                             ->label(__('For free trials'))
+                            ->visible(fn (?Plan $record): bool => $record?->for_trials === true || app(Packages::class)->includes(Feature::Leads))
                             ->helperText(__('Given to leads with Start trial, never sold. The price must be 0.'))
                             ->rules(fn (Get $get): array => [self::freeAndNotSold($get('price'), (bool) $get('sold_to_walk_ins'))]),
                     ]),
                 Section::make(__('Classes included'))
                     ->description(__('The group classes members of this plan can book.'))
                     ->icon(Heroicon::OutlinedSquares2x2)
-                    ->visible(fn (): bool => ClassType::query()->exists())
+                    ->visible(fn (): bool => app(Packages::class)->shows(Feature::Classes) && ClassType::query()->exists())
                     ->schema([
                         TextEntry::make('classes_in_every_plan')
                             ->label(__('In every plan'))

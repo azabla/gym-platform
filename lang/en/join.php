@@ -26,6 +26,7 @@ return [
 
     'closed_title' => 'Sign-up is closed',
     'closed' => ':gym isn\'t taking sign-ups here right now.',
+    'ask_at_the_gym' => 'To join :gym, visit or call the gym.',
 
     'errors' => [
         'full_name' => 'Write your name, up to 120 letters.',

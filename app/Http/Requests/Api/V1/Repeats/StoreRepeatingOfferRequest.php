@@ -3,8 +3,10 @@
 namespace App\Http\Requests\Api\V1\Repeats;
 
 use App\Domains\Memberships\Models\RepeatingOffer;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 class StoreRepeatingOfferRequest extends FormRequest
 {
@@ -13,9 +15,9 @@ class StoreRepeatingOfferRequest extends FormRequest
     /**
      * Owners and managers make offers repeat (ADR 0066).
      */
-    public function authorize(): bool
+    public function authorize(): Response|bool
     {
-        return $this->user()->can('create', RepeatingOffer::class);
+        return Gate::inspect('create', RepeatingOffer::class);
     }
 
     /**

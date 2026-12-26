@@ -113,6 +113,7 @@ final class MemberProgress
         return Action::make('recordMeasurements')
             ->label(__('Record measurements'))
             ->icon(Heroicon::OutlinedPencilSquare)
+            ->visible(fn (Member $record): bool => Gate::allows('record', [Measurement::class, $record]))
             ->modalIcon(Heroicon::OutlinedPencilSquare)
             ->modalWidth(Width::ThreeExtraLarge)
             ->modalDescription(fn (Member $record): string => __('Fill in what was measured for :name; leave the rest empty. A goal reached is marked and the member told.', ['name' => $record->full_name]))
@@ -149,6 +150,7 @@ final class MemberProgress
         return Action::make('setGoal')
             ->label(__('Set goal'))
             ->icon(Heroicon::OutlinedFlag)
+            ->visible(fn (Member $record): bool => Gate::allows('record', [Measurement::class, $record]))
             ->modalIcon(Heroicon::OutlinedFlag)
             ->modalDescription(__('A target for one measure, from its latest value, by a day if you like. The member is told when a measurement reaches it.'))
             ->schema(fn (Member $record): array => [

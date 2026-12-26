@@ -4,8 +4,10 @@ namespace App\Http\Requests\Api\V1\Payments;
 
 use App\Domains\Billing\Enums\PaymentLinkStatus;
 use App\Domains\Billing\Models\PaymentLink;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 class ListPaymentLinksRequest extends FormRequest
@@ -13,9 +15,9 @@ class ListPaymentLinksRequest extends FormRequest
     /**
      * Determine if the user is authorized to make this request.
      */
-    public function authorize(): bool
+    public function authorize(): Response
     {
-        return $this->user()->can('viewAny', PaymentLink::class);
+        return Gate::inspect('viewAny', PaymentLink::class);
     }
 
     /**

@@ -6,17 +6,19 @@ use App\Domains\Memberships\Models\DiscountGroup;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 class AssignDiscountGroupRequest extends FormRequest
 {
     /**
      * Owners and managers put members in a discount group (ADR 0032).
      */
-    public function authorize(): bool
+    public function authorize(): Response
     {
-        return $this->user()->can('assign', DiscountGroup::class);
+        return Gate::inspect('assign', DiscountGroup::class);
     }
 
     /**

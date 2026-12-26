@@ -9,6 +9,8 @@ use App\Domains\Announcements\Exceptions\AnnouncementRefused;
 use App\Domains\Announcements\Models\Announcement;
 use App\Domains\Members\Models\Audience;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Filament\Staff\Actions\Refusals;
 use App\Filament\Staff\NavigationGroup;
@@ -96,7 +98,7 @@ class AnnouncementResource extends Resource
                             ->helperText(__('Who is in it is worked out when it goes.'))
                             ->live()
                             ->inline(false)
-                            ->visible(fn (): bool => Gate::allows('viewAny', Audience::class))
+                            ->visible(fn (?Announcement $record): bool => $record?->audience_id !== null || (Gate::allows('viewAny', Audience::class) && app(Packages::class)->includes(Feature::Offers)))
                             ->columnSpanFull(),
                         Select::make('audience_id')
                             ->label(__('Audience'))
@@ -144,7 +146,7 @@ class AnnouncementResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return Tables::standard($table, Heroicon::OutlinedMegaphone, __('No announcements yet'), __('Tell members about closures, classes or offers, now or at a time you choose.'))
+        return Tables::standard($table, Heroicon::OutlinedMegaphone, __('No announcements yet'), __('Tell members about closures and news, now or at a time you choose.'))
             ->defaultSort('send_at', 'desc')
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['branch', 'savedAudience', 'postedBy.user']))
             ->searchPlaceholder(__('Title'))

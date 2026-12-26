@@ -69,7 +69,7 @@ class PaymentAgreementResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return Tables::standard($table, Heroicon::OutlinedCalendarDays, __('Nobody pays in parts here'), __('Choose Agree parts on a membership\'s, training\'s or class pass\'s page, or change the filters.'))
+        return Tables::standard($table, Heroicon::OutlinedCalendarDays, __('Nobody pays in parts here'), __('Choose Agree parts on the page of what the member owes for, or change the filters.'))
             ->defaultSort('id', 'desc')
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['parts', 'member.homeBranch', 'membership.plan', 'trainingPack.package', 'trainingPack.branch', 'classPass.passType', 'classPass.branch', 'agreedBy.user']))
             ->searchPlaceholder(__('Member name'))

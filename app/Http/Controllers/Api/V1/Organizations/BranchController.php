@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\V1\Organizations;
 
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Packages\Limit;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
 use App\Http\Controllers\Controller;
@@ -28,10 +30,12 @@ class BranchController extends Controller
 
     /**
      * Add a branch to the gym, always open until it is given opening hours.
-     * Owners only (ADR 0023).
+     * Owners only (ADR 0023). `403 PACKAGE_LIMIT` when the gym's platform
+     * plan has no room for another (ADR 0081).
      */
-    public function store(StoreBranchRequest $request): BranchResource
+    public function store(StoreBranchRequest $request, Packages $packages): BranchResource
     {
+        $packages->requireRoomFor(Limit::Branches);
         $branch = Branch::query()->create($request->validated());
 
         return new BranchResource($branch->load('openingHours'));

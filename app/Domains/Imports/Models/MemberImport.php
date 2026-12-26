@@ -11,6 +11,8 @@ use App\Domains\Imports\Exceptions\FileRefused;
 use App\Domains\Imports\Policies\MemberImportPolicy;
 use App\Domains\Imports\RowCheck;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Limit;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
@@ -44,14 +46,15 @@ class MemberImport extends Model
      * Read and check the file, keeping each row and what it will give, for
      * the staff member to look over before importing.
      *
-     * @throws FileRefused when the file can't be read as a member import
+     * @throws FileRefused when the file can't be read as a member import, or
+     *                     has more members than the gym's platform plan has room for (ADR 0081)
      */
     public static function check(Staff $uploadedBy, string $fileName, string $contents, CarbonImmutable $today): self
     {
         $rows = MemberCsv::rows($contents);
         $check = new RowCheck($today);
 
-        return DB::transaction(function () use ($uploadedBy, $fileName, $rows, $check): self {
+        return DB::transaction(function () use ($uploadedBy, $fileName, $rows, $check, $today): self {
             $import = new self;
             $import->organization()->associate($uploadedBy->organization_id);
             $import->uploadedBy()->associate($uploadedBy);
@@ -59,8 +62,13 @@ class MemberImport extends Model
             $import->status = MemberImportStatus::Checked;
             $import->save();
 
+            $ready = 0;
+            $running = 0;
+
             foreach ($rows as $line => $cells) {
                 $checked = $check->check($line, $cells);
+                $ready += $checked->isReady() ? 1 : 0;
+                $running += $checked->isRunningOn($today) ? 1 : 0;
 
                 $row = new MemberImportRow;
                 $row->import()->associate($import);
@@ -70,6 +78,13 @@ class MemberImport extends Model
                 $row->reason_text = $checked->reason?->text;
                 $row->reason_values = $checked->reason?->values;
                 $row->save();
+            }
+
+            // At the limit nobody new is added; below it, those without a running membership don't count.
+            $noRoom = $ready === 0 ? null : app(Packages::class)->refusalToAdd(Limit::Members, max(1, $running));
+
+            if ($noRoom !== null) {
+                throw FileRefused::noRoom($running, $noRoom->getMessage());
             }
 
             $import->recount();

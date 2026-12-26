@@ -11,6 +11,8 @@ use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Exceptions\StaffRefused;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Limit;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Filament\Staff\Actions\Refusals;
 use App\Filament\Staff\NavigationGroup;
@@ -266,7 +268,13 @@ class StaffResource extends Resource
         return Action::make('restore')->label(__('Restore'))
             ->requiresConfirmation()
             ->visible(fn (Staff $record): bool => $record->trashed() && Gate::allows('restore', $record))
-            ->action(function (Staff $record): void {
+            ->action(function (Staff $record, Action $action): void {
+                $refusal = app(Packages::class)->refusalToAdd(Limit::Staff);
+
+                if ($refusal !== null) {
+                    Refusals::halt($action, $refusal);
+                }
+
                 $record->restore();
 
                 Notification::make()->success()->title(__('Staff member restored.'))->send();

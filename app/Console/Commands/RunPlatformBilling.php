@@ -30,7 +30,8 @@ class RunPlatformBilling extends Command
      * are no longer billed, ADR 0048): this is
      * the one scheduled job that must still see them. In each gym's own
      * today it issues each invoice 7 days before its period starts, reminds
-     * the owners of an unpaid one, and pauses a gym whose invoice is still
+     * the owners of an unpaid one, tells those whose trial is ending what
+     * their plan lacks (ADR 0081), and pauses a gym whose invoice is still
      * unpaid on its pause day. A missed
      * run is caught up on the next. See ADR 0045.
      */
@@ -43,6 +44,7 @@ class RunPlatformBilling extends Command
         foreach (Organization::query()->whereKey($billedGymIds)->notClosed()->orderBy('id')->get() as $gym) {
             $issued += (int) $currentOrganization->run($gym, fn (): int => count(GymInvoice::issueDue($gym)));
             $currentOrganization->run($gym, fn (): int => GymInvoice::remindOwnersOf($gym));
+            $currentOrganization->run($gym, fn (): bool => GymSubscription::remindOfTrialEnd($gym));
             $paused += (int) $currentOrganization->run($gym, fn (): bool => GymInvoice::pauseGymIfUnpaid($gym) !== null);
         }
 

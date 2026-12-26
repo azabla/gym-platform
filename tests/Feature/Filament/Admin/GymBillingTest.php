@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Limit;
+use App\Domains\PlatformBilling\Models\GymInvoice;
 use App\Domains\PlatformBilling\Models\GymSubscription;
 use App\Domains\PlatformBilling\Models\PlatformPlan;
 use App\Domains\PlatformBilling\SubscriptionTerms;
@@ -59,13 +62,48 @@ it('changes the plan with negotiated prices and a TIN, refusing one that isn\'t 
     Livewire::test(ViewGym::class, ['record' => $this->gym->getRouteKey()])
         ->callAction('changeBilling', ['months_per_invoice' => 12, 'monthly_price_override' => '1,800', 'tin' => '0012345678'])
         ->assertHasNoActionErrors()
-        ->assertNotified('Billing changed. It applies from the next invoice.');
+        ->assertNotified('Plan changed. The price applies from the next invoice.');
 
     $subscription = GymSubscription::of($this->gym);
 
     expect($subscription?->months_per_invoice)->toBe(12)
         ->and($subscription?->monthlyPrice()->toDecimal())->toBe('1800.00')
         ->and($subscription?->tin)->toBe('0012345678');
+});
+
+it('shows what a smaller plan ends and when, and what the gym has afterwards', function () {
+    $starter = PlatformPlan::factory()->including([Feature::Leads], [Limit::Branches->value => 1])->create(['name' => 'Starter']);
+    $this->plan->change([], [Feature::Classes, Feature::Leads], []);
+    GymSubscription::start($this->gym, new SubscriptionTerms($this->plan));
+    GymInvoice::issueNext($this->gym);
+
+    Livewire::test(ViewGym::class, ['record' => $this->gym->getRouteKey()])
+        ->assertSee('Group classes')
+        ->assertDontSee('Group classes until')
+        ->mountAction('changeBilling')
+        ->setActionData(['plan' => $starter->getKey()])
+        ->assertMountedActionModalSee('Ends after 27 Dec 2026: Group classes.')
+        ->assertMountedActionModalSee('Limits: 1 branch.')
+        ->assertMountedActionModalSee('The gym is over a limit: branches, 2 now.')
+        ->callMountedAction()
+        ->assertHasNoActionErrors();
+
+    Livewire::test(ViewGym::class, ['record' => $this->gym->getRouteKey()])
+        ->assertSee('Group classes until 27 Dec 2026')
+        ->assertSee('2, no limit')
+        ->mountAction('changeBilling')
+        ->setActionData(['plan' => $this->plan->getKey()])
+        ->assertMountedActionModalDontSee('Opens at once')
+        ->assertMountedActionModalDontSee('Ends after');
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-28 10:00', 'Africa/Addis_Ababa'));
+
+    Livewire::test(ViewGym::class, ['record' => $this->gym->getRouteKey()])
+        ->assertDontSee('Group classes until')
+        ->assertSee('2 of 1')
+        ->mountAction('changeBilling')
+        ->setActionData(['plan' => $this->plan->getKey()])
+        ->assertMountedActionModalSee('Opens at once: Group classes.');
 });
 
 it('extends a trial', function () {

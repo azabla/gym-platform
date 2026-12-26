@@ -8,6 +8,8 @@ use App\Domains\Identity\Models\User;
 use App\Domains\Notifications\Enums\StaffNotificationTopic;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Language\Language;
 use App\Filament\Staff\Support\Languages;
@@ -58,7 +60,7 @@ class MyNotifications extends Page
 
     public function form(Schema $schema): Schema
     {
-        $topics = StaffRecipients::topicsFor(self::staff()->role);
+        $topics = self::topics();
 
         return $schema
             ->statePath('data')
@@ -119,7 +121,7 @@ class MyNotifications extends Page
 
         $choices = [];
 
-        foreach (StaffRecipients::topicsFor(self::staff()->role) as $topic) {
+        foreach (self::topics() as $topic) {
             $choices[$topic->value] = [
                 'push' => (bool) ($state['topics'][$topic->value]['push'] ?? true),
                 'sms' => (bool) ($state['topics'][$topic->value]['sms'] ?? false),
@@ -131,6 +133,30 @@ class MyNotifications extends Page
         }
 
         Notification::make()->success()->title(__('Saved. Your messages come in :language.', ['language' => Languages::label($language)]))->send();
+    }
+
+    /**
+     * The topics their role hears about, of the features the gym's platform
+     * plan includes or it still has something of (ADR 0081).
+     *
+     * @return list<StaffNotificationTopic>
+     */
+    private static function topics(): array
+    {
+        return array_values(array_filter(StaffRecipients::topicsFor(self::staff()->role), function (StaffNotificationTopic $topic): bool {
+            $feature = match ($topic) {
+                StaffNotificationTopic::OnlinePayments, StaffNotificationTopic::Refunds => Feature::OnlinePayments,
+                StaffNotificationTopic::Training => Feature::Training,
+                StaffNotificationTopic::Classes => Feature::Classes,
+                StaffNotificationTopic::Offers => Feature::Offers,
+                StaffNotificationTopic::Leads => Feature::Leads,
+                StaffNotificationTopic::Shifts => Feature::Shifts,
+                StaffNotificationTopic::Pay => Feature::StaffPay,
+                default => null,
+            };
+
+            return $feature === null || app(Packages::class)->shows($feature);
+        }));
     }
 
     private static function labelOf(StaffNotificationTopic $topic): string
@@ -160,7 +186,7 @@ class MyNotifications extends Page
             StaffNotificationTopic::Refunds => __('Chapa took money that isn\'t due and the gym must give it back.'),
             StaffNotificationTopic::AppFreezes => __('A member froze their membership in the app, or came back early.'),
             StaffNotificationTopic::MembersToCall => __('Each morning from 08:00: memberships ending within 7 days.'),
-            StaffNotificationTopic::PlatformBill => __('The platform\'s invoices to the gym, for owners: always by push and SMS.'),
+            StaffNotificationTopic::PlatformBill => __('The platform\'s invoices to the gym and your platform plan, for owners: always by push and SMS.'),
             StaffNotificationTopic::TurnedAway => __('A member is turned away at the door of your branch, at most once an hour for the same member.'),
             StaffNotificationTopic::PlatformSupport => __('The platform\'s admins opening the gym\'s panel to help, for owners: always by push and SMS.'),
             StaffNotificationTopic::Training => __('For trainers: a member buys training with you, asks for a session in the app, or cancels one.'),

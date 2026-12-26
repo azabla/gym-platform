@@ -17,6 +17,9 @@ use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Exceptions\NotInPackage;
+use App\Domains\Organizations\Packages\Limit;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
@@ -319,6 +322,7 @@ class Lead extends Model
      * they buy a plan.
      *
      * @throws LeadRefused
+     * @throws NotInPackage when the gym's platform plan has no room for another member
      */
     public function register(Staff $by, Branch $homeBranch): Member
     {
@@ -332,6 +336,7 @@ class Lead extends Model
             $member = $this->memberWithTheirPhone();
 
             if ($member === null) {
+                app(Packages::class)->requireRoomFor(Limit::Members);
                 $member = new Member;
                 $member->fill(['full_name' => $this->full_name, 'phone' => $this->phone, 'email' => $this->email]);
                 $member->organization()->associate($this->organization_id);

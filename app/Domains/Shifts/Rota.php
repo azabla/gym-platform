@@ -8,6 +8,8 @@ use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\BranchClosure;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Trainers\TrainerCalendar;
 use App\Domains\Organizations\Trainers\TrainerWeeks;
 use App\Domains\Shifts\Models\Shift;
@@ -30,13 +32,22 @@ final class Rota
 
     /**
      * Bring the staff member's shifts still to come up to date. Shifts that
-     * have started are never touched. Returns how many were made.
+     * have started are never touched. Returns how many were made. A gym whose
+     * platform plan doesn't include shifts has none to come (ADR 0081); they
+     * are made again once it does.
      */
     public static function make(Staff $staff, CarbonImmutable $now): int
     {
         return DB::transaction(function () use ($staff, $now): int {
             $staff = self::lock($staff);
             $gym = Organization::query()->findOrFail($staff->organization_id);
+
+            if (! app(Packages::class)->includes(Feature::Shifts, $gym)) {
+                Shift::query()->where('staff_id', $staff->id)->where('starts_at', '>', $now->utc())->delete();
+
+                return 0;
+            }
+
             $planned = $staff->trashed() ? [] : self::planFor($staff, $gym->today(), self::lastDay($gym), $gym->timezone);
 
             $theirs = Shift::query()->where('staff_id', $staff->id)->where('ends_at', '>', $now->utc())->orderBy('starts_at')->get();

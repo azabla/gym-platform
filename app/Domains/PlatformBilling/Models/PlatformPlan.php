@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace App\Domains\PlatformBilling\Models;
 
 use App\Casts\AsMoney;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Limit;
+use App\Domains\Organizations\Packages\Packages;
+use App\Domains\PlatformBilling\Exceptions\BillingRefused;
 use App\Domains\PlatformBilling\GymCharge;
 use App\Domains\Shared\Money\Money;
 use Carbon\CarbonImmutable;
@@ -15,6 +19,7 @@ use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 /**
  * What the platform charges a gym each month, such as "Standard: 2,000 ETB,
@@ -23,12 +28,19 @@ use Illuminate\Database\Eloquent\Model;
  * gym. Retiring a plan keeps the gyms already on it, but it isn't offered for
  * new ones. See ADR 0045.
  *
+ * A plan also says which features its gyms have and the most members,
+ * branches and staff (ADR 0081). A new one has every feature and no limits.
+ *
  * @property string $name
  * @property Money $monthly_price Stored in monthly_price_minor and currency.
  * @property Money $extra_branch_price Stored in extra_branch_price_minor and currency.
  * @property int $discount_3_months
  * @property int $discount_6_months
  * @property int $discount_12_months
+ * @property list<string> $features Read them with features().
+ * @property int|null $most_members
+ * @property int|null $most_branches
+ * @property int|null $most_staff
  * @property CarbonImmutable|null $retired_at
  */
 #[Fillable(['name', 'monthly_price', 'extra_branch_price', 'discount_3_months', 'discount_6_months', 'discount_12_months'])]
@@ -48,6 +60,16 @@ class PlatformPlan extends Model
         'discount_6_months' => 0,
         'discount_12_months' => 0,
     ];
+
+    protected static function booted(): void
+    {
+        self::creating(function (self $plan): void {
+            if (! array_key_exists('features', $plan->getAttributes())) {
+                $plan->setToInclude(Feature::cases());
+            }
+        });
+        self::saved(fn () => app(Packages::class)->forget());
+    }
 
     /**
      * Plans offered for new gyms: those not retired.
@@ -81,6 +103,120 @@ class PlatformPlan extends Model
         return new GymCharge($this->monthly_price, $this->extra_branch_price, $branches, $months, $this->discountFor($months));
     }
 
+    /**
+     * The features gyms on the plan have.
+     *
+     * @return list<Feature>
+     */
+    public function features(): array
+    {
+        return Feature::listOf($this->features);
+    }
+
+    /**
+     * The most of it a gym on the plan may have, or null for no limit.
+     */
+    public function limitOf(Limit $limit): ?int
+    {
+        return match ($limit) {
+            Limit::Members => $this->most_members,
+            Limit::Branches => $this->most_branches,
+            Limit::Staff => $this->most_staff,
+        };
+    }
+
+    /**
+     * Change the plan's name, prices and discounts, and what it includes. A
+     * plan with gyms on it can be given more, never less, so none of them
+     * loses something without being told: retire it and add a smaller one
+     * instead (ADR 0081).
+     *
+     * @param  array<string, mixed>  $details  name, prices and discounts
+     * @param  list<Feature>  $features
+     * @param  array<string, int|null>  $limits  by Limit value; null for no limit
+     *
+     * @throws BillingRefused when gyms on it would lose something
+     */
+    public function change(array $details, array $features, array $limits): void
+    {
+        DB::transaction(function () use ($details, $features, $limits): void {
+            self::query()->lockForUpdate()->findOrFail($this->getKey());
+
+            $lost = $this->whatWouldBeLost($features, $limits);
+            $gyms = $lost === [] ? 0 : $this->gymsOnIt();
+
+            if ($gyms > 0) {
+                throw BillingRefused::gymsWouldLose($gyms, $lost);
+            }
+
+            $this->fill($details)->setToInclude($features, $limits)->save();
+        });
+    }
+
+    /**
+     * Set what the plan includes, without saving it.
+     *
+     * @param  list<Feature>  $features
+     * @param  array<string, int|null>  $limits  by Limit value; null for no limit
+     */
+    public function setToInclude(array $features, array $limits = []): self
+    {
+        return $this->forceFill([
+            'features' => array_map(fn (Feature $feature): string => $feature->value, Feature::listOf($features)),
+            'most_members' => $limits[Limit::Members->value] ?? null,
+            'most_branches' => $limits[Limit::Branches->value] ?? null,
+            'most_staff' => $limits[Limit::Staff->value] ?? null,
+        ]);
+    }
+
+    /**
+     * What a gym on the plan has now and wouldn't any more, in words.
+     *
+     * @param  list<Feature>  $features
+     * @param  array<string, int|null>  $limits
+     * @return list<string>
+     */
+    private function whatWouldBeLost(array $features, array $limits): array
+    {
+        $lost = [];
+
+        foreach ($this->features() as $feature) {
+            if (! in_array($feature, $features, true)) {
+                $lost[] = $feature->label();
+            }
+        }
+
+        foreach (Limit::cases() as $limit) {
+            $now = $this->limitOf($limit);
+            $then = $limits[$limit->value] ?? null;
+
+            if ($then !== null && ($now === null || $then < $now)) {
+                $lost[] = $limit->label();
+            }
+        }
+
+        return $lost;
+    }
+
+    /**
+     * How many gyms have what the plan includes: those on it, and those that
+     * left it but were invoiced on it for a time that hasn't ended.
+     */
+    public function gymsOnIt(): int
+    {
+        $invoiced = GymInvoice::query()->acrossOrganizations()
+            ->where('platform_plan_id', $this->getKey())
+            ->whereNull('voided_at')
+            // A day back, for gyms whose today is behind the platform's.
+            ->where('period_ends_on', '>=', CarbonImmutable::now()->subDay()->toDateString());
+
+        return GymSubscription::query()->acrossOrganizations()
+            ->where(fn (Builder $subscriptions) => $subscriptions
+                ->where('platform_plan_id', $this->getKey())
+                ->orWhereIn('organization_id', $invoiced->select('organization_id')))
+            ->count();
+    }
+
     public function retire(): void
     {
         $this->forceFill(['retired_at' => CarbonImmutable::now()])->save();
@@ -109,6 +245,10 @@ class PlatformPlan extends Model
             'discount_3_months' => 'integer',
             'discount_6_months' => 'integer',
             'discount_12_months' => 'integer',
+            'features' => 'array',
+            'most_members' => 'integer',
+            'most_branches' => 'integer',
+            'most_staff' => 'integer',
             'retired_at' => 'immutable_datetime',
         ];
     }

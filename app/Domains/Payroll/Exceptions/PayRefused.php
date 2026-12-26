@@ -23,6 +23,23 @@ final class PayRefused extends DomainException
         return new self(__('This staff member is archived.'), 'staff_id');
     }
 
+    /**
+     * Hours are counted from clocking in, which the gym's platform plan
+     * leaves out (ADR 0081).
+     */
+    public static function noHoursWithoutShifts(): self
+    {
+        return new self(__('Paying by the hour needs staff shifts, which the gym\'s platform plan doesn\'t include.'), 'basis');
+    }
+
+    /**
+     * Staff pay isn't in the gym's platform plan any more (ADR 0081).
+     */
+    public static function notInPackage(): self
+    {
+        return new self(__('The gym\'s platform plan no longer includes staff pay. Months from before can still be approved and paid.'), 'month');
+    }
+
     public static function amountNeeded(): self
     {
         return new self(__('Enter the salary or the hourly rate.'), 'amount');

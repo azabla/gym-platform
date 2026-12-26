@@ -12,6 +12,8 @@ use App\Domains\Billing\Enums\StaffPayExpense;
 use App\Domains\Billing\Models\Expense;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Payroll\Enums\PayLineKind;
 use App\Domains\Payroll\Events\AdvanceGiven;
@@ -74,6 +76,10 @@ class SalaryAdvance extends Model
 
         if ($person->trashed()) {
             throw PayRefused::staffArchived();
+        }
+
+        if (! app(Packages::class)->includes(Feature::StaffPay, Organization::query()->findOrFail($person->organization_id))) {
+            throw PayRefused::notInPackage();
         }
 
         return DB::transaction(function () use ($person, $amount, $months, $how, $by, $note): self {

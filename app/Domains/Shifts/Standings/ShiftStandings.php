@@ -6,6 +6,8 @@ namespace App\Domains\Shifts\Standings;
 
 use App\Domains\Organizations\Models\GymSuspension;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Shifts\Enums\ShiftState;
 use App\Domains\Shifts\Models\ClockIn;
 use App\Domains\Shifts\Models\ClockInScreen;
@@ -39,12 +41,15 @@ final class ShiftStandings
         $clockIns = self::clockInsAround($shifts);
         $screens = ClockInScreen::query()->whereIn('branch_id', $shifts->pluck('branch_id')->unique()->all())->get()->groupBy('branch_id');
         $pauses = GymSuspension::query()->where('suspended_at', '<', $shifts->max('ends_at'))->get();
+        // Nobody could clock in once the gym's platform plan no longer included shifts (ADR 0081).
+        $lastDay = app(Packages::class)->lastDayOf(Feature::Shifts, $gym);
         $standings = [];
 
         foreach ($shifts as $shift) {
             $theirs = ($clockIns->get($shift->staff_id) ?? collect())
                 ->filter(fn (ClockIn $clockIn): bool => $clockIn->branch_id === $shift->branch_id && self::isFor($clockIn, $shift, $now));
-            $isChecked = ($screens->get($shift->branch_id) ?? collect())->contains(fn (ClockInScreen $screen): bool => $screen->workedAt($shift->starts_at))
+            $isChecked = ($lastDay === null || $shift->day->lessThanOrEqualTo($lastDay))
+                && ($screens->get($shift->branch_id) ?? collect())->contains(fn (ClockInScreen $screen): bool => $screen->workedAt($shift->starts_at))
                 && ! $pauses->contains(fn (GymSuspension $pause): bool => $pause->suspended_at->lessThan($shift->ends_at) && ($pause->resumed_at === null || $pause->resumed_at->greaterThan($shift->starts_at)));
 
             $standings[$shift->id] = self::standingOf($shift, $theirs->sortBy('clocked_in_at')->values(), $isChecked, $grace, $now);

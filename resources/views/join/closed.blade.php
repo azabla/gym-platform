@@ -4,5 +4,5 @@
 
 @section('content')
     <h1>{{ __('join.closed_title') }}</h1>
-    <p>{{ __('join.closed', ['gym' => $gym->name]) }}</p>
+    <p>{{ $why }}</p>
 @endsection

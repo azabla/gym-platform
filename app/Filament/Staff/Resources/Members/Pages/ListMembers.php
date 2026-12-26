@@ -6,11 +6,13 @@ namespace App\Filament\Staff\Resources\Members\Pages;
 
 use App\Domains\Imports\Models\MemberImport;
 use App\Domains\Members\Models\Member;
+use App\Domains\Organizations\Packages\Limit;
 use App\Filament\Staff\Actions\DownloadReportAction;
 use App\Filament\Staff\Actions\SaveAudienceAction;
 use App\Filament\Staff\Actions\WalkInAction;
 use App\Filament\Staff\Resources\MemberImports\MemberImportResource;
 use App\Filament\Staff\Resources\Members\MemberResource;
+use App\Filament\Staff\Support\PlanLimits;
 use App\Reports\MembersReport;
 use App\Reports\ReportPeriod;
 use Filament\Actions\Action;
@@ -22,6 +24,14 @@ use Illuminate\Support\Facades\Gate;
 class ListMembers extends ListRecords
 {
     protected static string $resource = MemberResource::class;
+
+    /**
+     * Why no more can be added, once the gym's platform plan allows no more.
+     */
+    public function getSubheading(): ?string
+    {
+        return Gate::allows('create', Member::class) ? PlanLimits::refusal(Limit::Members) : null;
+    }
 
     protected function getHeaderActions(): array
     {
@@ -37,7 +47,7 @@ class ListMembers extends ListRecords
                 ->url(fn (): string => MemberImportResource::getUrl('index')),
             SaveAudienceAction::make(),
             WalkInAction::make()->color('gray'),
-            CreateAction::make()->label(__('Register member')),
+            PlanLimits::on(CreateAction::make()->label(__('Register member')), Limit::Members),
         ];
     }
 }

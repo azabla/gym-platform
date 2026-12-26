@@ -8,6 +8,8 @@ use App\Domains\Classes\Models\ClassPassType;
 use App\Domains\Members\CurrentMember;
 use App\Domains\Members\Models\Member;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -20,6 +22,16 @@ use Illuminate\Validation\Validator;
  */
 class BuyClassPassRequest extends FormRequest
 {
+    /**
+     * Refused when the gym's platform plan no longer includes it (ADR 0081).
+     */
+    public function authorize(): bool
+    {
+        app(Packages::class)->requireForMembers(Feature::Classes);
+
+        return true;
+    }
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -45,7 +57,7 @@ class BuyClassPassRequest extends FormRequest
                 $branch = $this->branch();
 
                 match (true) {
-                    ! ChapaAccount::query()->exists() => $validator->errors()->add('chapa_account', 'This gym doesn\'t take online payments yet.'),
+                    ! ChapaAccount::takesNewPayments() => $validator->errors()->add('chapa_account', 'This gym doesn\'t take online payments yet.'),
                     $branch === null || ! ClassPassType::query()->onSaleAt($branch->id)->whereKey($this->passType()->id)->exists() => $validator->errors()->add('branch_id', 'This class pass isn\'t sold at that branch.'),
                     ! $this->passType()->price->isPositive() => $validator->errors()->add('class_pass_type', 'This class pass is free. Get it at the desk.'),
                     default => null,

@@ -96,7 +96,7 @@ class PaymentLink extends Model
      */
     public static function refusalToOpen(Membership $membership, Money $amount): ?PaymentRefused
     {
-        if (! ChapaAccount::query()->exists()) {
+        if (! ChapaAccount::takesNewPayments()) {
             return PaymentRefused::noChapaAccount();
         }
 
@@ -136,7 +136,7 @@ class PaymentLink extends Model
      */
     public static function refusalToOpenForTraining(TrainingPack $pack, Money $amount): ?PaymentRefused
     {
-        if (! ChapaAccount::query()->exists()) {
+        if (! ChapaAccount::takesNewPayments()) {
             return PaymentRefused::noChapaAccount();
         }
 
@@ -181,7 +181,7 @@ class PaymentLink extends Model
      */
     public static function refusalToOpenForClassPass(ClassPass $pass, Money $amount): ?PaymentRefused
     {
-        if (! ChapaAccount::query()->exists()) {
+        if (! ChapaAccount::takesNewPayments()) {
             return PaymentRefused::noChapaAccount();
         }
 
@@ -221,7 +221,7 @@ class PaymentLink extends Model
      */
     public static function refusalToOpenForInvoice(Invoice $invoice, Money $amount): ?PaymentRefused
     {
-        if (! ChapaAccount::query()->exists()) {
+        if (! ChapaAccount::takesNewPayments()) {
             return PaymentRefused::noChapaAccount();
         }
 

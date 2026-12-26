@@ -4,20 +4,29 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\Gyms;
 
+use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Limit;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\PlatformBilling\Enums\GymBillStatus;
 use App\Domains\PlatformBilling\Exceptions\BillingRefused;
 use App\Domains\PlatformBilling\GymBills;
 use App\Domains\PlatformBilling\GymCharge;
 use App\Domains\PlatformBilling\Models\GymSubscription;
+use App\Domains\PlatformBilling\Models\PlanRequest;
 use App\Domains\PlatformBilling\Models\PlatformPlan;
+use App\Domains\PlatformBilling\PlanMove;
 use App\Domains\PlatformBilling\SubscriptionTerms;
 use App\Domains\Shared\Money\Exceptions\InvalidMoneyAmount;
 use App\Domains\Shared\Money\Money;
+use App\Filament\Admin\Resources\PlanRequests\PlanRequestResource;
+use App\Filament\Admin\Resources\PlatformPlans\PlatformPlanResource;
 use App\Rules\ValidMoneyAmount;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
@@ -107,7 +116,7 @@ final class GymBilling
             ->visible(fn (): bool => GymSubscription::of($gym) !== null)
             ->modalIcon(Heroicon::OutlinedAdjustmentsHorizontal)
             ->modalHeading(fn (): string => 'Change how '.$gym->name.' is billed')
-            ->modalDescription('It applies from the next invoice. Invoices already issued stay as they are; void one to issue it again.')
+            ->modalDescription('The price applies from the next invoice. Invoices already issued stay as they are; void one to issue it again. New features open at once, and what the new plan lacks stays until the time already invoiced ends.')
             ->fillForm(fn (): array => self::formStateOf(GymSubscription::of($gym)))
             ->schema(fn (): array => self::termsFields($gym, GymSubscription::of($gym)))
             ->action(function (array $data, Action $action) use ($gym): void {
@@ -118,13 +127,13 @@ final class GymBilling
                 }
 
                 try {
-                    $subscription->change(self::termsFrom($data));
+                    $subscription->change(self::termsFrom($data), self::admin());
                 } catch (BillingRefused $refused) {
                     Notification::make()->danger()->title($refused->getMessage())->send();
                     $action->halt();
                 }
 
-                Notification::make()->success()->title('Billing changed. It applies from the next invoice.')->send();
+                Notification::make()->success()->title('Plan changed. The price applies from the next invoice.')->send();
             });
     }
 
@@ -182,6 +191,12 @@ final class GymBilling
                     ->label('Next invoice')
                     ->state(fn (Organization $record): ?string => self::nextInvoiceLine(GymSubscription::of($record)))
                     ->placeholder('—'),
+                TextEntry::make('bill_asked_for')
+                    ->label('Asked for')
+                    ->state(fn (Organization $record): ?string => ($request = PlanRequest::waitingOf($record)) === null ? null : $request->plan->name.', on '.$request->created_at->setTimezone($record->timezone)->format('j M Y'))
+                    ->url(fn (): string => PlanRequestResource::getUrl())
+                    ->color('warning')
+                    ->visible(fn (Organization $record): bool => PlanRequest::waitingOf($record) !== null),
                 TextEntry::make('bill_trial')
                     ->label('Trial ends')
                     ->state(fn (Organization $record): ?string => GymSubscription::of($record)?->trial_ends_on?->format('j M Y'))
@@ -252,6 +267,12 @@ final class GymBilling
                 ->icon(Heroicon::OutlinedCalculator)
                 ->color('gray')
                 ->state(fn (Get $get): string => self::previewOf($gym, $get)),
+            TextEntry::make('package_preview')
+                ->label('What the gym has')
+                ->icon(Heroicon::OutlinedPuzzlePiece)
+                ->color('gray')
+                ->listWithLineBreaks()
+                ->state(fn (Get $get): array => self::whatChanges($gym, $current, $get)),
         ];
     }
 
@@ -273,7 +294,7 @@ final class GymBilling
     /**
      * @return array<string, mixed>
      */
-    private static function formStateOf(?GymSubscription $subscription): array
+    public static function formStateOf(?GymSubscription $subscription): array
     {
         if ($subscription === null) {
             return [];
@@ -354,6 +375,143 @@ final class GymBilling
         $charge = new GymCharge($monthly, $extra, $branches, $months, $plan->discountFor($months));
 
         return self::chargeLine($charge);
+    }
+
+    /**
+     * What moving the gym onto the plan opens and ends, and when (ADR 0081).
+     *
+     * @return list<string>
+     */
+    private static function whatChanges(Organization $gym, ?GymSubscription $current, Get $get): array
+    {
+        $plan = self::plan($get);
+
+        if ($plan === null) {
+            return ['Choose a plan to see what the gym gets.'];
+        }
+
+        $move = PlanMove::of($gym, $plan);
+        $lines = $move->opens === [] ? [] : ['Opens at once: '.self::named($move->opens).'.'];
+
+        foreach ($move->endings() as $ending) {
+            $when = match (true) {
+                $current === null && $get('start') === 'trial' => 'when the trial ends',
+                $current === null || $ending['last_day'] === null => 'at once',
+                default => 'after '.$ending['last_day']->format('j M Y'),
+            };
+            $lines[] = 'Ends '.$when.': '.self::named($ending['features']).'.';
+        }
+
+        $lines[] = 'Limits: '.lcfirst(PlatformPlanResource::limitsLine($plan)).'.';
+
+        foreach (Limit::cases() as $limit) {
+            $most = $plan->limitOf($limit);
+            $now = $most === null ? 0 : app(Packages::class)->countOf($limit, $gym);
+
+            if ($most !== null && $now > $most) {
+                $lines[] = sprintf('The gym is over a limit: %s, %d now. It keeps them but can\'t add more.', lcfirst($limit->label()), $now);
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * @param  array<int, Feature>  $features
+     */
+    private static function named(array $features): string
+    {
+        return implode(', ', array_map(fn (Feature $feature): string => $feature->label(), $features));
+    }
+
+    /**
+     * What the gym has today and how much of its limits it uses, on its page.
+     */
+    public static function packageSection(): Section
+    {
+        return Section::make('What it has')
+            ->description(fn (Organization $record): string => match (true) {
+                GymSubscription::of($record) === null => 'It isn\'t billed, so it has every feature and no limits.',
+                app(Packages::class)->of($record)->trialEndsOn !== null => 'It is on its free trial, so it has every feature and no limits until the trial ends.',
+                default => 'From its plan. What a smaller plan lacks stays until the time already invoiced ends.',
+            })
+            ->icon(Heroicon::OutlinedPuzzlePiece)
+            ->columns(['default' => 1, 'md' => 3])
+            ->schema([
+                TextEntry::make('package_features')
+                    ->label('Features')
+                    ->columnSpanFull()
+                    ->badge()
+                    ->state(fn (Organization $record): array => self::featuresOf($record))
+                    ->color(fn (string $state): string => str_contains($state, ' until ') ? 'warning' : 'success')
+                    ->placeholder('Only what every plan has'),
+                TextEntry::make('package_missing')
+                    ->label('Not included')
+                    ->columnSpanFull()
+                    ->badge()
+                    ->color('gray')
+                    ->state(fn (Organization $record): array => self::missingFrom($record))
+                    ->placeholder('Nothing: it has everything'),
+                ...array_map(fn (Limit $limit): TextEntry => TextEntry::make('package_'.$limit->value)
+                    ->label($limit->label())
+                    ->state(fn (Organization $record): string => self::useOf($limit, $record))
+                    ->color(fn (Organization $record): ?string => app(Packages::class)->roomFor($limit, $record) === 0 ? 'danger' : null), Limit::cases()),
+            ]);
+    }
+
+    /**
+     * "Group classes", or "Group classes until 31 Jan 2027" when its plan doesn't include it.
+     *
+     * @return list<string>
+     */
+    private static function featuresOf(Organization $gym): array
+    {
+        $package = app(Packages::class)->of($gym);
+
+        return array_map(function (Feature $feature) use ($package): string {
+            $end = $package->endOf($feature);
+
+            return $feature->label().($end === null ? '' : ' until '.$end->format('j M Y'));
+        }, $package->features);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function missingFrom(Organization $gym): array
+    {
+        $package = app(Packages::class)->of($gym);
+        $missing = [];
+
+        foreach (Feature::cases() as $feature) {
+            if (! $package->includes($feature)) {
+                $missing[] = $feature->label().(app(Packages::class)->isFinishing($feature, $gym) ? ' (finishing what it has)' : '');
+            }
+        }
+
+        return $missing;
+    }
+
+    /**
+     * "312 of 300", or "312, no limit".
+     */
+    private static function useOf(Limit $limit, Organization $gym): string
+    {
+        $most = app(Packages::class)->of($gym)->limitOf($limit);
+        $now = number_format(app(Packages::class)->countOf($limit, $gym));
+
+        return $most === null ? $now.', no limit' : $now.' of '.number_format($most);
+    }
+
+    /**
+     * The platform admin signed in.
+     */
+    public static function admin(): User
+    {
+        $admin = Filament::auth()->user();
+        abort_unless($admin instanceof User, 403);
+
+        return $admin;
     }
 
     public static function chargeLine(GymCharge $charge): string

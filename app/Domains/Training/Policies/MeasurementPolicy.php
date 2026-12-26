@@ -24,7 +24,7 @@ final class MeasurementPolicy
     public function __construct(private CurrentStaff $currentStaff) {}
 
     /**
-     * See the member's measurements and goals, and record or set them.
+     * See the member's measurements and goals.
      */
     public function track(User $user, Member $member): bool
     {
@@ -44,6 +44,14 @@ final class MeasurementPolicy
                 ->exists(),
             default => false,
         };
+    }
+
+    /**
+     * Record the member's measurements and set their goals: whoever sees them.
+     */
+    public function record(User $user, Member $member): bool
+    {
+        return $this->track($user, $member);
     }
 
     /**

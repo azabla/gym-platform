@@ -49,6 +49,8 @@ class MyGymResource extends JsonResource
                 'ends_on' => $membership->ends_on->toDateString(),
             ]),
             'balance_due' => $this->whenLoaded('balanceDue'),
+            // What to show for the gym; hide the rest (ADR 0081).
+            'features' => $this->whenLoaded('features'),
         ];
     }
 }

@@ -14,6 +14,8 @@ use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Limit;
+use App\Domains\Organizations\Packages\Packages;
 use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Database\QueryException;
@@ -52,7 +54,7 @@ final class MemberImporter
             ->orderBy('line_number')
             ->limit($rows)
             ->get()
-            ->each(fn (MemberImportRow $row) => $this->importRow($row, $check, $staff));
+            ->each(fn (MemberImportRow $row) => $this->importRow($row, $check, $staff, $gym->today()));
 
         $left = $import->rows()->where('outcome', MemberImportRowOutcome::Ready)->exists();
 
@@ -66,7 +68,7 @@ final class MemberImporter
         return $left;
     }
 
-    private function importRow(MemberImportRow $row, RowCheck $check, Staff $staff): void
+    private function importRow(MemberImportRow $row, RowCheck $check, Staff $staff, CarbonImmutable $today): void
     {
         $checked = $check->check($row->line_number, $row->cells);
 
@@ -77,7 +79,7 @@ final class MemberImporter
         }
 
         try {
-            $member = DB::transaction(fn (): Member => $this->bringIn($checked, $check, $staff));
+            $member = DB::transaction(fn (): Member => $this->bringIn($checked, $check, $staff, $today));
         } catch (RowRefused $refusal) {
             $row->settle(MemberImportRowOutcome::Failed, $refusal);
 
@@ -105,8 +107,13 @@ final class MemberImporter
      *
      * @throws RowRefused|DomainException
      */
-    private function bringIn(CheckedRow $row, RowCheck $check, Staff $staff): Member
+    private function bringIn(CheckedRow $row, RowCheck $check, Staff $staff, CarbonImmutable $today): Member
     {
+        // The file fitted when it was checked; others may have joined since.
+        if ($row->isRunningOn($today)) {
+            app(Packages::class)->requireRoomFor(Limit::Members);
+        }
+
         $member = new Member([
             'full_name' => $row->fullName,
             'phone' => $row->phone?->e164,

@@ -94,6 +94,9 @@ class EraseClosedGyms extends Command
             DB::table('expenses')->where('organization_id', $gymId)->update(['payee' => null, 'reference' => null, 'note' => null, 'receipt_path' => null]);
             DB::table('repeating_expenses')->where('organization_id', $gymId)->update(['payee' => null, 'note' => null]);
             DB::table('cash_counts')->where('organization_id', $gymId)->update(['note' => null, 'check_note' => null]);
+            // What owners wrote when they asked the platform for a plan, and why it was declined (ADR 0081).
+            DB::table('plan_requests')->where('organization_id', $gymId)->update(['note' => null]);
+            DB::table('plan_requests')->where('organization_id', $gymId)->whereNotNull('decline_reason')->update(['decline_reason' => '']);
             // Why staff were off, or their times corrected, may be about their health (ADR 0079).
             DB::table('shifts')->where('organization_id', $gymId)->update(['note' => null]);
             DB::table('staff_time_off')->where('organization_id', $gymId)->update(['reason' => null]);

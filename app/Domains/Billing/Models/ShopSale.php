@@ -16,6 +16,8 @@ use App\Domains\Members\Models\Member;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shared\Money\Money;
 use Carbon\CarbonImmutable;
@@ -94,6 +96,8 @@ class ShopSale extends Model
      */
     public static function sellOnInvoice(Staff $by, Branch $branch, Member $member, array $lines, ?CarbonImmutable $dueOn = null): self
     {
+        app(Packages::class)->require(Feature::Invoices);
+
         foreach (self::merged($lines) as $line) {
             if ($line['quantity'] > Invoice::MOST_QUANTITY) {
                 throw InvoiceRefused::lineQuantity();

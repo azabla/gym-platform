@@ -9,7 +9,8 @@ use Carbon\CarbonImmutable;
 /**
  * Writes a message to a member in a language, from its type and details, the
  * same way for the inbox, the push and the SMS. A detail given as
- * ['translate' => key] is itself translated, such as a check-in's reason, and
+ * ['translate' => key] is itself translated, such as a check-in's reason; one
+ * may be put together from several (writePart()); and
  * a "count" detail picks the singular or plural form. See ADR 0012.
  */
 final class MessageText
@@ -90,7 +91,7 @@ final class MessageText
 
         foreach ($details as $name => $value) {
             $replace[$name] = match (true) {
-                is_array($value) && is_string($value['translate'] ?? null) => (string) __($value['translate'], [], $language),
+                is_array($value) => self::writePart($value, $language, $forSms),
                 in_array($name, self::DATES, true) && is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1 => self::dateIn($value, $language, $forSms),
                 in_array($name, self::MONTHS, true) && is_string($value) => ReadableDate::month(CarbonImmutable::parse($value), $language),
                 default => is_scalar($value) ? (string) $value : '',
@@ -100,5 +101,23 @@ final class MessageText
         return isset($details['count']) && is_int($details['count'])
             ? trans_choice($key, $details['count'], $replace, $language)
             : (string) __($key, $replace, $language);
+    }
+
+    /**
+     * A detail that is itself a text: ['translate' => key], which may be
+     * filled in 'with' details of its own, or ['each' => parts, 'between' =>
+     * what joins them], such as the features a plan change opens (ADR 0081).
+     *
+     * @param  array<array-key, mixed>  $part
+     */
+    private static function writePart(array $part, string $language, bool $forSms): string
+    {
+        if (is_string($part['translate'] ?? null)) {
+            return self::write($part['translate'], is_array($part['with'] ?? null) ? $part['with'] : [], $language, $forSms);
+        }
+
+        $each = is_array($part['each'] ?? null) ? $part['each'] : [];
+
+        return implode((string) ($part['between'] ?? ', '), array_map(fn (mixed $one): string => is_array($one) ? self::writePart($one, $language, $forSms) : '', $each));
     }
 }

@@ -16,6 +16,8 @@ use App\Domains\Billing\Models\StockMovement;
 use App\Domains\Members\Models\Member;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
@@ -202,7 +204,7 @@ class SellProductsAction extends Action
             ->mapWithKeys(fn (PaymentMethod $method): array => [$method->value => __($method->label())])
             ->all();
 
-        return $forAMember ? [...$options, self::ON_INVOICE => __('On an invoice, to pay later')] : $options;
+        return $forAMember && app(Packages::class)->includes(Feature::Invoices) ? [...$options, self::ON_INVOICE => __('On an invoice, to pay later')] : $options;
     }
 
     /**

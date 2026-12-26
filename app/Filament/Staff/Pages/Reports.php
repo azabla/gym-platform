@@ -11,6 +11,7 @@ use App\Domains\Billing\Models\Payment;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Lead;
 use App\Domains\Memberships\Models\Membership;
+use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shifts\Models\ClockIn;
 use App\Domains\Training\Models\TrainerRate;
@@ -114,6 +115,7 @@ class Reports extends Page
                     __('Everyone a member sent, by the day it was recorded: who sent them, their first plan, and the code the member got for it, used or not.'),
                     Heroicon::OutlinedGift,
                     DownloadReportAction::make('downloadReferrals')
+                        ->partOf(Feature::Offers)
                         ->report(Member::class, fn (ReportPeriod $period): ReferralsReport => new ReferralsReport($period)),
                     Member::class,
                 ),
@@ -122,6 +124,7 @@ class Reports extends Page
                     __('Every product sold at the shop in the period, one row a product, with the price, and the cost and margin where a cost price is set; voided sales marked.'),
                     Heroicon::OutlinedShoppingBag,
                     DownloadReportAction::make('downloadShopSales')
+                        ->partOf(Feature::Shop)
                         ->report(Payment::class, fn (ReportPeriod $period): ShopSalesReport => new ShopSalesReport($period)),
                     Payment::class,
                 ),
@@ -130,6 +133,7 @@ class Reports extends Page
                     __('Each product at each branch over the period: how many at the start, received, sold, back from voided sales, the counted difference and how many at the end, with their worth at cost.'),
                     Heroicon::OutlinedCube,
                     DownloadReportAction::make('downloadStock')
+                        ->partOf(Feature::Shop)
                         ->report(Payment::class, fn (ReportPeriod $period): StockReport => new StockReport($period)),
                     Payment::class,
                 ),
@@ -167,7 +171,7 @@ class Reports extends Page
                 ),
                 self::card(
                     __('Discounts'),
-                    __('Every membership sold below its price, with what came off and why: typed at the desk, a promo code or a discount group.'),
+                    __('Every sale below its usual price, with what came off and why.'),
                     Heroicon::OutlinedReceiptPercent,
                     DownloadReportAction::make('downloadDiscounts')
                         ->report(Membership::class, fn (ReportPeriod $period): DiscountsReport => new DiscountsReport($period)),
@@ -204,6 +208,7 @@ class Reports extends Page
                     __('Every invoice still owed on after its due date, the longest overdue first, with the member\'s phone and what is still owed.'),
                     Heroicon::OutlinedClock,
                     DownloadReportAction::make('downloadOverdueInvoices')
+                        ->partOf(Feature::Invoices)
                         ->withoutAPeriod()
                         ->report(Payment::class, fn (ReportPeriod $period): OverdueInvoicesReport => new OverdueInvoicesReport($period->gym, $period->branchIds)),
                     Payment::class,
@@ -246,6 +251,6 @@ class Reports extends Page
             ->description($description)
             ->icon($icon)
             ->footerActions([$download->label(__('Download CSV'))->color('primary')])
-            ->visible(fn (): bool => Gate::allows('export', $model));
+            ->visible(fn (): bool => Gate::allows('export', $model) && $download->isInThePackage());
     }
 }

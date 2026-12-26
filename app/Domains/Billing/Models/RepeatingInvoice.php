@@ -13,6 +13,8 @@ use App\Domains\Members\Models\Member;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Shared\Repeats\Repetition;
@@ -171,10 +173,16 @@ class RepeatingInvoice extends Model
     }
 
     /**
-     * Raise the runs whose time has come, at the gym. Returns how many were raised.
+     * Raise the runs whose time has come, at the gym. Returns how many were
+     * raised: none while its platform plan doesn't include invoices (ADR
+     * 0081), and those missed then are skipped, as when it was paused.
      */
     public static function raiseDue(Organization $gym): int
     {
+        if (! app(Packages::class)->includes(Feature::Invoices, $gym)) {
+            return 0;
+        }
+
         $raised = 0;
 
         self::query()->running()

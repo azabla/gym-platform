@@ -6,17 +6,19 @@ use App\Domains\Memberships\Models\DiscountGroup;
 use App\Domains\Shared\Discount\Discount;
 use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
 use Closure;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 class StoreDiscountGroupRequest extends FormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
      */
-    public function authorize(): bool
+    public function authorize(): Response|bool
     {
-        return $this->user()->can('create', DiscountGroup::class);
+        return Gate::inspect('create', DiscountGroup::class);
     }
 
     /**

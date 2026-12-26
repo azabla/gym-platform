@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Widgets;
 
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Shifts\Models\ClockIn;
 use App\Domains\Shifts\Models\ClockInScreen;
 use App\Domains\Shifts\Models\Shift;
@@ -35,7 +37,7 @@ class OnNow extends TableWidget
     public static function canView(): bool
     {
         return (Gate::allows('viewOwn', Shift::class) || Gate::allows('viewAny', Shift::class))
-            && (ClockInScreen::query()->working()->exists() || ClockIn::query()->counted()->whereNull('clocked_out_at')->exists());
+            && ((app(Packages::class)->includes(Feature::Shifts) && ClockInScreen::query()->working()->exists()) || ClockIn::query()->counted()->whereNull('clocked_out_at')->exists());
     }
 
     public function table(Table $table): Table

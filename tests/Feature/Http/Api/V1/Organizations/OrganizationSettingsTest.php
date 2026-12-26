@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Packages\Feature;
 
 beforeEach(function () {
     $this->gym = Organization::factory()->create(['slug' => 'demo-gym', 'name' => 'Demo Gym']);
@@ -22,6 +23,11 @@ it('shows every staff member the gym\'s settings', function () {
             'refer_a_friend' => ['on' => false, 'reward' => null, 'welcome' => null],
             'pay_in_parts' => ['most_parts' => 3, 'most_days' => 30],
             'shifts' => ['late_after_minutes' => 10],
+            'package' => [
+                'plan' => null,
+                'features' => array_fill_keys(array_column(Feature::cases(), 'value'), 'included'),
+                'limits' => ['members' => ['most' => null, 'now' => 0], 'branches' => ['most' => null, 'now' => 0], 'staff' => ['most' => null, 'now' => 1]],
+            ],
         ]]);
 });
 

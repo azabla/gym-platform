@@ -12,6 +12,8 @@ use App\Domains\Members\CurrentMember;
 use App\Domains\Memberships\Enums\SaleKind;
 use App\Domains\Memberships\Pricing\Sale;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Concerns\AppPricing;
@@ -34,18 +36,20 @@ class MyClassPassesController extends Controller
     /**
      * The gym's class passes on sale, cheapest first, each with the classes
      * it covers and the branches it is sold at; can_buy is false while the
-     * gym doesn't take online payments.
+     * gym doesn't take online payments. None are listed once the gym's
+     * platform plan doesn't include classes (ADR 0081).
      */
-    public function types(Request $request, CurrentMember $currentMember): JsonResponse
+    public function types(Request $request, CurrentMember $currentMember, Packages $packages): JsonResponse
     {
         $member = $currentMember->get();
         $today = $member->organization->today();
         $promoCode = AppPricing::codeFrom($request, $member, $today);
+        $isOnSale = $packages->includes(Feature::Classes);
         $branches = Branch::query()->orderBy('name')->get();
 
         return response()->json([
-            'can_buy' => ChapaAccount::query()->exists(),
-            'data' => ClassPassType::query()->with(['branches', 'classTypes'])->orderBy('price_minor')->get()->map(fn (ClassPassType $passType): array => [
+            'can_buy' => $isOnSale && ChapaAccount::takesNewPayments(),
+            'data' => (! $isOnSale ? collect() : ClassPassType::query()->with(['branches', 'classTypes'])->orderBy('price_minor')->get())->map(fn (ClassPassType $passType): array => [
                 'id' => $passType->id,
                 'name' => $passType->name,
                 'description' => $passType->description,

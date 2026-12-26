@@ -14,6 +14,9 @@ use App\Domains\Memberships\Models\Plan;
 use App\Domains\Memberships\Pricing\Pricing;
 use App\Domains\Memberships\Referrals\Referrals;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Packages\Exceptions\NotInPackage;
+use App\Domains\Organizations\Packages\Limit;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
@@ -114,6 +117,7 @@ class WalkInAction extends Action
                 try {
                     $checkIn = DB::transaction(function () use ($member, $plan, $branch, $staff, $today, $data): CheckIn {
                         if (! $member->exists) {
+                            app(Packages::class)->requireRoomFor(Limit::Members);
                             $member->save();
                             Referrals::recordFromTheirLead($member);
                         }
@@ -131,7 +135,7 @@ class WalkInAction extends Action
 
                         return CheckIn::atDesk($member, $branch, $staff);
                     });
-                } catch (PaymentRefused $refusal) {
+                } catch (PaymentRefused|NotInPackage $refusal) {
                     Refusals::halt($action, $refusal);
                 }
 

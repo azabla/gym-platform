@@ -9,19 +9,21 @@ use App\Domains\Shared\Discount\Discount;
 use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 class GivePromoCodeRequest extends FormRequest
 {
     /**
      * Owners and managers at the member's home branch give them a code (ADR 0061).
      */
-    public function authorize(): bool
+    public function authorize(): Response|bool
     {
         $member = $this->route('member');
 
-        return $member instanceof Member && $this->user()->can('giveTo', [PromoCode::class, $member]);
+        return $member instanceof Member ? Gate::inspect('giveTo', [PromoCode::class, $member]) : false;
     }
 
     /**

@@ -10,6 +10,8 @@ use App\Domains\Memberships\Pricing\Sale;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Training\Models\TrainingPackage;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Concerns\AppPricing;
@@ -30,13 +32,15 @@ class MyTrainingPurchaseController extends Controller
     /**
      * The gym's training packages, cheapest first, each with the branches it
      * is sold at and the trainers there; can_buy is false while the gym
-     * doesn't take online payments.
+     * doesn't take online payments. None are listed once the gym's platform
+     * plan doesn't include training (ADR 0081).
      */
-    public function index(Request $request, CurrentMember $currentMember): JsonResponse
+    public function index(Request $request, CurrentMember $currentMember, Packages $packages): JsonResponse
     {
         $member = $currentMember->get();
         $today = $member->organization->today();
         $promoCode = AppPricing::codeFrom($request, $member, $today);
+        $isOnSale = $packages->includes(Feature::Training);
         $branches = Branch::query()->orderBy('name')->get();
         $trainers = Staff::query()->where('role', StaffRole::Trainer)->with(['user', 'branches'])->get()->sortBy(fn (Staff $staff): string => (string) $staff->user?->name);
         $trainersAt = $branches->mapWithKeys(fn (Branch $branch): array => [$branch->id => $trainers
@@ -46,8 +50,8 @@ class MyTrainingPurchaseController extends Controller
             ->all()]);
 
         return response()->json([
-            'can_buy' => ChapaAccount::query()->exists(),
-            'data' => TrainingPackage::query()->with('branches')->orderBy('price_minor')->get()->map(fn (TrainingPackage $package): array => [
+            'can_buy' => $isOnSale && ChapaAccount::takesNewPayments(),
+            'data' => (! $isOnSale ? collect() : TrainingPackage::query()->with('branches')->orderBy('price_minor')->get())->map(fn (TrainingPackage $package): array => [
                 'id' => $package->id,
                 'name' => $package->name,
                 'description' => $package->description,
