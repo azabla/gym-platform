@@ -10,6 +10,9 @@ use App\Domains\PlatformBilling\Events\GymBillReminderDue;
 use App\Domains\PlatformBilling\Events\GymInvoiceIssued;
 use App\Domains\PlatformBilling\Events\GymInvoicePaid;
 use App\Domains\PlatformBilling\Events\GymPausedForUnpaidBill;
+use App\Domains\PlatformBilling\Events\GymPlanChanged;
+use App\Domains\PlatformBilling\Events\GymTrialEnding;
+use App\Domains\PlatformBilling\Events\PlanRequestDeclined;
 use App\Notifications\GymBillDueToday;
 use App\Notifications\GymBillIssued;
 use App\Notifications\GymBillOverdue;
@@ -17,11 +20,15 @@ use App\Notifications\GymBillPaid;
 use App\Notifications\GymClosed;
 use App\Notifications\GymPausedForUnpaidBill as GymPausedMessage;
 use App\Notifications\GymPausesTomorrow;
+use App\Notifications\GymTrialEndsSoon;
+use App\Notifications\PlatformPlanChanged;
+use App\Notifications\PlatformPlanDeclined;
 use App\Notifications\SupportVisitStarted;
 
 /**
  * Tells a gym's owners about the platform's bill (ADR 0045): an invoice
- * issued, its reminders, the gym paused for it, and it paid; and about the
+ * issued, its reminders, the gym paused for it, and it paid; about their
+ * platform plan (ADR 0081): changed, declined or its trial ending; and about the
  * platform's support opening their panel and closing the gym (ADR 0048). The domain only
  * announces events; this is where they become messages. Laravel finds the
  * handle methods by the event each takes.
@@ -55,6 +62,24 @@ final class TellTheOwners
     }
 
     /**
+     * The gym is on another platform plan (ADR 0081).
+     */
+    public function handleGymPlanChanged(GymPlanChanged $event): void
+    {
+        PlatformPlanChanged::for($event->subscription, $event->move)->toOwnersAt(self::gym($event->subscription->organization_id));
+    }
+
+    public function handlePlanRequestDeclined(PlanRequestDeclined $event): void
+    {
+        PlatformPlanDeclined::for($event->request)->toOwnersAt(self::gym($event->request->organization_id));
+    }
+
+    public function handleGymTrialEnding(GymTrialEnding $event): void
+    {
+        GymTrialEndsSoon::for($event->subscription, $event->lacks, $event->over)->toOwnersAt(self::gym($event->subscription->organization_id));
+    }
+
+    /**
      * The platform closed the gym for good (ADR 0048).
      */
     public function handleGymClosed(GymWasClosed $event): void
@@ -70,5 +95,10 @@ final class TellTheOwners
         $visit = $event->visit;
 
         SupportVisitStarted::for($visit, Organization::query()->findOrFail($visit->organization_id))->toOwnersOf($visit);
+    }
+
+    private static function gym(int $id): Organization
+    {
+        return Organization::query()->findOrFail($id);
     }
 }

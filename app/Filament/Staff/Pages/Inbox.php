@@ -146,6 +146,7 @@ class Inbox extends Page implements HasTable
             // A lead may have been erased since.
             isset($data['lead_id']) => Lead::query()->whereKey($data['lead_id'])->exists() ? LeadResource::getUrl('view', ['record' => $data['lead_id']]) : LeadResource::getUrl(),
             isset($data['gym_invoice_id']) => PlatformBill::getUrl(),
+            isset($data['platform_plan_id']) => PlatformPlanPage::getUrl(),
             isset($data['support_visit_id']) => SupportVisitResource::getUrl(),
             isset($data['shifts_from']) => MyShifts::getUrl(),
             isset($data['shift_id']) => WeeklyRota::getUrl(['week' => Shift::query()->find($data['shift_id'])?->day->toDateString()]),

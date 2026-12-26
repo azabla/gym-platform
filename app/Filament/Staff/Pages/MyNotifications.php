@@ -186,7 +186,7 @@ class MyNotifications extends Page
             StaffNotificationTopic::Refunds => __('Chapa took money that isn\'t due and the gym must give it back.'),
             StaffNotificationTopic::AppFreezes => __('A member froze their membership in the app, or came back early.'),
             StaffNotificationTopic::MembersToCall => __('Each morning from 08:00: memberships ending within 7 days.'),
-            StaffNotificationTopic::PlatformBill => __('The platform\'s invoices to the gym, for owners: always by push and SMS.'),
+            StaffNotificationTopic::PlatformBill => __('The platform\'s invoices to the gym and your platform plan, for owners: always by push and SMS.'),
             StaffNotificationTopic::TurnedAway => __('A member is turned away at the door of your branch, at most once an hour for the same member.'),
             StaffNotificationTopic::PlatformSupport => __('The platform\'s admins opening the gym\'s panel to help, for owners: always by push and SMS.'),
             StaffNotificationTopic::Training => __('For trainers: a member buys training with you, asks for a session in the app, or cancels one.'),

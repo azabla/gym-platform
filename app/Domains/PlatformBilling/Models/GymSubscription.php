@@ -7,10 +7,15 @@ namespace App\Domains\PlatformBilling\Models;
 use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Limit;
 use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\PlatformBilling\Events\GymPlanChanged;
+use App\Domains\PlatformBilling\Events\GymTrialEnding;
 use App\Domains\PlatformBilling\Exceptions\BillingRefused;
 use App\Domains\PlatformBilling\GymCharge;
+use App\Domains\PlatformBilling\PlanMove;
 use App\Domains\PlatformBilling\SubscriptionTerms;
 use App\Domains\Shared\Money\Currency;
 use App\Domains\Shared\Money\Money;
@@ -35,6 +40,7 @@ use Illuminate\Support\Facades\DB;
  * @property Currency $currency
  * @property int $months_per_invoice
  * @property CarbonImmutable|null $trial_ends_on
+ * @property CarbonImmutable|null $trial_reminder_sent_at
  * @property CarbonImmutable $next_period_starts_on
  * @property int $grace_days
  * @property string|null $tin
@@ -48,6 +54,9 @@ class GymSubscription extends Model
 
     /** A new gym's free trial, in days, unless the admin chooses otherwise. */
     public const DEFAULT_TRIAL_DAYS = 30;
+
+    /** How many days before a trial ends its owners are told what they would lose. */
+    public const TRIAL_REMINDER_DAYS = 3;
 
     /** The longest trial, in days. */
     public const MOST_TRIAL_DAYS = 365;
@@ -115,9 +124,66 @@ class GymSubscription extends Model
         }
 
         DB::transaction(function () use ($terms, $admin): void {
+            $move = $terms->plan->getKey() === $this->platform_plan_id
+                ? null
+                : PlanMove::of(Organization::query()->findOrFail($this->organization_id), $terms->plan);
+
             $this->applyTerms($terms)->save();
             PlanRequest::acceptedBy($this, $admin);
+
+            if ($move !== null) {
+                GymPlanChanged::dispatch($this, $move);
+            }
         });
+    }
+
+    /**
+     * Tell a gym's owners, a few days before its trial ends, what its plan
+     * lacks of what the trial has, or that they have more than it allows. It
+     * is said once a trial, and not at all when nothing is lost (ADR 0081).
+     */
+    public static function remindOfTrialEnd(Organization $gym): bool
+    {
+        $subscription = self::of($gym);
+        $today = $gym->today();
+
+        if ($subscription === null
+            || $subscription->trial_ends_on === null
+            || $subscription->trial_reminder_sent_at !== null
+            || ! $subscription->isOnTrial($today)
+            || $today->lessThan($subscription->trial_ends_on->subDays(self::TRIAL_REMINDER_DAYS))) {
+            return false;
+        }
+
+        $plan = $subscription->plan;
+        $lacks = array_values(array_filter(Feature::cases(), fn (Feature $feature): bool => ! in_array($feature, $plan->features(), true)));
+        $over = [];
+
+        foreach (Limit::cases() as $limit) {
+            $most = $plan->limitOf($limit);
+            $now = $most === null ? 0 : app(Packages::class)->countOf($limit, $gym);
+
+            if ($most !== null && $now > $most) {
+                $over[$limit->value] = ['now' => $now, 'most' => $most];
+            }
+        }
+
+        if ($lacks === [] && $over === []) {
+            return false;
+        }
+
+        $claimed = self::query()->acrossOrganizations()
+            ->whereKey($subscription->getKey())
+            ->whereNull('trial_reminder_sent_at')
+            ->update(['trial_reminder_sent_at' => CarbonImmutable::now()]);
+
+        if ($claimed !== 1) {
+            return false;
+        }
+
+        GymTrialEnding::dispatch($subscription, $lacks, $over);
+
+        return true;
     }
 
     /**
@@ -145,7 +211,7 @@ class GymSubscription extends Model
             throw BillingRefused::firstInvoiceIssued();
         }
 
-        $this->forceFill(['trial_ends_on' => $until, 'next_period_starts_on' => $until->addDay()])->save();
+        $this->forceFill(['trial_ends_on' => $until, 'next_period_starts_on' => $until->addDay(), 'trial_reminder_sent_at' => null])->save();
     }
 
     public function isOnTrial(CarbonImmutable $today): bool
@@ -233,6 +299,7 @@ class GymSubscription extends Model
             'currency' => Currency::class,
             'months_per_invoice' => 'integer',
             'trial_ends_on' => 'immutable_date',
+            'trial_reminder_sent_at' => 'immutable_datetime',
             'next_period_starts_on' => 'immutable_date',
             'grace_days' => 'integer',
         ];

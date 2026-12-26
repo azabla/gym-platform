@@ -83,6 +83,41 @@ return [
         'sms' => ':gym: thank you, platform invoice :invoice is paid. The gym is open again.',
     ],
 
+    // The gym's platform plan, for its owners only (ADR 0081). The parts are
+    // put together into :changes, only those that apply.
+
+    'plan_parts' => [
+        'opens' => 'New now: :features.',
+        'ends' => 'Until :ends_on only: :features.',
+        'ends_at_once' => 'No longer included: :features.',
+        'lacks' => 'After that you no longer have: :features.',
+        'over' => ':what: it allows :most, you have :now.',
+    ],
+
+    'staff_plan_changed' => [
+        'title' => 'Your platform plan is now :plan',
+        'body' => 'The gym is on the :plan plan. :changes The price applies from your next invoice. Nothing you recorded is deleted. See Platform plan.',
+        'sms' => ':gym: your platform plan is now :plan. :changes',
+    ],
+
+    'staff_plan_changed_same_features' => [
+        'title' => 'Your platform plan is now :plan',
+        'body' => 'The gym is on the :plan plan, with the same features as before. The price applies from your next invoice. See Platform plan.',
+        'sms' => ':gym: your platform plan is now :plan, with the same features. The price applies from your next invoice.',
+    ],
+
+    'staff_plan_declined' => [
+        'title' => 'Your request for :plan wasn\'t accepted',
+        'body' => 'The platform didn\'t accept your request for the :plan plan. Your plan stays as it is, and you can ask again in Platform plan. Why: :reason',
+        'sms' => ':gym: your request for the :plan plan wasn\'t accepted. Why: :reason',
+    ],
+
+    'staff_trial_ending' => [
+        'title' => 'Your free trial ends on :ends_on',
+        'body' => 'The free trial has everything and ends on :ends_on. Then the gym is on the :plan plan. :changes To keep more, ask for a bigger plan in Platform plan.',
+        'sms' => ':gym: the free trial ends on :ends_on, then you are on :plan. :changes Ask for a bigger plan in the staff panel.',
+    ],
+
     'staff_gym_closed' => [
         'title' => 'The gym is closed on the platform',
         'body' => 'The gym is closed on the platform. Sign in to the staff panel to download its members, memberships, payments and expenses before :erase_on, when they are erased.',

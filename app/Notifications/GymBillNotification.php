@@ -13,7 +13,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Notification;
 
 /**
- * A message to a gym's owners about the platform's bill (ADR 0045). Only
+ * A message to a gym's owners about the platform's bill (ADR 0045) or their
+ * platform plan (ADR 0081). Only
  * owners get it, and they can't turn it off: it always comes to the inbox,
  * by push and by SMS. It waits for daytime where the gym is, and a pause
  * never holds it back, as the gym needs it most when it is paused.
@@ -25,7 +26,14 @@ abstract class GymBillNotification extends StaffNotification
      */
     public function toOwnersOf(GymInvoice $invoice): void
     {
-        $gym = Organization::query()->findOrFail($invoice->organization_id);
+        $this->toOwnersAt(Organization::query()->findOrFail($invoice->organization_id));
+    }
+
+    /**
+     * Send it to each owner of the gym, from 07:00 their time.
+     */
+    public function toOwnersAt(Organization $gym): void
+    {
         $owners = Staff::query()->acrossOrganizations()
             ->where('organization_id', $gym->getKey())
             ->where('role', StaffRole::Owner)

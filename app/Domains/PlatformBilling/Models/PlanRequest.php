@@ -9,6 +9,7 @@ use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\PlatformBilling\Enums\PlanRequestOutcome;
+use App\Domains\PlatformBilling\Events\PlanRequestDeclined;
 use App\Domains\PlatformBilling\Exceptions\BillingRefused;
 use App\Domains\PlatformBilling\Exceptions\PlanRequestRefused;
 use App\Domains\PlatformBilling\SubscriptionTerms;
@@ -133,6 +134,8 @@ class PlanRequest extends Model
         DB::transaction(function () use ($admin, $reason): void {
             $this->lockWaiting(BillingRefused::requestAnswered());
             $this->answer(PlanRequestOutcome::Declined, $admin, trim($reason));
+
+            PlanRequestDeclined::dispatch($this);
         });
     }
 
