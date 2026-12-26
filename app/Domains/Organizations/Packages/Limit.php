@@ -22,4 +22,9 @@ enum Limit: string
             self::Staff => 'Staff',
         };
     }
+
+    public function shortLabel(): string
+    {
+        return $this === self::Members ? 'Members' : $this->label();
+    }
 }

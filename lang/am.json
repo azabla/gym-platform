@@ -2730,5 +2730,6 @@
     "People who asked to join, free trials and the online sign-up page.": "ለመመዝገብ የጠየቁ ሰዎች፣ ነፃ ሙከራና የኦንላይን መመዝገቢያ ገጽ።",
     "Charts of income, members who stay and busy hours.": "የገቢ፣ የሚቆዩ አባላትና ሰው የሚበዛባቸው ሰዓቶች ገበታዎች።",
     "Members with a running membership": "አባልነታቸው ያላበቃ አባላት",
-    "Paying by the hour needs staff shifts, which the gym's platform plan doesn't include.": "በሰዓት ለመክፈል የሰራተኞች ፈረቃ ያስፈልጋል፤ የጂሙ የአገልግሎት ጥቅል ግን አያካትተውም።"
+    "Paying by the hour needs staff shifts, which the gym's platform plan doesn't include.": "በሰዓት ለመክፈል የሰራተኞች ፈረቃ ያስፈልጋል፤ የጂሙ የአገልግሎት ጥቅል ግን አያካትተውም።",
+    "{0} Nobody in the file has a running membership.|{1} The file has 1 member with a running membership.|[2,*] The file has :count members with a running membership.": "{0} በፋይሉ ውስጥ አባልነቱ ያላበቃ አባል የለም።|{1} ፋይሉ አባልነቱ ያላበቃ 1 አባል አለው።|[2,*] ፋይሉ አባልነታቸው ያላበቃ :count አባላት አሉት።"
 }

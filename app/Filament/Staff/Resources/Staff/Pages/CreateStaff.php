@@ -9,9 +9,11 @@ use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Exceptions\StaffRefused;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Limit;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
 use App\Filament\Staff\Resources\Staff\StaffResource;
+use App\Filament\Staff\Support\PlanLimits;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\Facades\DB;
 
@@ -24,11 +26,18 @@ class CreateStaff extends CreateRecord
 {
     protected static string $resource = StaffResource::class;
 
+    public function getSubheading(): ?string
+    {
+        return PlanLimits::refusal(Limit::Staff);
+    }
+
     /**
      * @param  array<string, mixed>  $data
      */
     protected function handleRecordCreation(array $data): Staff
     {
+        PlanLimits::haltWhenFull(Limit::Staff);
+
         $role = StaffRole::from((string) $data['role']);
         $branches = StaffResource::branchesIn($data);
 

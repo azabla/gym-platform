@@ -29,6 +29,15 @@ final class FileRefused extends DomainException
     }
 
     /**
+     * More members with a running membership than the gym's platform plan has
+     * room for, or none at all (ADR 0081).
+     */
+    public static function noRoom(int $running, string $why): self
+    {
+        return new self(trans_choice('{0} Nobody in the file has a running membership.|{1} The file has 1 member with a running membership.|[2,*] The file has :count members with a running membership.', $running).' '.$why);
+    }
+
+    /**
      * @param  list<string>  $columns
      */
     public static function missingColumns(array $columns): self

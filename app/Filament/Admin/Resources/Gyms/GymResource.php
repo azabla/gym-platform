@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Admin\Resources\Gyms;
 
 use App\Dashboards\GymFigures;
+use App\Dashboards\GymsAtALimit;
 use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
@@ -38,6 +39,7 @@ use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -96,9 +98,13 @@ class GymResource extends Resource
                 TextColumn::make('owner')
                     ->state(fn (Organization $record, HasTable $livewire): string => self::ownersOf($livewire)[(int) $record->getKey()] ?? '—')
                     ->color('gray'),
-                TextColumn::make('branches')
-                    ->state(fn (Organization $record, HasTable $livewire): int => self::branchCountsOf($livewire)[(int) $record->getKey()] ?? 0)
-                    ->alignEnd(),
+                TextColumn::make('at_a_limit')->label('At a limit')
+                    ->state(fn (Organization $record, HasTable $livewire): array => self::limitsReachedBy($livewire)[(int) $record->getKey()] ?? [])
+                    ->badge()
+                    ->color('warning')
+                    ->listWithLineBreaks()
+                    ->placeholder('—'),
+                self::figure('branches', 'Branches'),
                 self::figure('members', 'Members'),
                 self::figure('valid_memberships', 'Valid memberships'),
                 self::figure('staff', 'Staff')->toggleable(isToggledHiddenByDefault: true),
@@ -122,6 +128,10 @@ class GymResource extends Resource
                         'erased' => $query->whereNotNull('erased_at'),
                         default => $query,
                     }),
+                Filter::make('at_a_limit')
+                    ->label('At or over a limit of its plan')
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => $query->whereKey(app(GymsAtALimit::class)->ids())),
                 SelectFilter::make('bill')
                     ->native(false)
                     ->options(GymBilling::statusOptions())
@@ -479,25 +489,14 @@ class GymResource extends Resource
     }
 
     /**
-     * @return array<int, int>
+     * The limits of their platform plan each gym on the page is at or over,
+     * looked up once for the page.
+     *
+     * @return array<int, list<string>>
      */
-    private static function branchCountsOf(HasTable $livewire): array
+    private static function limitsReachedBy(HasTable $livewire): array
     {
-        return once(function () use ($livewire): array {
-            $counts = [];
-            $rows = Branch::query()->acrossOrganizations()
-                ->whereIn('organization_id', self::idsOnThePage($livewire))
-                ->groupBy('organization_id')
-                ->selectRaw('organization_id, COUNT(*) AS branches')
-                ->toBase()
-                ->get();
-
-            foreach ($rows as $row) {
-                $counts[(int) $row->organization_id] = (int) $row->branches;
-            }
-
-            return $counts;
-        });
+        return once(fn (): array => app(GymsAtALimit::class)->among(self::gymsOnThePage($livewire), self::figuresOf($livewire)));
     }
 
     /**

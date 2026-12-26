@@ -26,15 +26,37 @@ final class PackageOfSubscription implements IncludedInPlan
 {
     public function packageOf(Organization $gym): GymPackage
     {
-        $subscription = GymSubscription::of($gym);
+        return $this->packagesOf([$gym])[(int) $gym->getKey()];
+    }
 
+    /**
+     * What each of the gyms has, by its id, looked up together.
+     *
+     * @param  iterable<Organization>  $gyms
+     * @return array<int, GymPackage>
+     */
+    public function packagesOf(iterable $gyms): array
+    {
+        $byId = collect($gyms)->keyBy(fn (Organization $gym): int => (int) $gym->getKey());
+        $ids = $byId->keys()->all();
+        $subscriptions = GymSubscription::query()->acrossOrganizations()->whereIn('organization_id', $ids)->with('plan')->get()->keyBy('organization_id');
+        $invoices = $subscriptions->isEmpty() ? new Collection : $this->invoicesOf($ids);
+
+        return $byId->map(fn (Organization $gym, int $id): GymPackage => $this->build($gym, $subscriptions->get($id), $invoices->where('organization_id', $id)))->all();
+    }
+
+    /**
+     * @param  Collection<int, GymInvoice>  $invoices
+     */
+    private function build(Organization $gym, ?GymSubscription $subscription, Collection $invoices): GymPackage
+    {
         if ($subscription === null) {
             return GymPackage::everything();
         }
 
         $today = $gym->today();
         $plan = $subscription->plan;
-        $invoices = $this->invoicesOf($gym)->filter(fn (GymInvoice $invoice): bool => $invoice->period_ends_on->greaterThanOrEqualTo($today));
+        $invoices = $invoices->filter(fn (GymInvoice $invoice): bool => $invoice->period_ends_on->greaterThanOrEqualTo($today));
         $trialEndsOn = $subscription->isOnTrial($today) ? $subscription->trial_ends_on : null;
         $endsOn = [];
 
@@ -76,7 +98,7 @@ final class PackageOfSubscription implements IncludedInPlan
         // Before it was billed it had everything.
         $billedOn = CarbonImmutable::parse(CarbonImmutable::parse($subscription->created_at)->setTimezone($gym->timezone)->toDateString());
 
-        return $this->lastOf($this->lastOf($billedOn, $subscription->trial_ends_on), $this->lastInvoicedDayOf($feature, $this->invoicesOf($gym)));
+        return $this->lastOf($this->lastOf($billedOn, $subscription->trial_ends_on), $this->lastInvoicedDayOf($feature, $this->invoicesOf([(int) $gym->getKey()])));
     }
 
     /**
@@ -128,12 +150,13 @@ final class PackageOfSubscription implements IncludedInPlan
     }
 
     /**
+     * @param  list<int>  $gymIds
      * @return Collection<int, GymInvoice>
      */
-    private function invoicesOf(Organization $gym): Collection
+    private function invoicesOf(array $gymIds): Collection
     {
         return GymInvoice::query()->acrossOrganizations()
-            ->where('organization_id', $gym->getKey())
+            ->whereIn('organization_id', $gymIds)
             ->whereNull('voided_at')
             ->whereNotNull('platform_plan_id')
             ->with('plan')

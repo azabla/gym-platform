@@ -10,6 +10,7 @@ use App\Domains\Billing\Enums\PaymentType;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Membership;
+use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Shared\Money\Money;
@@ -23,7 +24,7 @@ use Illuminate\Database\Eloquent\Model;
  * a few grouped queries, with "today", "this month" and "the last 7 days"
  * where each gym is.
  *
- * @phpstan-type Figures array{members: int, valid_memberships: int, staff: int, check_ins_last_7_days: int, taken_this_month: Money, last_activity: CarbonImmutable|null}
+ * @phpstan-type Figures array{members: int, valid_memberships: int, branches: int, staff: int, check_ins_last_7_days: int, taken_this_month: Money, last_activity: CarbonImmutable|null}
  */
 final class GymFigures
 {
@@ -60,6 +61,7 @@ final class GymFigures
         $weekAgo = CarbonImmutable::parse($today->subDays(6)->toDateString(), $timezone)->utc();
 
         $members = $this->countsBy(Member::query()->acrossOrganizations(), $ids);
+        $branches = $this->countsBy(Branch::query()->acrossOrganizations(), $ids);
         $staff = $this->countsBy(Staff::query()->acrossOrganizations(), $ids);
         $checkIns = $this->countsBy(
             CheckIn::query()->acrossOrganizations()->where('result', CheckInResult::Allowed)->where('checked_in_at', '>=', $weekAgo),
@@ -87,6 +89,7 @@ final class GymFigures
             $figures[$id] = [
                 'members' => $members[$id] ?? 0,
                 'valid_memberships' => $validMemberships[$id] ?? 0,
+                'branches' => $branches[$id] ?? 0,
                 'staff' => $staff[$id] ?? 0,
                 'check_ins_last_7_days' => $checkIns[$id] ?? 0,
                 'taken_this_month' => Money::ofMinor($taken[$id] ?? 0),

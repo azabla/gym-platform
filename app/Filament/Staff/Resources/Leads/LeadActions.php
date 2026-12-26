@@ -13,6 +13,7 @@ use App\Domains\Memberships\Models\Lead;
 use App\Domains\Memberships\Models\Plan;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Exceptions\NotInPackage;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
@@ -426,7 +427,7 @@ final class LeadActions
     {
         try {
             return $act();
-        } catch (LeadRefused|ReferralRefused $refusal) {
+        } catch (LeadRefused|ReferralRefused|NotInPackage $refusal) {
             Refusals::halt($action, $refusal);
         }
     }

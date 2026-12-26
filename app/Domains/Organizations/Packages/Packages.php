@@ -142,6 +142,21 @@ final class Packages
     }
 
     /**
+     * Before adding one more of what the gym's plan may limit. Members who
+     * renew are never refused, so a gym can go over its number of members.
+     *
+     * @throws NotInPackage when the current gym has no room for it
+     */
+    public function requireRoomFor(Limit $limit): void
+    {
+        $refusal = $this->refusalToAdd($limit);
+
+        if ($refusal !== null) {
+            throw $refusal;
+        }
+    }
+
+    /**
      * Why the current gym can't add so many more, or null when it can.
      */
     public function refusalToAdd(Limit $limit, int $howMany = 1): ?NotInPackage

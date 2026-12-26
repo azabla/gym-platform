@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V1\Organizations;
 use App\Domains\Identity\Models\PasswordLink;
 use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Limit;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Staff\StoreStaffRequest;
@@ -24,7 +26,7 @@ use Illuminate\Support\Facades\Gate;
  */
 class StaffController extends Controller
 {
-    public function __construct(private CurrentStaff $currentStaff) {}
+    public function __construct(private CurrentStaff $currentStaff, private Packages $packages) {}
 
     /**
      * The staff, oldest first, 25 per page; a manager limited to some
@@ -51,10 +53,13 @@ class StaffController extends Controller
      * Add someone to the staff by phone. Someone who already uses the app,
      * as a member or at another gym, keeps their account and name. They get
      * an SMS: a link to set their password, or, if they have one, that they
-     * can sign in.
+     * can sign in. `403 PACKAGE_LIMIT` when the gym's platform plan has no
+     * room for another (ADR 0081), for restoring one too.
      */
     public function store(StoreStaffRequest $request): JsonResponse
     {
+        $this->packages->requireRoomFor(Limit::Staff);
+
         $staff = DB::transaction(function () use ($request): Staff {
             $user = User::forPhone($request->phone(), $request->string('name')->toString());
 
@@ -101,6 +106,7 @@ class StaffController extends Controller
     public function restore(Staff $staff): StaffMemberResource
     {
         Gate::authorize('restore', $staff);
+        $this->packages->requireRoomFor(Limit::Staff);
 
         $staff->restore();
 

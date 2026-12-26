@@ -43,6 +43,17 @@ final readonly class CheckedRow
         return new self($reason->isDuplicate ? MemberImportRowOutcome::Duplicate : MemberImportRowOutcome::Error, $reason);
     }
 
+    /**
+     * Whether it brings in a membership running on the day, which counts
+     * towards the members the gym's platform plan allows (ADR 0081).
+     */
+    public function isRunningOn(CarbonImmutable $today): bool
+    {
+        return $this->isReady() && $this->plan !== null && $this->startsOn !== null
+            && $this->startsOn->lessThanOrEqualTo($today)
+            && ($this->endsOn ?? $this->plan->endsOnFor($this->startsOn))->greaterThanOrEqualTo($today);
+    }
+
     public function isReady(): bool
     {
         return $this->outcome === MemberImportRowOutcome::Ready;
