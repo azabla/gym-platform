@@ -4,17 +4,19 @@ namespace App\Http\Requests\Api\V1\Billing;
 
 use App\Domains\Billing\Models\ChapaAccount;
 use App\Rules\ChapaSecretKey;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 class ConnectChapaAccountRequest extends FormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
      */
-    public function authorize(): bool
+    public function authorize(): Response
     {
-        return $this->user()->can('connect', ChapaAccount::class);
+        return Gate::inspect('connect', ChapaAccount::class);
     }
 
     /**

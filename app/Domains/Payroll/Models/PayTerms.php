@@ -9,6 +9,8 @@ use App\Domains\Activity\Activity;
 use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Payroll\Enums\PayBasis;
 use App\Domains\Payroll\Exceptions\PayRefused;
@@ -67,6 +69,10 @@ class PayTerms extends Model
     {
         if ($person->trashed()) {
             throw PayRefused::staffArchived();
+        }
+
+        if (! app(Packages::class)->includes(Feature::StaffPay)) {
+            throw PayRefused::notInPackage();
         }
 
         if ($basis->hasAmount() && ($amount === null || ! $amount->isPositive())) {

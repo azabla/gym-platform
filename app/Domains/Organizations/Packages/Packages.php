@@ -82,6 +82,18 @@ final class Packages
     }
 
     /**
+     * For what only shows the feature, such as its reports.
+     *
+     * @throws NotInPackage when the current gym has nothing of it to see either
+     */
+    public function requireToShow(Feature $feature): void
+    {
+        if (! $this->shows($feature)) {
+            throw NotInPackage::feature($feature);
+        }
+    }
+
+    /**
      * The last day the gym had a feature it doesn't have now, or null.
      */
     public function lastDayOf(Feature $feature, ?Organization $gym = null): ?CarbonImmutable

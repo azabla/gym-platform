@@ -61,6 +61,7 @@ use App\Domains\Training\Calendar\TrainingOnTheCalendar;
 use App\Domains\Training\Models\TrainingPack;
 use App\Domains\Training\Models\TrainingPackage;
 use App\Domains\Training\Pay\EarningsForPay;
+use App\Filament\Staff\Support\PackageAbilities;
 use App\Filament\Staff\Support\SupportAccess;
 use App\Http\ApiDocs\DocumentTheGymInThePath;
 use App\Insights\Insight;
@@ -68,6 +69,7 @@ use Carbon\Translator as CarbonTranslator;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\SecurityScheme;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
@@ -143,6 +145,7 @@ class AppServiceProvider extends ServiceProvider
         $this->describeApiCallsAsTakingBearerTokens();
         $this->letRolesSeeTheirInsights();
         $this->letSupportVisitsOnlySee();
+        $this->keepStaffToTheGymsPackage();
         $this->spellAmharicDatesInFull();
         $this->letUnusedSignInsExpire();
     }
@@ -207,6 +210,15 @@ class AppServiceProvider extends ServiceProvider
 
             return in_array($ability, SupportAccess::ABILITIES_TO_SEE, true) ? null : false;
         });
+    }
+
+    /**
+     * What a gym's platform plan doesn't include can be finished but not
+     * started, in the staff panel and the staff API alike (ADR 0081).
+     */
+    private function keepStaffToTheGymsPackage(): void
+    {
+        Gate::before(fn (mixed $user, string $ability, array $arguments = []): ?Response => PackageAbilities::refusal($ability, $arguments));
     }
 
     /**

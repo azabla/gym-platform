@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\V1\Organizations;
 
 use App\Domains\Billing\Models\AgreementLimits;
 use App\Domains\Memberships\Models\ReferralTerms;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shifts\Models\ShiftSettings;
 use App\Http\Controllers\Controller;
@@ -14,7 +16,7 @@ use Illuminate\Support\Facades\Gate;
 
 class OrganizationSettingsController extends Controller
 {
-    public function __construct(private CurrentOrganization $currentOrganization) {}
+    public function __construct(private CurrentOrganization $currentOrganization, private Packages $packages) {}
 
     /**
      * The gym's settings, which every staff member sees.
@@ -34,7 +36,9 @@ class OrganizationSettingsController extends Controller
      * bringing a friend, null for nothing (ADR 0076), the most parts and
      * days receptionists may agree when a member pays in parts, 0 parts for
      * none (ADR 0077), and after how many minutes staff are late for a shift
-     * (ADR 0079). Owners only.
+     * (ADR 0079). Owners only. Refer a friend and shifts are refused (`403
+     * NOT_IN_PACKAGE`) when the gym's platform plan doesn't include offers
+     * or shifts (ADR 0081).
      */
     public function update(UpdateOrganizationSettingsRequest $request): OrganizationSettingsResource
     {
@@ -44,6 +48,7 @@ class OrganizationSettingsController extends Controller
             $organization->update($request->safe()->only('message_language'));
 
             if ($request->has('refer_a_friend')) {
+                $this->packages->require(Feature::Offers);
                 $terms = ReferralTerms::of($organization);
                 $terms->set(
                     $request->has('refer_a_friend.reward') ? $request->input('refer_a_friend.reward') : $terms->reward,
@@ -60,6 +65,7 @@ class OrganizationSettingsController extends Controller
             }
 
             if ($request->has('shifts')) {
+                $this->packages->require(Feature::Shifts);
                 ShiftSettings::of($organization)->set($request->integer('shifts.late_after_minutes'));
             }
         });

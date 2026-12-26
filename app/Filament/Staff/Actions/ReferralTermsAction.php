@@ -6,6 +6,8 @@ namespace App\Filament\Staff\Actions;
 
 use App\Domains\Memberships\Models\ReferralTerms;
 use App\Domains\Memberships\Referrals\Referrals;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shared\Discount\Discount;
 use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
@@ -39,7 +41,7 @@ class ReferralTermsAction extends Action
             ->modalIcon(Heroicon::OutlinedGift)
             ->modalWidth(Width::Large)
             ->modalDescription(__('Each side gets a promo code of their own. Leave both empty to turn it off; codes already given stay.'))
-            ->visible(fn (): bool => Gate::allows('update', app(CurrentOrganization::class)->get()))
+            ->visible(fn (): bool => Gate::allows('update', app(CurrentOrganization::class)->get()) && app(Packages::class)->includes(Feature::Offers))
             ->fillForm(fn (): array => self::terms()->only(['reward', 'welcome']))
             ->schema([
                 self::discountField('reward')

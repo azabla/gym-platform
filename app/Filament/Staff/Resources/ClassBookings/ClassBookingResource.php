@@ -8,6 +8,8 @@ use App\Domains\Classes\Enums\ClassBookingStatus;
 use App\Domains\Classes\Models\ClassBooking;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Resources\ClassBookings\Pages\ListClassBookings;
@@ -123,7 +125,7 @@ class ClassBookingResource extends Resource
 
     public static function canViewAny(): bool
     {
-        return app(CurrentStaff::class)->has();
+        return app(CurrentStaff::class)->has() && app(Packages::class)->shows(Feature::Classes);
     }
 
     public static function getPages(): array

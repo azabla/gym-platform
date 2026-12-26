@@ -7,6 +7,8 @@ namespace App\Filament\Staff\Pages;
 use App\Domains\Billing\Models\AgreementLimits;
 use App\Domains\Memberships\Models\ReferralTerms;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Models\PaySettings;
@@ -78,19 +80,21 @@ class GymSettings extends Page
             Section::make(__('Online sign-up'))
                 ->description(__('Put this link on your social media or website. Whoever signs up there becomes a lead, and the desk is told.'))
                 ->icon(Heroicon::OutlinedLink)
+                ->visible(app(Packages::class)->includes(Feature::Leads))
                 ->schema([
                     TextEntry::make('join_link')->label(__('Sign-up page'))->state(route('join', $gym->slug))->fontFamily('mono')->copyable(),
                 ]),
             Section::make(__('Refer a friend'))
                 ->description(__('Every member has an invite code and a link to share. When a friend they sent has paid for their first plan in full, the member gets a promo code.'))
                 ->icon(Heroicon::OutlinedGift)
+                ->visible(app(Packages::class)->includes(Feature::Offers))
                 ->columns(['default' => 1, 'md' => 2])
                 ->schema([
                     TextEntry::make('reward')->label(__('The member gets'))->state(self::inWords($terms->reward))->placeholder(__('Nothing')),
                     TextEntry::make('welcome')->label(__('The friend gets'))->state(self::inWords($terms->welcome))->placeholder(__('Nothing')),
                 ]),
             Section::make(__('Paying in parts'))
-                ->description(__('A member can agree with the desk to pay for a membership, training or a class pass in parts, and is reminded of each. Owners and managers can go past these limits.'))
+                ->description(__('A member can agree with the desk to pay for what they buy in parts, and is reminded of each. Owners and managers can go past these limits.'))
                 ->icon(Heroicon::OutlinedCalendarDays)
                 ->columns(['default' => 1, 'md' => 2])
                 ->schema([
@@ -103,6 +107,7 @@ class GymSettings extends Page
             Section::make(__('Shifts'))
                 ->description(__('Staff clock in with the code on the Door screen. Owners and managers are told when someone is late for a shift.'))
                 ->icon(Heroicon::OutlinedClock)
+                ->visible(app(Packages::class)->includes(Feature::Shifts))
                 ->schema([
                     TextEntry::make('late_after')->label(__('Late, or gone early, after'))
                         ->state(trans_choice('{0} Any minute|{1} 1 minute|[2,*] :count minutes', ShiftSettings::of($gym)->late_after_minutes)),
@@ -110,7 +115,7 @@ class GymSettings extends Page
             Section::make(__('Staff pay'))
                 ->description(__('What each person is paid is set under Money, on Staff pay.'))
                 ->icon(Heroicon::OutlinedWallet)
-                ->visible(fn (): bool => Gate::allows('seePay', MonthPay::class))
+                ->visible(fn (): bool => Gate::allows('seePay', MonthPay::class) && app(Packages::class)->includes(Feature::StaffPay))
                 ->columns(['default' => 1, 'md' => 3])
                 ->schema([
                     TextEntry::make('takes_tax')->label(__('Income tax'))->state(fn (): string => PaySettings::of($gym)->takes_tax ? __('Taken from pay') : __('Not taken')),

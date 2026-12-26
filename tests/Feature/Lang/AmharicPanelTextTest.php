@@ -17,6 +17,8 @@ use App\Domains\Imports\Enums\MemberImportStatus;
 use App\Domains\Imports\Exceptions\RowRefused;
 use App\Domains\Memberships\Enums\MembershipStatus;
 use App\Domains\Organizations\Enums\StaffRole;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Limit;
 use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
 use App\Domains\Shared\EthiopianCalendar\PublicHoliday;
 use App\Domains\Shared\Money\Money;
@@ -131,6 +133,15 @@ it('has Amharic for the labels the panel works out as it runs', function () {
     // The expense categories every gym starts with (ADR 0047).
     foreach (DefaultExpenseCategory::cases() as $category) {
         $labels[] = $category->label();
+    }
+
+    // What a platform plan includes and limits (ADR 0081).
+    foreach (Feature::cases() as $feature) {
+        array_push($labels, $feature->label(), $feature->description());
+    }
+
+    foreach (Limit::cases() as $limit) {
+        $labels[] = $limit->label();
     }
 
     // Ethiopia's public holidays (ADR 0051).

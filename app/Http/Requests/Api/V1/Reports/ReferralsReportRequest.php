@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Api\V1\Reports;
 
 use App\Domains\Members\Models\Member;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use Illuminate\Contracts\Validation\ValidationRule;
 
 /**
@@ -15,6 +17,8 @@ class ReferralsReportRequest extends ReportRequest
      */
     public function authorize(): bool
     {
+        app(Packages::class)->requireToShow(Feature::Offers);
+
         return $this->user()->can('export', Member::class);
     }
 

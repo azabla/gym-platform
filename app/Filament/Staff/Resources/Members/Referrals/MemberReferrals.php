@@ -8,6 +8,8 @@ use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Exceptions\ReferralRefused;
 use App\Domains\Memberships\Models\ReferralTerms;
 use App\Domains\Memberships\Referrals\Referrals;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shared\PhoneNumber\Exceptions\InvalidPhoneNumber;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
@@ -42,6 +44,7 @@ final class MemberReferrals
     {
         return Select::make('referred_by_member_id')
             ->label(__('Sent by'))
+            ->visible(fn (): bool => app(Packages::class)->includes(Feature::Offers))
             ->native(false)
             ->placeholder(__('Nobody'))
             ->helperText(__('The member who sent them, if one did. Search by invite code, name or phone.'))
@@ -75,6 +78,8 @@ final class MemberReferrals
                     ->fontFamily('mono')
                     ->copyable()
                     ->copyMessage(__('Copied'))
+                    // The page it opens is part of leads.
+                    ->visible(fn (): bool => app(Packages::class)->includes(Feature::Leads))
                     ->columnSpan(['md' => 2]),
                 TextEntry::make('sent_by')->label(__('Sent by'))
                     ->state(fn (Member $record): ?string => $record->referredBy?->full_name)
@@ -100,7 +105,7 @@ final class MemberReferrals
             ->color('gray')
             ->modalIcon(Heroicon::OutlinedGift)
             ->modalDescription(fn (Member $record): string => __('The member who told :name about the gym. Set it before their first plan; it can\'t be changed afterwards.', ['name' => $record->full_name]))
-            ->visible(fn (Member $record): bool => ! $record->trashed() && ! $record->isBeingErased()
+            ->visible(fn (Member $record): bool => app(Packages::class)->includes(Feature::Offers) && ! $record->trashed() && ! $record->isBeingErased()
                 && Gate::allows('update', $record) && Referrals::canStillBeSent($record))
             ->schema([
                 self::field()->required(),

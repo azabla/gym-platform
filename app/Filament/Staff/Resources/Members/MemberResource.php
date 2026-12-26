@@ -16,6 +16,8 @@ use App\Domains\Memberships\Models\DiscountGroup;
 use App\Domains\Memberships\Models\MemberDiscount;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
@@ -305,6 +307,7 @@ class MemberResource extends Resource
                     ->badge()
                     ->color('info')
                     ->placeholder(__('None'))
+                    ->visible(fn (): bool => app(Packages::class)->shows(Feature::Offers))
                     ->toggleable(),
                 TextColumn::make('email')->label(__('Email'))->placeholder(__('None'))->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('gender')->label(__('Gender'))
@@ -312,7 +315,9 @@ class MemberResource extends Resource
                     ->placeholder(__('Not given'))
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('date_of_birth')->label(__('Born'))->formatStateUsing(Dates::asDate())->placeholder(__('Not given'))->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('referredBy.full_name')->label(__('Sent by'))->placeholder(__('Nobody'))->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('referredBy.full_name')->label(__('Sent by'))->placeholder(__('Nobody'))
+                    ->visible(fn (): bool => app(Packages::class)->shows(Feature::Offers))
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('created_at')->label(__('Registered'))->formatStateUsing(Dates::asDate(self::gymTimezone()))->sortable()->toggleable(),
             ])
             ->filters([
@@ -328,6 +333,7 @@ class MemberResource extends Resource
                 SelectFilter::make('discount_group')
                     ->label(__('Discount group'))
                     ->native(false)
+                    ->visible(fn (): bool => app(Packages::class)->shows(Feature::Offers))
                     ->options(fn (): array => DiscountGroup::query()->orderBy('name')->pluck('name', 'id')->all())
                     ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null)
                         ? AudienceMembers::inDiscountGroup($query, (int) $data['value'])
@@ -346,10 +352,12 @@ class MemberResource extends Resource
                 Filter::make('missed_classes')
                     ->label(__('Missed classes'))
                     ->toggle()
+                    ->visible(fn (): bool => app(Packages::class)->shows(Feature::Classes))
                     ->query(fn (Builder $query): Builder => AudienceMembers::missedClasses($query)),
                 Filter::make('sent_by_a_member')
                     ->label(__('Sent by a member'))
                     ->toggle()
+                    ->visible(fn (): bool => app(Packages::class)->shows(Feature::Offers))
                     ->query(fn (Builder $query): Builder => AudienceMembers::sentByAMember($query)),
                 Filter::make('late_with_a_part')
                     ->label(__('Late with a part'))

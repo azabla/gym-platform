@@ -10,8 +10,10 @@ use App\Domains\Shared\Discount\Discount;
 use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
 use App\Domains\Training\Models\TrainingPackage;
 use Closure;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -25,9 +27,9 @@ class StorePromoCodeRequest extends FormRequest
     /**
      * Determine if the user is authorized to make this request.
      */
-    public function authorize(): bool
+    public function authorize(): Response|bool
     {
-        return $this->user()->can('create', PromoCode::class);
+        return Gate::inspect('create', PromoCode::class);
     }
 
     /**

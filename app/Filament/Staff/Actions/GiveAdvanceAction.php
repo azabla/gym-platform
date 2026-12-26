@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Filament\Staff\Actions;
 
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Payroll\Exceptions\PayRefused;
 use App\Domains\Payroll\Models\MonthPay;
@@ -47,7 +49,7 @@ class GiveAdvanceAction extends Action
                 __('It is an expense today, and is suggested to be taken back from their pay each month.'),
                 SalaryAdvance::leftOf([$record->id])[$record->id]->isZero() ? null : __('They still have :left to give back.', ['left' => SalaryAdvance::leftOf([$record->id])[$record->id]->format()]),
             ])))
-            ->visible(fn (Staff $record): bool => ! $record->trashed() && Gate::allows('approvePay', MonthPay::class))
+            ->visible(fn (Staff $record): bool => ! $record->trashed() && Gate::allows('approvePay', MonthPay::class) && app(Packages::class)->includes(Feature::StaffPay))
             ->schema(fn (): array => [
                 Grid::make(2)->schema([
                     TextInput::make('amount')->label(__('Amount'))

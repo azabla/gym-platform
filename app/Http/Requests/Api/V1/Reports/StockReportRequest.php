@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Api\V1\Reports;
 
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use Illuminate\Contracts\Validation\ValidationRule;
 
 /**
@@ -15,6 +17,8 @@ class StockReportRequest extends ReportRequest
      */
     public function authorize(): bool
     {
+        app(Packages::class)->requireToShow(Feature::Shop);
+
         return $this->user()->can('export', Payment::class);
     }
 

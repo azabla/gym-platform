@@ -13,6 +13,8 @@ use App\Domains\Billing\Models\Expense;
 use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Payroll\Enums\MonthPayStatus;
 use App\Domains\Payroll\Enums\PayBasis;
@@ -474,6 +476,13 @@ class MonthPay extends Model
 
         if ($month->greaterThan($gym->today())) {
             throw PayRefused::monthNotStarted();
+        }
+
+        // Once the gym's platform plan no longer includes staff pay, only the months that began while it did are finished (ADR 0081).
+        $lastDay = app(Packages::class)->lastDayOf(Feature::StaffPay, $gym);
+
+        if ($lastDay !== null && $month->greaterThan($lastDay)) {
+            throw PayRefused::notInPackage();
         }
 
         $pay = self::query()->where('staff_id', $person->id)->where('month', $month->toDateString())->first();

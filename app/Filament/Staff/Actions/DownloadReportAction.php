@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Actions;
 
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Filament\Staff\Support\Dates;
@@ -36,6 +38,8 @@ class DownloadReportAction extends Action
 
     protected bool $coversAPeriod = true;
 
+    protected ?Feature $feature = null;
+
     public static function getDefaultName(): ?string
     {
         return 'downloadReport';
@@ -51,6 +55,22 @@ class DownloadReportAction extends Action
         $this->makeReport = $makeReport;
 
         return $this;
+    }
+
+    /**
+     * For a report of a feature the gym's platform plan may leave out, when
+     * its model's policy is about more than that (ADR 0081).
+     */
+    public function partOf(Feature $feature): static
+    {
+        $this->feature = $feature;
+
+        return $this;
+    }
+
+    public function isInThePackage(): bool
+    {
+        return $this->feature === null || app(Packages::class)->shows($this->feature);
     }
 
     /**
@@ -72,7 +92,7 @@ class DownloadReportAction extends Action
             ->color('gray')
             ->modalHeading(__('Download a CSV file'))
             ->modalSubmitActionLabel(__('Download'))
-            ->visible(fn (): bool => Gate::allows('export', $this->reportedModel))
+            ->visible(fn (): bool => Gate::allows('export', $this->reportedModel) && $this->isInThePackage())
             ->schema(fn (): array => [
                 ...($this->coversAPeriod ? [
                     DatePicker::make('from')->hint(Dates::otherCalendarHint())->live()->label(__('From'))->required()->default(fn (): string => self::today()->toDateString()),

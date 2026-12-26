@@ -7,8 +7,10 @@ use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Http\Requests\Api\V1\Concerns\AtTheStaffMembersBranches;
 use App\Insights\GymInsights;
 use App\Insights\Insight;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 class InsightRequest extends FormRequest
@@ -18,9 +20,9 @@ class InsightRequest extends FormRequest
     /**
      * The roles the insight is for (ADR 0040).
      */
-    public function authorize(): bool
+    public function authorize(): Response
     {
-        return $this->user()->can('see-insight', $this->insight());
+        return Gate::inspect('see-insight', $this->insight());
     }
 
     /**

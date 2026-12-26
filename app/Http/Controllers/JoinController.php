@@ -63,7 +63,10 @@ class JoinController extends Controller
         }
 
         $inviteCode = $this->inviteCodeIn($request);
-        [$terms, $invited] = $this->currentOrganization->run($gym, fn (): array => [ReferralTerms::of($gym), Member::findByReferralCode($inviteCode) !== null]);
+        [$terms, $invited] = $this->currentOrganization->run($gym, fn (): array => [
+            ['on' => ReferralTerms::of($gym)->areOn(), 'welcome' => ReferralTerms::of($gym)->welcome],
+            Member::findByReferralCode($inviteCode) !== null,
+        ]);
 
         return response()->view('join.form', [
             'gym' => $gym,
@@ -71,8 +74,8 @@ class JoinController extends Controller
             'branches' => $this->branchesOf($gym),
             'inviteCode' => $inviteCode,
             'invited' => $invited,
-            'asksForACode' => $terms->areOn(),
-            'welcome' => $invited && $terms->welcome !== null ? PromoCodeGiven::discountOf($terms->welcome) : null,
+            'asksForACode' => $terms['on'],
+            'welcome' => $invited && $terms['on'] && $terms['welcome'] !== null ? PromoCodeGiven::discountOf($terms['welcome']) : null,
         ]);
     }
 

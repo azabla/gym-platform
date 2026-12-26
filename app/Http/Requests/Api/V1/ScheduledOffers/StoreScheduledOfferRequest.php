@@ -8,7 +8,9 @@ use App\Domains\Memberships\Models\ScheduledOffer;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Http\Requests\Api\V1\PromoCodes\GiveOfferRequest;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 class StoreScheduledOfferRequest extends GiveOfferRequest
@@ -16,9 +18,9 @@ class StoreScheduledOfferRequest extends GiveOfferRequest
     /**
      * Owners and managers schedule an offer for later (ADR 0064).
      */
-    public function authorize(): bool
+    public function authorize(): Response
     {
-        return $this->user()->can('create', ScheduledOffer::class);
+        return Gate::inspect('create', ScheduledOffer::class);
     }
 
     /**

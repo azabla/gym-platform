@@ -7,6 +7,8 @@ namespace App\Domains\Memberships\Models;
 use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Activity\LogsMoneyChanges;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shared\Discount\Discount;
 use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
@@ -48,9 +50,13 @@ class ReferralTerms extends Model
         $this->forceFill(['reward' => self::tidy($reward), 'welcome' => self::tidy($welcome)])->save();
     }
 
+    /**
+     * Whether the current gym gives anything for it, and its platform plan
+     * still includes offers (ADR 0081).
+     */
     public function areOn(): bool
     {
-        return $this->reward !== null || $this->welcome !== null;
+        return ($this->reward !== null || $this->welcome !== null) && app(Packages::class)->includes(Feature::Offers);
     }
 
     protected function moneyChangeAction(): ActivityAction

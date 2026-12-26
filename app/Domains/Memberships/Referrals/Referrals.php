@@ -12,6 +12,8 @@ use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Models\PromoCode;
 use App\Domains\Memberships\Models\ReferralTerms;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -118,6 +120,7 @@ final class Referrals
     public static function refusalToSend(string $phone, Member $referrer, ?Membership $leavingOut = null): ?ReferralRefused
     {
         return match (true) {
+            ! app(Packages::class)->includes(Feature::Offers) => ReferralRefused::notInPackage(),
             $phone === (string) $referrer->getAttribute('phone') => ReferralRefused::themselves(),
             $referrer->trashed() || $referrer->isBeingErased() => ReferralRefused::referrerGone(),
             self::hadARealPlan($referrer->organization_id, $phone, $leavingOut) => ReferralRefused::notNew(),

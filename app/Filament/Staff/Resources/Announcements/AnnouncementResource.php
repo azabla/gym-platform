@@ -144,7 +144,7 @@ class AnnouncementResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return Tables::standard($table, Heroicon::OutlinedMegaphone, __('No announcements yet'), __('Tell members about closures, classes or offers, now or at a time you choose.'))
+        return Tables::standard($table, Heroicon::OutlinedMegaphone, __('No announcements yet'), __('Tell members about closures and news, now or at a time you choose.'))
             ->defaultSort('send_at', 'desc')
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['branch', 'savedAudience', 'postedBy.user']))
             ->searchPlaceholder(__('Title'))

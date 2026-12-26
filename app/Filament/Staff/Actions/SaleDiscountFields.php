@@ -12,6 +12,8 @@ use App\Domains\Memberships\Models\PromoCode;
 use App\Domains\Memberships\Pricing\PriceChoice;
 use App\Domains\Memberships\Pricing\Pricing;
 use App\Domains\Memberships\Pricing\Sale;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shared\Discount\Discount;
 use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
@@ -45,6 +47,7 @@ final class SaleDiscountFields
         return [
             TextInput::make('promo_code')
                 ->label(__('Promo code'))
+                ->visible(fn (): bool => app(Packages::class)->shows(Feature::Offers))
                 ->maxLength(30)
                 ->live(onBlur: true)
                 ->hint(function () use ($member): ?string {

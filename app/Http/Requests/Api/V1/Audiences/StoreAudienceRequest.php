@@ -7,8 +7,10 @@ use App\Domains\Members\Models\Audience;
 use App\Domains\Memberships\Models\DiscountGroup;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -17,9 +19,9 @@ class StoreAudienceRequest extends FormRequest
     /**
      * Owners and managers save audiences (ADR 0065).
      */
-    public function authorize(): bool
+    public function authorize(): Response|bool
     {
-        return $this->user()->can('create', Audience::class);
+        return Gate::inspect('create', Audience::class);
     }
 
     /**

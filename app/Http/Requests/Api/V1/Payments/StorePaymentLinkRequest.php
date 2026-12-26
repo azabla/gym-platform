@@ -12,8 +12,10 @@ use App\Domains\Training\Models\TrainingPack;
 use App\Http\Requests\Api\V1\Payments\Concerns\TakesMoneyForAMembership;
 use App\Rules\ValidMoneyAmount;
 use Closure;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Validator;
 
 class StorePaymentLinkRequest extends FormRequest
@@ -23,9 +25,9 @@ class StorePaymentLinkRequest extends FormRequest
     /**
      * Determine if the user is authorized to make this request.
      */
-    public function authorize(): bool
+    public function authorize(): Response
     {
-        return $this->user()->can('create', PaymentLink::class);
+        return Gate::inspect('create', PaymentLink::class);
     }
 
     /**

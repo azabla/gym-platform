@@ -21,6 +21,7 @@ use App\Domains\Memberships\Exceptions\ScheduledOfferRefused;
 use App\Domains\Organizations\Exceptions\BranchClosureRefused;
 use App\Domains\Organizations\Exceptions\GymSuspended;
 use App\Domains\Organizations\Exceptions\StaffRefused;
+use App\Domains\Organizations\Packages\Exceptions\NotInPackage;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Payroll\Exceptions\PayRefused;
 use App\Domains\Shifts\Exceptions\ClockInRefused;
@@ -29,6 +30,7 @@ use App\Domains\Training\Exceptions\ProgressRefused;
 use App\Domains\Training\Exceptions\TrainingRefused;
 use App\Http\Middleware\ActAsMember;
 use App\Http\Middleware\ActAsOrganization;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -37,6 +39,7 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Validation\ValidationException;
 use Sentry\Laravel\Integration;
 use Sentry\State\Scope;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 use function Sentry\configureScope;
@@ -196,6 +199,23 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (GymSuspended $exception, Request $request) {
             if ($request->is('api/*')) {
                 return response()->json(['message' => $exception->getMessage(), 'code' => $exception->apiCode], 403);
+            }
+        });
+
+        // Something the gym's platform plan doesn't include or allows no more of (ADR 0081),
+        // refused by the plan itself or before a policy was asked.
+        $exceptions->dontReport(NotInPackage::class);
+        $exceptions->render(function (NotInPackage $exception, Request $request) {
+            if ($request->is('api/*')) {
+                return response()->json(['message' => $exception->getMessage(), 'code' => $exception->apiCode], 403);
+            }
+        });
+        $exceptions->render(function (AccessDeniedHttpException $exception, Request $request) {
+            $denied = $exception->getPrevious();
+            $code = $denied instanceof AuthorizationException ? $denied->getCode() : null;
+
+            if ($request->is('api/*') && in_array($code, [NotInPackage::CODE, NotInPackage::CODE_LIMIT], true)) {
+                return response()->json(['message' => $exception->getMessage(), 'code' => $code], 403);
             }
         });
 

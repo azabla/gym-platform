@@ -58,7 +58,7 @@ enum Feature: string
             self::Shop => 'Products, stock and sales at the desk.',
             self::Invoices => 'Charging members for anything else, once or every month.',
             self::OnlinePayments => 'Payment links and paying in the members app, with Chapa.',
-            self::Offers => 'Promo codes, discount groups, offers to many members and refer a friend.',
+            self::Offers => 'Promo codes, discount groups, saved audiences, offers and announcements that repeat, and refer a friend.',
             self::Leads => 'People who asked to join, free trials and the online sign-up page.',
             self::Insights => 'Charts of income, members who stay and busy hours.',
         };

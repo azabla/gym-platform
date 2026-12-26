@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Actions;
 
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shifts\Models\ShiftSettings;
 use Filament\Actions\Action;
@@ -34,7 +36,7 @@ class LateMinutesAction extends Action
             ->modalIcon(Heroicon::OutlinedClock)
             ->modalWidth(Width::Medium)
             ->modalDescription(__('Owners and managers are told once someone is later than this. Shifts gone by are counted anew.'))
-            ->visible(fn (): bool => Gate::allows('update', app(CurrentOrganization::class)->get()))
+            ->visible(fn (): bool => Gate::allows('update', app(CurrentOrganization::class)->get()) && app(Packages::class)->includes(Feature::Shifts))
             ->fillForm(fn (): array => self::settings()->only(['late_after_minutes']))
             ->schema([
                 TextInput::make('late_after_minutes')->label(__('Late after'))
