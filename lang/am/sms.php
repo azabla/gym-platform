@@ -29,6 +29,10 @@ return [
         'sms_failing' => 'ኤስኤምኤስ እየተላከ አይደለም፦ ባለፈው አንድ ሰዓት :count አልተሳኩም።',
     ],
 
+    'problem' => ':app፦ :problem :url ይመልከቱ።',
+
+    'problem_and_more' => ':app፦ :problem ሌሎች :more ችግሮችም አሉ። :url ይመልከቱ።',
+
     'staff_added' => ':gym በ:app ላይ እንደ ሰራተኛ አክሎዎታል። :url ላይ በስልክ ቁጥርዎና በይለፍ ቃልዎ ይግቡ።',
 
 ];

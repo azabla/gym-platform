@@ -6,6 +6,7 @@ namespace App\Dashboards;
 
 use App\Domains\Notifications\Sms\SmsCounts;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -64,6 +65,41 @@ final readonly class SystemProblems
                 'problem' => self::problemOf($row),
                 'started_at' => CarbonImmutable::parse((string) $row->started_at),
             ])->all());
+    }
+
+    /**
+     * The problems to text admins about now: one they weren't told of since
+     * it began, unless it is back within the hour, and one that still lasts a
+     * day after they were told.
+     *
+     * @return list<SystemProblem>
+     */
+    public function toText(): array
+    {
+        $now = CarbonImmutable::now();
+
+        return array_values(DB::table('platform_alerts')
+            ->whereNull('over_at')
+            ->where(fn (Builder $query) => $query->whereNull('texted_at')
+                ->orWhere('texted_at', '<=', $now->subDay())
+                ->orWhere(fn (Builder $back) => $back->whereColumn('texted_at', '<', 'started_at')->where('texted_at', '<=', $now->subHour())))
+            ->orderBy('started_at')
+            ->orderBy('key')
+            ->get()
+            ->map(fn (object $row): SystemProblem => self::problemOf($row))
+            ->all());
+    }
+
+    /**
+     * Keep that admins were told of the problems.
+     *
+     * @param  list<SystemProblem>  $problems
+     */
+    public function texted(array $problems): void
+    {
+        DB::table('platform_alerts')
+            ->whereIn('key', array_map(fn (SystemProblem $problem): string => $problem->key, $problems))
+            ->update(['texted_at' => CarbonImmutable::now()]);
     }
 
     /**

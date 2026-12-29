@@ -29,6 +29,10 @@ return [
         'sms_failing' => 'SMS aren\'t going out: :count failed in the last hour.',
     ],
 
+    'problem' => ':app: :problem See :url',
+
+    'problem_and_more' => ':app: :problem And :more more. See :url',
+
     'staff_added' => ':gym added you as staff on :app. Sign in at :url with your phone and password.',
 
 ];
