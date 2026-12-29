@@ -153,3 +153,16 @@ it('writes the staff texts in the user\'s message language', function () {
 
     expect((new StaffAddedNotification('Demo Gym'))->toSms($this->dawit))->toStartWith('Demo Gym በ'.config('app.name').' ላይ እንደ ሰራተኛ አክሎዎታል።');
 });
+
+it('sends a platform admin who works at no gym a reset link too, then to the admin panel to sign in', function () {
+    $admin = User::factory()->withPhone('0922 34 56 78')->create();
+    $admin->makePlatformAdmin();
+
+    $this->post(route('staff.password.send'), ['phone' => '0922 34 56 78'])->assertRedirect();
+    $token = lastPasswordLinkTokenFor($admin);
+
+    $this->followingRedirects()
+        ->post(route('staff.password.update', ['token' => $token]), ['password' => 'a-new-password', 'password_confirmation' => 'a-new-password'])
+        ->assertSee(route('filament.admin.auth.login'))
+        ->assertDontSee(route('filament.staff.auth.login'));
+});

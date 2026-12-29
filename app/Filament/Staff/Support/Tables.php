@@ -91,9 +91,9 @@ final class Tables
     /**
      * A from-and-to filter on a column, both days included. A moment column
      * (created_at, checked_in_at) is compared in the gym's days, so "today"
-     * means the gym's today.
+     * means the gym's today, or in the time zone given where there is no gym.
      */
-    public static function dateRange(string $name, string $column, string $label, bool $isMoment = false): Filter
+    public static function dateRange(string $name, string $column, string $label, bool $isMoment = false, ?string $timezone = null): Filter
     {
         return Filter::make($name)
             ->label($label)
@@ -103,7 +103,7 @@ final class Tables
             ])
             ->columns(2)
             ->columnSpan(2)
-            ->query(function (Builder $query, array $data) use ($column, $isMoment): Builder {
+            ->query(function (Builder $query, array $data) use ($column, $isMoment, $timezone): Builder {
                 $from = filled($data['from'] ?? null) ? (string) $data['from'] : null;
                 $to = filled($data['to'] ?? null) ? (string) $data['to'] : null;
 
@@ -113,7 +113,7 @@ final class Tables
                         ->when($to, fn (Builder $query) => $query->where($column, '<=', $to));
                 }
 
-                $timezone = app(CurrentOrganization::class)->get()->timezone;
+                $timezone ??= app(CurrentOrganization::class)->get()->timezone;
 
                 return $query
                     ->when($from, fn (Builder $query) => $query->where($column, '>=', CarbonImmutable::parse($from, $timezone)->startOfDay()->utc()))

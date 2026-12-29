@@ -6,6 +6,7 @@ namespace App\Domains\Identity\Models;
 
 use App\Domains\Identity\Enums\PasswordLinkPurpose;
 use App\Domains\Identity\Notifications\PasswordLinkNotification;
+use App\Domains\Identity\Notifications\PlatformAdminAddedNotification;
 use App\Domains\Identity\Notifications\StaffAddedNotification;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,6 +41,17 @@ class PasswordLink extends Model
         }
 
         $user->notify(new StaffAddedNotification($gymName));
+    }
+
+    /**
+     * Tell someone they were made a platform admin (ADR 0083): with a link to
+     * set their password if they have none yet.
+     */
+    public static function inviteAdmin(User $user): void
+    {
+        $user->notify(new PlatformAdminAddedNotification(
+            $user->password === null ? self::issue($user, PasswordLinkPurpose::Invite) : null,
+        ));
     }
 
     /**

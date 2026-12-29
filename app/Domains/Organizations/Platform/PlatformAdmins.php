@@ -7,6 +7,7 @@ namespace App\Domains\Organizations\Platform;
 use App\Domains\Activity\Enums\PlatformAction;
 use App\Domains\Activity\PlatformLog;
 use App\Domains\Identity\Enums\PlatformRole;
+use App\Domains\Identity\Models\PasswordLink;
 use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Exceptions\PlatformAdminRefused;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
@@ -23,6 +24,7 @@ final class PlatformAdmins
     /**
      * Make the person with the phone an admin, with a user of their own if
      * they have none yet. An account they have keeps its name and password.
+     * One added by an admin is told by SMS; the command shows the link itself.
      *
      * @throws PlatformAdminRefused when they are one already
      */
@@ -37,6 +39,10 @@ final class PlatformAdmins
 
             $user->makePlatformAdmin(role: $role);
             PlatformLog::record(PlatformAction::AdminAdded, $by, details: ['name' => $user->name, 'role' => $role->value]);
+
+            if ($by !== null) {
+                PasswordLink::inviteAdmin($user);
+            }
 
             return $user;
         });

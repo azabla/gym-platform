@@ -6,6 +6,7 @@ namespace App\Filament\Admin\Resources\Gyms;
 
 use App\Dashboards\GymFigures;
 use App\Dashboards\GymsAtALimit;
+use App\Domains\Activity\Models\PlatformActivity;
 use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
@@ -23,9 +24,11 @@ use App\Filament\Admin\Resources\Gyms\Pages\CreateGym;
 use App\Filament\Admin\Resources\Gyms\Pages\EditGym;
 use App\Filament\Admin\Resources\Gyms\Pages\ListGyms;
 use App\Filament\Admin\Resources\Gyms\Pages\ViewGym;
+use App\Filament\Admin\Resources\PlatformActivity\PlatformActivityResource;
 use App\Filament\Admin\Support\AdminAccess;
 use App\Filament\Admin\Support\ChecksTheKindOfAdmin;
 use App\Filament\Staff\Support\Tables;
+use App\Reports\PlatformLogText;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\ViewAction;
@@ -333,6 +336,24 @@ class GymResource extends Resource
                         ->state(fn (Organization $record): array => Branch::query()->acrossOrganizations()->where('organization_id', $record->getKey())->orderBy('name')->pluck('name')->map(fn (mixed $name): string => (string) $name)->all())
                         ->listWithLineBreaks(),
                 ]),
+            Section::make('History')
+                ->description('What platform admins did with this gym, newest first. The rest is in the Admin log.')
+                ->icon(Heroicon::OutlinedClipboardDocumentList)
+                ->visible(AdminAccess::isFull(...))
+                ->collapsible()
+                ->schema([
+                    TextEntry::make('history')
+                        ->hiddenLabel()
+                        ->state(fn (Organization $record): array => self::history($record))
+                        ->listWithLineBreaks()
+                        ->bulleted()
+                        ->placeholder('Nothing yet: the log starts on the day it was added.'),
+                    TextEntry::make('whole_history')
+                        ->hiddenLabel()
+                        ->state('See it all in the Admin log')
+                        ->url(fn (Organization $record): string => PlatformActivityResource::getUrl('index', ['filters' => ['gym' => ['value' => $record->getKey()]]]))
+                        ->color('primary'),
+                ]),
             Section::make('Pause history')
                 ->icon(Heroicon::OutlinedClock)
                 ->collapsible()
@@ -369,6 +390,29 @@ class GymResource extends Resource
             $gym->isSuspended() => 'Paused',
             default => 'Active',
         };
+    }
+
+    /**
+     * The last 10 things admins did: "28 Nov 2026, 10:05 · Selam: Gym paused. Unpaid."
+     *
+     * @return list<string>
+     */
+    private static function history(Organization $gym): array
+    {
+        return array_values(PlatformActivity::query()
+            ->where('organization_id', $gym->getKey())
+            ->with('admin')
+            ->latest('occurred_at')
+            ->latest('id')
+            ->limit(10)
+            ->get()
+            ->map(function (PlatformActivity $line) use ($gym): string {
+                $details = PlatformLogText::of($line);
+
+                return $line->occurred_at->setTimezone($gym->timezone)->format('j M Y, H:i')
+                    .' · '.PlatformLogText::by($line).': '.$line->action->label().($details === '' ? '' : '. '.$details);
+            })
+            ->all());
     }
 
     /**

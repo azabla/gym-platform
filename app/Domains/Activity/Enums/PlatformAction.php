@@ -36,4 +36,62 @@ enum PlatformAction: string
     case AdminRoleChanged = 'admin_role_changed';
     case AdminRemoved = 'admin_removed';
     case AdminAuthenticatorReset = 'admin_authenticator_reset';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::GymOpened => 'Gym opened',
+            self::GymEdited => 'Gym edited',
+            self::GymPaused => 'Gym paused',
+            self::GymResumed => 'Gym resumed',
+            self::GymClosed => 'Gym closed',
+            self::GymReopened => 'Gym reopened',
+            self::OwnerInvited => 'Owner invited again',
+            self::SupportVisitStarted => 'Support visit',
+            self::BillingSetUp => 'Billing set up',
+            self::BillingChanged => 'Plan or terms changed',
+            self::TrialExtended => 'Trial extended',
+            self::PlanRequestAccepted => 'Plan request accepted',
+            self::PlanRequestDeclined => 'Plan request declined',
+            self::InvoicePaymentRecorded => 'Payment recorded',
+            self::InvoiceVoided => 'Invoice voided',
+            self::InvoiceGivenTime => 'More time to pay',
+            self::PlanAdded => 'Plan added',
+            self::PlanEdited => 'Plan edited',
+            self::PlanRetired => 'Plan retired',
+            self::PlanOfferedAgain => 'Plan offered again',
+            self::HolidayAdded => 'Holiday date added',
+            self::HolidayCorrected => 'Holiday date corrected',
+            self::HolidayRemoved => 'Holiday date removed',
+            self::AdminAdded => 'Admin added',
+            self::AdminRoleChanged => 'Kind of admin changed',
+            self::AdminRemoved => 'Admin removed',
+            self::AdminAuthenticatorReset => 'Authenticator reset',
+        };
+    }
+
+    /**
+     * What it is about, to filter the log by.
+     */
+    public function kind(): PlatformActionKind
+    {
+        return match ($this) {
+            self::GymOpened, self::GymEdited, self::GymPaused, self::GymResumed, self::GymClosed, self::GymReopened => PlatformActionKind::Gyms,
+            self::OwnerInvited, self::SupportVisitStarted => PlatformActionKind::Support,
+            self::BillingSetUp, self::BillingChanged, self::TrialExtended, self::PlanRequestAccepted, self::PlanRequestDeclined => PlatformActionKind::Billing,
+            self::InvoicePaymentRecorded, self::InvoiceVoided, self::InvoiceGivenTime => PlatformActionKind::Invoices,
+            self::PlanAdded, self::PlanEdited, self::PlanRetired, self::PlanOfferedAgain => PlatformActionKind::Plans,
+            self::AdminAdded, self::AdminRoleChanged, self::AdminRemoved, self::AdminAuthenticatorReset => PlatformActionKind::Admins,
+            self::HolidayAdded, self::HolidayCorrected, self::HolidayRemoved => PlatformActionKind::Platform,
+        };
+    }
+
+    /**
+     * What stops a gym, takes something back or changes who runs the
+     * platform: shown in red.
+     */
+    public function isSerious(): bool
+    {
+        return in_array($this, [self::GymPaused, self::GymClosed, self::InvoiceVoided, self::AdminAdded, self::AdminRoleChanged, self::AdminRemoved, self::AdminAuthenticatorReset], true);
+    }
 }
