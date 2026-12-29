@@ -153,7 +153,7 @@ it('sends a queued message outside any gym, whatever was loaded on the member', 
     expect($this->tigist->notifications()->count())->toBe(0);
 
     app(CurrentOrganization::class)->clear();
-    $this->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--tries' => 1]);
+    $this->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--tries' => 1, '--memory' => 4096]);
 
     expect(DB::table('failed_jobs')->count())->toBe(0)
         ->and($this->tigist->notifications()->sole()->type)->toBe('visit_denied')
