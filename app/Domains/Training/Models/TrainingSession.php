@@ -6,6 +6,8 @@ namespace App\Domains\Training\Models;
 
 use App\Domains\Members\Models\Member;
 use App\Domains\Organizations\Enums\StaffRole;
+use App\Domains\Organizations\Models\GymRules;
+use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shared\Money\Currency;
@@ -47,12 +49,6 @@ class TrainingSession extends Model
     /** @use HasFactory<TrainingSessionFactory> */
     use BelongsToOrganization, HasFactory;
 
-    /** How long before a session a member may still cancel it themselves. */
-    public const MEMBER_CANCELS_HOURS_BEFORE = 12;
-
-    /** How long before a booked session the member is reminded of it. */
-    public const REMIND_HOURS_BEFORE = 2;
-
     /** The session lengths staff choose from, in minutes. */
     public const LENGTHS = [30, 45, 60, 90, 120];
 
@@ -92,7 +88,7 @@ class TrainingSession extends Model
 
     /**
      * Cancel the session, giving its session back to the pack. Staff cancel
-     * any booked or asked-for session; the member only up to 12 hours before.
+     * any booked or asked-for session; the member only in time (GymRules).
      *
      * @throws TrainingRefused
      */
@@ -175,18 +171,28 @@ class TrainingSession extends Model
     }
 
     /**
-     * The booked sessions starting within two hours of now whose member hasn't
-     * been reminded, at the current gym.
+     * The booked sessions at the gym whose member is due a reminder now, when
+     * its owners want one (GymRules). One booked or confirmed after that
+     * moment is reminded of two hours before instead.
      *
      * @return Collection<int, self>
      */
-    public static function remindersDue(CarbonImmutable $now): Collection
+    public static function remindersDue(Organization $gym, CarbonImmutable $now): Collection
     {
+        $hours = GymRules::of($gym)->session_reminder_hours;
+
+        if ($hours === null) {
+            return new Collection;
+        }
+
         return self::query()
             ->where('status', TrainingSessionStatus::Booked)
             ->whereNull('reminded_at')
             ->where('starts_at', '>', $now->utc())
-            ->where('starts_at', '<=', $now->addHours(self::REMIND_HOURS_BEFORE)->utc())
+            ->where('starts_at', '<=', $now->addHours($hours)->utc())
+            ->where(fn (Builder $query) => $query
+                ->whereRaw('updated_at <= starts_at - make_interval(hours => ?)', [$hours])
+                ->orWhere('starts_at', '<=', $now->addHours(GymRules::REMIND_LATE_BOOKERS_HOURS)->utc()))
             ->get();
     }
 
@@ -203,9 +209,11 @@ class TrainingSession extends Model
      */
     public function refusalToCancel(bool $byTheMember, CarbonImmutable $now): ?TrainingRefused
     {
+        $hours = GymRules::of($this->organization_id)->session_cancel_hours;
+
         return match (true) {
             ! $this->status->holdsASession() => TrainingRefused::sessionNotBooked(),
-            $byTheMember && $this->status === TrainingSessionStatus::Booked && $now->addHours(self::MEMBER_CANCELS_HOURS_BEFORE)->greaterThan($this->starts_at) => TrainingRefused::tooLateToCancel(self::MEMBER_CANCELS_HOURS_BEFORE),
+            $byTheMember && $this->status === TrainingSessionStatus::Booked && $now->addHours($hours)->greaterThan($this->starts_at) => TrainingRefused::tooLateToCancel($hours),
             default => null,
         };
     }

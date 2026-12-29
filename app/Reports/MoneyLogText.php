@@ -6,6 +6,7 @@ use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Enums\StaffPayExpense;
+use App\Domains\Organizations\Rules\GymRule;
 use App\Domains\Payroll\Enums\PayBasis;
 use App\Domains\Shared\Dates\ReadableDate;
 use Carbon\CarbonImmutable;
@@ -18,6 +19,28 @@ use Closure;
  */
 final class MoneyLogText
 {
+    /**
+     * Each rule changed, what it was and what it is now (ADR 0082).
+     *
+     * @param  array<string, mixed>  $details
+     */
+    private static function rulesSet(array $details): string
+    {
+        $changes = [];
+
+        foreach (GymRule::cases() as $rule) {
+            if (array_key_exists($rule->value, $details)) {
+                $changes[] = __(':setting: :to (was :from)', [
+                    'setting' => __($rule->label()),
+                    'to' => $rule->inWords($details[$rule->value]),
+                    'from' => $rule->inWords($details[$rule->value.'_was'] ?? null),
+                ]);
+            }
+        }
+
+        return implode(' · ', $changes);
+    }
+
     public static function of(ActivityRecord $record): string
     {
         $details = $record->details;
@@ -75,6 +98,7 @@ final class MoneyLogText
             ActivityAction::AgreementLimitsSet => (int) $text('most_parts') === 0
                 ? __('Paying in parts: only owners and managers agree parts')
                 : trans_choice('{1} Paying in parts: receptionists agree 1 part at most, within :days days|[2,*] Paying in parts: receptionists agree :count parts at most, within :days days', (int) $text('most_parts'), ['days' => $text('most_days')]),
+            ActivityAction::GymRulesSet => self::rulesSet($details),
             ActivityAction::PartsAgreed => trans_choice('{1} :member pays :total owed on :for in 1 part, on :last_on|[2,*] :member pays :total owed on :for in :count parts, the last on :last_on', (int) $text('parts'), ['member' => $text('member'), 'total' => $text('total'), 'for' => $text('for'), 'last_on' => $date('last_on')])
                 .(($details['replaced'] ?? false) === true ? ' · '.__('agreed again') : '')
                 .(($details['past_the_limits'] ?? false) === true ? ' · '.__('past the desk\'s limits') : ''),

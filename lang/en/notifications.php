@@ -129,7 +129,13 @@ return [
 
     'training_session_reminder' => [
         'title' => 'Session at :at',
-        'body' => 'Your session with :trainer at :gym starts at :at today.',
+        'body' => 'Your session with :trainer at :gym starts at :at :when.',
+    ],
+
+    // The day of a reminder: today, or the date (ADR 0082).
+    'when' => [
+        'today' => 'today',
+        'on_day' => 'on :session_on',
     ],
 
     // Group classes (ADR 0055).
@@ -150,7 +156,7 @@ return [
 
     'class_reminder' => [
         'title' => ':class at :at',
-        'body' => 'Your class, :class at :branch, :gym, starts at :at today.',
+        'body' => 'Your class, :class at :branch, :gym, starts at :at :when.',
     ],
 
     // A promo code the gym gave the member alone (ADR 0061).

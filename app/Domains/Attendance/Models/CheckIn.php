@@ -15,8 +15,10 @@ use App\Domains\Attendance\Policies\CheckInPolicy;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
 use Database\Factories\CheckInFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -38,9 +40,6 @@ class CheckIn extends Model
 {
     /** @use HasFactory<CheckInFactory> */
     use BelongsToOrganization, HasFactory;
-
-    /** How long after being let in a member counts as inside (ADR 0050). */
-    public const MINUTES_INSIDE = 90;
 
     /** How far in the future an offline scan may be dated, for a scanner clock a little ahead. */
     public const OFFLINE_CLOCK_TOLERANCE_MINUTES = 2;
@@ -254,7 +253,7 @@ class CheckIn extends Model
 
     /**
      * About how many members are in each branch now (ADR 0050): those let in
-     * during the last 90 minutes, counted once. No check-out is recorded, so
+     * during the minutes the gym chose (GymRules), counted once. No check-out is recorded, so
      * it is an estimate.
      *
      * @param  list<int>|null  $branchIds
@@ -265,7 +264,7 @@ class CheckIn extends Model
         return self::query()
             ->madeAtAnyOf($branchIds)
             ->where('result', CheckInResult::Allowed)
-            ->where('checked_in_at', '>=', CarbonImmutable::now()->subMinutes(self::MINUTES_INSIDE))
+            ->where('checked_in_at', '>=', CarbonImmutable::now()->subMinutes(GymRules::of(app(CurrentOrganization::class)->get())->inside_minutes))
             ->groupBy('branch_id')
             ->selectRaw('branch_id, COUNT(DISTINCT member_id) AS inside')
             ->toBase()

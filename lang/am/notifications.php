@@ -123,7 +123,12 @@ return [
 
     'training_session_reminder' => [
         'title' => 'ክፍለ ጊዜ በ:at',
-        'body' => 'በ:gym ከ:trainer ጋር ያለዎት ክፍለ ጊዜ ዛሬ በ:at ይጀምራል።',
+        'body' => 'በ:gym ከ:trainer ጋር ያለዎት ክፍለ ጊዜ :when በ:at ይጀምራል።',
+    ],
+
+    'when' => [
+        'today' => 'ዛሬ',
+        'on_day' => ':session_on',
     ],
 
     'class_place_given' => [
@@ -143,7 +148,7 @@ return [
 
     'class_reminder' => [
         'title' => ':class በ:at',
-        'body' => 'በ:gym፣ :branch ቦታ የያዙበት :class ዛሬ በ:at ይጀምራል።',
+        'body' => 'በ:gym፣ :branch ቦታ የያዙበት :class :when በ:at ይጀምራል።',
     ],
 
     'invoice_raised' => [

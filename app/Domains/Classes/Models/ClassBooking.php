@@ -8,9 +8,13 @@ use App\Domains\Classes\Enums\ClassBookingStatus;
 use App\Domains\Classes\Events\ClassPlaceMarked;
 use App\Domains\Classes\Exceptions\ClassRefused;
 use App\Domains\Members\Models\Member;
+use App\Domains\Organizations\Models\GymRules;
+use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
@@ -18,9 +22,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * A member's place in a class (ADR 0055): booked, or waiting while the class
  * is full, then attended or no-show, or cancelled. A member cancels in the
- * app up to two hours before; staff any time before it starts. A booked place
+ * app until the gym's hours before (GymRules); staff any time before it starts. A booked place
  * given up goes to the first member waiting.
  *
+ * @property int $organization_id
  * @property ClassBookingStatus $status
  * @property CarbonImmutable|null $cancelled_at
  * @property CarbonImmutable|null $marked_at
@@ -28,9 +33,6 @@ use Illuminate\Support\Facades\DB;
 class ClassBooking extends Model
 {
     use BelongsToOrganization;
-
-    /** How long before a class a member may still cancel their place in the app. */
-    public const MEMBER_CANCELS_HOURS_BEFORE = 2;
 
     /**
      * Give up the place: by staff, or by the member (nobody). A booked place
@@ -60,14 +62,16 @@ class ClassBooking extends Model
     /**
      * Why the place can't be given up now, or null when it can: it must be
      * booked or waiting, the class not started, and a member cancelling a
-     * booked place must do it at least two hours before.
+     * booked place must do it in time (GymRules).
      */
     public function refusalToCancel(GroupClass $groupClass, bool $byTheMember, CarbonImmutable $now): ?ClassRefused
     {
+        $hours = GymRules::of($this->organization_id)->class_cancel_hours;
+
         return match (true) {
             ! in_array($this->status, [ClassBookingStatus::Booked, ClassBookingStatus::Waiting], true) => ClassRefused::notBooked(),
             $groupClass->starts_at->lessThanOrEqualTo($now) => ClassRefused::alreadyStarted(),
-            $byTheMember && $this->status === ClassBookingStatus::Booked && $now->addHours(self::MEMBER_CANCELS_HOURS_BEFORE)->greaterThan($groupClass->starts_at) => ClassRefused::tooLateToCancel(self::MEMBER_CANCELS_HOURS_BEFORE),
+            $byTheMember && $this->status === ClassBookingStatus::Booked && $now->addHours($hours)->greaterThan($groupClass->starts_at) => ClassRefused::tooLateToCancel($hours),
             default => null,
         };
     }
@@ -103,6 +107,36 @@ class ClassBooking extends Model
             $groupClass->starts_at->greaterThan($now) => ClassRefused::notStartedYet(),
             default => null,
         };
+    }
+
+    /**
+     * The places booked at the gym whose member is due a reminder now, when
+     * its owners want one (GymRules). Someone who booked after that moment,
+     * or was given a place then, is reminded two hours before instead.
+     *
+     * @return Collection<int, self>
+     */
+    public static function remindersDue(Organization $gym, CarbonImmutable $now): Collection
+    {
+        $hours = GymRules::of($gym)->class_reminder_hours;
+
+        if ($hours === null) {
+            return new Collection;
+        }
+
+        return self::query()
+            ->select('class_bookings.*')
+            ->join('group_classes', 'group_classes.id', '=', 'class_bookings.group_class_id')
+            ->where('class_bookings.status', ClassBookingStatus::Booked)
+            ->whereNull('class_bookings.reminded_at')
+            ->whereNull('group_classes.cancelled_at')
+            ->where('group_classes.starts_at', '>', $now->utc())
+            ->where('group_classes.starts_at', '<=', $now->addHours($hours)->utc())
+            ->where(fn (Builder $query) => $query
+                ->whereRaw('class_bookings.updated_at <= group_classes.starts_at - make_interval(hours => ?)', [$hours])
+                ->orWhere('group_classes.starts_at', '<=', $now->addHours(GymRules::REMIND_LATE_BOOKERS_HOURS)->utc()))
+            ->with(['member', 'groupClass'])
+            ->get();
     }
 
     /** @return BelongsTo<ClassPass, $this> */

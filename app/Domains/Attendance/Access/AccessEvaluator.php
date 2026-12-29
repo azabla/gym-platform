@@ -12,25 +12,24 @@ use App\Domains\Memberships\Enums\MembershipStatus;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Visits\Visits;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Models\GymRules;
 use Carbon\CarbonImmutable;
 
 /**
  * The rules at the door, the same for a QR scan and a desk check-in: the
  * branch open now, a membership valid today, not frozen, valid at this branch, with
- * a visit left when it is a visit pack, and no other check-in in the last 5
- * minutes. Money owed doesn't stop anyone; the desk sees it and can ask. See
+ * a visit left when it is a visit pack, and no other check-in in the last few
+ * minutes, as the gym set them (GymRules). Money owed doesn't stop anyone; the desk sees it and can ask. See
  * ADR 0011 and ADR 0016.
  */
 final class AccessEvaluator
 {
-    public const MINUTES_BEFORE_ANOTHER_CHECK_IN = 5;
-
     public function __construct(private Visits $visits) {}
 
     /**
      * Decide for the member at the branch, now, or at an earlier moment for a
      * scan the staff app made offline (ADR 0038): the day, the hours, the
-     * membership and the 5-minute rule all follow that moment.
+     * membership and the rule on another check-in all follow that moment.
      */
     public function evaluate(Member $member, Branch $branch, ?CarbonImmutable $at = null): AccessDecision
     {
@@ -100,7 +99,7 @@ final class AccessEvaluator
         $recentlyLetIn = CheckIn::query()
             ->whereBelongsTo($member)
             ->where('result', CheckInResult::Allowed)
-            ->where('checked_in_at', '>', $at->subMinutes(self::MINUTES_BEFORE_ANOTHER_CHECK_IN))
+            ->where('checked_in_at', '>', $at->subMinutes(GymRules::of($member->organization_id)->check_in_again_minutes))
             ->where('checked_in_at', '<=', $at)
             ->exists();
 

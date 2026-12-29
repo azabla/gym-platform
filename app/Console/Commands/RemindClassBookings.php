@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Domains\Classes\Enums\ClassBookingStatus;
 use App\Domains\Classes\Models\ClassBooking;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
@@ -11,15 +10,12 @@ use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 
 /**
- * Reminds members of the classes they booked about two hours before (ADR
- * 0055), once each. Runs every quarter of an hour over the gyms that aren't
+ * Reminds members of the classes they booked, at the hours before the
+ * gym chose (ADR 0055, 0082), once each. Runs every quarter of an hour over the gyms that aren't
  * paused.
  */
 class RemindClassBookings extends Command
 {
-    /** How long before a class its members are reminded. */
-    public const HOURS_BEFORE = 2;
-
     /**
      * The name and signature of the console command.
      *
@@ -32,7 +28,7 @@ class RemindClassBookings extends Command
      *
      * @var string
      */
-    protected $description = 'Remind members of the classes they booked, starting within two hours';
+    protected $description = 'Remind members of the classes they booked, starting soon';
 
     public function handle(CurrentOrganization $currentOrganization): int
     {
@@ -40,15 +36,8 @@ class RemindClassBookings extends Command
         $reminded = 0;
 
         foreach (Organization::query()->active()->get() as $gym) {
-            $reminded += $currentOrganization->run($gym, function () use ($now): int {
-                $bookings = ClassBooking::query()
-                    ->where('status', ClassBookingStatus::Booked)
-                    ->whereNull('reminded_at')
-                    ->whereHas('groupClass', fn ($classes) => $classes->whereNull('cancelled_at')
-                        ->where('starts_at', '>', $now->utc())
-                        ->where('starts_at', '<=', $now->addHours(self::HOURS_BEFORE)->utc()))
-                    ->with(['member', 'groupClass'])
-                    ->get();
+            $reminded += $currentOrganization->run($gym, function () use ($gym, $now): int {
+                $bookings = ClassBooking::remindersDue($gym, $now);
 
                 foreach ($bookings as $booking) {
                     $booking->member?->notify(ClassSoon::for($booking->groupClass()->firstOrFail()));

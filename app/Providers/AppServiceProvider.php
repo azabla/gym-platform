@@ -39,6 +39,7 @@ use App\Domains\Notifications\Sms\AfroMessageSmsSender;
 use App\Domains\Notifications\Sms\LogSmsSender;
 use App\Domains\Notifications\Sms\SmsSender;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Packages\GymUse;
 use App\Domains\Organizations\Packages\IncludedInPlan;
@@ -281,6 +282,7 @@ class AppServiceProvider extends ServiceProvider
             'discount_group' => DiscountGroup::class,
             'referral_terms' => ReferralTerms::class,
             'agreement_limits' => AgreementLimits::class,
+            'gym_rules' => GymRules::class,
             'payment_agreement' => PaymentAgreement::class,
             'cash_count' => CashCount::class,
             'cash_handover' => CashHandover::class,

@@ -2779,5 +2779,18 @@
     "The gym has already asked for a plan. Take that request back to ask for another.": "ጂሙ ቀድሞውኑ ጥቅል ጠይቋል። ሌላ ለመጠየቅ ያንን ጥያቄ ያንሱ።",
     "The platform has already answered this request.": "የሲስተሙ አስተዳዳሪዎች ለዚህ ጥያቄ ቀድሞውኑ መልስ ሰጥተዋል።",
     "When you pay ahead": "ቀድመው ሲከፍሉ",
-    ":months months: :percent% off": "ለ:months ወራት፦ :percent% ቅናሽ"
+    ":months months: :percent% off": "ለ:months ወራት፦ :percent% ቅናሽ",
+    "Members cancel a class in the app until": "አባላት የቡድን ስልጠና በመተግበሪያው መሰረዝ የሚችሉት እስከ",
+    "Members cancel a training session in the app until": "አባላት የግል ስልጠና ክፍለ ጊዜ በመተግበሪያው መሰረዝ የሚችሉት እስከ",
+    "Reminder of a class": "የቡድን ስልጠና ማስታወሻ",
+    "Reminder of a training session": "የግል ስልጠና ክፍለ ጊዜ ማስታወሻ",
+    "The same member can check in again after": "ያው አባል እንደገና መግባት የሚችለው ከዚህ በኋላ",
+    "Counted as inside after checking in for": "ከገቡ በኋላ ውስጥ እንዳሉ የሚቆጠሩበት ጊዜ",
+    "This can't be turned off.": "ይህን ማጥፋት አይቻልም።",
+    "Choose a whole number from :least to :most.": "ከ:least እስከ :most ያለ ሙሉ ቁጥር ይምረጡ።",
+    "Off": "ጠፍቷል",
+    "{0} At once|{1} 1 minute|[2,*] :count minutes": "{0} ወዲያውኑ|{1} 1 ደቂቃ|[2,*] :count ደቂቃ",
+    "{0} It starts|{1} 1 hour before|[2,*] :count hours before": "{0} እስኪጀምር ድረስ|{1} ከ1 ሰዓት በፊት|[2,*] ከ:count ሰዓት በፊት",
+    ":setting: :to (was :from)": ":setting፦ :to (ቀድሞ :from)",
+    "Gym's numbers changed": "የጂሙ ቁጥሮች ተቀይረዋል"
 }

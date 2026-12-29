@@ -8,6 +8,7 @@ use App\Dashboards\StaffDashboard;
 use App\Domains\Attendance\Models\CheckIn;
 use App\Domains\Classes\Models\ClassPassType;
 use App\Domains\Memberships\Models\Lead;
+use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Training\Models\TrainingPackage;
 use App\Filament\Staff\Resources\CheckIns\CheckInResource;
 use App\Filament\Staff\Resources\ClassPasses\ClassPassResource;
@@ -48,7 +49,7 @@ class GymOverview extends StatsOverviewWidget
                 ->color($checkIns['denied'] > 0 ? 'warning' : 'success')
                 ->chart($this->checkInsOfTheLastWeek()),
             Stat::make(__('In now, about'), (string) $inside['total'])
-                ->description(__('Let in during the last :minutes minutes', ['minutes' => CheckIn::MINUTES_INSIDE]))
+                ->description(__('Let in during the last :minutes minutes', ['minutes' => GymRules::of($this->gym())->inside_minutes]))
                 ->descriptionIcon(Heroicon::OutlinedUserGroup)
                 ->color('info'),
             Stat::make(__('Members with a valid membership today'), (string) $members['active'])
