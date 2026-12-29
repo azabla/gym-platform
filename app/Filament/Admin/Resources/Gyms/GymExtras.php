@@ -222,7 +222,7 @@ final class GymExtras
 
         foreach (Limit::cases() as $limit) {
             if ($plan->limitOf($limit) !== null) {
-                $options['Room for more']['limit:'.$limit->value] = sprintf('More %s (its plan allows %s)', $limit->isMonthly() ? $limit->label() : lcfirst($limit->shortLabel()), number_format((int) $plan->limitOf($limit)));
+                $options['Room for more']['limit:'.$limit->value] = sprintf('More %s (its plan allows %s)', $limit->isMonthly() ? $limit->shortLabel() : lcfirst($limit->shortLabel()), number_format((int) $plan->limitOf($limit)));
             }
         }
 

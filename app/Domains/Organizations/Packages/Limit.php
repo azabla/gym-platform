@@ -28,11 +28,7 @@ enum Limit: string
 
     public function shortLabel(): string
     {
-        return match ($this) {
-            self::Members => 'Members',
-            self::Sms => 'SMS',
-            default => $this->label(),
-        };
+        return $this === self::Members ? 'Members' : $this->label();
     }
 
     /**

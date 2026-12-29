@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Notifications\Sms;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -49,6 +50,26 @@ final class GymSmsCounts
             ['organization_id', 'month'],
             ['held' => DB::raw('gym_sms_counts.held + EXCLUDED.held')],
         );
+    }
+
+    /**
+     * Whether the gym's owners are to be told now, once each a month, that it
+     * is nearly out of its SMS or out of them. Asking marks it as told.
+     *
+     * @return 'nearly'|'out'|null
+     */
+    public static function claimToTell(int $gymId, CarbonImmutable $month, int $most, int $nearlyPercent): ?string
+    {
+        $row = fn (): Builder => DB::table('gym_sms_counts')->where('organization_id', $gymId)->where('month', $month->toDateString());
+        $now = CarbonImmutable::now();
+
+        if ($row()->whereNull('told_out_at')->where(fn (Builder $query) => $query->where('sent', '>=', $most)->orWhere('held', '>', 0))->update(['told_out_at' => $now]) === 1) {
+            return 'out';
+        }
+
+        return $row()->whereNull('told_nearly_out_at')->whereNull('told_out_at')->whereRaw('sent * 100 >= ?', [$most * $nearlyPercent])->update(['told_nearly_out_at' => $now]) === 1
+            ? 'nearly'
+            : null;
     }
 
     /**

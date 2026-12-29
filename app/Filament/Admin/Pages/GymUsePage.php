@@ -7,9 +7,11 @@ namespace App\Filament\Admin\Pages;
 use App\Dashboards\GymFigures;
 use App\Dashboards\GymsAtALimit;
 use App\Dashboards\GymsUse;
+use App\Domains\Notifications\Sms\GymSmsCounts;
 use App\Domains\Organizations\Models\Organization;
 use App\Filament\Admin\Resources\Gyms\GymResource;
 use App\Filament\Staff\Support\Tables;
+use App\Notifications\GymSmsAllowance;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
@@ -26,7 +28,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * How much each open gym uses the platform, for every platform admin (ADR
- * 0083): members, check-ins against the month before, its last activity and
+ * 0083): members, check-ins against the month before, SMS, its last activity and
  * how near it is to its plan's limits. Counts only, never names or money.
  *
  * @phpstan-import-type Figures from GymFigures
@@ -88,6 +90,12 @@ class GymUsePage extends Page implements HasTable
                         str_starts_with($state, '−') => 'danger',
                         default => 'gray',
                     }),
+                TextColumn::make('sms')
+                    ->label('SMS this month')
+                    ->state(fn (Organization $record, HasTable $livewire): int => self::smsOf($livewire)[(int) $record->getKey()]['sent'])
+                    ->description(fn (Organization $record, HasTable $livewire): ?string => self::smsOf($livewire)[(int) $record->getKey()]['held'] === 0 ? null : number_format(self::smsOf($livewire)[(int) $record->getKey()]['held']).' held')
+                    ->numeric()
+                    ->alignEnd(),
                 TextColumn::make('last_activity')
                     ->state(fn (Organization $record, HasTable $livewire): ?CarbonImmutable => self::figuresOf($livewire)[(int) $record->getKey()]['last_activity'])
                     ->since()
@@ -150,6 +158,15 @@ class GymUsePage extends Page implements HasTable
     private static function checkInsOf(HasTable $livewire): array
     {
         return once(fn (): array => app(GymsUse::class)->checkInsOf(self::gymsOnThePage($livewire)));
+    }
+
+    /**
+     * @return array<int, array{sent: int, held: int}>
+     */
+    private static function smsOf(HasTable $livewire): array
+    {
+        return once(fn (): array => GymSmsCounts::of(collect(self::gymsOnThePage($livewire))
+            ->mapWithKeys(fn (Organization $gym): array => [(int) $gym->getKey() => GymSmsAllowance::monthOf($gym)])->all()));
     }
 
     /**

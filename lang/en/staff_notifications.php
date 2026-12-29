@@ -144,6 +144,19 @@ return [
         'sms' => ':gym: the platform ended what it had added on top of your plan: :extra. Nothing you recorded is deleted.',
     ],
 
+    // The SMS a gym may send in a month (ADR 0084).
+    'staff_sms_nearly_out' => [
+        'title' => 'Most of your SMS for :pay_month are used',
+        'body' => 'Your gym has sent more than 80% of the :most SMS your platform plan allows a month. Once they are used, reminders and receipts go only to the app until :starts_on. Ask for a bigger plan on Platform plan.',
+        'sms' => ':gym: more than 80% of your :most SMS for :pay_month are used.',
+    ],
+
+    'staff_sms_out' => [
+        'title' => 'Your SMS for :pay_month are used up',
+        'body' => 'Your gym has used the :most SMS your platform plan allows a month. Until :starts_on, reminders and receipts go only to the app; sign-in codes and payment links still go by SMS. Ask for a bigger plan on Platform plan.',
+        'sms' => ':gym: your :most SMS for :pay_month are used up.',
+    ],
+
     'staff_gym_closed' => [
         'title' => 'The gym is closed on the platform',
         'body' => 'The gym is closed on the platform. Sign in to the staff panel to download its members, memberships, payments and expenses before :erase_on, when they are erased.',

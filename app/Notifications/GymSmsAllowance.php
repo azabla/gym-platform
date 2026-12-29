@@ -23,6 +23,9 @@ use Carbon\CarbonImmutable;
  */
 final readonly class GymSmsAllowance implements SmsAllowance
 {
+    /** From how much of its SMS a gym's owners are told that they run out, in percent. */
+    public const NEARLY_OUT = 80;
+
     public function __construct(private Packages $packages) {}
 
     public function take(object $notifiable, SendableBySms $notification, int $parts): bool
@@ -57,13 +60,27 @@ final readonly class GymSmsAllowance implements SmsAllowance
     {
         $id = (int) $gym->getKey();
         $month = self::monthOf($gym);
-        $goes = GymSmsCounts::take($id, $month, $parts, $goesAnyway ? null : $this->packages->of($gym)->limitOf(Limit::Sms));
+        $most = $this->packages->of($gym)->limitOf(Limit::Sms);
+        $goes = GymSmsCounts::take($id, $month, $parts, $goesAnyway ? null : $most);
 
         if (! $goes) {
             GymSmsCounts::held($id, $month, $parts);
         }
 
+        if ($most !== null) {
+            rescue(fn () => self::tellOwners($gym, $most));
+        }
+
         return $goes;
+    }
+
+    private static function tellOwners(Organization $gym, int $most): void
+    {
+        $toTell = GymSmsCounts::claimToTell((int) $gym->getKey(), self::monthOf($gym), $most, self::NEARLY_OUT);
+
+        if ($toTell !== null) {
+            GymSmsRunningOut::for($gym, $most, areOut: $toTell === 'out')->toOwnersAt($gym);
+        }
     }
 
     private static function gymOf(object $notifiable, SendableBySms $notification): ?Organization
