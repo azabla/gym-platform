@@ -8,6 +8,8 @@ use App\Domains\Organizations\Models\AnnouncedHoliday;
 use App\Domains\Shared\EthiopianCalendar\EthiopianDate;
 use App\Domains\Shared\EthiopianCalendar\PublicHoliday;
 use App\Filament\Admin\Resources\AnnouncedHolidays\Pages\ListAnnouncedHolidays;
+use App\Filament\Admin\Support\AdminAccess;
+use App\Filament\Admin\Support\ChecksTheKindOfAdmin;
 use App\Filament\Staff\Support\Tables;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -34,6 +36,8 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class AnnouncedHolidayResource extends Resource
 {
+    use ChecksTheKindOfAdmin;
+
     protected static ?string $model = AnnouncedHoliday::class;
 
     protected static ?string $modelLabel = 'holiday date';
@@ -45,8 +49,6 @@ class AnnouncedHolidayResource extends Resource
     protected static ?int $navigationSort = 5;
 
     protected static ?string $slug = 'holidays';
-
-    protected static bool $shouldSkipAuthorization = true;
 
     public static function form(Schema $schema): Schema
     {
@@ -90,8 +92,17 @@ class AnnouncedHolidayResource extends Resource
                     ->query(fn (Builder $query): Builder => $query->where('date', '>=', CarbonImmutable::today()->toDateString())),
             ])
             ->recordActions([
-                EditAction::make()->modalHeading('Correct the date'),
-                DeleteAction::make(),
+                EditAction::make()
+                    ->modalHeading('Correct the date')
+                    ->using(function (AnnouncedHoliday $record, array $data): void {
+                        $record->correct(PublicHoliday::from((string) $data['holiday']), CarbonImmutable::parse((string) $data['date']), AdminAccess::admin());
+                    }),
+                DeleteAction::make()
+                    ->using(function (AnnouncedHoliday $record): bool {
+                        $record->remove(AdminAccess::admin());
+
+                        return true;
+                    }),
             ]);
     }
 

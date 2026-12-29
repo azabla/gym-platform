@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Domains\PlatformBilling\Models;
 
 use App\Casts\AsMoney;
+use App\Domains\Activity\Enums\PlatformAction;
+use App\Domains\Activity\PlatformLog;
 use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
@@ -169,6 +171,7 @@ class GymInvoice extends Model
             }
 
             $this->forceFill(['voided_at' => CarbonImmutable::now(), 'voided_by_user_id' => $by->getKey(), 'void_reason' => trim($reason)])->save();
+            PlatformLog::record(PlatformAction::InvoiceVoided, $by, $this->organization, ['invoice' => $this->reference(), 'total' => $this->total, 'reason' => trim($reason)]);
 
             $subscription = GymSubscription::query()->acrossOrganizations()->where('organization_id', $this->organization_id)->lockForUpdate()->first();
 
@@ -229,6 +232,13 @@ class GymInvoice extends Model
                 'paid_on' => $paidOn,
                 'recorded_by_user_id' => $by->getKey(),
             ])->save();
+            PlatformLog::record(PlatformAction::InvoicePaymentRecorded, $by, $this->organization, [
+                'invoice' => $this->reference(),
+                'amount' => $amount,
+                'method' => $method->label(),
+                'reference' => $reference,
+                'paid_on' => $paidOn,
+            ]);
 
             if ($invoice->balance()->isZero()) {
                 $this->forceFill(['paid_at' => CarbonImmutable::now()])->save();
@@ -344,7 +354,8 @@ class GymInvoice extends Model
             throw BillingRefused::graceNotLater();
         }
 
-        DB::transaction(function () use ($pausesOn, $by): void {
+        DB::transaction(function () use ($pausesOn, $by, $gym): void {
+            PlatformLog::record(PlatformAction::InvoiceGivenTime, $by, $gym, ['invoice' => $this->reference(), 'until' => $pausesOn, 'until_was' => $this->pauses_on]);
             self::query()->acrossOrganizations()->whereKey($this->getKey())->update(['pauses_on' => $pausesOn->toDateString(), 'paused_gym_at' => null]);
             $this->refresh();
             $this->resumeGymIfSettled('Given until '.$pausesOn->format('j M Y').' to pay '.$this->reference(), $by);

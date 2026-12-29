@@ -23,6 +23,8 @@ use App\Filament\Admin\Resources\Gyms\Pages\CreateGym;
 use App\Filament\Admin\Resources\Gyms\Pages\EditGym;
 use App\Filament\Admin\Resources\Gyms\Pages\ListGyms;
 use App\Filament\Admin\Resources\Gyms\Pages\ViewGym;
+use App\Filament\Admin\Support\AdminAccess;
+use App\Filament\Admin\Support\ChecksTheKindOfAdmin;
 use App\Filament\Staff\Support\Tables;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -56,6 +58,11 @@ use Illuminate\Support\Str;
  */
 class GymResource extends Resource
 {
+    use ChecksTheKindOfAdmin;
+
+    /** What support admins may do with gyms: see them. */
+    protected const FOR_SUPPORT = ['viewAny', 'view'];
+
     protected static ?string $model = Organization::class;
 
     protected static ?string $modelLabel = 'gym';
@@ -63,8 +70,6 @@ class GymResource extends Resource
     protected static ?string $recordTitleAttribute = 'name';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingStorefront;
-
-    protected static bool $shouldSkipAuthorization = true;
 
     public static function table(Table $table): Table
     {
@@ -91,10 +96,12 @@ class GymResource extends Resource
                         default => Heroicon::OutlinedLockClosed,
                     }),
                 TextColumn::make('bill')
+                    ->visible(AdminAccess::isFull(...))
                     ->state(fn (Organization $record, HasTable $livewire): string => self::billStatusesOf($livewire)[(int) $record->getKey()]->label())
                     ->badge()
                     ->color(fn (Organization $record, HasTable $livewire): string => GymBilling::STATUS_COLORS[self::billStatusesOf($livewire)[(int) $record->getKey()]->value]),
-                Tables::money('owes', fn (Organization $record, HasTable $livewire): Money => self::owedBy($livewire)[(int) $record->getKey()] ?? Money::zero(), 'Owes'),
+                Tables::money('owes', fn (Organization $record, HasTable $livewire): Money => self::owedBy($livewire)[(int) $record->getKey()] ?? Money::zero(), 'Owes')
+                    ->visible(AdminAccess::isFull(...)),
                 TextColumn::make('owner')
                     ->state(fn (Organization $record, HasTable $livewire): string => self::ownersOf($livewire)[(int) $record->getKey()] ?? '—')
                     ->color('gray'),
@@ -133,6 +140,7 @@ class GymResource extends Resource
                     ->toggle()
                     ->query(fn (Builder $query): Builder => $query->whereKey(app(GymsAtALimit::class)->ids())),
                 SelectFilter::make('bill')
+                    ->visible(AdminAccess::isFull(...))
                     ->native(false)
                     ->options(GymBilling::statusOptions())
                     ->query(fn (Builder $query, array $data): Builder => ($status = GymBillStatus::tryFrom((string) ($data['value'] ?? ''))) === null

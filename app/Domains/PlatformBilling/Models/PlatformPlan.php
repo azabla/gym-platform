@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Domains\PlatformBilling\Models;
 
 use App\Casts\AsMoney;
+use App\Domains\Activity\Enums\PlatformAction;
+use App\Domains\Activity\PlatformLog;
+use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Packages\Limit;
 use App\Domains\Organizations\Packages\Packages;
@@ -126,6 +129,24 @@ class PlatformPlan extends Model
     }
 
     /**
+     * A new plan to offer gyms.
+     *
+     * @param  array<string, mixed>  $details  name, prices and discounts
+     * @param  list<Feature>  $features
+     * @param  array<string, int|null>  $limits  by Limit value; null for no limit
+     */
+    public static function add(array $details, array $features, array $limits, User $by): self
+    {
+        return DB::transaction(function () use ($details, $features, $limits, $by): self {
+            $plan = (new self($details))->setToInclude($features, $limits);
+            $plan->save();
+            PlatformLog::record(PlatformAction::PlanAdded, $by, details: ['plan' => $plan->name, 'monthly_price' => $plan->monthly_price]);
+
+            return $plan;
+        });
+    }
+
+    /**
      * Change the plan's name, prices and discounts, and what it includes. A
      * plan with gyms on it can be given more, never less, so none of them
      * loses something without being told: retire it and add a smaller one
@@ -137,9 +158,9 @@ class PlatformPlan extends Model
      *
      * @throws BillingRefused when gyms on it would lose something
      */
-    public function change(array $details, array $features, array $limits): void
+    public function change(array $details, array $features, array $limits, ?User $by = null): void
     {
-        DB::transaction(function () use ($details, $features, $limits): void {
+        DB::transaction(function () use ($details, $features, $limits, $by): void {
             self::query()->lockForUpdate()->findOrFail($this->getKey());
 
             $lost = $this->whatWouldBeLost($features, $limits);
@@ -149,7 +170,20 @@ class PlatformPlan extends Model
                 throw BillingRefused::gymsWouldLose($gyms, $lost);
             }
 
+            $before = $this->forTheLog();
+            $had = $this->features();
             $this->fill($details)->setToInclude($features, $limits)->save();
+            $changes = [
+                ...PlatformLog::changes($before, $this->forTheLog()),
+                ...array_filter([
+                    'added' => self::named($this->features(), except: $had),
+                    'taken_away' => self::named($had, except: $this->features()),
+                ]),
+            ];
+
+            if ($changes !== []) {
+                PlatformLog::record(PlatformAction::PlanEdited, $by, details: ['plan' => $this->name, ...$changes]);
+            }
         });
     }
 
@@ -217,14 +251,57 @@ class PlatformPlan extends Model
             ->count();
     }
 
-    public function retire(): void
+    public function retire(?User $by = null): void
     {
-        $this->forceFill(['retired_at' => CarbonImmutable::now()])->save();
+        DB::transaction(function () use ($by): void {
+            $this->forceFill(['retired_at' => CarbonImmutable::now()])->save();
+            PlatformLog::record(PlatformAction::PlanRetired, $by, details: ['plan' => $this->name]);
+        });
     }
 
-    public function offerAgain(): void
+    public function offerAgain(?User $by = null): void
     {
-        $this->forceFill(['retired_at' => null])->save();
+        DB::transaction(function () use ($by): void {
+            $this->forceFill(['retired_at' => null])->save();
+            PlatformLog::record(PlatformAction::PlanOfferedAgain, $by, details: ['plan' => $this->name]);
+        });
+    }
+
+    /**
+     * What an admin may change besides its features, for the admin log.
+     *
+     * @return array<string, Money|string|int|null>
+     */
+    private function forTheLog(): array
+    {
+        return [
+            'name' => $this->name,
+            'monthly_price' => $this->monthly_price,
+            'extra_branch_price' => $this->extra_branch_price,
+            'discount_3_months' => $this->discount_3_months,
+            'discount_6_months' => $this->discount_6_months,
+            'discount_12_months' => $this->discount_12_months,
+            'most_members' => $this->most_members,
+            'most_branches' => $this->most_branches,
+            'most_staff' => $this->most_staff,
+        ];
+    }
+
+    /**
+     * @param  list<Feature>  $features
+     * @param  list<Feature>  $except
+     */
+    private static function named(array $features, array $except): string
+    {
+        $labels = [];
+
+        foreach ($features as $feature) {
+            if (! in_array($feature, $except, true)) {
+                $labels[] = $feature->label();
+            }
+        }
+
+        return implode(', ', $labels);
     }
 
     public function isRetired(): bool

@@ -7,6 +7,7 @@ namespace App\Filament\Admin\Resources\PlatformPlans\Pages;
 use App\Domains\PlatformBilling\Exceptions\BillingRefused;
 use App\Domains\PlatformBilling\Models\PlatformPlan;
 use App\Filament\Admin\Resources\PlatformPlans\PlatformPlanResource;
+use App\Filament\Admin\Support\AdminAccess;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -52,7 +53,7 @@ class EditPlatformPlan extends EditRecord
     protected function handleRecordUpdate(Model $record, array $data): PlatformPlan
     {
         try {
-            $record->change(PlatformPlanResource::fieldsFrom($data), PlatformPlanResource::featuresFrom($data), PlatformPlanResource::limitsFrom($data));
+            $record->change(PlatformPlanResource::fieldsFrom($data), PlatformPlanResource::featuresFrom($data), PlatformPlanResource::limitsFrom($data), AdminAccess::admin());
         } catch (BillingRefused $refused) {
             Notification::make()->danger()->title($refused->getMessage())->persistent()->send();
             $this->halt();

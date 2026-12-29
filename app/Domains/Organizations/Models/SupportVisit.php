@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domains\Organizations\Models;
 
+use App\Domains\Activity\Enums\PlatformAction;
+use App\Domains\Activity\PlatformLog;
 use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Events\SupportVisitStarted;
 use App\Domains\Organizations\Exceptions\SupportVisitRefused;
@@ -72,6 +74,7 @@ class SupportVisit extends Model
                 'ends_at' => $now->addMinutes(self::MINUTES),
             ])->save();
 
+            PlatformLog::record(PlatformAction::SupportVisitStarted, $admin, $gym, ['reason' => trim($reason)]);
             SupportVisitStarted::dispatch($visit);
 
             return $visit;

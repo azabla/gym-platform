@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\Gyms\Pages;
 
-use App\Domains\Identity\Models\PasswordLink;
 use App\Domains\Identity\Models\User;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Organization;
@@ -12,11 +11,11 @@ use App\Domains\Organizations\Models\SupportVisit;
 use App\Filament\Admin\Resources\GymInvoices\GymInvoiceResource;
 use App\Filament\Admin\Resources\Gyms\GymBilling;
 use App\Filament\Admin\Resources\Gyms\GymResource;
+use App\Filament\Admin\Support\AdminAccess;
 use App\Filament\Staff\PanelUser;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
-use Filament\Facades\Filament;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -32,6 +31,7 @@ class ViewGym extends ViewRecord
     {
         return [
             Action::make('pause')
+                ->authorize(AdminAccess::isFull(...))
                 ->label('Pause gym')
                 ->icon(Heroicon::OutlinedPauseCircle)
                 ->color('danger')
@@ -53,6 +53,7 @@ class ViewGym extends ViewRecord
                     Notification::make()->success()->title('Gym paused.')->send();
                 }),
             Action::make('resume')
+                ->authorize(AdminAccess::isFull(...))
                 ->label('Resume gym')
                 ->icon(Heroicon::OutlinedPlayCircle)
                 ->color('success')
@@ -73,6 +74,7 @@ class ViewGym extends ViewRecord
                     Notification::make()->success()->title('Gym resumed.')->send();
                 }),
             Action::make('close')
+                ->authorize(AdminAccess::isFull(...))
                 ->label('Close gym')
                 ->icon(Heroicon::OutlinedLockClosed)
                 ->color('danger')
@@ -102,6 +104,7 @@ class ViewGym extends ViewRecord
                     Notification::make()->success()->title('Gym closed. Its owners were told.')->send();
                 }),
             Action::make('reopen')
+                ->authorize(AdminAccess::isFull(...))
                 ->label('Reopen gym')
                 ->icon(Heroicon::OutlinedLockOpen)
                 ->color('success')
@@ -145,6 +148,7 @@ class ViewGym extends ViewRecord
             GymBilling::changeAction($this->gym()),
             GymBilling::extendTrialAction($this->gym()),
             Action::make('invoices')
+                ->authorize(AdminAccess::isFull(...))
                 ->icon(Heroicon::OutlinedDocumentText)
                 ->color('gray')
                 ->url(fn (): string => GymInvoiceResource::getUrl('index', ['filters' => ['gym' => ['value' => $this->gym()->getKey()]]])),
@@ -159,13 +163,9 @@ class ViewGym extends ViewRecord
                 ->disabled(fn (): bool => ! $this->ownerNeedsAnInvite())
                 ->tooltip(fn (): ?string => $this->ownerNeedsAnInvite() ? null : 'The owner has set a password. If they forgot it, they use "Forgot your password?".')
                 ->action(function (): void {
-                    $owner = $this->gym()->firstOwner();
-
-                    if ($owner !== null && $owner->user->password === null) {
-                        PasswordLink::invite($owner->user, $this->gym()->name);
+                    if ($this->gym()->inviteOwnerAgain($this->admin())) {
+                        Notification::make()->success()->title('Invite sent by SMS.')->send();
                     }
-
-                    Notification::make()->success()->title('Invite sent by SMS.')->send();
                 }),
         ];
     }
@@ -178,11 +178,7 @@ class ViewGym extends ViewRecord
 
     private function admin(): User
     {
-        $admin = Filament::auth()->user();
-
-        abort_unless($admin instanceof User, 403);
-
-        return $admin;
+        return AdminAccess::admin();
     }
 
     /**

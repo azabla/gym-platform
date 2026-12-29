@@ -23,10 +23,10 @@ use App\Domains\Shared\Money\Exceptions\InvalidMoneyAmount;
 use App\Domains\Shared\Money\Money;
 use App\Filament\Admin\Resources\PlanRequests\PlanRequestResource;
 use App\Filament\Admin\Resources\PlatformPlans\PlatformPlanResource;
+use App\Filament\Admin\Support\AdminAccess;
 use App\Rules\ValidMoneyAmount;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
-use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
@@ -58,6 +58,7 @@ final class GymBilling
             ->label('Set up billing')
             ->icon(Heroicon::OutlinedBanknotes)
             ->color('primary')
+            ->authorize(AdminAccess::isFull(...))
             ->visible(fn (): bool => GymSubscription::of($gym) === null)
             ->modalIcon(Heroicon::OutlinedBanknotes)
             ->modalHeading(fn (): string => 'Bill '.$gym->name)
@@ -97,6 +98,7 @@ final class GymBilling
                         self::termsFrom($data),
                         $data['start'] === 'trial' ? (int) $data['trial_days'] : 0,
                         $data['start'] === 'date' ? CarbonImmutable::parse((string) $data['first_billing_day']) : null,
+                        self::admin(),
                     );
                 } catch (BillingRefused $refused) {
                     Notification::make()->danger()->title($refused->getMessage())->send();
@@ -113,6 +115,7 @@ final class GymBilling
             ->label('Change plan')
             ->icon(Heroicon::OutlinedAdjustmentsHorizontal)
             ->color('gray')
+            ->authorize(AdminAccess::isFull(...))
             ->visible(fn (): bool => GymSubscription::of($gym) !== null)
             ->modalIcon(Heroicon::OutlinedAdjustmentsHorizontal)
             ->modalHeading(fn (): string => 'Change how '.$gym->name.' is billed')
@@ -143,6 +146,7 @@ final class GymBilling
             ->label('Extend trial')
             ->icon(Heroicon::OutlinedGift)
             ->color('gray')
+            ->authorize(AdminAccess::isFull(...))
             ->visible(fn (): bool => GymSubscription::of($gym)?->isOnTrial($gym->today()) === true)
             ->modalIcon(Heroicon::OutlinedGift)
             ->modalHeading('Extend the free trial')
@@ -156,7 +160,7 @@ final class GymBilling
             ])
             ->action(function (array $data, Action $action) use ($gym): void {
                 try {
-                    GymSubscription::of($gym)?->extendTrial($gym, CarbonImmutable::parse((string) $data['until']));
+                    GymSubscription::of($gym)?->extendTrial($gym, CarbonImmutable::parse((string) $data['until']), self::admin());
                 } catch (BillingRefused $refused) {
                     Notification::make()->danger()->title($refused->getMessage())->send();
                     $action->halt();
@@ -176,6 +180,7 @@ final class GymBilling
                 ? 'Not billed. Set up billing to start sending invoices.'
                 : 'Prices include VAT. Changes apply from the next invoice.')
             ->icon(Heroicon::OutlinedBanknotes)
+            ->visible(AdminAccess::isFull(...))
             ->columns(['default' => 1, 'md' => 3])
             ->schema([
                 TextEntry::make('bill_status')
@@ -512,10 +517,7 @@ final class GymBilling
      */
     public static function admin(): User
     {
-        $admin = Filament::auth()->user();
-        abort_unless($admin instanceof User, 403);
-
-        return $admin;
+        return AdminAccess::admin();
     }
 
     public static function chargeLine(GymCharge $charge): string

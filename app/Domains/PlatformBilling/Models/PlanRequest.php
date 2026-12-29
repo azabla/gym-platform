@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domains\PlatformBilling\Models;
 
+use App\Domains\Activity\Enums\PlatformAction;
+use App\Domains\Activity\PlatformLog;
 use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
@@ -118,7 +120,7 @@ class PlanRequest extends Model
             }
 
             $this->answer(PlanRequestOutcome::Accepted, $admin);
-            $subscription->change($terms, $admin);
+            $subscription->change($terms, $admin, asAsked: true);
         });
     }
 
@@ -134,6 +136,7 @@ class PlanRequest extends Model
         DB::transaction(function () use ($admin, $reason): void {
             $this->lockWaiting(BillingRefused::requestAnswered());
             $this->answer(PlanRequestOutcome::Declined, $admin, trim($reason));
+            PlatformLog::record(PlatformAction::PlanRequestDeclined, $admin, $this->organization, ['plan' => $this->plan->name, 'reason' => trim($reason)]);
 
             PlanRequestDeclined::dispatch($this);
         });
@@ -155,16 +158,21 @@ class PlanRequest extends Model
     /**
      * The gym was moved to a plan: its waiting request for that plan is
      * accepted. Called by GymSubscription::change(), in its transaction.
+     *
+     * @return bool whether there was one
      */
-    public static function acceptedBy(GymSubscription $subscription, ?User $admin): void
+    public static function acceptedBy(GymSubscription $subscription, ?User $admin): bool
     {
-        self::query()->acrossOrganizations()
+        $request = self::query()->acrossOrganizations()
             ->where('organization_id', $subscription->organization_id)
             ->where('platform_plan_id', $subscription->platform_plan_id)
             ->waiting()
             ->lockForUpdate()
-            ->first()
-            ?->answer(PlanRequestOutcome::Accepted, $admin);
+            ->first();
+
+        $request?->answer(PlanRequestOutcome::Accepted, $admin);
+
+        return $request !== null;
     }
 
     public function isWaiting(): bool

@@ -10,6 +10,7 @@ use App\Domains\PlatformBilling\Models\GymSubscription;
 use App\Domains\PlatformBilling\Models\PlatformPlan;
 use App\Domains\PlatformBilling\SubscriptionTerms;
 use App\Filament\Admin\Resources\Gyms\GymResource;
+use App\Filament\Admin\Support\AdminAccess;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +32,7 @@ class CreateGym extends CreateRecord
     {
         /** @var array{name: string, slug: string, timezone: string, message_language: string, branch: string, owner_name: string, owner_phone: string, billing_plan?: int|string|null, trial_days?: int|string|null, months_per_invoice?: int|string|null} $data */
         return DB::transaction(function () use ($data): Organization {
-            $owner = Organization::open(NewGym::fromValidated($data));
+            $owner = Organization::open(NewGym::fromValidated($data), AdminAccess::admin());
             $gym = Organization::query()->findOrFail($owner->organization_id);
 
             if (filled($data['billing_plan'] ?? null)) {
@@ -39,6 +40,7 @@ class CreateGym extends CreateRecord
                     $gym,
                     new SubscriptionTerms(PlatformPlan::query()->findOrFail((int) $data['billing_plan']), monthsPerInvoice: (int) ($data['months_per_invoice'] ?? 1)),
                     trialDays: (int) ($data['trial_days'] ?? 0),
+                    admin: AdminAccess::admin(),
                 );
             }
 

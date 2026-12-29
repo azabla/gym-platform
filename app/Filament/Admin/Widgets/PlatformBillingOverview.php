@@ -8,6 +8,7 @@ use App\Domains\PlatformBilling\Enums\GymBillStatus;
 use App\Domains\PlatformBilling\GymBills;
 use App\Filament\Admin\Resources\GymInvoices\GymInvoiceResource;
 use App\Filament\Admin\Resources\Gyms\GymResource;
+use App\Filament\Admin\Support\ForFullAdmins;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -17,6 +18,8 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
  */
 class PlatformBillingOverview extends StatsOverviewWidget
 {
+    use ForFullAdmins;
+
     protected static ?int $sort = 1;
 
     /**

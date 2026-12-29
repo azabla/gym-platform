@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Billing\Models\PaymentLink;
+use App\Domains\Identity\Enums\PlatformRole;
 use App\Domains\Identity\Models\User;
 use App\Domains\Members\Models\Member;
 use App\Domains\Notifications\Push\PushMessage;
@@ -76,12 +77,12 @@ function actingAsStaffInPanel(Organization $organization, StaffRole $role, Branc
 }
 
 /**
- * Sign in to the admin panel as a new platform admin.
+ * Sign in to the admin panel as a new platform admin, a full one unless said.
  */
-function actingAsPlatformAdminInPanel(): User
+function actingAsPlatformAdminInPanel(PlatformRole $role = PlatformRole::Full): User
 {
     $admin = User::factory()->withAuthenticatorApp()->create(['name' => 'Selam Tadesse']);
-    $admin->makePlatformAdmin();
+    $admin->makePlatformAdmin(role: $role);
     test()->actingAs(AdminUser::query()->findOrFail($admin->id), 'admin_panel');
     Filament::setCurrentPanel('admin');
 
