@@ -164,6 +164,7 @@ class GymSubscription extends Model
      * Tell a gym's owners, a few days before its trial ends, what its plan
      * lacks of what the trial has, or that they have more than it allows. It
      * is said once a trial, and not at all when nothing is lost (ADR 0081).
+     * Its extras stay (ADR 0083).
      */
     public static function remindOfTrialEnd(Organization $gym): bool
     {
@@ -179,11 +180,15 @@ class GymSubscription extends Model
         }
 
         $plan = $subscription->plan;
-        $lacks = array_values(array_filter(Feature::cases(), fn (Feature $feature): bool => ! in_array($feature, $plan->features(), true)));
+        $afterIt = $subscription->trial_ends_on->addDay();
+        $extras = array_filter(GymExtra::runningAt($gym), fn (GymExtra $extra): bool => $extra->isRunningOn($afterIt));
+        $lacks = array_values(array_filter(Feature::cases(), fn (Feature $feature): bool => ! in_array($feature, $plan->features(), true)
+            && ! array_any($extras, fn (GymExtra $extra): bool => $extra->feature === $feature)));
         $over = [];
 
         foreach (Limit::cases() as $limit) {
             $most = $plan->limitOf($limit);
+            $most = $most === null ? null : $most + array_sum(array_map(fn (GymExtra $extra): int => $extra->limit === $limit ? (int) $extra->how_many : 0, $extras));
             $now = $most === null ? 0 : app(Packages::class)->countOf($limit, $gym);
 
             if ($most !== null && $now > $most) {

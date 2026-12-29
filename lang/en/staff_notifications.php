@@ -118,6 +118,32 @@ return [
         'sms' => ':gym: the free trial ends on :ends_on, then you are on :plan. :changes Ask for a bigger plan in the staff panel.',
     ],
 
+    // Something the platform gave on top of the plan (ADR 0083).
+    'extra_parts' => [
+        'until' => 'Until :ends_on.',
+        'no_end' => 'It has no end date.',
+        'free' => 'It is free.',
+        'price' => ':amount a month, from your next invoice.',
+    ],
+
+    'staff_extra_given' => [
+        'title' => 'Added to your platform plan: :extra',
+        'body' => 'The platform added this on top of your plan: :extra. :terms You can use it now. See Platform plan.',
+        'sms' => ':gym: the platform added :extra on top of your plan. :terms',
+    ],
+
+    'staff_extra_ending' => [
+        'title' => 'An extra ends on :ends_on',
+        'body' => 'What the platform added on top of your plan ends on :ends_on: :extra. Nothing you recorded is deleted. To keep it, ask for a bigger plan in Platform plan or call the platform.',
+        'sms' => ':gym: :extra, added on top of your plan, ends on :ends_on. To keep it, ask for a bigger plan in the staff panel or call us.',
+    ],
+
+    'staff_extra_ended' => [
+        'title' => 'An extra has ended',
+        'body' => 'The platform ended what it had added on top of your plan: :extra. Nothing you recorded is deleted, and what is open can still be finished. See Platform plan.',
+        'sms' => ':gym: the platform ended what it had added on top of your plan: :extra. Nothing you recorded is deleted.',
+    ],
+
     'staff_gym_closed' => [
         'title' => 'The gym is closed on the platform',
         'body' => 'The gym is closed on the platform. Sign in to the staff panel to download its members, memberships, payments and expenses before :erase_on, when they are erased.',

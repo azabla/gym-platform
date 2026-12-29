@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\PlatformBilling\Models\GymExtra;
 use App\Domains\PlatformBilling\Models\GymInvoice;
 use App\Domains\PlatformBilling\Models\GymSubscription;
 use Illuminate\Console\Command;
@@ -31,7 +32,7 @@ class RunPlatformBilling extends Command
      * the one scheduled job that must still see them. In each gym's own
      * today it issues each invoice 7 days before its period starts, reminds
      * the owners of an unpaid one, tells those whose trial is ending what
-     * their plan lacks (ADR 0081), and pauses a gym whose invoice is still
+     * their plan lacks (ADR 0081) or an extra is ending (ADR 0083), and pauses a gym whose invoice is still
      * unpaid on its pause day. A missed
      * run is caught up on the next. See ADR 0045.
      */
@@ -45,6 +46,7 @@ class RunPlatformBilling extends Command
             $issued += (int) $currentOrganization->run($gym, fn (): int => count(GymInvoice::issueDue($gym)));
             $currentOrganization->run($gym, fn (): int => GymInvoice::remindOwnersOf($gym));
             $currentOrganization->run($gym, fn (): bool => GymSubscription::remindOfTrialEnd($gym));
+            $currentOrganization->run($gym, fn (): int => GymExtra::remindOfEnds($gym));
             $paused += (int) $currentOrganization->run($gym, fn (): bool => GymInvoice::pauseGymIfUnpaid($gym) !== null);
         }
 

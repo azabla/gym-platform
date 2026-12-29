@@ -7,6 +7,8 @@ namespace App\Reports;
 use App\Domains\Activity\Enums\PlatformAction;
 use App\Domains\Activity\Models\PlatformActivity;
 use App\Domains\Identity\Enums\PlatformRole;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Limit;
 use App\Domains\Shared\Dates\ReadableDate;
 use App\Domains\Shared\EthiopianCalendar\PublicHoliday;
 use Carbon\CarbonImmutable;
@@ -61,6 +63,14 @@ final class PlatformLogText
             PlatformAction::TrialExtended => 'Until '.$date('until').' (was '.$date('until_was').')',
             PlatformAction::PlanRequestAccepted => self::joined([$text('plan'), self::changes(array_diff_key($details, ['plan' => true]))]),
             PlatformAction::PlanRequestDeclined => $text('plan').': '.$text('reason'),
+            PlatformAction::ExtraGiven => self::joined([
+                self::extra($details),
+                $text('ends_on') === '' ? 'no end' : 'until '.$date('ends_on'),
+                $text('monthly_price') === '' ? 'free' : $text('monthly_price').' a month',
+                $text('reason'),
+            ]),
+            PlatformAction::ExtraExtended => self::extra($details).': '.($text('ends_on') === '' ? 'no end' : 'until '.$date('ends_on')).' (was '.$date('ends_on_was').')',
+            PlatformAction::ExtraEnded => self::extra($details).': last day '.$date('ends_on').' (was '.($text('ends_on_was') === '' ? 'no end' : $date('ends_on_was')).') · '.$text('reason'),
             PlatformAction::InvoicePaymentRecorded => self::joined([
                 $text('invoice').': '.$text('amount').' by '.$text('method').($text('reference') === '' ? '' : ' '.$text('reference')),
                 'paid on '.$date('paid_on'),
@@ -82,6 +92,20 @@ final class PlatformLogText
             PlatformAction::AdminRoleChanged => $text('name').': '.lcfirst($role('role')).' (was '.lcfirst($role('role_was')).')',
             PlatformAction::AdminRemoved, PlatformAction::AdminAuthenticatorReset => $text('name'),
         };
+    }
+
+    /**
+     * "Group classes", or "Members: 50 more".
+     *
+     * @param  array<string, scalar|null>  $details
+     */
+    private static function extra(array $details): string
+    {
+        $limit = Limit::tryFrom((string) ($details['limit'] ?? ''));
+
+        return $limit === null
+            ? (string) Feature::tryFrom((string) ($details['feature'] ?? ''))?->label()
+            : $limit->shortLabel().': '.($details['how_many'] ?? '').' more';
     }
 
     /**

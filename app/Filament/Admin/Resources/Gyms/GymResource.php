@@ -283,6 +283,7 @@ class GymResource extends Resource
                 ]),
             GymBilling::section(),
             GymBilling::packageSection(),
+            GymExtras::section(),
             Section::make('The gym')
                 ->icon(Heroicon::OutlinedBuildingStorefront)
                 ->columns(['default' => 1, 'md' => 3])

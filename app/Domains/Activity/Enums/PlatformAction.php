@@ -22,6 +22,9 @@ enum PlatformAction: string
     case TrialExtended = 'trial_extended';
     case PlanRequestAccepted = 'plan_request_accepted';
     case PlanRequestDeclined = 'plan_request_declined';
+    case ExtraGiven = 'extra_given';
+    case ExtraExtended = 'extra_extended';
+    case ExtraEnded = 'extra_ended';
     case InvoicePaymentRecorded = 'invoice_payment_recorded';
     case InvoiceVoided = 'invoice_voided';
     case InvoiceGivenTime = 'invoice_given_time';
@@ -54,6 +57,9 @@ enum PlatformAction: string
             self::TrialExtended => 'Trial extended',
             self::PlanRequestAccepted => 'Plan request accepted',
             self::PlanRequestDeclined => 'Plan request declined',
+            self::ExtraGiven => 'Extra given',
+            self::ExtraExtended => 'Extra extended',
+            self::ExtraEnded => 'Extra ended',
             self::InvoicePaymentRecorded => 'Payment recorded',
             self::InvoiceVoided => 'Invoice voided',
             self::InvoiceGivenTime => 'More time to pay',
@@ -81,6 +87,7 @@ enum PlatformAction: string
             self::GymOpened, self::GymEdited, self::GymPaused, self::GymResumed, self::GymClosed, self::GymReopened => PlatformActionKind::Gyms,
             self::OwnerInvited, self::SupportVisitStarted => PlatformActionKind::Support,
             self::BillingSetUp, self::BillingChanged, self::TrialExtended, self::PlanRequestAccepted, self::PlanRequestDeclined => PlatformActionKind::Billing,
+            self::ExtraGiven, self::ExtraExtended, self::ExtraEnded => PlatformActionKind::Extras,
             self::InvoicePaymentRecorded, self::InvoiceVoided, self::InvoiceGivenTime => PlatformActionKind::Invoices,
             self::PlanAdded, self::PlanEdited, self::PlanRetired, self::PlanOfferedAgain => PlatformActionKind::Plans,
             self::AdminAdded, self::AdminRoleChanged, self::AdminRemoved, self::AdminAuthenticatorReset => PlatformActionKind::Admins,
@@ -94,6 +101,6 @@ enum PlatformAction: string
      */
     public function isSerious(): bool
     {
-        return in_array($this, [self::GymPaused, self::GymClosed, self::InvoiceVoided, self::PlatformDetailsChanged, self::AdminAdded, self::AdminRoleChanged, self::AdminRemoved, self::AdminAuthenticatorReset], true);
+        return in_array($this, [self::GymPaused, self::GymClosed, self::ExtraEnded, self::InvoiceVoided, self::PlatformDetailsChanged, self::AdminAdded, self::AdminRoleChanged, self::AdminRemoved, self::AdminAuthenticatorReset], true);
     }
 }

@@ -12,6 +12,7 @@ enum PlatformActionKind: string
     case Gyms = 'gyms';
     case Support = 'support';
     case Billing = 'billing';
+    case Extras = 'extras';
     case Invoices = 'invoices';
     case Plans = 'plans';
     case Admins = 'admins';
@@ -23,6 +24,7 @@ enum PlatformActionKind: string
             self::Gyms => 'Gyms',
             self::Support => 'Support',
             self::Billing => 'Billing and plan requests',
+            self::Extras => 'Extras',
             self::Invoices => 'Invoices and payments',
             self::Plans => 'Platform plans',
             self::Admins => 'Admins',

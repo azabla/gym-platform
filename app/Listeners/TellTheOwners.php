@@ -7,6 +7,8 @@ use App\Domains\Organizations\Events\SupportVisitStarted as SupportVisitWasStart
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\PlatformBilling\Enums\GymBillReminder;
 use App\Domains\PlatformBilling\Events\GymBillReminderDue;
+use App\Domains\PlatformBilling\Events\GymExtraEnding;
+use App\Domains\PlatformBilling\Events\GymExtraGiven;
 use App\Domains\PlatformBilling\Events\GymInvoiceIssued;
 use App\Domains\PlatformBilling\Events\GymInvoicePaid;
 use App\Domains\PlatformBilling\Events\GymPausedForUnpaidBill;
@@ -21,6 +23,8 @@ use App\Notifications\GymClosed;
 use App\Notifications\GymPausedForUnpaidBill as GymPausedMessage;
 use App\Notifications\GymPausesTomorrow;
 use App\Notifications\GymTrialEndsSoon;
+use App\Notifications\PlatformExtraEnds;
+use App\Notifications\PlatformExtraGiven;
 use App\Notifications\PlatformPlanChanged;
 use App\Notifications\PlatformPlanDeclined;
 use App\Notifications\SupportVisitStarted;
@@ -28,7 +32,8 @@ use App\Notifications\SupportVisitStarted;
 /**
  * Tells a gym's owners about the platform's bill (ADR 0045): an invoice
  * issued, its reminders, the gym paused for it, and it paid; about their
- * platform plan (ADR 0081): changed, declined or its trial ending; and about the
+ * platform plan (ADR 0081): changed, declined or its trial ending; about
+ * extras on top of it (ADR 0083); and about the
  * platform's support opening their panel and closing the gym (ADR 0048). The domain only
  * announces events; this is where they become messages. Laravel finds the
  * handle methods by the event each takes.
@@ -77,6 +82,21 @@ final class TellTheOwners
     public function handleGymTrialEnding(GymTrialEnding $event): void
     {
         GymTrialEndsSoon::for($event->subscription, $event->lacks, $event->over)->toOwnersAt(self::gym($event->subscription->organization_id));
+    }
+
+    /**
+     * Something on top of its plan, given or about to end (ADR 0083).
+     */
+    public function handleGymExtraGiven(GymExtraGiven $event): void
+    {
+        PlatformExtraGiven::for($event->extra)->toOwnersAt(self::gym($event->extra->organization_id));
+    }
+
+    public function handleGymExtraEnding(GymExtraEnding $event): void
+    {
+        $gym = self::gym($event->extra->organization_id);
+
+        PlatformExtraEnds::for($event->extra, $gym)->toOwnersAt($gym);
     }
 
     /**

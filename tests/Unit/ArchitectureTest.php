@@ -53,6 +53,7 @@ arch('value objects are final and readonly')
         'App\Domains\Shared\EthiopianCalendar\EthiopianDate',
         'App\Domains\Shared\EthiopianCalendar\Holiday',
         'App\Domains\PlatformBilling\GymCharge',
+        'App\Domains\PlatformBilling\ExtraTerms',
     ])
     ->toBeFinal()
     ->toBeReadonly();

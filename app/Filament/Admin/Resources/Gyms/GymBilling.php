@@ -438,7 +438,7 @@ final class GymBilling
             ->description(fn (Organization $record): string => match (true) {
                 GymSubscription::of($record) === null => 'It isn\'t billed, so it has every feature and no limits.',
                 app(Packages::class)->of($record)->trialEndsOn !== null => 'It is on its free trial, so it has every feature and no limits until the trial ends.',
-                default => 'From its plan. What a smaller plan lacks stays until the time already invoiced ends.',
+                default => 'From its plan and the extras below. What a smaller plan lacks stays until the time already invoiced ends.',
             })
             ->icon(Heroicon::OutlinedPuzzlePiece)
             ->columns(['default' => 1, 'md' => 3])

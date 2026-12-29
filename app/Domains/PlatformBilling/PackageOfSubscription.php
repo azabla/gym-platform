@@ -9,6 +9,7 @@ use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Packages\GymPackage;
 use App\Domains\Organizations\Packages\IncludedInPlan;
 use App\Domains\Organizations\Packages\Limit;
+use App\Domains\PlatformBilling\Models\GymExtra;
 use App\Domains\PlatformBilling\Models\GymInvoice;
 use App\Domains\PlatformBilling\Models\GymSubscription;
 use App\Domains\PlatformBilling\Models\PlatformPlan;
@@ -18,9 +19,10 @@ use Illuminate\Database\Eloquent\Collection;
 /**
  * What a gym has from its subscription (ADR 0081): everything while it isn't
  * billed or is on its trial, and then what its plan includes, together with
- * the plan each invoice covering today was issued on. So a bigger plan's
- * features open at once, and a smaller one's gym keeps the rest until the
- * end of the time it was invoiced for.
+ * the plan each invoice covering today was issued on, and the extras the
+ * platform gave it (ADR 0083). So a bigger plan's features open at once, and
+ * a smaller one's gym keeps the rest until the end of the time it was
+ * invoiced for.
  */
 final class PackageOfSubscription implements IncludedInPlan
 {
@@ -41,14 +43,16 @@ final class PackageOfSubscription implements IncludedInPlan
         $ids = $byId->keys()->all();
         $subscriptions = GymSubscription::query()->acrossOrganizations()->whereIn('organization_id', $ids)->with('plan')->get()->keyBy('organization_id');
         $invoices = $subscriptions->isEmpty() ? new Collection : $this->invoicesOf($ids);
+        $extras = $subscriptions->isEmpty() ? new Collection : $this->extrasOf($ids);
 
-        return $byId->map(fn (Organization $gym, int $id): GymPackage => $this->build($gym, $subscriptions->get($id), $invoices->where('organization_id', $id)))->all();
+        return $byId->map(fn (Organization $gym, int $id): GymPackage => $this->build($gym, $subscriptions->get($id), $invoices->where('organization_id', $id), $extras->where('organization_id', $id)))->all();
     }
 
     /**
      * @param  Collection<int, GymInvoice>  $invoices
+     * @param  Collection<int, GymExtra>  $extras
      */
-    private function build(Organization $gym, ?GymSubscription $subscription, Collection $invoices): GymPackage
+    private function build(Organization $gym, ?GymSubscription $subscription, Collection $invoices, Collection $extras): GymPackage
     {
         if ($subscription === null) {
             return GymPackage::everything();
@@ -57,11 +61,16 @@ final class PackageOfSubscription implements IncludedInPlan
         $today = $gym->today();
         $plan = $subscription->plan;
         $invoices = $invoices->filter(fn (GymInvoice $invoice): bool => $invoice->period_ends_on->greaterThanOrEqualTo($today));
+        $extras = $extras->filter(fn (GymExtra $extra): bool => $extra->isRunningOn($today));
+        $given = Feature::listOf($extras->map(fn (GymExtra $extra): ?Feature => $extra->feature)->filter());
+        $withoutEnd = Feature::listOf($extras->filter(fn (GymExtra $extra): bool => $extra->ends_on === null)->map(fn (GymExtra $extra): ?Feature => $extra->feature)->filter());
         $trialEndsOn = $subscription->isOnTrial($today) ? $subscription->trial_ends_on : null;
         $endsOn = [];
 
         foreach (Feature::cases() as $feature) {
-            $end = in_array($feature, $plan->features(), true) ? null : $this->lastOf($trialEndsOn, $this->lastInvoicedDayOf($feature, $invoices));
+            $end = in_array($feature, [...$plan->features(), ...$withoutEnd], true)
+                ? null
+                : $this->lastOf($this->lastOf($trialEndsOn, $this->lastInvoicedDayOf($feature, $invoices)), $this->lastExtraDayOf($feature, $extras));
 
             if ($end !== null) {
                 $endsOn[$feature->value] = $end;
@@ -77,12 +86,12 @@ final class PackageOfSubscription implements IncludedInPlan
             ->map(fn (GymInvoice $invoice): ?PlatformPlan => $invoice->plan)
             ->filter()
             ->all()];
-        $features = Feature::listOf(array_merge(...array_map(fn (PlatformPlan $each): array => $each->features(), $plans)));
+        $features = Feature::listOf(array_merge($given, ...array_map(fn (PlatformPlan $each): array => $each->features(), $plans)));
 
         return new GymPackage(
             $plan->name,
             $features,
-            $this->limitsOf($plans),
+            $this->limitsOf($plans, $extras),
             array_filter($endsOn, fn (string $feature): bool => in_array(Feature::from($feature), $features, true), ARRAY_FILTER_USE_KEY),
         );
     }
@@ -98,16 +107,21 @@ final class PackageOfSubscription implements IncludedInPlan
         // Before it was billed it had everything.
         $billedOn = CarbonImmutable::parse(CarbonImmutable::parse($subscription->created_at)->setTimezone($gym->timezone)->toDateString());
 
-        return $this->lastOf($this->lastOf($billedOn, $subscription->trial_ends_on), $this->lastInvoicedDayOf($feature, $this->invoicesOf([(int) $gym->getKey()])));
+        $id = (int) $gym->getKey();
+        $last = $this->lastOf($this->lastOf($billedOn, $subscription->trial_ends_on), $this->lastInvoicedDayOf($feature, $this->invoicesOf([$id])));
+
+        return $this->lastOf($last, $this->lastExtraDayOf($feature, $this->extrasOf([$id])));
     }
 
     /**
-     * The highest of each limit the plans set; one of them without it leaves none.
+     * The highest of each limit the plans set, and the extras on top; a plan
+     * without it leaves none.
      *
      * @param  list<PlatformPlan>  $plans
+     * @param  Collection<int, GymExtra>  $extras
      * @return array<string, int>
      */
-    private function limitsOf(array $plans): array
+    private function limitsOf(array $plans, Collection $extras): array
     {
         $limits = [];
 
@@ -115,7 +129,7 @@ final class PackageOfSubscription implements IncludedInPlan
             $each = array_map(fn (PlatformPlan $plan): ?int => $plan->limitOf($limit), $plans);
 
             if (! in_array(null, $each, true)) {
-                $limits[$limit->value] = (int) max($each);
+                $limits[$limit->value] = (int) max($each) + (int) $extras->filter(fn (GymExtra $extra): bool => $extra->limit === $limit)->sum('how_many');
             }
         }
 
@@ -134,6 +148,25 @@ final class PackageOfSubscription implements IncludedInPlan
         foreach ($invoices as $invoice) {
             if ($invoice->plan !== null && in_array($feature, $invoice->plan->features(), true)) {
                 $last = $this->lastOf($last, $invoice->period_ends_on);
+            }
+        }
+
+        return $last;
+    }
+
+    /**
+     * The last day of the extras that give the feature; one that never ran
+     * has none.
+     *
+     * @param  Collection<int, GymExtra>  $extras
+     */
+    private function lastExtraDayOf(Feature $feature, Collection $extras): ?CarbonImmutable
+    {
+        $last = null;
+
+        foreach ($extras as $extra) {
+            if ($extra->feature === $feature && $extra->ends_on !== null && $extra->ends_on->greaterThanOrEqualTo($extra->starts_on)) {
+                $last = $this->lastOf($last, $extra->ends_on);
             }
         }
 
@@ -161,5 +194,14 @@ final class PackageOfSubscription implements IncludedInPlan
             ->whereNotNull('platform_plan_id')
             ->with('plan')
             ->get();
+    }
+
+    /**
+     * @param  list<int>  $gymIds
+     * @return Collection<int, GymExtra>
+     */
+    private function extrasOf(array $gymIds): Collection
+    {
+        return GymExtra::query()->acrossOrganizations()->whereIn('organization_id', $gymIds)->get();
     }
 }

@@ -7,13 +7,15 @@ namespace App\Domains\PlatformBilling;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Packages\Packages;
+use App\Domains\PlatformBilling\Models\GymExtra;
 use App\Domains\PlatformBilling\Models\PlatformPlan;
 use Carbon\CarbonImmutable;
 
 /**
  * What a gym gains and loses by moving to a plan today (ADR 0081): features
  * it doesn't have open at once; those the plan lacks end after the gym's
- * trial or the time it was invoiced for.
+ * trial or the time it was invoiced for. What it has as an extra (ADR 0083)
+ * stays for as long as the extra does.
  */
 final readonly class PlanMove
 {
@@ -27,10 +29,13 @@ final readonly class PlanMove
     {
         $packages = app(Packages::class);
         $package = $packages->inPlan($gym);
+        $extras = GymExtra::runningAt($gym);
         $ends = [];
 
         foreach ($package->features as $feature) {
-            if (! in_array($feature, $to->features(), true)) {
+            $staysAsAnExtra = array_any($extras, fn (GymExtra $extra): bool => $extra->feature === $feature && $extra->ends_on === null);
+
+            if (! $staysAsAnExtra && ! in_array($feature, $to->features(), true)) {
                 $last = $packages->lastDayIfPlanWereWithout($feature, $gym);
                 $ends[$feature->value] = $last === null || $last->lessThan($gym->today()) ? null : $last;
             }
