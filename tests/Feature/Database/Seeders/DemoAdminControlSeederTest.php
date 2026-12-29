@@ -10,16 +10,19 @@ use App\Domains\Organizations\Packages\Packages;
 use App\Domains\PlatformBilling\Models\GymExtra;
 use App\Domains\PlatformBilling\Models\GymSubscription;
 use Database\Seeders\DemoAdminControlSeeder;
+use Database\Seeders\DemoAdminSafetySeeder;
 use Database\Seeders\DemoPackagesSeeder;
 use Illuminate\Support\Facades\Notification;
 
 it('adds a support admin and a gym with a free extra and a paid one, once, messaging nobody', function () {
+    Organization::factory()->create(['slug' => 'demo-gym']);
+    $this->seed(DemoAdminSafetySeeder::class);
     Notification::fake();
     $this->seed(DemoPackagesSeeder::class);
     $this->seed(DemoAdminControlSeeder::class);
     $this->seed(DemoAdminControlSeeder::class);
 
-    $gym = Organization::query()->where('slug', 'adama-fitness')->firstOrFail();
+    $gym = Organization::query()->where('slug', 'jimma-fitness')->firstOrFail();
     $helper = User::query()->where('email', 'helper@platform.test')->firstOrFail();
 
     expect($helper->is_platform_admin)->toBeTrue()

@@ -59,14 +59,14 @@
 
         <section class="parties">
             <div>
-                <h2>{{ __('From') }}</h2>
+                <h2>{{ __('Issued by') }}</h2>
                 <strong>{{ $invoice->from_name }}</strong><br>
                 @if (filled($invoice->from_address)) {{ $invoice->from_address }}<br> @endif
                 @if (filled($invoice->from_phone)) {{ $invoice->from_phone }}<br> @endif
                 @if (filled($invoice->from_tin)) {{ __('TIN') }}: {{ $invoice->from_tin }} @endif
             </div>
             <div>
-                <h2>{{ __('To') }}</h2>
+                <h2>{{ __('Billed to') }}</h2>
                 <strong>{{ $gym->name }}</strong><br>
                 @if (filled($invoice->tin)) {{ __('TIN') }}: {{ $invoice->tin }} @endif
             </div>
@@ -101,7 +101,7 @@
                 @endif
                 @foreach ($extras as $extra)
                     <tr>
-                        <td>{{ __('Extra') }}: {{ $extra->name() }} · {{ trans_choice(':count month|:count months', $extra->months) }} × {{ $extra->monthly_price->format() }}</td>
+                        <td>{{ __('Extra (:extra)', ['extra' => $extra->name()]) }} · {{ trans_choice(':count month|:count months', $extra->months) }} × {{ $extra->monthly_price->format() }}</td>
                         <td class="amount">{{ $extra->amount->format() }}</td>
                     </tr>
                 @endforeach

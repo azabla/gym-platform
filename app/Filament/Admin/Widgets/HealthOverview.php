@@ -30,6 +30,7 @@ class HealthOverview extends StatsOverviewWidget
         $sms = SmsCounts::ofLast(1)[0];
         $states = array_count_values(array_column($health->commands(), 'state'));
         $wrong = ($states[SystemHealth::FAILED] ?? 0) + ($states[SystemHealth::LATE] ?? 0);
+        $notYet = $states[SystemHealth::NOT_YET] ?? 0;
         $hasRun = $wrong > 0 || isset($states[SystemHealth::ON_TIME]);
         $waitingSince = $jobs['oldest_waiting_since'];
         $isStuck = $waitingSince !== null && $waitingSince->lessThan(now()->subMinutes(SystemHealth::LONGEST_WAIT_MINUTES));
@@ -51,7 +52,12 @@ class HealthOverview extends StatsOverviewWidget
                 ->color($sms['failed'] > 0 ? 'warning' : 'success')
                 ->url(Health::getUrl()),
             Stat::make('Scheduled jobs late or failed', number_format($wrong))
-                ->description($hasRun ? ($wrong === 0 ? 'All on time' : 'See which on Health') : 'None has run yet')
+                ->description(match (true) {
+                    $wrong > 0 => 'See which on Health',
+                    ! $hasRun => 'None has run yet',
+                    $notYet > 0 => number_format($notYet).' not run yet',
+                    default => 'All on time',
+                })
                 ->descriptionIcon(Heroicon::OutlinedClock)
                 ->color(match (true) {
                     $wrong > 0 => 'danger',

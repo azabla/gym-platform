@@ -23,7 +23,7 @@ it('moves a small gym to a smaller plan with a class pass still in use, once, te
     $this->seed(DemoPackagesSeeder::class);
 
     $demo = Organization::query()->where('slug', 'demo-gym')->sole();
-    $gym = actingAsOrganization(Organization::query()->where('slug', 'adama-fitness')->sole());
+    $gym = actingAsOrganization(Organization::query()->where('slug', 'jimma-fitness')->sole());
     $packages = app(Packages::class);
 
     expect($packages->of($gym)->planName)->toBe('Starter')
@@ -41,5 +41,5 @@ it('leaves a database from before the plans differed as it is', function () {
 
     $this->seed(DemoPackagesSeeder::class);
 
-    expect(Organization::query()->where('slug', 'adama-fitness')->exists())->toBeFalse();
+    expect(Organization::query()->where('slug', 'jimma-fitness')->exists())->toBeFalse();
 });

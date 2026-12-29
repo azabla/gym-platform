@@ -2856,5 +2856,8 @@
     "No end date": "የሚያበቃበት ቀን የለውም",
     "Free": "ነፃ",
     "Of which extras": "ከዚህ ውስጥ በጥቅልዎ ላይ የተጨመሩ",
-    "What the platform added on top of your plan. See Platform plan.": "የሲስተሙ አስተዳዳሪዎች በጥቅልዎ ላይ የጨመሩት ነው። «የአገልግሎት ጥቅል» ገጽን ይመልከቱ።"
+    "What the platform added on top of your plan. See Platform plan.": "የሲስተሙ አስተዳዳሪዎች በጥቅልዎ ላይ የጨመሩት ነው። «የአገልግሎት ጥቅል» ገጽን ይመልከቱ።",
+    "Issued by": "ጠያቂ",
+    "Billed to": "ከፋይ",
+    "Extra (:extra)": "በጥቅሉ ላይ የተጨመረ (:extra)"
 }

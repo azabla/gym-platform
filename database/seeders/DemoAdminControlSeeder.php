@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Event;
 
 /**
  * More control for platform admins (ADR 0083): a support admin, Platform
- * Helper; two extras for Adama Fitness on Starter, Insights free for two
+ * Helper; two extras for Jimma Fitness on Starter, Insights free for two
  * months and room for 50 more members for 300 ETB a month; and two weeks of
  * SMS counts for the Health page. `make demo` runs it after the packages; it
  * adds nothing the second time, and messages nobody.
@@ -41,17 +41,17 @@ class DemoAdminControlSeeder extends Seeder
 
         $this->countSms();
 
-        $gym = Organization::query()->where('slug', 'adama-fitness')->first();
+        $gym = Organization::query()->where('slug', 'jimma-fitness')->first();
         $plan = $gym === null ? null : GymSubscription::of($gym)?->plan;
 
         if ($gym === null || $plan === null || in_array(Feature::Insights, $plan->features(), true) || $plan->limitOf(Limit::Members) === null) {
-            $this->command?->warn('Adama Fitness isn\'t on Starter, so it gets no extras. Run make fresh and make demo to see them.');
+            $this->command?->warn('Jimma Fitness isn\'t on Starter, so it gets no extras. Run make fresh and make demo to see them.');
 
             return;
         }
 
         if (GymExtra::query()->acrossOrganizations()->where('organization_id', $gym->getKey())->exists()) {
-            $this->command?->info('Adama Fitness has its extras already.');
+            $this->command?->info('Jimma Fitness has its extras already.');
 
             return;
         }
@@ -63,16 +63,16 @@ class DemoAdminControlSeeder extends Seeder
             GymExtra::give($gym, ExtraTerms::more(Limit::Members, 50, monthlyPrice: Money::of('300')), 'Growing, but Standard is too much for it yet.', $admin);
         }, [GymExtraGiven::class]);
 
-        $this->command?->info('Adama Fitness has Insights free for two months, and 50 more members for 300 ETB a month.');
+        $this->command?->info('Jimma Fitness has Insights free for two months, and 50 more members for 300 ETB a month.');
     }
 
     private function countSms(): void
     {
-        if (DB::table('sms_counts')->count() > 1) {
+        $today = CarbonImmutable::now('Africa/Addis_Ababa');
+
+        if (DB::table('sms_counts')->where('day', '<=', $today->subDays(14)->toDateString())->exists()) {
             return;
         }
-
-        $today = CarbonImmutable::now('Africa/Addis_Ababa');
 
         DB::table('sms_counts')->insertOrIgnore(array_map(fn (int $daysAgo): array => [
             'day' => $today->subDays($daysAgo)->toDateString(),

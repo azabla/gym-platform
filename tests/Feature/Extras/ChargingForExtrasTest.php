@@ -133,5 +133,5 @@ it('shows the extras on the owner\'s bill and on the printed invoice', function 
     $invoice = ($this->issue)();
     $this->get(route('platform-bill.invoice', $invoice->id))
         ->assertOk()
-        ->assertSeeTextInOrder(['3,000.00 ETB', '5% off for paying 3 months at once', '−150.00 ETB', 'Extra: Members: 50 more · 3 months × 300.00 ETB', '900.00 ETB', 'Total', '3,750.00 ETB', '489.13 ETB']);
+        ->assertSeeTextInOrder(['3,000.00 ETB', '5% off for paying 3 months at once', '−150.00 ETB', 'Extra (Members: 50 more) · 3 months × 300.00 ETB', '900.00 ETB', 'Total', '3,750.00 ETB', '489.13 ETB']);
 });

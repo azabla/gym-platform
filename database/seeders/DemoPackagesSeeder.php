@@ -34,7 +34,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
 /**
- * A small gym that moved to a smaller platform plan (ADR 0081): Adama
+ * A small gym that moved to a smaller platform plan (ADR 0081): Jimma
  * Fitness was on Standard, ran Yoga and sold a member 10 classes, and is on
  * Starter now that the month it paid for is over. So its staff finish the
  * classes that are left and start nothing new, and its owner sees what the
@@ -47,8 +47,8 @@ class DemoPackagesSeeder extends Seeder
     {
         $this->call(PlatformPlanSeeder::class);
 
-        if (Organization::query()->where('slug', 'adama-fitness')->exists()) {
-            $this->command?->info('Adama Fitness is already there.');
+        if (Organization::query()->where('slug', 'jimma-fitness')->exists()) {
+            $this->command?->info('Jimma Fitness is already there.');
 
             return;
         }
@@ -64,10 +64,10 @@ class DemoPackagesSeeder extends Seeder
         $now = CarbonImmutable::now();
 
         Event::fakeFor(fn () => DB::transaction(function () use ($currentOrganization, $starter, $now): void {
-            $gym = Organization::query()->create(['name' => 'Adama Fitness', 'slug' => 'adama-fitness']);
+            $gym = Organization::query()->create(['name' => 'Jimma Fitness', 'slug' => 'jimma-fitness']);
             $main = $currentOrganization->run($gym, fn (): Branch => $gym->branches()->create(['code' => 'MAIN', 'name' => 'Main Branch']));
-            $owner = $currentOrganization->run($gym, fn (): Staff => $this->staff($gym, 'Adama Fitness Owner', 'owner@adama-fitness.test', '+251911000040', StaffRole::Owner));
-            $currentOrganization->run($gym, fn () => $this->staff($gym, 'Adama Receptionist', 'frontdesk@adama-fitness.test', '+251911000041', StaffRole::Receptionist)->assignToBranches($main));
+            $owner = $currentOrganization->run($gym, fn (): Staff => $this->staff($gym, 'Jimma Fitness Owner', 'owner@jimma-fitness.test', '+251911000060', StaffRole::Owner));
+            $currentOrganization->run($gym, fn () => $this->staff($gym, 'Jimma Receptionist', 'frontdesk@jimma-fitness.test', '+251911000061', StaffRole::Receptionist)->assignToBranches($main));
             $admin = User::query()->where('email', 'billing@platform.test')->first() ?? $owner->user;
 
             // On Standard for a month that ended a few days ago.
@@ -88,7 +88,7 @@ class DemoPackagesSeeder extends Seeder
             });
         }), [PaymentRecorded::class, ClassPlaceGiven::class, GymInvoiceIssued::class, GymInvoicePaid::class, GymPlanChanged::class]);
 
-        $this->command?->info('Adama Fitness moved from Standard to Starter, with a class pass still in use.');
+        $this->command?->info('Jimma Fitness moved from Standard to Starter, with a class pass still in use.');
     }
 
     /**
@@ -105,7 +105,7 @@ class DemoPackagesSeeder extends Seeder
 
         $tenClasses = new ClassPassType(['name' => '10 classes', 'description' => 'Any group class, within 60 days.', 'classes_count' => 10, 'valid_days' => 60, 'price' => Money::of('1,500')]);
         $tenClasses->save();
-        $member = new Member(['full_name' => 'Liya Mekonnen', 'phone' => '0911000042']);
+        $member = new Member(['full_name' => 'Liya Mekonnen', 'phone' => '0911000062']);
         $member->homeBranch()->associate($main);
         $member->save();
         $pass = ClassPass::sell($member, $tenClasses, $main, $owner);
