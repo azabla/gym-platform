@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Staff;
 
 use App\Domains\Identity\Models\PasswordLink;
+use App\Domains\Organizations\Models\Staff;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Staff\SetStaffPasswordRequest;
 use Illuminate\Contracts\View\View;
@@ -34,7 +35,10 @@ class StaffPasswordController extends Controller
             return response()->view('staff-password.link-expired', status: Response::HTTP_GONE);
         }
 
-        return redirect()->route('staff.password.done');
+        // The platform's own admins, who work at no gym, sign in at /admin (ADR 0083).
+        $isOnlyAnAdmin = $link->user->is_platform_admin && ! Staff::query()->acrossOrganizations()->whereBelongsTo($link->user)->exists();
+
+        return redirect()->route('staff.password.done')->with('for_admin', $isOnlyAnAdmin);
     }
 
     public function done(): View

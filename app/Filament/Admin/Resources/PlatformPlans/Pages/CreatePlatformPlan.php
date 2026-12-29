@@ -6,6 +6,7 @@ namespace App\Filament\Admin\Resources\PlatformPlans\Pages;
 
 use App\Domains\PlatformBilling\Models\PlatformPlan;
 use App\Filament\Admin\Resources\PlatformPlans\PlatformPlanResource;
+use App\Filament\Admin\Support\AdminAccess;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -20,11 +21,12 @@ class CreatePlatformPlan extends CreateRecord
      */
     protected function handleRecordCreation(array $data): Model
     {
-        $plan = (new PlatformPlan(PlatformPlanResource::fieldsFrom($data)))
-            ->setToInclude(PlatformPlanResource::featuresFrom($data), PlatformPlanResource::limitsFrom($data));
-        $plan->save();
-
-        return $plan;
+        return PlatformPlan::add(
+            PlatformPlanResource::fieldsFrom($data),
+            PlatformPlanResource::featuresFrom($data),
+            PlatformPlanResource::limitsFrom($data),
+            AdminAccess::admin(),
+        );
     }
 
     protected function getRedirectUrl(): string

@@ -14,6 +14,7 @@ use App\Domains\PlatformBilling\Enums\GymBillStatus;
 use App\Domains\PlatformBilling\Exceptions\BillingRefused;
 use App\Domains\PlatformBilling\GymBills;
 use App\Domains\PlatformBilling\GymCharge;
+use App\Domains\PlatformBilling\Models\GymInvoiceExtra;
 use App\Domains\PlatformBilling\Models\GymSubscription;
 use App\Domains\PlatformBilling\Models\PlanRequest;
 use App\Domains\PlatformBilling\Models\PlatformPlan;
@@ -23,10 +24,10 @@ use App\Domains\Shared\Money\Exceptions\InvalidMoneyAmount;
 use App\Domains\Shared\Money\Money;
 use App\Filament\Admin\Resources\PlanRequests\PlanRequestResource;
 use App\Filament\Admin\Resources\PlatformPlans\PlatformPlanResource;
+use App\Filament\Admin\Support\AdminAccess;
 use App\Rules\ValidMoneyAmount;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
-use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
@@ -58,6 +59,7 @@ final class GymBilling
             ->label('Set up billing')
             ->icon(Heroicon::OutlinedBanknotes)
             ->color('primary')
+            ->authorize(AdminAccess::isFull(...))
             ->visible(fn (): bool => GymSubscription::of($gym) === null)
             ->modalIcon(Heroicon::OutlinedBanknotes)
             ->modalHeading(fn (): string => 'Bill '.$gym->name)
@@ -97,6 +99,7 @@ final class GymBilling
                         self::termsFrom($data),
                         $data['start'] === 'trial' ? (int) $data['trial_days'] : 0,
                         $data['start'] === 'date' ? CarbonImmutable::parse((string) $data['first_billing_day']) : null,
+                        self::admin(),
                     );
                 } catch (BillingRefused $refused) {
                     Notification::make()->danger()->title($refused->getMessage())->send();
@@ -113,6 +116,7 @@ final class GymBilling
             ->label('Change plan')
             ->icon(Heroicon::OutlinedAdjustmentsHorizontal)
             ->color('gray')
+            ->authorize(AdminAccess::isFull(...))
             ->visible(fn (): bool => GymSubscription::of($gym) !== null)
             ->modalIcon(Heroicon::OutlinedAdjustmentsHorizontal)
             ->modalHeading(fn (): string => 'Change how '.$gym->name.' is billed')
@@ -143,6 +147,7 @@ final class GymBilling
             ->label('Extend trial')
             ->icon(Heroicon::OutlinedGift)
             ->color('gray')
+            ->authorize(AdminAccess::isFull(...))
             ->visible(fn (): bool => GymSubscription::of($gym)?->isOnTrial($gym->today()) === true)
             ->modalIcon(Heroicon::OutlinedGift)
             ->modalHeading('Extend the free trial')
@@ -156,7 +161,7 @@ final class GymBilling
             ])
             ->action(function (array $data, Action $action) use ($gym): void {
                 try {
-                    GymSubscription::of($gym)?->extendTrial($gym, CarbonImmutable::parse((string) $data['until']));
+                    GymSubscription::of($gym)?->extendTrial($gym, CarbonImmutable::parse((string) $data['until']), self::admin());
                 } catch (BillingRefused $refused) {
                     Notification::make()->danger()->title($refused->getMessage())->send();
                     $action->halt();
@@ -176,6 +181,7 @@ final class GymBilling
                 ? 'Not billed. Set up billing to start sending invoices.'
                 : 'Prices include VAT. Changes apply from the next invoice.')
             ->icon(Heroicon::OutlinedBanknotes)
+            ->visible(AdminAccess::isFull(...))
             ->columns(['default' => 1, 'md' => 3])
             ->schema([
                 TextEntry::make('bill_status')
@@ -372,7 +378,8 @@ final class GymBilling
 
         $months = (int) $get('months_per_invoice');
         $branches = max(1, Branch::query()->acrossOrganizations()->where('organization_id', $gym->getKey())->count());
-        $charge = new GymCharge($monthly, $extra, $branches, $months, $plan->discountFor($months));
+        $startsOn = GymSubscription::of($gym)?->next_period_starts_on->max($gym->today()) ?? $gym->today();
+        $charge = new GymCharge($monthly, $extra, $branches, $months, $plan->discountFor($months), GymInvoiceExtra::totalOf(GymInvoiceExtra::linesFor($gym, $plan, $startsOn, $months)));
 
         return self::chargeLine($charge);
     }
@@ -433,7 +440,7 @@ final class GymBilling
             ->description(fn (Organization $record): string => match (true) {
                 GymSubscription::of($record) === null => 'It isn\'t billed, so it has every feature and no limits.',
                 app(Packages::class)->of($record)->trialEndsOn !== null => 'It is on its free trial, so it has every feature and no limits until the trial ends.',
-                default => 'From its plan. What a smaller plan lacks stays until the time already invoiced ends.',
+                default => 'From its plan and the extras below. What a smaller plan lacks stays until the time already invoiced ends.',
             })
             ->icon(Heroicon::OutlinedPuzzlePiece)
             ->columns(['default' => 1, 'md' => 3])
@@ -512,21 +519,19 @@ final class GymBilling
      */
     public static function admin(): User
     {
-        $admin = Filament::auth()->user();
-        abort_unless($admin instanceof User, 403);
-
-        return $admin;
+        return AdminAccess::admin();
     }
 
     public static function chargeLine(GymCharge $charge): string
     {
         return sprintf(
-            '%s for %d %s, %d %s (VAT inside: %s)',
+            '%s for %d %s, %d %s%s (VAT inside: %s)',
             $charge->total->format(),
             $charge->branches,
             $charge->branches === 1 ? 'branch' : 'branches',
             $charge->months,
             $charge->months === 1 ? 'month' : 'months',
+            $charge->extras->isZero() ? '' : ', with '.$charge->extras->format().' for its extras',
             $charge->vat->format(),
         );
     }

@@ -14,7 +14,8 @@ use Illuminate\Support\Timebox;
 /**
  * Staff who forgot their password ask for a link by SMS. Every number gets
  * the same answer, in the same time, so nobody can use this to find out who
- * works at a gym, and only staff numbers run up the SMS bill. See ADR 0019.
+ * works at a gym, and only the numbers of staff and platform admins run up
+ * the SMS bill. See ADR 0019 and ADR 0083.
  */
 class ForgotStaffPasswordController extends Controller
 {
@@ -35,7 +36,7 @@ class ForgotStaffPasswordController extends Controller
         $timebox->call(function () use ($phone): void {
             $user = User::query()->where('phone', $phone->e164)->first();
 
-            if ($user === null || ! Staff::query()->acrossOrganizations()->whereBelongsTo($user)->exists()) {
+            if ($user === null || ! ($user->is_platform_admin || Staff::query()->acrossOrganizations()->whereBelongsTo($user)->exists())) {
                 return;
             }
 

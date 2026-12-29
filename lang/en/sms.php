@@ -14,6 +14,11 @@ return [
 
     'password_reset' => 'Reset your :app staff password within 60 minutes: :url If you didn\'t ask for this, ignore it.',
 
+    // For the platform's own admins (ADR 0083).
+    'platform_admin_invite' => 'You were added as an admin of :app. Set your password within 7 days: :url',
+
+    'platform_admin_added' => 'You were added as an admin of :app. Sign in at :url with your phone and password.',
+
     'staff_added' => ':gym added you as staff on :app. Sign in at :url with your phone and password.',
 
 ];

@@ -53,7 +53,7 @@ final class Activity
      * Money is kept as its written amount ("2,500.00 ETB") and dates as
      * "2026-11-28", so the record reads the same however prices change.
      */
-    private static function stored(mixed $value): string|int|float|bool|null
+    public static function stored(mixed $value): string|int|float|bool|null
     {
         return match (true) {
             $value instanceof Money => $value->format(),

@@ -14,6 +14,7 @@ use App\Domains\PlatformBilling\Models\PlatformPlan;
 use App\Filament\Admin\Resources\Gyms\GymBilling;
 use App\Filament\Admin\Resources\Gyms\GymResource;
 use App\Filament\Admin\Resources\PlanRequests\Pages\ListPlanRequests;
+use App\Filament\Admin\Support\ChecksTheKindOfAdmin;
 use App\Filament\Staff\Support\Tables;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -36,6 +37,8 @@ use Livewire\Component;
  */
 class PlanRequestResource extends Resource
 {
+    use ChecksTheKindOfAdmin;
+
     protected static ?string $model = PlanRequest::class;
 
     protected static ?string $modelLabel = 'plan request';
@@ -43,8 +46,6 @@ class PlanRequestResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedHandRaised;
 
     protected static ?int $navigationSort = 3;
-
-    protected static bool $shouldSkipAuthorization = true;
 
     /** @var array<string, string> */
     private const STATUSES = ['waiting' => 'Waiting', 'accepted' => 'Accepted', 'declined' => 'Declined', 'withdrawn' => 'Withdrawn'];

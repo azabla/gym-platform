@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Identity\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Domains\Identity\Enums\PlatformRole;
 use App\Domains\Identity\SignIns;
 use App\Domains\Shared\Language\Language;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
@@ -25,6 +26,9 @@ use Laravel\Sanctum\PersonalAccessToken;
  * Someone who can sign in: staff with their phone (or, for older accounts,
  * email) and a password (ADR 0019), members of a gym with a code sent to
  * their phone (ADR 0010). Every user has an email or a phone number.
+ *
+ * @property bool $is_platform_admin
+ * @property PlatformRole|null $platform_role
  */
 #[Fillable(['name', 'email', 'phone', 'password', 'message_language'])]
 #[Hidden(['password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes'])]
@@ -45,16 +49,33 @@ class User extends Authenticatable
     protected $attributes = [
         'message_language' => 'en',
         'is_platform_admin' => false,
+        'platform_role' => null,
     ];
 
     /**
-     * Make the user a platform admin, or stop them being one. Platform
-     * admins open the admin panel, across every gym; only the
-     * platform:admins command calls this (ADR 0042).
+     * Make the user a platform admin of a kind, or stop them being one.
+     * Platform admins open the admin panel, across every gym (ADR 0042);
+     * only PlatformAdmins calls this, which logs it (ADR 0083).
      */
-    public function makePlatformAdmin(bool $isAdmin = true): void
+    public function makePlatformAdmin(bool $isAdmin = true, PlatformRole $role = PlatformRole::Full): void
     {
-        $this->forceFill(['is_platform_admin' => $isAdmin])->save();
+        $this->forceFill(['is_platform_admin' => $isAdmin, 'platform_role' => $isAdmin ? $role : null])->save();
+    }
+
+    /**
+     * Whether they do everything in the admin panel, not only support.
+     */
+    public function isFullPlatformAdmin(): bool
+    {
+        return $this->is_platform_admin && $this->platform_role === PlatformRole::Full;
+    }
+
+    /**
+     * Forget their authenticator app and recovery codes.
+     */
+    public function forgetAuthenticator(): void
+    {
+        $this->forceFill(['app_authentication_secret' => null, 'app_authentication_recovery_codes' => null])->save();
     }
 
     /**
@@ -145,6 +166,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'message_language' => Language::class,
             'is_platform_admin' => 'boolean',
+            'platform_role' => PlatformRole::class,
         ];
     }
 }

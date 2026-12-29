@@ -10,7 +10,8 @@ use InvalidArgumentException;
 /**
  * What a gym is charged for one invoice (ADR 0045): the first branch at the
  * monthly price, each extra branch at its own price, times the months the
- * invoice covers, less the discount for paying that many months at once.
+ * invoice covers, less the discount for paying that many months at once; and
+ * the extras it is charged for, which that discount leaves alone (ADR 0083).
  * Prices include VAT, so the VAT is the part of the total it already holds.
  */
 final readonly class GymCharge
@@ -27,6 +28,8 @@ final readonly class GymCharge
 
     public Money $discount;
 
+    public Money $extras;
+
     public Money $total;
 
     public Money $vat;
@@ -37,6 +40,7 @@ final readonly class GymCharge
         public int $branches,
         public int $months,
         public int $discountPercent,
+        ?Money $extras = null,
     ) {
         if ($branches < 1) {
             throw new InvalidArgumentException('A gym is charged for at least one branch.');
@@ -53,7 +57,8 @@ final readonly class GymCharge
         $this->perMonth = $monthlyPrice->add($extraBranchPrice->multiply($branches - 1));
         $this->beforeDiscount = $this->perMonth->multiply($months);
         $this->discount = $this->beforeDiscount->percentage($discountPercent * 100);
-        $this->total = $this->beforeDiscount->subtract($this->discount);
+        $this->extras = $extras ?? Money::zero($monthlyPrice->currency);
+        $this->total = $this->beforeDiscount->subtract($this->discount)->add($this->extras);
         $this->vat = Money::ofMinor(
             intdiv($this->total->minor * self::VAT_PERCENT * 2 + (100 + self::VAT_PERCENT), 2 * (100 + self::VAT_PERCENT)),
             $this->total->currency,

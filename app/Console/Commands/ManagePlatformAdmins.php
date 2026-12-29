@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Domains\Identity\Enums\PasswordLinkPurpose;
+use App\Domains\Identity\Enums\PlatformRole;
 use App\Domains\Identity\Models\PasswordLink;
 use App\Domains\Identity\Models\User;
+use App\Domains\Organizations\Platform\PlatformAdmins;
 use App\Domains\Shared\PhoneNumber\Exceptions\InvalidPhoneNumber;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
 use Illuminate\Console\Command;
@@ -21,7 +23,8 @@ class ManagePlatformAdmins extends Command
     protected $signature = 'platform:admins
         {action : add, remove, list or reset-2fa}
         {--phone= : The person\'s phone, which they sign in with}
-        {--name= : Their name, for someone who has no account yet}';
+        {--name= : Their name, for someone who has no account yet}
+        {--role=full : full, or support for one who only sees and helps gyms}';
 
     /**
      * The console command description.
@@ -31,8 +34,9 @@ class ManagePlatformAdmins extends Command
     protected $description = 'Add, remove or list the platform admins, who open the admin panel at /admin, or reset the authenticator app of one who lost their phone';
 
     /**
-     * Execute the console command. The only way anyone becomes a platform
-     * admin: never from a gym or a panel (ADR 0042).
+     * Execute the console command. It makes the first platform admin, and is
+     * there for emergencies; after that, full admins use the Admins page
+     * (ADR 0083). What it does is logged as done on the server.
      */
     public function handle(): int
     {
@@ -47,6 +51,12 @@ class ManagePlatformAdmins extends Command
 
     private function add(): int
     {
+        $role = PlatformRole::tryFrom((string) $this->option('role'));
+
+        if ($role === null) {
+            return $this->refuse('Choose full or support for --role.');
+        }
+
         $phone = $this->phone();
 
         if ($phone === null) {
@@ -55,17 +65,17 @@ class ManagePlatformAdmins extends Command
 
         $user = User::query()->where('phone', $phone->e164)->first();
 
-        if ($user === null) {
-            $name = $this->option('name') ?? $this->ask('Their name');
+        $name = $user === null ? ($this->option('name') ?? $this->ask('Their name')) : $user->name;
 
-            if (! is_string($name) || trim($name) === '') {
-                return $this->refuse('Give their name with --name.');
-            }
-
-            $user = User::forPhone($phone, trim($name));
+        if (! is_string($name) || trim($name) === '') {
+            return $this->refuse('Give their name with --name.');
         }
 
-        $user->makePlatformAdmin();
+        if ($user !== null && $user->is_platform_admin) {
+            PlatformAdmins::changeRole($user, $role, null);
+        } else {
+            $user = PlatformAdmins::add($phone, $name, $role, null);
+        }
 
         if ($user->password === null) {
             $token = PasswordLink::issue($user, PasswordLinkPurpose::Invite);
@@ -94,7 +104,7 @@ class ManagePlatformAdmins extends Command
             return $this->refuse('No platform admin has this phone.');
         }
 
-        $user->makePlatformAdmin(false);
+        PlatformAdmins::remove($user, null);
         $this->info("{$user->name} is no longer a platform admin.");
 
         return self::SUCCESS;
@@ -118,7 +128,7 @@ class ManagePlatformAdmins extends Command
             return $this->refuse('No platform admin has this phone.');
         }
 
-        $user->forceFill(['app_authentication_secret' => null, 'app_authentication_recovery_codes' => null])->save();
+        PlatformAdmins::resetAuthenticator($user, null);
         $this->info("{$user->name} sets up a new authenticator app the next time they sign in at /admin.");
 
         return self::SUCCESS;
@@ -126,7 +136,7 @@ class ManagePlatformAdmins extends Command
 
     private function listAdmins(): int
     {
-        $admins = User::query()->where('is_platform_admin', true)->orderBy('name')->get(['name', 'phone', 'email']);
+        $admins = User::query()->where('is_platform_admin', true)->orderBy('name')->get(['name', 'phone', 'email', 'platform_role']);
 
         if ($admins->isEmpty()) {
             $this->info('There are no platform admins yet. Add one with: php artisan platform:admins add --phone=… --name=…');
@@ -134,7 +144,7 @@ class ManagePlatformAdmins extends Command
             return self::SUCCESS;
         }
 
-        $this->table(['Name', 'Phone', 'Email'], $admins->map(fn (User $admin): array => [$admin->name, $admin->phone, $admin->email])->all());
+        $this->table(['Name', 'Phone', 'Email', 'Kind'], $admins->map(fn (User $admin): array => [$admin->name, $admin->phone, $admin->email, $admin->platform_role?->label()])->all());
 
         return self::SUCCESS;
     }

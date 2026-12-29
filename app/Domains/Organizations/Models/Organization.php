@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domains\Organizations\Models;
 
+use App\Domains\Activity\Enums\PlatformAction;
+use App\Domains\Activity\PlatformLog;
 use App\Domains\Identity\Models\PasswordLink;
 use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Enums\StaffRole;
@@ -49,14 +51,17 @@ class Organization extends Model
      * owner then gets an SMS to set their password, or to sign in with the
      * one they have, and adds the rest of the staff themselves. See
      * ADR 0019 and ADR 0042.
+     *
+     * @param  User|null  $by  the platform admin, or null for a command on the server
      */
-    public static function open(NewGym $newGym): Staff
+    public static function open(NewGym $newGym, ?User $by = null): Staff
     {
         $gym = new self(['name' => $newGym->name, 'slug' => $newGym->slug, 'message_language' => $newGym->messageLanguage]);
         $gym->forceFill(['timezone' => $newGym->timezone]);
 
-        $owner = DB::transaction(function () use ($gym, $newGym): Staff {
+        $owner = DB::transaction(function () use ($gym, $newGym, $by): Staff {
             $gym->save();
+            PlatformLog::record(PlatformAction::GymOpened, $by, $gym, ['name' => $gym->name, 'slug' => $gym->slug]);
 
             return app(CurrentOrganization::class)->run($gym, function () use ($gym, $newGym): Staff {
                 $gym->branches()->create(['name' => $newGym->branchName, 'code' => 'MAIN']);
@@ -90,9 +95,43 @@ class Organization extends Model
      * it is the gym's address in links, the apps and printed QR codes.
      * See ADR 0042.
      */
-    public function changeDetails(string $name, string $timezone, Language $messageLanguage): void
+    public function changeDetails(string $name, string $timezone, Language $messageLanguage, ?User $by = null): void
     {
-        $this->forceFill(['name' => $name, 'timezone' => $timezone, 'message_language' => $messageLanguage])->save();
+        DB::transaction(function () use ($name, $timezone, $messageLanguage, $by): void {
+            $gym = self::query()->lockForUpdate()->findOrFail($this->getKey());
+            $changes = PlatformLog::changes(
+                ['name' => $gym->name, 'timezone' => $gym->timezone, 'message_language' => $gym->message_language->value],
+                ['name' => $name, 'timezone' => $timezone, 'message_language' => $messageLanguage->value],
+            );
+
+            $this->forceFill(['name' => $name, 'timezone' => $timezone, 'message_language' => $messageLanguage])->save();
+
+            if ($changes !== []) {
+                PlatformLog::record(PlatformAction::GymEdited, $by, $this, $changes);
+            }
+        });
+    }
+
+    /**
+     * Send the first owner their link to set a password again, if they have
+     * none yet. Earlier links stop working.
+     *
+     * @return bool whether it was sent
+     */
+    public function inviteOwnerAgain(User $by): bool
+    {
+        $owner = $this->firstOwner();
+
+        if ($owner === null || $owner->user->password !== null) {
+            return false;
+        }
+
+        DB::transaction(function () use ($owner, $by): void {
+            PlatformLog::record(PlatformAction::OwnerInvited, $by, $this);
+            PasswordLink::invite($owner->user, $this->name);
+        });
+
+        return true;
     }
 
     /**
@@ -124,6 +163,7 @@ class Organization extends Model
             ])->save();
 
             $this->forceFill(['suspended_at' => $now])->save();
+            PlatformLog::record(PlatformAction::GymPaused, $by, $this, ['reason' => trim($reason)]);
         });
     }
 
@@ -152,6 +192,7 @@ class Organization extends Model
                 ->update(['resumed_at' => CarbonImmutable::now(), 'resumed_by_user_id' => $by->getKey(), 'resume_note' => blank($note) ? null : trim((string) $note)]);
 
             $this->forceFill(['suspended_at' => null])->save();
+            PlatformLog::record(PlatformAction::GymResumed, $by, $this, ['note' => blank($note) ? null : trim((string) $note)]);
             $this->announceResumed($gym->suspended_at);
         });
     }
@@ -199,6 +240,8 @@ class Organization extends Model
                 'erase_on' => $this->today()->addDays(self::DAYS_UNTIL_ERASED),
             ])->save();
 
+            PlatformLog::record(PlatformAction::GymClosed, $by, $this, ['reason' => trim($reason)]);
+
             GymClosed::dispatch($this);
         });
     }
@@ -228,6 +271,7 @@ class Organization extends Model
                 ->update(['resumed_at' => CarbonImmutable::now(), 'resumed_by_user_id' => $by->getKey(), 'resume_note' => blank($note) ? 'Reopened.' : trim((string) $note)]);
 
             $this->forceFill(['suspended_at' => null, 'closed_at' => null, 'erase_on' => null])->save();
+            PlatformLog::record(PlatformAction::GymReopened, $by, $this, ['note' => blank($note) ? null : trim((string) $note)]);
             $this->announceResumed($gym->suspended_at);
         });
     }

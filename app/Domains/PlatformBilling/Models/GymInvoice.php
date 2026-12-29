@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Domains\PlatformBilling\Models;
 
 use App\Casts\AsMoney;
+use App\Domains\Activity\Enums\PlatformAction;
+use App\Domains\Activity\PlatformLog;
 use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
@@ -30,7 +32,8 @@ use Illuminate\Support\Facades\DB;
  * One invoice from the platform to a gym (ADR 0045), for a period of 1, 3, 6
  * or 12 months. It is issued 7 days before the period starts, is due on its
  * first day, and pauses the gym if still unpaid on its pause day. It keeps
- * the plan, branches and prices it was issued with; a wrong one is voided,
+ * the plan, branches and prices it was issued with, and who issued it (ADR
+ * 0083); a wrong one is voided,
  * and the latest one voided is issued again on the next run.
  *
  * @property int $number
@@ -49,6 +52,10 @@ use Illuminate\Support\Facades\DB;
  * @property Money $total
  * @property Money $vat
  * @property string|null $tin
+ * @property string $from_name the platform's name when it was issued, as the next three
+ * @property string|null $from_tin
+ * @property string|null $from_address
+ * @property string|null $from_phone
  * @property CarbonImmutable|null $paid_at
  * @property CarbonImmutable|null $voided_at
  * @property CarbonImmutable|null $paused_gym_at
@@ -113,7 +120,9 @@ class GymInvoice extends Model
             }
 
             $branches = max(1, Branch::query()->acrossOrganizations()->where('organization_id', $gym->getKey())->count());
-            $charge = $subscription->charge($branches);
+            $extras = $subscription->nextExtras();
+            $charge = $subscription->charge($branches, $extras);
+            $platform = PlatformDetails::current();
             $endsOn = $startsOn->addMonthsNoOverflow($subscription->months_per_invoice)->subDay();
 
             $invoice = new self;
@@ -135,7 +144,15 @@ class GymInvoice extends Model
                 'total' => $charge->total,
                 'vat' => $charge->vat,
                 'tin' => $subscription->tin,
+                'from_name' => $platform->name,
+                'from_tin' => $platform->tin,
+                'from_address' => $platform->address,
+                'from_phone' => $platform->phone,
             ])->save();
+
+            foreach ($extras as $extra) {
+                $extra->forceFill(['gym_invoice_id' => $invoice->getKey()])->save();
+            }
 
             $subscription->forceFill(['next_period_starts_on' => $endsOn->addDay()])->save();
 
@@ -169,6 +186,7 @@ class GymInvoice extends Model
             }
 
             $this->forceFill(['voided_at' => CarbonImmutable::now(), 'voided_by_user_id' => $by->getKey(), 'void_reason' => trim($reason)])->save();
+            PlatformLog::record(PlatformAction::InvoiceVoided, $by, $this->organization, ['invoice' => $this->reference(), 'total' => $this->total, 'reason' => trim($reason)]);
 
             $subscription = GymSubscription::query()->acrossOrganizations()->where('organization_id', $this->organization_id)->lockForUpdate()->first();
 
@@ -229,6 +247,13 @@ class GymInvoice extends Model
                 'paid_on' => $paidOn,
                 'recorded_by_user_id' => $by->getKey(),
             ])->save();
+            PlatformLog::record(PlatformAction::InvoicePaymentRecorded, $by, $this->organization, [
+                'invoice' => $this->reference(),
+                'amount' => $amount,
+                'method' => $method->label(),
+                'reference' => $reference,
+                'paid_on' => $paidOn,
+            ]);
 
             if ($invoice->balance()->isZero()) {
                 $this->forceFill(['paid_at' => CarbonImmutable::now()])->save();
@@ -344,7 +369,8 @@ class GymInvoice extends Model
             throw BillingRefused::graceNotLater();
         }
 
-        DB::transaction(function () use ($pausesOn, $by): void {
+        DB::transaction(function () use ($pausesOn, $by, $gym): void {
+            PlatformLog::record(PlatformAction::InvoiceGivenTime, $by, $gym, ['invoice' => $this->reference(), 'until' => $pausesOn, 'until_was' => $this->pauses_on]);
             self::query()->acrossOrganizations()->whereKey($this->getKey())->update(['pauses_on' => $pausesOn->toDateString(), 'paused_gym_at' => null]);
             $this->refresh();
             $this->resumeGymIfSettled('Given until '.$pausesOn->format('j M Y').' to pay '.$this->reference(), $by);
@@ -421,6 +447,16 @@ class GymInvoice extends Model
     public function plan(): BelongsTo
     {
         return $this->belongsTo(PlatformPlan::class, 'platform_plan_id');
+    }
+
+    /**
+     * The extras it charges for (ADR 0083).
+     *
+     * @return HasMany<GymInvoiceExtra, $this>
+     */
+    public function extras(): HasMany
+    {
+        return $this->hasMany(GymInvoiceExtra::class)->orderBy('id');
     }
 
     /** @return BelongsTo<User, $this> */

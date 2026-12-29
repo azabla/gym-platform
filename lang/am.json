@@ -2849,5 +2849,15 @@
     "Nobody checks out, so how many are inside is an estimate.": "አባላት ሲወጡ አይመዘገብም፤ ስለዚህ ውስጥ ያሉት ቁጥር ግምት ነው።",
     "Reminders to members": "ለአባላት የሚላኩ ማስታወሻዎች",
     "By push and in the app, each once. Reminders of what is due also go by SMS to members without the app.": "በስልክ ማሳወቂያና በመተግበሪያው፣ እያንዳንዱ አንድ ጊዜ ይላካል። የክፍያ ማስታወሻዎች መተግበሪያው ለሌላቸው አባላት በኤስኤምኤስም ይላካሉ።",
-    "Reminders of what is due to be paid": "ሊከፈል የሚገባ ክፍያ ማስታወሻዎች"
+    "Reminders of what is due to be paid": "ሊከፈል የሚገባ ክፍያ ማስታወሻዎች",
+    ":what: :count more": ":what፦ :count ተጨማሪ",
+    "Added on top of your plan": "በጥቅልዎ ላይ የተጨመሩ",
+    "The platform gave these to your gym. One with a price is on your invoices, on a line of its own, while your plan doesn't include it.": "እነዚህን የሲስተሙ አስተዳዳሪዎች ለጂምዎ ሰጥተዋል። ዋጋ ያለው ጥቅልዎ እስካላካተተው ድረስ በክፍያ መጠየቂያዎችዎ ላይ በራሱ መስመር ይታያል።",
+    "No end date": "የሚያበቃበት ቀን የለውም",
+    "Free": "ነፃ",
+    "Of which extras": "ከዚህ ውስጥ በጥቅልዎ ላይ የተጨመሩ",
+    "What the platform added on top of your plan. See Platform plan.": "የሲስተሙ አስተዳዳሪዎች በጥቅልዎ ላይ የጨመሩት ነው። «የአገልግሎት ጥቅል» ገጽን ይመልከቱ።",
+    "Issued by": "ጠያቂ",
+    "Billed to": "ከፋይ",
+    "Extra (:extra)": "በጥቅሉ ላይ የተጨመረ (:extra)"
 }

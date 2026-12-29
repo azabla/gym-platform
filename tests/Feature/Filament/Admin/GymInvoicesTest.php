@@ -16,6 +16,7 @@ use Livewire\Livewire;
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-11-20 10:00', 'Africa/Addis_Ababa'));
+    config(['platform.name' => 'Gym Platform PLC', 'platform.tin' => '0099887766', 'platform.pay_to' => ['CBE: 1000123456789']]);
     $this->admin = actingAsPlatformAdminInPanel();
     $plan = PlatformPlan::factory()->create(['name' => 'Standard']);
     $this->gym = Organization::factory()->create(['name' => 'Demo Gym', 'timezone' => 'Africa/Addis_Ababa']);
@@ -107,8 +108,6 @@ it('shows what each gym owes and its bill in the gym list', function () {
 });
 
 it('shows the invoice to print, to platform admins only', function () {
-    config(['platform.name' => 'Gym Platform PLC', 'platform.tin' => '0099887766', 'platform.pay_to' => ['CBE: 1000123456789']]);
-
     $this->get(route('platform-bill.invoice', $this->overdue->getKey()))
         ->assertOk()
         ->assertSee(['Invoice INV-000001', 'Gym Platform PLC', '0099887766', 'Demo Gym', '2,000.00 ETB', '260.87 ETB', 'CBE: 1000123456789']);

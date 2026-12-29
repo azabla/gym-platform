@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domains\Identity\Enums\PlatformRole;
 use App\Domains\Identity\Models\PasswordLink;
 use App\Domains\Identity\Models\User;
 
@@ -58,4 +59,15 @@ it('refuses a bad phone, an unknown admin and an unknown action', function () {
 
 it('never makes anyone a platform admin by default', function () {
     expect(User::factory()->create()->is_platform_admin)->toBeFalse();
+});
+
+it('makes a support admin, changes the kind of one there is, and refuses an unknown kind', function () {
+    $this->artisan('platform:admins', ['action' => 'add', '--phone' => '0911223344', '--name' => 'Selam Tadesse', '--role' => 'support'])->assertSuccessful();
+    $selam = User::query()->where('phone', '+251911223344')->sole();
+    expect($selam->platform_role)->toBe(PlatformRole::Support);
+
+    $this->artisan('platform:admins', ['action' => 'add', '--phone' => '0911223344'])->assertSuccessful();
+    expect($selam->refresh()->isFullPlatformAdmin())->toBeTrue();
+
+    $this->artisan('platform:admins', ['action' => 'add', '--phone' => '0911223344', '--role' => 'boss'])->assertFailed();
 });

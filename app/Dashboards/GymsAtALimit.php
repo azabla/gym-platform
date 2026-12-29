@@ -10,24 +10,28 @@ use App\Domains\PlatformBilling\PackageOfSubscription;
 
 /**
  * The gyms with as many members, branches or staff as their platform plan
- * allows, or more (ADR 0081): those to offer a bigger plan. Members who
- * renew are never refused, so a gym can be over.
+ * allows with its extras, or more (ADR 0081), or near it (ADR 0083): those
+ * to offer a bigger plan. Members who renew are never refused, so a gym can
+ * be over.
  *
  * @phpstan-import-type Figures from GymFigures
  */
 final readonly class GymsAtALimit
 {
+    /** From how much of a limit a gym is near it, in percent. */
+    public const NEAR = 80;
+
     public function __construct(private PackageOfSubscription $packages, private GymFigures $figures) {}
 
     /**
-     * Each limit the gyms are at or over, such as "Members 312 of 300", by
+     * Each limit the gyms have reached this much of, such as "Members 312 of 300", by
      * gym id, for those at any.
      *
      * @param  iterable<Organization>  $gyms
      * @param  array<int, Figures>  $figures  the same gyms'
      * @return array<int, list<string>>
      */
-    public function among(iterable $gyms, array $figures): array
+    public function among(iterable $gyms, array $figures, int $percent = 100): array
     {
         $reached = [];
 
@@ -40,7 +44,7 @@ final readonly class GymsAtALimit
                     Limit::Staff => $figures[$id]['staff'],
                 };
 
-                if ($most !== null && $now >= $most) {
+                if ($most !== null && $now * 100 >= $most * $percent) {
                     $reached[$id][] = sprintf('%s %s of %s', $limit->shortLabel(), number_format($now), number_format($most));
                 }
             }
@@ -50,14 +54,14 @@ final readonly class GymsAtALimit
     }
 
     /**
-     * The ids of every open gym at or over a limit.
+     * The ids of every open gym that has reached this much of a limit.
      *
      * @return list<int>
      */
-    public function ids(): array
+    public function ids(int $percent = 100): array
     {
         $gyms = Organization::query()->whereNull('closed_at')->get();
 
-        return array_keys($this->among($gyms, $this->figures->of($gyms)));
+        return array_keys($this->among($gyms, $this->figures->of($gyms), $percent));
     }
 }

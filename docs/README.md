@@ -23,11 +23,11 @@ app/Domains/Billing/       Payments and refunds for memberships, training, class
 app/Domains/Notifications/ Sending messages: SMS through AfroMessage, or to the log in development
 app/Domains/Announcements/ Announcements from a gym to its members, now or scheduled
 app/Domains/Imports/       Bringing in the members a gym had before joining, from a CSV file, with their memberships and what they paid
-app/Domains/Activity/      The money log: who did what with a gym's money, written in the same transaction as each action, never changed
-app/Domains/PlatformBilling/ What the platform charges gyms: plans and what they include, each gym's subscription, requests for another plan, invoices, payments, reminders and pausing for an unpaid bill
+app/Domains/Activity/      The money log: who did what with a gym's money, written in the same transaction as each action, never changed; and the platform admins' log
+app/Domains/PlatformBilling/ What the platform charges gyms: plans and what they include, each gym's subscription, requests for another plan, extras for one gym, invoices, payments, reminders and pausing for an unpaid bill; the platform's own details
 app/Http/                  The API: controllers, form requests, middleware and resources (v1); Me/ folders hold the members app's side
 app/Filament/Staff/        The staff panel at /staff (Filament): its user, tenant middleware, dashboard, widgets and lists
-app/Filament/Admin/        The admin panel at /admin, for platform admins: every gym, its figures, opening, pausing and closing gyms, support visits; signed in with an authenticator app (English)
+app/Filament/Admin/        The admin panel at /admin, for platform admins: every gym, its figures, opening, pausing and closing gyms, extras, support visits, admins and their log, income, use and the system's health; signed in with an authenticator app (English)
 app/Filament/Concerns/     What both panels share, such as signing in with a phone
 app/Dashboards/            Figures drawn from several domains, shared by the API and the staff panel
 app/Audiences/             Who is in a saved audience: its rules as a query on members, at a staff member's branches (ADR 0065)
@@ -73,7 +73,9 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Report | A CSV file of the gym's payments, memberships sold, check-ins or members, for a period and the staff member's branches, from the API or the panel's lists. Who may download each one depends on the role (ADR 0024). |
 | Insight | A month-by-month figure owners look at: revenue by plan and method, renewals and churn (renewed within 14 days, lapsed or waiting), busiest hours, and members and visit packs. On the panel's Insights page as charts with tables, as CSV and in the staff API, each for the roles it is for (ADR 0040). |
 | Staff panel | The website at /staff where staff sign in with their phone and password, choose a gym, see its dashboard and lists, work the front desk (members, sales, freezes, payments and check-ins), and, as owners and managers, manage the staff and set up the gym: plans, branches, opening hours and announcements (ADRs 0017 to 0019 and 0023). |
-| Platform admin | Someone who runs the platform itself, made only by `php artisan platform:admins`. They open the admin panel at /admin to see every gym's figures, open gyms, pause and close them, but never see a gym's members or payments except on a read-only support visit. They sign in with a code from an authenticator app as well as their password (ADR 0042, ADR 0048). |
+| Platform admin | Someone who runs the platform itself, added by a full admin in the panel, or on the server with `php artisan platform:admins`. They open the admin panel at /admin to see every gym's figures, open gyms, pause and close them, but never see a gym's members or payments except on a read-only support visit. They sign in with a code from an authenticator app as well as their password (ADR 0042, ADR 0048). |
+| Full admin, support admin | The two kinds of platform admin: a full admin does everything; a support admin sees gyms, their use and the system's health, opens support visits and resends an owner's invite, but no prices, income or changes (ADR 0083). |
+| Admin log | What platform admins did, with what it was before, kept for good; full admins read it, also as History on a gym's page (ADR 0083). |
 | Member import | A CSV file of the members a gym had before joining, uploaded by an owner or manager: each row is checked and shown first, then the ready ones are imported with their memberships and what they paid; duplicates are skipped (ADR 0044). |
 | Money brought in | What a member paid before their gym joined, recorded by a member import as a payment of method `brought_in`. It counts towards what they owe, never as money taken (ADR 0044). |
 | Paused gym | A gym the platform has stopped for now, keeping everything: its staff can't sign in, its API and members app answer `403 GYM_PAUSED`, the door refuses and it sends nothing, until it is resumed (ADR 0043). An admin pauses it, or the platform does for an unpaid bill and reopens it once paid (ADR 0045). On resuming, every membership gets back the paused days it had (ADR 0048). |
@@ -90,6 +92,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Included, finishing, not included | Where a gym stands with a feature a platform plan may leave out: it has it; its plan lacks it but it has records to see and finish, with nothing new started; or it is hidden (ADR 0081). |
 | Gym's numbers (rules) | What owners set for the whole gym: how late members may cancel, when reminders go out, how long codes last, and how the door counts (ADR 0082). |
 | Switched off by the gym | A feature the plan includes but the owners don't use: finished while something in it is open, then hidden, until they switch it on again (ADR 0082). |
+| Extra | A feature its plan lacks, or room for more members, branches or staff, that the platform gives one gym on top of its plan, until a day or with no end, free or for a price a month on its invoices (ADR 0083). |
 | Plan request | An owner asking the platform for another platform plan, until an admin accepts or declines it or the owner takes it back (ADR 0081). |
 | Money log | Who did what with a gym's money: payments, refunds and voids, sales and cancellations, discounts, payment links, plan prices, promo codes and cash counts, each with what changed. Flagged entries are the ones an owner checks first. Owners and managers read it on the Activity page and in each record's History (ADR 0046). |
 | Cash count | A staff member's count, at the end of a shift, of the cash they took at a branch since their last count: what they should have, what they counted, and a note when it is off. Owners and managers mark it checked (ADR 0046). |
@@ -265,6 +268,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0080](adr/0080-staff-pay.md) | Staff pay: salaries or hourly rates with sessions on top, amounts suggested from the hours, prepared by the accountant and approved by an owner, optional income tax and pension, advances, and payslips only the person sees |
 | [0081](adr/0081-platform-packages.md) | What each platform plan includes: features and limits, new ones at once and lost ones when the paid time ends, finishing what is there, and owners asking for another plan |
 | [0082](adr/0082-gym-settings.md) | Gym settings: owners set the gym's own numbers for cancelling, reminders, codes and the door, and switch off the features the gym doesn't use |
+| [0083](adr/0083-admin-control.md) | Admin control: extras for one gym and their charge, full and support admins, the admin log, the platform's details, and figures for income, use and health |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 

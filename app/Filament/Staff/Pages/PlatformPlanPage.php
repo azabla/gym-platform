@@ -14,6 +14,7 @@ use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\PlatformBilling\Enums\PlanRequestOutcome;
 use App\Domains\PlatformBilling\Exceptions\PlanRequestRefused;
 use App\Domains\PlatformBilling\GymCharge;
+use App\Domains\PlatformBilling\Models\GymExtra;
 use App\Domains\PlatformBilling\Models\GymSubscription;
 use App\Domains\PlatformBilling\Models\PlanRequest;
 use App\Domains\PlatformBilling\Models\PlatformPlan;
@@ -68,6 +69,7 @@ class PlatformPlanPage extends Page
         return $schema->components([
             self::requestSection($gym, $request),
             self::whatItHas($gym, $subscription),
+            self::extras($gym),
             self::limits(),
             ...($subscription === null ? [] : [self::plans($gym, $subscription, $request)]),
         ]);
@@ -130,6 +132,27 @@ class PlatformPlanPage extends Page
                 ->badge()
                 ->color(self::colorOf($feature, $gym))
                 ->helperText(__($feature->description())), Feature::cases()));
+    }
+
+    /**
+     * What the platform added on top of the plan (ADR 0083).
+     */
+    private static function extras(Organization $gym): Section
+    {
+        $extras = GymExtra::runningAt($gym);
+
+        return Section::make(__('Added on top of your plan'))
+            ->key('extras')
+            ->description(__('The platform gave these to your gym. One with a price is on your invoices, on a line of its own, while your plan doesn\'t include it.'))
+            ->icon(Heroicon::OutlinedGift)
+            ->visible($extras !== [])
+            ->columns(['default' => 1, 'md' => 2, 'xl' => 3])
+            ->schema(array_map(fn (GymExtra $extra): TextEntry => TextEntry::make('extra_'.$extra->id)
+                ->label($extra->name())
+                ->state($extra->ends_on === null ? __('No end date') : __('Until :date', ['date' => Dates::long($extra->ends_on)]))
+                ->badge()
+                ->color($extra->ends_on === null ? 'success' : 'warning')
+                ->helperText($extra->isFree() ? __('Free') : __(':amount a month', ['amount' => $extra->monthly_price->format()])), $extras));
     }
 
     private static function limits(): Section

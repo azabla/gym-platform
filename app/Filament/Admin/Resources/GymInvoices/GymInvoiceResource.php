@@ -12,6 +12,7 @@ use App\Domains\PlatformBilling\GymBills;
 use App\Domains\PlatformBilling\Models\GymInvoice;
 use App\Domains\Shared\Money\Money;
 use App\Filament\Admin\Resources\GymInvoices\Pages\ListGymInvoices;
+use App\Filament\Admin\Support\ChecksTheKindOfAdmin;
 use App\Filament\Staff\Support\Tables;
 use App\Rules\ValidMoneyAmount;
 use BackedEnum;
@@ -38,6 +39,8 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class GymInvoiceResource extends Resource
 {
+    use ChecksTheKindOfAdmin;
+
     protected static ?string $model = GymInvoice::class;
 
     protected static ?string $modelLabel = 'invoice';
@@ -47,8 +50,6 @@ class GymInvoiceResource extends Resource
     protected static ?int $navigationSort = 4;
 
     protected static ?string $slug = 'invoices';
-
-    protected static bool $shouldSkipAuthorization = true;
 
     /** @var array<string, string> */
     public const STATUSES = ['due' => 'Due', 'overdue' => 'Overdue', 'paid' => 'Paid', 'voided' => 'Voided'];

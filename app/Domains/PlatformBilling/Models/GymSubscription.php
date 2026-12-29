@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domains\PlatformBilling\Models;
 
+use App\Domains\Activity\Enums\PlatformAction;
+use App\Domains\Activity\PlatformLog;
 use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
@@ -73,7 +75,7 @@ class GymSubscription extends Model
      *
      * @throws BillingRefused when the gym is already billed, the plan is retired or the first day has passed
      */
-    public static function start(Organization $gym, SubscriptionTerms $terms, int $trialDays = 0, ?CarbonImmutable $firstBillingDay = null): self
+    public static function start(Organization $gym, SubscriptionTerms $terms, int $trialDays = 0, ?CarbonImmutable $firstBillingDay = null, ?User $admin = null): self
     {
         if (self::of($gym) !== null) {
             throw BillingRefused::alreadyBilled();
@@ -96,7 +98,16 @@ class GymSubscription extends Model
             'trial_ends_on' => $trialDays > 0 ? $firstBillingDay->subDay() : null,
             'next_period_starts_on' => $firstBillingDay,
         ]);
-        $subscription->applyTerms($terms)->save();
+        $subscription->applyTerms($terms);
+
+        DB::transaction(function () use ($subscription, $gym, $admin): void {
+            $subscription->save();
+            PlatformLog::record(PlatformAction::BillingSetUp, $admin, $gym, [
+                ...$subscription->termsInForce(),
+                'trial_ends_on' => $subscription->trial_ends_on,
+                'first_billing_day' => $subscription->next_period_starts_on,
+            ]);
+        });
 
         return $subscription;
     }
@@ -115,21 +126,33 @@ class GymSubscription extends Model
      * but can't be moved onto a retired one. A request the gym has waiting for
      * the plan is accepted (ADR 0081).
      *
+     * @param  bool  $asAsked  the admin is accepting the gym's request
+     *
      * @throws BillingRefused when moving onto a retired plan
      */
-    public function change(SubscriptionTerms $terms, ?User $admin = null): void
+    public function change(SubscriptionTerms $terms, ?User $admin = null, bool $asAsked = false): void
     {
         if ($terms->plan->isRetired() && $terms->plan->getKey() !== $this->platform_plan_id) {
             throw BillingRefused::retiredPlan();
         }
 
-        DB::transaction(function () use ($terms, $admin): void {
-            $move = $terms->plan->getKey() === $this->platform_plan_id
-                ? null
-                : PlanMove::of(Organization::query()->findOrFail($this->organization_id), $terms->plan);
+        DB::transaction(function () use ($terms, $admin, $asAsked): void {
+            $gym = Organization::query()->findOrFail($this->organization_id);
+            $before = $this->termsInForce();
+            $move = $terms->plan->getKey() === $this->platform_plan_id ? null : PlanMove::of($gym, $terms->plan);
 
             $this->applyTerms($terms)->save();
-            PlanRequest::acceptedBy($this, $admin);
+            $asked = PlanRequest::acceptedBy($this, $admin) || $asAsked;
+            $changes = PlatformLog::changes($before, $this->termsInForce());
+
+            if ($asked || $changes !== []) {
+                PlatformLog::record(
+                    $asked ? PlatformAction::PlanRequestAccepted : PlatformAction::BillingChanged,
+                    $admin,
+                    $gym,
+                    ['plan' => $this->plan->name, ...$changes],
+                );
+            }
 
             if ($move !== null) {
                 GymPlanChanged::dispatch($this, $move);
@@ -141,6 +164,7 @@ class GymSubscription extends Model
      * Tell a gym's owners, a few days before its trial ends, what its plan
      * lacks of what the trial has, or that they have more than it allows. It
      * is said once a trial, and not at all when nothing is lost (ADR 0081).
+     * Its extras stay (ADR 0083).
      */
     public static function remindOfTrialEnd(Organization $gym): bool
     {
@@ -156,11 +180,15 @@ class GymSubscription extends Model
         }
 
         $plan = $subscription->plan;
-        $lacks = array_values(array_filter(Feature::cases(), fn (Feature $feature): bool => ! in_array($feature, $plan->features(), true)));
+        $afterIt = $subscription->trial_ends_on->addDay();
+        $extras = array_filter(GymExtra::runningAt($gym), fn (GymExtra $extra): bool => $extra->isRunningOn($afterIt));
+        $lacks = array_values(array_filter(Feature::cases(), fn (Feature $feature): bool => ! in_array($feature, $plan->features(), true)
+            && ! array_any($extras, fn (GymExtra $extra): bool => $extra->feature === $feature)));
         $over = [];
 
         foreach (Limit::cases() as $limit) {
             $most = $plan->limitOf($limit);
+            $most = $most === null ? null : $most + array_sum(array_map(fn (GymExtra $extra): int => $extra->limit === $limit ? (int) $extra->how_many : 0, $extras));
             $now = $most === null ? 0 : app(Packages::class)->countOf($limit, $gym);
 
             if ($most !== null && $now > $most) {
@@ -191,7 +219,7 @@ class GymSubscription extends Model
      *
      * @throws BillingRefused when the trial has ended or the day isn't later than its end
      */
-    public function extendTrial(Organization $gym, CarbonImmutable $until): void
+    public function extendTrial(Organization $gym, CarbonImmutable $until, ?User $admin = null): void
     {
         if (! $this->isOnTrial($gym->today()) || $this->trial_ends_on === null) {
             throw BillingRefused::notOnTrial();
@@ -211,7 +239,10 @@ class GymSubscription extends Model
             throw BillingRefused::firstInvoiceIssued();
         }
 
-        $this->forceFill(['trial_ends_on' => $until, 'next_period_starts_on' => $until->addDay(), 'trial_reminder_sent_at' => null])->save();
+        DB::transaction(function () use ($gym, $until, $admin): void {
+            PlatformLog::record(PlatformAction::TrialExtended, $admin, $gym, ['until' => $until, 'until_was' => $this->trial_ends_on]);
+            $this->forceFill(['trial_ends_on' => $until, 'next_period_starts_on' => $until->addDay(), 'trial_reminder_sent_at' => null])->save();
+        });
     }
 
     public function isOnTrial(CarbonImmutable $today): bool
@@ -251,9 +282,12 @@ class GymSubscription extends Model
     }
 
     /**
-     * What the gym's next invoice comes to with this many branches.
+     * What the gym's next invoice comes to with this many branches and these
+     * extras.
+     *
+     * @param  list<GymInvoiceExtra>  $extras
      */
-    public function charge(int $branches): GymCharge
+    public function charge(int $branches, array $extras = []): GymCharge
     {
         return new GymCharge(
             $this->monthlyPrice(),
@@ -261,15 +295,48 @@ class GymSubscription extends Model
             max(1, $branches),
             $this->months_per_invoice,
             $this->plan->discountFor($this->months_per_invoice),
+            GymInvoiceExtra::totalOf($extras),
         );
     }
 
     /**
-     * What the gym's next invoice comes to with the branches it has now.
+     * What the gym's next invoice comes to with the branches and extras it has now.
      */
     public function chargeNow(): GymCharge
     {
-        return $this->charge(Branch::query()->acrossOrganizations()->where('organization_id', $this->organization_id)->count());
+        return $this->charge(
+            Branch::query()->acrossOrganizations()->where('organization_id', $this->organization_id)->count(),
+            $this->nextExtras(),
+        );
+    }
+
+    /**
+     * The extras the gym's next invoice charges for (ADR 0083), as they are now.
+     *
+     * @return list<GymInvoiceExtra>
+     */
+    public function nextExtras(): array
+    {
+        $gym = Organization::query()->findOrFail($this->organization_id);
+
+        return GymInvoiceExtra::linesFor($gym, $this->plan, $this->next_period_starts_on->max($gym->today()), $this->months_per_invoice);
+    }
+
+    /**
+     * The plan and terms, for the admin log.
+     *
+     * @return array<string, Money|string|int|null>
+     */
+    private function termsInForce(): array
+    {
+        return [
+            'plan' => $this->plan->name,
+            'monthly_price' => $this->monthlyPrice(),
+            'extra_branch_price' => $this->extraBranchPrice(),
+            'months_per_invoice' => $this->months_per_invoice,
+            'grace_days' => $this->grace_days,
+            'tin' => $this->tin,
+        ];
     }
 
     private function applyTerms(SubscriptionTerms $terms): self

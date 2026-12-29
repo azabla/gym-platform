@@ -13,6 +13,8 @@ use App\Domains\Shared\Money\Money;
 use App\Filament\Admin\Resources\PlatformPlans\Pages\CreatePlatformPlan;
 use App\Filament\Admin\Resources\PlatformPlans\Pages\EditPlatformPlan;
 use App\Filament\Admin\Resources\PlatformPlans\Pages\ListPlatformPlans;
+use App\Filament\Admin\Support\AdminAccess;
+use App\Filament\Admin\Support\ChecksTheKindOfAdmin;
 use App\Filament\Staff\Support\Tables;
 use App\Rules\ValidMoneyAmount;
 use BackedEnum;
@@ -42,6 +44,8 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class PlatformPlanResource extends Resource
 {
+    use ChecksTheKindOfAdmin;
+
     protected static ?string $model = PlatformPlan::class;
 
     protected static ?string $modelLabel = 'plan';
@@ -53,8 +57,6 @@ class PlatformPlanResource extends Resource
     protected static ?int $navigationSort = 2;
 
     protected static ?string $slug = 'plans';
-
-    protected static bool $shouldSkipAuthorization = true;
 
     public static function table(Table $table): Table
     {
@@ -239,7 +241,7 @@ class PlatformPlanResource extends Resource
             ->modalDescription('It is no longer offered for gyms. Gyms already on it stay on it until you change their plan.')
             ->visible(fn (PlatformPlan $record): bool => ! $record->isRetired())
             ->action(function (PlatformPlan $record): void {
-                $record->retire();
+                $record->retire(AdminAccess::admin());
 
                 Notification::make()->success()->title('Plan retired.')->send();
             });
@@ -253,7 +255,7 @@ class PlatformPlanResource extends Resource
             ->color('gray')
             ->visible(fn (PlatformPlan $record): bool => $record->isRetired())
             ->action(function (PlatformPlan $record): void {
-                $record->offerAgain();
+                $record->offerAgain(AdminAccess::admin());
 
                 Notification::make()->success()->title('Plan offered again.')->send();
             });

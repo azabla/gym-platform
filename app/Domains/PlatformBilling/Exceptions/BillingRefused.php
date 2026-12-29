@@ -72,6 +72,46 @@ final class BillingRefused extends DomainException
         return new self('The first invoice after the trial is already issued. Void it first, then extend the trial.');
     }
 
+    public static function noExtraReason(): self
+    {
+        return new self('Say why, for the admin log.');
+    }
+
+    public static function extraForAGymNotBilled(): self
+    {
+        return new self('This gym isn\'t billed, so it has everything already. Set up its billing first.');
+    }
+
+    public static function extraEndsInThePast(): self
+    {
+        return new self('The last day can\'t be before today, where the gym is.');
+    }
+
+    public static function extraInThePlan(): self
+    {
+        return new self('The gym\'s plan includes this already.');
+    }
+
+    public static function extraGivenAlready(): self
+    {
+        return new self('The gym has this as an extra already. Extend that one, or end it first.');
+    }
+
+    public static function extraNotLonger(): self
+    {
+        return new self('Choose a day after its last day now, or no end.');
+    }
+
+    public static function extraInvoicedToItsEnd(): self
+    {
+        return new self('The gym was invoiced for this until its last day, so it can\'t end sooner.');
+    }
+
+    public static function extraEnded(): self
+    {
+        return new self('This extra has already ended.');
+    }
+
     public static function noVoidReason(): self
     {
         return new self('Say why the invoice is voided, so the next admin knows.');
