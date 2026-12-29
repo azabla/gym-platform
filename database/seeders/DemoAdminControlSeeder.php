@@ -6,6 +6,7 @@ namespace Database\Seeders;
 
 use App\Domains\Identity\Enums\PlatformRole;
 use App\Domains\Identity\Models\User;
+use App\Domains\Notifications\Sms\GymSmsCounts;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Packages\Limit;
@@ -13,6 +14,7 @@ use App\Domains\PlatformBilling\Events\GymExtraGiven;
 use App\Domains\PlatformBilling\ExtraTerms;
 use App\Domains\PlatformBilling\Models\GymExtra;
 use App\Domains\PlatformBilling\Models\GymSubscription;
+use App\Domains\PlatformBilling\Models\PlatformPlan;
 use App\Domains\Shared\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
@@ -23,7 +25,8 @@ use Illuminate\Support\Facades\Event;
  * More control for platform admins (ADR 0083): a support admin, Platform
  * Helper; two extras for Jimma Fitness on Starter, Insights free for two
  * months and room for 50 more members for 300 ETB a month; and two weeks of
- * SMS counts for the Health page. `make demo` runs it after the packages; it
+ * SMS counts for the Health page; and a limit of 200 SMS a month on Starter,
+ * which Jimma Fitness is near (ADR 0084). `make demo` runs it after the packages; it
  * adds nothing the second time, and messages nobody.
  */
 class DemoAdminControlSeeder extends Seeder
@@ -40,6 +43,7 @@ class DemoAdminControlSeeder extends Seeder
         }
 
         $this->countSms();
+        $this->limitSms();
 
         $gym = Organization::query()->where('slug', 'jimma-fitness')->first();
         $plan = $gym === null ? null : GymSubscription::of($gym)?->plan;
@@ -64,6 +68,22 @@ class DemoAdminControlSeeder extends Seeder
         }, [GymExtraGiven::class]);
 
         $this->command?->info('Jimma Fitness has Insights free for two months, and 50 more members for 300 ETB a month.');
+    }
+
+    /**
+     * 200 SMS a month on Starter, and Jimma Fitness near them (ADR 0084).
+     */
+    private function limitSms(): void
+    {
+        $gym = Organization::query()->where('slug', 'jimma-fitness')->first();
+        $starter = PlatformPlan::query()->where('name', 'Starter')->first();
+
+        if ($gym === null || $starter === null || $starter->limitOf(Limit::Sms) !== null) {
+            return;
+        }
+
+        $starter->forceFill(['most_sms' => 200])->save();
+        GymSmsCounts::take((int) $gym->getKey(), $gym->today()->startOfMonth(), 172, null);
     }
 
     private function countSms(): void

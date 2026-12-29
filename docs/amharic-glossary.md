@@ -343,7 +343,8 @@ Ethiopian date first, with the Gregorian date beside it.
 | extra, on top of the plan (ADR 0083) | በጥቅልዎ ላይ የተጨመረ | | "50 more" is 50 ተጨማሪ; not ተጨማሪ ክፍያ, which is a charge |
 | on, off (a setting or a part of the system, ADR 0082) | ስራ ላይ ነው, ስራ ላይ አይደለም | | never ጠፍቷል, which means deleted |
 | switch off, on (a part of the system) | መጠቀም ማቆም: አቁሟል; እንደገና መጀመር: ተጀምሯል | | never ማጥፋት, which is erasing; nothing is deleted |
-| limit (of members, branches, staff) | ገደብ (ገደቦች) | | |
+| limit (of members, branches, staff, SMS) | ገደብ (ገደቦች) | | |
+| SMS a month (ADR 0084) | ኤስኤምኤስ በወር | | used up is አልቋል; held at the limit is አልተላከም, as it is never sent later |
 | request (for a plan) | ጥያቄ | ይህን ጥቅል ጠይቅ, ጥያቄውን አንሳ | taking it back is not ሰርዝ |
 | invoice | የክፍያ መጠየቂያ (የክፍያ መጠየቂያዎች) | | not ደረሰኝ, which is a receipt for money taken |
 | charge (on the price list, ADR 0071) | ተጨማሪ ክፍያ (ተጨማሪ ክፍያዎች) | | what a gym charges for besides plans, such as a locker; not ክፍያ alone, which is a payment |
