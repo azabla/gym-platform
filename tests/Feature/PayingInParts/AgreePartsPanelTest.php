@@ -17,7 +17,6 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Models\TrainingPack;
-use App\Filament\Staff\Actions\AgreementLimitsAction;
 use App\Filament\Staff\Actions\AgreePartsAction;
 use App\Filament\Staff\Actions\CheckInAction;
 use App\Filament\Staff\Actions\CreatePaymentLinkAction;
@@ -34,6 +33,7 @@ use App\Filament\Staff\Resources\Memberships\MembershipResource;
 use App\Filament\Staff\Resources\Memberships\Pages\ViewMembership;
 use App\Filament\Staff\Resources\TrainingPacks\Pages\ViewTrainingPack;
 use Carbon\CarbonImmutable;
+use Filament\Actions\Testing\TestAction;
 use Filament\Notifications\Notification;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -203,14 +203,14 @@ it('lets owners set how far receptionists may go', function () {
 
     Livewire::test(GymSettings::class)
         ->assertSee('3 parts')
-        ->callAction(AgreementLimitsAction::class, ['most_parts' => 0, 'most_days' => 30])
-        ->assertHasNoFormErrors()
+        ->callAction(TestAction::make('changeAgreementLimits')->schemaComponent('pay-in-parts'), ['most_parts' => 0, 'most_days' => 30])
+        ->assertHasNoActionErrors()
         ->assertNotified('Limits for paying in parts saved.');
     Livewire::test(GymSettings::class)->assertSee('No parts: owners and managers only');
 
     actingAsStaffInPanel($this->gym, StaffRole::Receptionist, $this->bole);
     onTheSalesPage($membership)->assertActionHidden(AgreePartsAction::class);
-    Livewire::test(GymSettings::class)->assertActionHidden(AgreementLimitsAction::class);
+    Livewire::test(GymSettings::class)->assertActionDoesNotExist(TestAction::make('changeAgreementLimits')->schemaComponent('pay-in-parts'));
 
     actingAsStaffInPanel($this->gym, StaffRole::Manager, $this->bole);
     onTheSalesPage($membership)->assertActionVisible(AgreePartsAction::class);

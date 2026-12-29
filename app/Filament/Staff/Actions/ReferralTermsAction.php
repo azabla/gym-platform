@@ -35,7 +35,8 @@ class ReferralTermsAction extends Action
     {
         parent::setUp();
 
-        $this->label(__('Change refer a friend'))
+        $this->label(__('Change'))
+            ->modalHeading(__('Change refer a friend'))
             ->icon(Heroicon::OutlinedGift)
             ->color('gray')
             ->modalIcon(Heroicon::OutlinedGift)

@@ -29,7 +29,8 @@ class AgreementLimitsAction extends Action
     {
         parent::setUp();
 
-        $this->label(__('Change paying in parts'))
+        $this->label(__('Change'))
+            ->modalHeading(__('Change paying in parts'))
             ->icon(Heroicon::OutlinedCalendarDays)
             ->color('gray')
             ->modalIcon(Heroicon::OutlinedCalendarDays)

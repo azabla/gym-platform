@@ -6,15 +6,19 @@ namespace App\Filament\Staff\Pages;
 
 use App\Domains\Billing\Models\AgreementLimits;
 use App\Domains\Memberships\Models\ReferralTerms;
+use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Packages\Packages;
+use App\Domains\Organizations\Rules\GymRule;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Models\PaySettings;
 use App\Domains\Shared\Language\Language;
 use App\Domains\Shifts\Models\ShiftSettings;
 use App\Filament\Staff\Actions\AgreementLimitsAction;
+use App\Filament\Staff\Actions\ChooseFeaturesAction;
+use App\Filament\Staff\Actions\GymRulesAction;
 use App\Filament\Staff\Actions\LateMinutesAction;
 use App\Filament\Staff\Actions\PaySettingsAction;
 use App\Filament\Staff\Actions\ReferralTermsAction;
@@ -41,7 +45,7 @@ use UnitEnum;
  * the link of its public sign-up page (ADR 0075), what it gives for bringing
  * a friend (ADR 0076), how far receptionists may go when a member pays in
  * parts (ADR 0077), and when staff count as late (ADR 0079). Every staff
- * member sees them; owners change the language and the last three. See ADR
+ * member sees them; owners change the language and the rest. See ADR
  * 0034.
  */
 class GymSettings extends Page
@@ -77,6 +81,7 @@ class GymSettings extends Page
                     TextEntry::make('slug')->label(__('Address in the panel'))->state('/staff/'.$gym->slug)->fontFamily('mono')->copyable(),
                     TextEntry::make('timezone')->label(__('Time zone'))->state($gym->timezone)->icon(Heroicon::OutlinedClock),
                 ]),
+            self::featuresSection(),
             Section::make(__('Online sign-up'))
                 ->description(__('Put this link on your social media or website. Whoever signs up there becomes a lead, and the desk is told.'))
                 ->icon(Heroicon::OutlinedLink)
@@ -85,6 +90,8 @@ class GymSettings extends Page
                     TextEntry::make('join_link')->label(__('Sign-up page'))->state(route('join', $gym->slug))->fontFamily('mono')->copyable(),
                 ]),
             Section::make(__('Refer a friend'))
+                ->key('refer-a-friend')
+                ->headerActions([self::reopening(ReferralTermsAction::make())])
                 ->description(__('Every member has an invite code and a link to share. When a friend they sent has paid for their first plan in full, the member gets a promo code.'))
                 ->icon(Heroicon::OutlinedGift)
                 ->visible(app(Packages::class)->includes(Feature::Offers))
@@ -93,7 +100,17 @@ class GymSettings extends Page
                     TextEntry::make('reward')->label(__('The member gets'))->state(self::inWords($terms->reward))->placeholder(__('Nothing')),
                     TextEntry::make('welcome')->label(__('The friend gets'))->state(self::inWords($terms->welcome))->placeholder(__('Nothing')),
                 ]),
+            self::rulesSection('codes', [GymRule::PromoCodeDays, GymRule::WelcomeCodeDays, GymRule::RewardCodeDays])
+                ->heading(__('How long codes last'))
+                ->description(__('Codes already given keep their last day. Staff can choose another when they give one.'))
+                ->icon(Heroicon::OutlinedTicket),
+            self::rulesSection('bookings', [GymRule::ClassCancelHours, GymRule::ClassReminderHours, GymRule::SessionCancelHours, GymRule::SessionReminderHours])
+                ->heading(__('Bookings'))
+                ->description(__('For everything booked, also before you change it. The desk can cancel at any time.'))
+                ->icon(Heroicon::OutlinedCalendar),
             Section::make(__('Paying in parts'))
+                ->key('pay-in-parts')
+                ->headerActions([self::reopening(AgreementLimitsAction::make())])
                 ->description(__('A member can agree with the desk to pay for what they buy in parts, and is reminded of each. Owners and managers can go past these limits.'))
                 ->icon(Heroicon::OutlinedCalendarDays)
                 ->columns(['default' => 1, 'md' => 2])
@@ -105,6 +122,8 @@ class GymSettings extends Page
                         ->state(trans_choice('{1} 1 day|[2,*] :count days', $limits->most_days)),
                 ]),
             Section::make(__('Shifts'))
+                ->key('shifts')
+                ->headerActions([self::reopening(LateMinutesAction::make())])
                 ->description(__('Staff clock in with the code on the Door screen. Owners and managers are told when someone is late for a shift.'))
                 ->icon(Heroicon::OutlinedClock)
                 ->visible(app(Packages::class)->includes(Feature::Shifts))
@@ -113,6 +132,8 @@ class GymSettings extends Page
                         ->state(trans_choice('{0} Any minute|{1} 1 minute|[2,*] :count minutes', ShiftSettings::of($gym)->late_after_minutes)),
                 ]),
             Section::make(__('Staff pay'))
+                ->key('staff-pay')
+                ->headerActions([self::reopening(PaySettingsAction::make()->label(__('Change')))])
                 ->description(__('What each person is paid is set under Money, on Staff pay.'))
                 ->icon(Heroicon::OutlinedWallet)
                 ->visible(fn (): bool => Gate::allows('seePay', MonthPay::class) && app(Packages::class)->includes(Feature::StaffPay))
@@ -122,7 +143,17 @@ class GymSettings extends Page
                     TextEntry::make('takes_pension')->label(__('Pension'))->state(fn (): string => PaySettings::of($gym)->takes_pension ? __('Taken from pay') : __('Not taken')),
                     TextEntry::make('extra_hours_percent')->label(__('An extra hour is paid at'))->state(fn (): string => PaySettings::of($gym)->extra_hours_percent.'%'),
                 ]),
+            self::rulesSection('door', [GymRule::CheckInAgainMinutes, GymRule::InsideMinutes])
+                ->heading(__('The door'))
+                ->description(__('Nobody checks out, so how many are inside is an estimate.'))
+                ->icon(Heroicon::OutlinedArrowRightEndOnRectangle),
+            self::rulesSection('reminders', [GymRule::MembershipReminderDays, GymRule::MembershipSmsDay, GymRule::MembershipEndedMessage, GymRule::PackReminderDays, GymRule::PackSmsDay, GymRule::DueReminderDays, GymRule::RemindersFromHour])
+                ->heading(__('Reminders to members'))
+                ->description(__('By push and in the app, each once. Reminders of what is due also go by SMS to members without the app.'))
+                ->icon(Heroicon::OutlinedBellAlert),
             Section::make(__('Messages'))
+                ->key('messages')
+                ->headerActions([self::reopening(self::messageLanguageAction())])
                 ->description(__('The language members get texts in, unless the desk or the members app chose another for them. Pushes and the app\'s inbox follow the language of each member\'s phone.'))
                 ->icon(Heroicon::OutlinedLanguage)
                 ->schema([
@@ -135,35 +166,87 @@ class GymSettings extends Page
         ]);
     }
 
-    protected function getHeaderActions(): array
+    /**
+     * The gym's numbers in a section, each as people read it, with a button
+     * for owners to change them.
+     *
+     * @param  list<GymRule>  $rules
+     */
+    private static function rulesSection(string $key, array $rules): Section
     {
-        return [
-            ReferralTermsAction::make(),
-            AgreementLimitsAction::make(),
-            LateMinutesAction::make(),
-            PaySettingsAction::make(),
-            Action::make('changeMessageLanguage')
-                ->label(__('Change message language'))
-                ->icon(Heroicon::OutlinedLanguage)
-                ->visible(fn (): bool => Gate::allows('update', self::gym()))
-                ->modalIcon(Heroicon::OutlinedLanguage)
-                ->modalWidth(Width::Medium)
-                ->modalDescription(fn (): string => __('Members now get texts in :language. Members who chose their own language keep it.', ['language' => Languages::label(self::gym()->messageLanguage())]))
-                ->fillForm(fn (): array => ['message_language' => self::gym()->messageLanguage()->value])
-                ->schema([
-                    Select::make('message_language')
-                        ->label(__('Message language'))
-                        ->options(Languages::options())
-                        ->native(false)
-                        ->required(),
-                ])
-                ->action(function (array $data): void {
-                    $language = Language::from((string) $data['message_language']);
-                    self::gym()->update(['message_language' => $language]);
+        $used = array_values(array_filter($rules, fn (GymRule $rule): bool => $rule->isOfUse()));
+        $values = GymRules::of(self::gym());
 
-                    Notification::make()->success()->title(__('Members now get texts in :language.', ['language' => Languages::label($language)]))->send();
-                }),
-        ];
+        return Section::make()
+            ->key($key)
+            ->visible($used !== [])
+            ->columns(['default' => 1, 'md' => 2])
+            ->headerActions([self::reopening(GymRulesAction::for('change', $rules))])
+            ->schema(array_map(fn (GymRule $rule): TextEntry => TextEntry::make($rule->value)
+                ->label(__($rule->label()))
+                ->state($rule->inWords($values->getAttribute($rule->value))), $used));
+    }
+
+    /**
+     * What the gym's platform plan includes, and what its owners switched off.
+     */
+    private static function featuresSection(): Section
+    {
+        $packages = app(Packages::class);
+        $features = $packages->inPlan()->features;
+
+        return Section::make(__('What the gym uses'))
+            ->key('features')
+            ->description(__('Switch off what the gym doesn\'t use, and it leaves the menus and the members app. You can switch it on again at any time.'))
+            ->icon(Heroicon::OutlinedPuzzlePiece)
+            ->visible($features !== [])
+            ->columns(['default' => 1, 'md' => 3])
+            ->headerActions([self::reopening(ChooseFeaturesAction::make())])
+            ->schema(array_map(fn (Feature $feature): TextEntry => TextEntry::make('uses_'.$feature->value)
+                ->label(__($feature->label()))
+                ->state(match (true) {
+                    ! $packages->isHidden($feature) => __('On'),
+                    $packages->shows($feature) => __('Off, once this is finished'),
+                    default => __('Off'),
+                })
+                ->badge()
+                ->color($packages->isHidden($feature) ? ($packages->shows($feature) ? 'warning' : 'gray') : 'success')
+                ->helperText($packages->isHidden($feature) ? implode(', ', $packages->openIn($feature)) : null), $features));
+    }
+
+    private static function messageLanguageAction(): Action
+    {
+        return Action::make('changeMessageLanguage')
+            ->label(__('Change'))
+            ->modalHeading(__('Change message language'))
+            ->icon(Heroicon::OutlinedLanguage)
+            ->visible(fn (): bool => Gate::allows('update', self::gym()))
+            ->modalIcon(Heroicon::OutlinedLanguage)
+            ->modalWidth(Width::Medium)
+            ->modalDescription(fn (): string => __('Members now get texts in :language. Members who chose their own language keep it.', ['language' => Languages::label(self::gym()->messageLanguage())]))
+            ->fillForm(fn (): array => ['message_language' => self::gym()->messageLanguage()->value])
+            ->schema([
+                Select::make('message_language')
+                    ->label(__('Message language'))
+                    ->options(Languages::options())
+                    ->native(false)
+                    ->required(),
+            ])
+            ->action(function (array $data): void {
+                $language = Language::from((string) $data['message_language']);
+                self::gym()->update(['message_language' => $language]);
+
+                Notification::make()->success()->title(__('Members now get texts in :language.', ['language' => Languages::label($language)]))->send();
+            });
+    }
+
+    /**
+     * The page was put together before the change, and so was the menu, so
+     * it is opened again.
+     */
+    private static function reopening(Action $action): Action
+    {
+        return $action->successRedirectUrl(fn (): string => self::getUrl());
     }
 
     /**

@@ -7,6 +7,7 @@ use App\Domains\Organizations\Models\Organization;
 use App\Domains\Shared\Language\Language;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Pages\GymSettings;
+use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -20,7 +21,7 @@ it('lets the owner choose the language members get texts in', function () {
         ->assertSee('Demo Gym')
         ->assertSee('/staff/demo-gym')
         ->assertSee('Africa/Addis_Ababa')
-        ->callAction('changeMessageLanguage', ['message_language' => 'am'])
+        ->callAction(TestAction::make('changeMessageLanguage')->schemaComponent('messages'), ['message_language' => 'am'])
         ->assertHasNoActionErrors()
         ->assertNotified('Members now get texts in Amharic (አማርኛ).');
 
@@ -33,5 +34,5 @@ it('shows other staff the settings without letting them change them', function (
 
     Livewire::test(GymSettings::class)
         ->assertSee('English')
-        ->assertActionHidden('changeMessageLanguage');
+        ->assertActionDoesNotExist(TestAction::make('changeMessageLanguage')->schemaComponent('messages'));
 });

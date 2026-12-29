@@ -24,6 +24,7 @@ use App\Filament\Staff\Widgets\OnNow;
 use App\Reports\HoursReport;
 use App\Reports\ReportPeriod;
 use Carbon\CarbonImmutable;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\Cookie;
 use Livewire\Livewire;
 
@@ -290,14 +291,14 @@ it('lets owners set after how many minutes someone is late, and shows staff thei
     ($this->clockIn)('2026-12-07 06:15', '2026-12-07 14:00');
     ($this->actAs)($this->hana);
     Livewire::test(MyShifts::class)->assertSee('Worked in Dec 2026: 7 h 45 min. Late once.');
-    Livewire::test(GymSettings::class)->assertSee('10 minutes')->assertActionHidden('changeLateMinutes');
+    Livewire::test(GymSettings::class)->assertSee('10 minutes')->assertActionDoesNotExist(TestAction::make('changeLateMinutes')->schemaComponent('shifts'));
 
     ($this->actAs)($this->owner);
     Livewire::test(GymSettings::class)
-        ->callAction('changeLateMinutes', ['late_after_minutes' => 121])
+        ->callAction(TestAction::make('changeLateMinutes')->schemaComponent('shifts'), ['late_after_minutes' => 121])
         ->assertHasActionErrors(['late_after_minutes'])
         ->unmountAction()
-        ->callAction('changeLateMinutes', ['late_after_minutes' => 20])
+        ->callAction(TestAction::make('changeLateMinutes')->schemaComponent('shifts'), ['late_after_minutes' => 20])
         ->assertHasNoActionErrors();
     expect(ShiftSettings::of($this->gym)->late_after_minutes)->toBe(20);
 
