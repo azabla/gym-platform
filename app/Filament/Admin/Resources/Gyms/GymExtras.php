@@ -38,7 +38,7 @@ final class GymExtras
     {
         return Section::make('Extras')
             ->key('extras')
-            ->description('On top of its plan: a feature the plan lacks, or room for more members, branches or staff.')
+            ->description('On top of its plan: a feature the plan lacks, or room for more members, branches, staff or SMS a month.')
             ->icon(Heroicon::OutlinedGift)
             ->schema([
                 TextEntry::make('extras')
@@ -222,7 +222,7 @@ final class GymExtras
 
         foreach (Limit::cases() as $limit) {
             if ($plan->limitOf($limit) !== null) {
-                $options['Room for more']['limit:'.$limit->value] = sprintf('More %s (its plan allows %s)', lcfirst($limit->shortLabel()), number_format((int) $plan->limitOf($limit)));
+                $options['Room for more']['limit:'.$limit->value] = sprintf('More %s (its plan allows %s)', $limit->isMonthly() ? $limit->label() : lcfirst($limit->shortLabel()), number_format((int) $plan->limitOf($limit)));
             }
         }
 

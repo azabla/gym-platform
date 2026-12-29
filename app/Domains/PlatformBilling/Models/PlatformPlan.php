@@ -44,6 +44,9 @@ use Illuminate\Support\Facades\DB;
  * @property int|null $most_members
  * @property int|null $most_branches
  * @property int|null $most_staff
+ * @property int|null $most_sms Read it with limitOf(), which knows when the next one starts.
+ * @property int|null $most_sms_next
+ * @property CarbonImmutable|null $most_sms_next_from
  * @property CarbonImmutable|null $retired_at
  */
 #[Fillable(['name', 'monthly_price', 'extra_branch_price', 'discount_3_months', 'discount_6_months', 'discount_12_months'])]
@@ -52,6 +55,9 @@ class PlatformPlan extends Model
 {
     /** @use HasFactory<PlatformPlanFactory> */
     use HasFactory;
+
+    /** Whose 1st of the month a lower number of SMS starts on. */
+    private const TIMEZONE = 'Africa/Addis_Ababa';
 
     /**
      * The same defaults as the database columns.
@@ -125,7 +131,30 @@ class PlatformPlan extends Model
             Limit::Members => $this->most_members,
             Limit::Branches => $this->most_branches,
             Limit::Staff => $this->most_staff,
+            Limit::Sms => $this->nextSmsLimitHasStarted() ? $this->most_sms_next : $this->most_sms,
         };
+    }
+
+    /**
+     * The lower number of SMS a month that waits for the 1st, if any.
+     *
+     * @return array{most: int, from: CarbonImmutable}|null
+     */
+    public function nextSmsLimit(): ?array
+    {
+        return $this->most_sms_next === null || $this->most_sms_next_from === null || $this->nextSmsLimitHasStarted()
+            ? null
+            : ['most' => $this->most_sms_next, 'from' => $this->most_sms_next_from];
+    }
+
+    private function nextSmsLimitHasStarted(): bool
+    {
+        return $this->most_sms_next_from !== null && $this->most_sms_next_from->toDateString() <= self::today()->toDateString();
+    }
+
+    private static function today(): CarbonImmutable
+    {
+        return CarbonImmutable::parse(CarbonImmutable::now(self::TIMEZONE)->toDateString());
     }
 
     /**
@@ -150,7 +179,8 @@ class PlatformPlan extends Model
      * Change the plan's name, prices and discounts, and what it includes. A
      * plan with gyms on it can be given more, never less, so none of them
      * loses something without being told: retire it and add a smaller one
-     * instead (ADR 0081).
+     * instead (ADR 0081). SMS may be fewer, as each costs the platform, but
+     * only from the 1st of the next month (ADR 0084).
      *
      * @param  array<string, mixed>  $details  name, prices and discounts
      * @param  list<Feature>  $features
@@ -164,15 +194,16 @@ class PlatformPlan extends Model
             self::query()->lockForUpdate()->findOrFail($this->getKey());
 
             $lost = $this->whatWouldBeLost($features, $limits);
-            $gyms = $lost === [] ? 0 : $this->gymsOnIt();
+            $gyms = $this->gymsOnIt();
 
-            if ($gyms > 0) {
+            if ($gyms > 0 && $lost !== []) {
                 throw BillingRefused::gymsWouldLose($gyms, $lost);
             }
 
             $before = $this->forTheLog();
             $had = $this->features();
-            $this->fill($details)->setToInclude($features, $limits)->save();
+            $sms = $gyms > 0 ? $this->smsFromNowAndNext($limits[Limit::Sms->value] ?? null) : [];
+            $this->fill($details)->setToInclude($features, $limits)->forceFill($sms)->save();
             $changes = [
                 ...PlatformLog::changes($before, $this->forTheLog()),
                 ...array_filter([
@@ -200,7 +231,27 @@ class PlatformPlan extends Model
             'most_members' => $limits[Limit::Members->value] ?? null,
             'most_branches' => $limits[Limit::Branches->value] ?? null,
             'most_staff' => $limits[Limit::Staff->value] ?? null,
+            'most_sms' => $limits[Limit::Sms->value] ?? null,
+            'most_sms_next' => null,
+            'most_sms_next_from' => null,
         ]);
+    }
+
+    /**
+     * The number of SMS a month for a plan with gyms on it: more at once,
+     * fewer from the 1st of the next month.
+     *
+     * @return array<string, int|string|null>
+     */
+    private function smsFromNowAndNext(?int $most): array
+    {
+        $now = $this->limitOf(Limit::Sms);
+
+        if ($most === null || ($now !== null && $most >= $now)) {
+            return ['most_sms' => $most, 'most_sms_next' => null, 'most_sms_next_from' => null];
+        }
+
+        return ['most_sms' => $now, 'most_sms_next' => $most, 'most_sms_next_from' => self::today()->startOfMonth()->addMonth()->toDateString()];
     }
 
     /**
@@ -224,7 +275,7 @@ class PlatformPlan extends Model
             $now = $this->limitOf($limit);
             $then = $limits[$limit->value] ?? null;
 
-            if ($then !== null && ($now === null || $then < $now)) {
+            if (! $limit->isMonthly() && $then !== null && ($now === null || $then < $now)) {
                 $lost[] = $limit->label();
             }
         }
@@ -284,6 +335,7 @@ class PlatformPlan extends Model
             'most_members' => $this->most_members,
             'most_branches' => $this->most_branches,
             'most_staff' => $this->most_staff,
+            'most_sms' => $this->nextSmsLimit()['most'] ?? $this->limitOf(Limit::Sms),
         ];
     }
 
@@ -326,6 +378,9 @@ class PlatformPlan extends Model
             'most_members' => 'integer',
             'most_branches' => 'integer',
             'most_staff' => 'integer',
+            'most_sms' => 'integer',
+            'most_sms_next' => 'integer',
+            'most_sms_next_from' => 'immutable_date',
             'retired_at' => 'immutable_datetime',
         ];
     }

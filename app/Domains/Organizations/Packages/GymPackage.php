@@ -9,7 +9,8 @@ use Carbon\CarbonImmutable;
 /**
  * What a gym has today (ADR 0081): the features of its platform plan and the
  * most members, branches and staff it may have. A gym on its free trial, or
- * one the platform doesn't bill, has everything. One that moved to a smaller
+ * one the platform doesn't bill, has everything; only
+ * its plan's SMS a month count during a trial (ADR 0084). One that moved to a smaller
  * plan keeps what it paid for until that time ends.
  */
 final readonly class GymPackage

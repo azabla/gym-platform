@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Domains\Members\Models\Member;
 use App\Domains\Notifications\Enums\NotificationTopic;
 use App\Domains\Notifications\Sms\SendableBySms;
+use App\Domains\Notifications\Sms\SentPastTheLimit;
 use App\Domains\Notifications\Sms\SmsChannel;
 use App\Domains\Organizations\Models\Organization;
 
@@ -13,7 +14,7 @@ use App\Domains\Organizations\Models\Organization;
  * SMS too, as the member's app sign-in may already be gone, so a mistake
  * can be caught at the gym in time.
  */
-final class MemberErasureScheduled extends MemberNotification implements SendableBySms
+final class MemberErasureScheduled extends MemberNotification implements SendableBySms, SentPastTheLimit
 {
     public static function for(Member $member, Organization $gym): self
     {

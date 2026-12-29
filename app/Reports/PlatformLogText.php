@@ -39,6 +39,7 @@ final class PlatformLogText
         'most_members' => 'most members',
         'most_branches' => 'most branches',
         'most_staff' => 'most staff',
+        'most_sms' => 'most SMS a month',
     ];
 
     public static function of(PlatformActivity $line): string
