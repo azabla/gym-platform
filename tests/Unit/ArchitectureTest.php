@@ -6,6 +6,7 @@ use App\Domains\Activity\Models\PlatformActivity;
 use App\Domains\Organizations\Models\AnnouncedHoliday;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\PlatformBilling\Models\PlatformDetails;
 use App\Domains\PlatformBilling\Models\PlatformPlan;
 
 /*
@@ -73,7 +74,7 @@ arch('organization-owned models are scoped to the current organization')
         'App\Domains\Payroll\Models',
     ])
     ->toUseTrait(BelongsToOrganization::class)
-    ->ignoring([Organization::class, PlatformPlan::class, AnnouncedHoliday::class, PlatformActivity::class]);
+    ->ignoring([Organization::class, PlatformPlan::class, AnnouncedHoliday::class, PlatformActivity::class, PlatformDetails::class]);
 
 arch('the Identity domain does not depend on Organizations, Members, Memberships, Billing or Attendance')
     ->expect('App\Domains\Identity')

@@ -29,6 +29,7 @@ enum PlatformAction: string
     case PlanEdited = 'plan_edited';
     case PlanRetired = 'plan_retired';
     case PlanOfferedAgain = 'plan_offered_again';
+    case PlatformDetailsChanged = 'platform_details_changed';
     case HolidayAdded = 'holiday_added';
     case HolidayCorrected = 'holiday_corrected';
     case HolidayRemoved = 'holiday_removed';
@@ -60,6 +61,7 @@ enum PlatformAction: string
             self::PlanEdited => 'Plan edited',
             self::PlanRetired => 'Plan retired',
             self::PlanOfferedAgain => 'Plan offered again',
+            self::PlatformDetailsChanged => 'Platform details changed',
             self::HolidayAdded => 'Holiday date added',
             self::HolidayCorrected => 'Holiday date corrected',
             self::HolidayRemoved => 'Holiday date removed',
@@ -82,7 +84,7 @@ enum PlatformAction: string
             self::InvoicePaymentRecorded, self::InvoiceVoided, self::InvoiceGivenTime => PlatformActionKind::Invoices,
             self::PlanAdded, self::PlanEdited, self::PlanRetired, self::PlanOfferedAgain => PlatformActionKind::Plans,
             self::AdminAdded, self::AdminRoleChanged, self::AdminRemoved, self::AdminAuthenticatorReset => PlatformActionKind::Admins,
-            self::HolidayAdded, self::HolidayCorrected, self::HolidayRemoved => PlatformActionKind::Platform,
+            self::PlatformDetailsChanged, self::HolidayAdded, self::HolidayCorrected, self::HolidayRemoved => PlatformActionKind::Platform,
         };
     }
 
@@ -92,6 +94,6 @@ enum PlatformAction: string
      */
     public function isSerious(): bool
     {
-        return in_array($this, [self::GymPaused, self::GymClosed, self::InvoiceVoided, self::AdminAdded, self::AdminRoleChanged, self::AdminRemoved, self::AdminAuthenticatorReset], true);
+        return in_array($this, [self::GymPaused, self::GymClosed, self::InvoiceVoided, self::PlatformDetailsChanged, self::AdminAdded, self::AdminRoleChanged, self::AdminRemoved, self::AdminAuthenticatorReset], true);
     }
 }

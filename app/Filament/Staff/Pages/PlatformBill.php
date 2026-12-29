@@ -11,6 +11,7 @@ use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\PlatformBilling\GymBills;
 use App\Domains\PlatformBilling\Models\GymInvoice;
 use App\Domains\PlatformBilling\Models\GymSubscription;
+use App\Domains\PlatformBilling\Models\PlatformDetails;
 use App\Domains\Shared\Money\Money;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Support\Dates;
@@ -167,15 +168,13 @@ class PlatformBill extends Page implements HasTable
     }
 
     /**
-     * The accounts gyms pay into, from the platform's configuration.
+     * The accounts gyms pay into (ADR 0083).
      *
      * @return list<string>
      */
     public static function payTo(): array
     {
-        $accounts = config('platform.pay_to');
-
-        return is_array($accounts) ? array_values(array_filter($accounts, 'is_string')) : [];
+        return PlatformDetails::current()->pay_to;
     }
 
     private static function invoiceStatusOf(GymInvoice $invoice): string

@@ -28,6 +28,9 @@ final class PlatformLogText
         'months_per_invoice' => 'months an invoice',
         'grace_days' => 'days before a pause',
         'tin' => 'TIN',
+        'address' => 'address',
+        'phone' => 'phone',
+        'pay_to' => 'accounts to pay into',
         'discount_3_months' => 'discount for 3 months',
         'discount_6_months' => 'discount for 6 months',
         'discount_12_months' => 'discount for 12 months',
@@ -46,7 +49,7 @@ final class PlatformLogText
 
         return match ($line->action) {
             PlatformAction::GymOpened => $text('name').', at /staff/'.$text('slug'),
-            PlatformAction::GymEdited, PlatformAction::BillingChanged => self::changes($details),
+            PlatformAction::GymEdited, PlatformAction::BillingChanged, PlatformAction::PlatformDetailsChanged => self::changes($details),
             PlatformAction::GymPaused, PlatformAction::GymClosed, PlatformAction::SupportVisitStarted => $text('reason'),
             PlatformAction::GymResumed, PlatformAction::GymReopened => $text('note'),
             PlatformAction::OwnerInvited => '',

@@ -2,7 +2,7 @@
     /** @var \App\Domains\PlatformBilling\Models\GymInvoice $invoice */
     /** @var \App\Domains\Organizations\Models\Organization $gym */
     $date = fn ($day) => \App\Domains\Shared\Dates\ReadableDate::long($day, app()->getLocale());
-    $platform = config('platform');
+    $payTo = \App\Domains\PlatformBilling\Models\PlatformDetails::current()->pay_to;
     $perMonth = $invoice->monthly_price->add($invoice->extra_branch_price->multiply($invoice->branches - 1));
     $beforeDiscount = $perMonth->multiply($invoice->months);
 @endphp
@@ -11,7 +11,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $invoice->reference() }} · {{ $platform['name'] }}</title>
+    <title>{{ $invoice->reference() }} · {{ $invoice->from_name }}</title>
     <style>
         :root { --text: #18181b; --muted: #52525b; --border: #d4d4d8; --accent: #4f46e5; --paid: #047857; --void: #b91c1c; }
         * { box-sizing: border-box; }
@@ -58,10 +58,10 @@
         <section class="parties">
             <div>
                 <h2>{{ __('From') }}</h2>
-                <strong>{{ $platform['name'] }}</strong><br>
-                @if (filled($platform['address'])) {{ $platform['address'] }}<br> @endif
-                @if (filled($platform['phone'])) {{ $platform['phone'] }}<br> @endif
-                @if (filled($platform['tin'])) {{ __('TIN') }}: {{ $platform['tin'] }} @endif
+                <strong>{{ $invoice->from_name }}</strong><br>
+                @if (filled($invoice->from_address)) {{ $invoice->from_address }}<br> @endif
+                @if (filled($invoice->from_phone)) {{ $invoice->from_phone }}<br> @endif
+                @if (filled($invoice->from_tin)) {{ __('TIN') }}: {{ $invoice->from_tin }} @endif
             </div>
             <div>
                 <h2>{{ __('To') }}</h2>
@@ -131,12 +131,12 @@
 
         @if ($invoice->voided_at !== null)
             <p class="muted">{{ __('Voided: :reason', ['reason' => $invoice->void_reason]) }}</p>
-        @elseif ($invoice->paid_at === null && $platform['pay_to'] !== [])
+        @elseif ($invoice->paid_at === null && $payTo !== [])
             <div class="pay">
                 <strong>{{ __('How to pay') }}</strong>
                 <div class="muted">{{ __('Pay into one of these accounts, with :reference as the reason, and keep the receipt.', ['reference' => $invoice->reference()]) }}</div>
                 <ul>
-                    @foreach ($platform['pay_to'] as $account)
+                    @foreach ($payTo as $account)
                         <li>{{ $account }}</li>
                     @endforeach
                 </ul>
