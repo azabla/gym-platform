@@ -85,7 +85,8 @@ class RenewMembershipAction extends Action
                     ->prefixIcon(Heroicon::OutlinedHashtag)
                     ->visible(fn (Get $get): bool => filled($get('amount')) && (PaymentMethod::tryFrom((string) $get('method'))?->hasReference() ?? false))
                     ->required()
-                    ->maxLength(100),
+                    ->maxLength(100)
+                    ->rules(fn (Get $get): array => [MoneyAction::notRecordedAlready(PaymentMethod::tryFrom((string) $get('method')))]),
                 AgreePartsAction::switchToAgreeAfterwards()
                     ->label(__('Pay the rest in parts')),
             ])

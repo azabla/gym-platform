@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Models\Membership;
@@ -65,4 +66,14 @@ it('needs a transaction number for a non-cash payment, and isn\'t offered when t
     $this->monthly->delete();
 
     Livewire::test(ViewMember::class, ['record' => $this->member->getRouteKey()])->assertActionHidden('renew');
+});
+
+it('refuses a transaction number already recorded, and renews nothing', function () {
+    Payment::receive($this->current, Money::of('100'), PaymentMethod::Telebirr, 'CJ12ABC34D', $this->branch, CarbonImmutable::parse('2026-11-29'), $this->desk);
+
+    Livewire::test(ViewMember::class, ['record' => $this->member->getRouteKey()])
+        ->callAction('renew', ['amount' => '2,500', 'method' => 'telebirr', 'reference' => 'cj12 abc34d'])
+        ->assertHasActionErrors(['reference']);
+
+    expect(Membership::query()->whereBelongsTo($this->member)->count())->toBe(1);
 });
