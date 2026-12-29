@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ClosedGymData;
 use App\Http\Controllers\EndSupportVisitController;
+use App\Http\Controllers\HealthController;
 use App\Http\Controllers\JoinController;
 use App\Http\Controllers\PlatformBillController;
 use App\Http\Controllers\Staff\ForgotStaffPasswordController;
@@ -11,6 +12,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('welcome');
 });
+
+// Says only whether the system is well, for a service outside to watch (ADR 0084).
+Route::get('health', HealthController::class)->withoutMiddleware('web')->middleware('throttle:60,1')->name('health');
 
 // Where Chapa sends a member after paying: back to the app, which has the API confirm the payment (ADR 0022).
 Route::view('payments/returned', 'payments.returned')->name('payments.returned');

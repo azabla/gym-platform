@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Admin\Auth\EditProfile;
 use App\Filament\Admin\Auth\Login;
+use App\Filament\Admin\Support\ProblemsBar;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -42,6 +43,8 @@ class AdminPanelProvider extends PanelProvider
                     e(route('staff.password.forgot')),
                 )),
             )
+            // What is wrong with the system, for both kinds of admin (ADR 0084).
+            ->renderHook(PanelsRenderHook::CONTENT_START, fn (): ?HtmlString => ProblemsBar::html())
             ->authGuard('admin_panel')
             // A code from an authenticator app as well as the password, set up on the first sign-in (ADR 0048).
             ->profile(EditProfile::class, isSimple: false)

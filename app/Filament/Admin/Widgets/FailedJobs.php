@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Admin\Widgets;
 
 use App\Dashboards\JobsThatFailed;
+use App\Dashboards\SystemProblems;
 use App\Domains\Notifications\Sms\SmsCounts;
 use App\Filament\Admin\Support\AdminAccess;
 use Filament\Actions\Action;
@@ -95,6 +96,8 @@ class FailedJobs extends TableWidget
 
     private static function say(int $count, string $done): void
     {
+        app(SystemProblems::class)->check();
+
         $count === 0
             ? Notification::make()->warning()->title('Nothing to do: they are gone already.')->send()
             : Notification::make()->success()->title(ucfirst(self::jobs($count)).' '.$done)->send();

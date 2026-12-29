@@ -23,6 +23,9 @@ Schedule::command('model:prune', ['--model' => [SignInCode::class, PasswordLink:
 // Failed jobs can hold a member's name or phone, so they are deleted 30 days after they failed (ADR 0084).
 Schedule::command('queue:prune-failed', ['--hours' => 30 * 24])->dailyAt('00:10')->withoutOverlapping();
 
+// Problems with the system itself, for platform admins to hear of (ADR 0084).
+Schedule::command('health:check')->everyFiveMinutes()->withoutOverlapping(10);
+
 // Monthly expenses such as rent and salaries are recorded on their day, from 06:00 where each gym is (ADR 0047).
 Schedule::command('expenses:record-repeating')->hourly()->withoutOverlapping();
 
