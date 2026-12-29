@@ -340,6 +340,8 @@ Ethiopian date first, with the Gregorian date beside it.
 | platform bill (what the gym pays the platform) | የአገልግሎት ክፍያ | | never the members' ክፍያ alone, so the two don't mix |
 | platform plan (ADR 0081) | የአገልግሎት ጥቅል (የአገልግሎት ጥቅሎች) | | never ጥቅል alone where the gym's own plans could be meant |
 | included, not included | ተካቷል, አልተካተተም | | |
+| on, off (a setting or a part of the system, ADR 0082) | ስራ ላይ ነው, ስራ ላይ አይደለም | | never ጠፍቷል, which means deleted |
+| switch off, on (a part of the system) | መጠቀም ማቆም: አቁሟል; እንደገና መጀመር: ተጀምሯል | | never ማጥፋት, which is erasing; nothing is deleted |
 | limit (of members, branches, staff) | ገደብ (ገደቦች) | | |
 | request (for a plan) | ጥያቄ | ይህን ጥቅል ጠይቅ, ጥያቄውን አንሳ | taking it back is not ሰርዝ |
 | invoice | የክፍያ መጠየቂያ (የክፍያ መጠየቂያዎች) | | not ደረሰኝ, which is a receipt for money taken |

@@ -12,7 +12,7 @@ docker/render/             The staging image for Render (render.yaml at the root
 app/Domains/<Domain>/      Business code, one folder per domain
 app/Domains/Shared/        Small, framework-free building blocks used by every domain (Money, PhoneNumber, ...)
 app/Domains/Identity/      Users: identities that can log in, independent of any gym; sign-in codes and password links
-app/Domains/Organizations/ Gyms, branches and staff (who manages whom, archiving); Tenancy/ keeps each gym's data separate; Packages/ says what each gym's platform plan includes
+app/Domains/Organizations/ Gyms, branches and staff (who manages whom, archiving); Tenancy/ keeps each gym's data separate; Packages/ says what each gym may use, by its platform plan and what its owners switched off; Rules/ the numbers owners set
 app/Domains/Members/       Gym customers: registering, finding, editing and archiving members
 app/Domains/Memberships/   Plans a gym sells, and the memberships staff sell from them; promo codes, discount groups and offers, now or scheduled; leads and their free trials
 app/Domains/Classes/       Group classes: class types and the plans they are in, the weekly timetable and its classes, bookings with a waiting list, and attendance
@@ -88,6 +88,8 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Daily closing | One branch's day on one page to print: money taken by method, refunds, voids, expenses, cash counts, check-ins and sales (ADR 0050). |
 | Platform plan | What the platform charges a gym each month: a price for the first branch, one for each extra branch and discounts for paying 3, 6 or 12 months at once, VAT included (ADR 0045); and which features its gyms have and the most members, branches and staff (ADR 0081). |
 | Included, finishing, not included | Where a gym stands with a feature a platform plan may leave out: it has it; its plan lacks it but it has records to see and finish, with nothing new started; or it is hidden (ADR 0081). |
+| Gym's numbers (rules) | What owners set for the whole gym: how late members may cancel, when reminders go out, how long codes last, and how the door counts (ADR 0082). |
+| Switched off by the gym | A feature the plan includes but the owners don't use: finished while something in it is open, then hidden, until they switch it on again (ADR 0082). |
 | Plan request | An owner asking the platform for another platform plan, until an admin accepts or declines it or the owner takes it back (ADR 0081). |
 | Money log | Who did what with a gym's money: payments, refunds and voids, sales and cancellations, discounts, payment links, plan prices, promo codes and cash counts, each with what changed. Flagged entries are the ones an owner checks first. Owners and managers read it on the Activity page and in each record's History (ADR 0046). |
 | Cash count | A staff member's count, at the end of a shift, of the cash they took at a branch since their last count: what they should have, what they counted, and a note when it is off. Owners and managers mark it checked (ADR 0046). |
@@ -262,6 +264,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0079](adr/0079-staff-shifts.md) | Staff shifts: a rota made from each person's week, clocking in with a code only the branch's screen shows, late and missed worked out, times put right with a reason, and hours without pay |
 | [0080](adr/0080-staff-pay.md) | Staff pay: salaries or hourly rates with sessions on top, amounts suggested from the hours, prepared by the accountant and approved by an owner, optional income tax and pension, advances, and payslips only the person sees |
 | [0081](adr/0081-platform-packages.md) | What each platform plan includes: features and limits, new ones at once and lost ones when the paid time ends, finishing what is there, and owners asking for another plan |
+| [0082](adr/0082-gym-settings.md) | Gym settings: owners set the gym's own numbers for cancelling, reminders, codes and the door, and switch off the features the gym doesn't use |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 
