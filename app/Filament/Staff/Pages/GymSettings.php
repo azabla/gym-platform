@@ -100,12 +100,10 @@ class GymSettings extends Page
                     TextEntry::make('reward')->label(__('The member gets'))->state(self::inWords($terms->reward))->placeholder(__('Nothing')),
                     TextEntry::make('welcome')->label(__('The friend gets'))->state(self::inWords($terms->welcome))->placeholder(__('Nothing')),
                 ]),
-            self::rulesSection('codes', [GymRule::PromoCodeDays, GymRule::WelcomeCodeDays, GymRule::RewardCodeDays])
-                ->heading(__('How long codes last'))
+            self::rulesSection('codes', __('How long codes last'), [GymRule::PromoCodeDays, GymRule::WelcomeCodeDays, GymRule::RewardCodeDays])
                 ->description(__('Codes already given keep their last day. Staff can choose another when they give one.'))
                 ->icon(Heroicon::OutlinedTicket),
-            self::rulesSection('bookings', [GymRule::ClassCancelHours, GymRule::ClassReminderHours, GymRule::SessionCancelHours, GymRule::SessionReminderHours])
-                ->heading(__('Bookings'))
+            self::rulesSection('bookings', __('Bookings'), [GymRule::ClassCancelHours, GymRule::ClassReminderHours, GymRule::SessionCancelHours, GymRule::SessionReminderHours])
                 ->description(__('For everything booked, also before you change it. The desk can cancel at any time.'))
                 ->icon(Heroicon::OutlinedCalendar),
             Section::make(__('Paying in parts'))
@@ -143,12 +141,10 @@ class GymSettings extends Page
                     TextEntry::make('takes_pension')->label(__('Pension'))->state(fn (): string => PaySettings::of($gym)->takes_pension ? __('Taken from pay') : __('Not taken')),
                     TextEntry::make('extra_hours_percent')->label(__('An extra hour is paid at'))->state(fn (): string => PaySettings::of($gym)->extra_hours_percent.'%'),
                 ]),
-            self::rulesSection('door', [GymRule::CheckInAgainMinutes, GymRule::InsideMinutes])
-                ->heading(__('The door'))
+            self::rulesSection('door', __('The door'), [GymRule::CheckInAgainMinutes, GymRule::InsideMinutes])
                 ->description(__('Nobody checks out, so how many are inside is an estimate.'))
                 ->icon(Heroicon::OutlinedArrowRightEndOnRectangle),
-            self::rulesSection('reminders', [GymRule::MembershipReminderDays, GymRule::MembershipSmsDay, GymRule::MembershipEndedMessage, GymRule::PackReminderDays, GymRule::PackSmsDay, GymRule::DueReminderDays, GymRule::RemindersFromHour])
-                ->heading(__('Reminders to members'))
+            self::rulesSection('reminders', __('Reminders to members'), [GymRule::MembershipReminderDays, GymRule::MembershipSmsDay, GymRule::MembershipEndedMessage, GymRule::PackReminderDays, GymRule::PackSmsDay, GymRule::DueReminderDays, GymRule::RemindersFromHour])
                 ->description(__('By push and in the app, each once. Reminders of what is due also go by SMS to members without the app.'))
                 ->icon(Heroicon::OutlinedBellAlert),
             Section::make(__('Messages'))
@@ -172,16 +168,16 @@ class GymSettings extends Page
      *
      * @param  list<GymRule>  $rules
      */
-    private static function rulesSection(string $key, array $rules): Section
+    private static function rulesSection(string $key, string $heading, array $rules): Section
     {
         $used = array_values(array_filter($rules, fn (GymRule $rule): bool => $rule->isOfUse()));
         $values = GymRules::of(self::gym());
 
-        return Section::make()
+        return Section::make($heading)
             ->key($key)
             ->visible($used !== [])
             ->columns(['default' => 1, 'md' => 2])
-            ->headerActions([self::reopening(GymRulesAction::for('change', $rules))])
+            ->headerActions([self::reopening(GymRulesAction::for('change', $rules)->modalHeading($heading))])
             ->schema(array_map(fn (GymRule $rule): TextEntry => TextEntry::make($rule->value)
                 ->label(__($rule->label()))
                 ->state($rule->inWords($values->getAttribute($rule->value))), $used));
@@ -218,6 +214,7 @@ class GymSettings extends Page
     {
         return Action::make('changeMessageLanguage')
             ->label(__('Change'))
+            ->color('gray')
             ->modalHeading(__('Change message language'))
             ->icon(Heroicon::OutlinedLanguage)
             ->visible(fn (): bool => Gate::allows('update', self::gym()))
