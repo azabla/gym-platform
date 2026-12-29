@@ -50,6 +50,18 @@ trait BelongsToOrganization
         $this->mergeCasts(['organization_id' => 'integer']);
     }
 
+    /**
+     * A queued job or message takes the model alone, never what was loaded on
+     * it: the worker would load that again outside any gym, and be refused.
+     * What the job needs is looked up when it runs.
+     *
+     * @return list<string>
+     */
+    public function getQueueableRelations(): array
+    {
+        return [];
+    }
+
     /** @return BelongsTo<Organization, $this> */
     public function organization(): BelongsTo
     {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Domains\Attendance\Credentials\Gq1;
 use App\Domains\Attendance\Models\AccessCredential;
+use App\Domains\Attendance\Models\CheckIn;
 use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Models\ChapaAccount;
 use App\Domains\Billing\Models\Payment;
@@ -19,6 +20,7 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shared\Money\Money;
+use App\Notifications\VisitDenied;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -140,6 +142,22 @@ it('tells a member they were turned away at the door, and why', function () {
         ->and($this->pushes->sent[0][1]->title)->toBe('Check-in refused')
         ->and($this->pushes->sent[0][1]->body)->toBe('You couldn\'t check in at Main Branch: your membership has ended.')
         ->and($this->pushes->sent[0][1]->data['reason_code'])->toBe('MEMBERSHIP_EXPIRED');
+});
+
+it('sends a queued message outside any gym, whatever was loaded on the member', function () {
+    config(['queue.default' => 'database']);
+    app(CurrentOrganization::class)->run($this->gym, function (): void {
+        $checkIn = CheckIn::factory()->for($this->tigist)->for($this->mainBranch)->create();
+        Member::query()->with(['organization', 'homeBranch.openingHours'])->findOrFail($this->tigist->id)->notify(VisitDenied::for($checkIn));
+    });
+    expect($this->tigist->notifications()->count())->toBe(0);
+
+    app(CurrentOrganization::class)->clear();
+    $this->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--tries' => 1, '--memory' => 4096]);
+
+    expect(DB::table('failed_jobs')->count())->toBe(0)
+        ->and($this->tigist->notifications()->sole()->type)->toBe('visit_denied')
+        ->and($this->pushes->sent)->toHaveCount(1);
 });
 
 it('tells no one about a scan of a code nobody can be matched to', function () {
