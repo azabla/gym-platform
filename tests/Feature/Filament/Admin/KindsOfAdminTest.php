@@ -12,6 +12,7 @@ use App\Domains\PlatformBilling\Models\GymSubscription;
 use App\Domains\PlatformBilling\Models\PlatformPlan;
 use App\Domains\PlatformBilling\SubscriptionTerms;
 use App\Filament\Admin\AdminUser;
+use App\Filament\Admin\Pages\GymUsePage;
 use App\Filament\Admin\Resources\Gyms\GymResource;
 use App\Filament\Admin\Resources\Gyms\Pages\ListGyms;
 use App\Filament\Admin\Resources\Gyms\Pages\ViewGym;
@@ -25,7 +26,7 @@ use Livewire\Livewire;
  * admin panel is a full admin's: a new page, widget or action is refused
  * here until it is added to these lists on purpose.
  */
-const PAGES_FOR_SUPPORT = [Dashboard::class];
+const PAGES_FOR_SUPPORT = [Dashboard::class, GymUsePage::class];
 const WIDGETS_FOR_SUPPORT = [];
 const RESOURCES_FOR_SUPPORT = [GymResource::class];
 const GYM_ACTIONS_FOR_SUPPORT = ['support', 'resendInvite'];
