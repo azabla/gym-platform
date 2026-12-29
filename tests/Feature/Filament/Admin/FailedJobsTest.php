@@ -15,6 +15,7 @@ use App\Notifications\VisitDenied;
 use App\Reports\PlatformLogText;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
+use Illuminate\Contracts\Database\ModelIdentifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
@@ -82,12 +83,29 @@ it('tries only those of the last 24 hours, and says how many are too old', funct
         ->and(collect(app(JobsThatFailed::class)->kinds())->pluck('times', 'error')->all())->toBe(['LogicException' => 1, 'RuntimeException' => 1]);
 });
 
+it('tries the others when one can\'t be read any more, and leaves that one', function () {
+    $branches = new ModelIdentifier(Member::class, [Member::factory()->create()->id], ['homeBranch'], 'pgsql');
+    $command = str_replace('O:8:"stdClass"', 'O:48:"Illuminate\\Notifications\\SendQueuedNotifications"', serialize((object) ['notifiables' => $branches]));
+    ($this->fails)(VisitDenied::class, CarbonImmutable::now()->subMinutes(2), command: $command);
+    ($this->fails)(VisitDenied::class, CarbonImmutable::now()->subMinute());
+    app(CurrentOrganization::class)->clear();
+    actingAsPlatformAdminInPanel();
+
+    Livewire::test(FailedJobs::class)
+        ->callAction(TestAction::make('tryAgain')->table(($this->keyOf)('VisitDenied')))
+        ->assertNotified('1 job can\'t be tried again');
+
+    expect(DB::table('jobs')->count())->toBe(1)
+        ->and(DB::table('failed_jobs')->count())->toBe(1)
+        ->and(PlatformLogText::of(PlatformActivity::query()->sole()))->toBe('VisitDenied, RuntimeException: 1');
+});
+
 it('never tries a sign-in code again, but removes it', function () {
     ($this->fails)(SignInCodeNotification::class, CarbonImmutable::now()->subMinute());
     actingAsPlatformAdminInPanel();
     $key = ($this->keyOf)('SignInCodeNotification');
 
-    expect(app(JobsThatFailed::class)->tryAgain($key, null))->toBe(0)
+    expect(app(JobsThatFailed::class)->tryAgain($key, null)['tried'])->toBe(0)
         ->and(PlatformActivity::query()->count())->toBe(0);
 
     Livewire::test(FailedJobs::class)
@@ -118,8 +136,8 @@ it('does nothing the second time', function () {
     ($this->fails)(VisitDenied::class, CarbonImmutable::now());
     $key = ($this->keyOf)('VisitDenied');
 
-    expect(app(JobsThatFailed::class)->tryAgain($key, null))->toBe(1)
-        ->and(app(JobsThatFailed::class)->tryAgain($key, null))->toBe(0)
+    expect(app(JobsThatFailed::class)->tryAgain($key, null)['tried'])->toBe(1)
+        ->and(app(JobsThatFailed::class)->tryAgain($key, null)['tried'])->toBe(0)
         ->and(DB::table('jobs')->count())->toBe(1);
 });
 

@@ -13,6 +13,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Background jobs that failed for good, by kind: the same job with the same
@@ -66,23 +67,29 @@ final readonly class JobsThatFailed
 
     /**
      * Put those of the kind that failed lately back in the queue, and say how
-     * many. One that fails again comes back to the list.
+     * many. One that fails again comes back to the list. One that can't be
+     * read any more, as what it was about is gone, stays there as broken and
+     * doesn't stop the others.
+     *
+     * @return array{tried: int, broken: int}
      */
-    public function tryAgain(string $key, ?User $by): int
+    public function tryAgain(string $key, ?User $by): array
     {
-        return $this->change($key, PlatformAction::FailedJobsTriedAgain, $by, function (Builder $jobs, string $job): array {
+        $broken = 0;
+        $tried = $this->change($key, PlatformAction::FailedJobsTriedAgain, $by, function (Builder $jobs, string $job) use (&$broken): array {
             if (! self::isEverTriedAgain($job)) {
                 return [];
             }
 
             $ids = self::idsOf($jobs->where('failed_at', '>=', self::triedSince())->orderBy('id')->limit(self::MOST_AT_ONCE));
 
-            if ($ids !== []) {
-                $this->console->call('queue:retry', ['id' => $ids]);
-            }
+            $tried = array_values(array_filter($ids, $this->isPutBack(...)));
+            $broken = count($ids) - count($tried);
 
-            return $ids;
+            return $tried;
         });
+
+        return ['tried' => $tried, 'broken' => $broken];
     }
 
     /**
@@ -96,6 +103,23 @@ final readonly class JobsThatFailed
 
             return $ids;
         });
+    }
+
+    /**
+     * Laravel reads the job before it queues it, which fails for some. Each
+     * has its own savepoint, so a failed query doesn't undo the others.
+     */
+    private function isPutBack(string $id): bool
+    {
+        try {
+            DB::transaction(fn (): int => $this->console->call('queue:retry', ['id' => [$id]]));
+
+            return true;
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return false;
+        }
     }
 
     /**

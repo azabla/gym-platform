@@ -49,9 +49,18 @@ class FailedJobs extends TableWidget
                     ->modalDescription(fn (array $record): string => self::whatIsTried($record))
                     ->modalSubmitActionLabel('Try again')
                     ->action(function (array $record): void {
-                        $tried = app(JobsThatFailed::class)->tryAgain($record['__key'], AdminAccess::admin());
+                        ['tried' => $tried, 'broken' => $broken] = app(JobsThatFailed::class)->tryAgain($record['__key'], AdminAccess::admin());
 
-                        self::say($tried, 'put back in the queue. Any that fail again come back here.');
+                        if ($broken > 0) {
+                            Notification::make()->danger()->persistent()
+                                ->title(ucfirst(self::jobs($broken)).' can\'t be tried again')
+                                ->body('What they need can\'t be read any more. Remove them here; the server\'s log says why.')
+                                ->send();
+                        }
+
+                        if ($tried > 0 || $broken === 0) {
+                            self::say($tried, 'put back in the queue. Any that fail again come back here.');
+                        }
                     }),
                 Action::make('remove')
                     ->label('Remove')
