@@ -13,6 +13,7 @@ use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\BranchClosure;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Rules\RulesInForce;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -70,6 +71,7 @@ it('carries day keys that make the codes the phone shows, for today and tomorrow
     $codeFromDayKey = strtoupper(bin2hex(substr(hash_hmac('sha256', "GQ1|{$credential['id']}|{$step}", base64_decode($credential['day_keys'][(string) $today]), true), 0, 8)));
 
     expect($list['utc_days'])->toBe([$today, $today + 1])
+        ->and($list['check_in_again_minutes'])->toBe(5)
         ->and($list['valid_until'])->toBe('2026-10-26T00:00:00+00:00')
         ->and($list['dates'])->toBe(['2026-10-24', '2026-10-25', '2026-10-26'])
         ->and(array_keys($credential['day_keys']))->toBe([$today, $today + 1])
@@ -136,6 +138,7 @@ it('builds the list in the same number of queries however many members there are
         AccessCredential::factory()->for($member)->create();
     }
 
+    app(RulesInForce::class)->forget();
     DB::flushQueryLog();
     downloadDoorList();
 

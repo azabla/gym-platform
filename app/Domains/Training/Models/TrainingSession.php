@@ -205,15 +205,21 @@ class TrainingSession extends Model
     }
 
     /**
+     * Until when the member may cancel it in the app once it is booked (GymRules).
+     */
+    public function cancelUntil(): CarbonImmutable
+    {
+        return $this->starts_at->subHours(GymRules::of($this->organization_id)->session_cancel_hours);
+    }
+
+    /**
      * Why the session can't be cancelled now, or null when it can.
      */
     public function refusalToCancel(bool $byTheMember, CarbonImmutable $now): ?TrainingRefused
     {
-        $hours = GymRules::of($this->organization_id)->session_cancel_hours;
-
         return match (true) {
             ! $this->status->holdsASession() => TrainingRefused::sessionNotBooked(),
-            $byTheMember && $this->status === TrainingSessionStatus::Booked && $now->addHours($hours)->greaterThan($this->starts_at) => TrainingRefused::tooLateToCancel($hours),
+            $byTheMember && $this->status === TrainingSessionStatus::Booked && $now->greaterThan($this->cancelUntil()) => TrainingRefused::tooLateToCancel(GymRules::of($this->organization_id)->session_cancel_hours),
             default => null,
         };
     }

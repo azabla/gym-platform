@@ -69,8 +69,9 @@ class MyClassesController extends Controller
     }
 
     /**
-     * Give up a place, or leave the waiting list: a booked place up to two
-     * hours before. A freed place goes to the first member waiting.
+     * Give up a place, or leave the waiting list: a booked place until the
+     * class's `cancel_until`, which each gym sets (ADR 0082). A freed place
+     * goes to the first member waiting.
      */
     public function cancel(CurrentMember $currentMember, int $classBooking): JsonResponse
     {
@@ -169,6 +170,7 @@ class MyClassesController extends Controller
             'branch' => ['id' => $groupClass->branch_id, 'name' => (string) $groupClass->branch?->name],
             'trainer' => $groupClass->trainer_staff_id === null ? null : (string) $groupClass->trainer?->user?->name,
             'starts_at' => $groupClass->starts_at->setTimezone(app(CurrentOrganization::class)->get()->timezone)->toIso8601String(),
+            'cancel_until' => $groupClass->cancelUntil()->setTimezone(app(CurrentOrganization::class)->get()->timezone)->toIso8601String(),
             'minutes' => $groupClass->minutes,
             'room' => $groupClass->room,
             'capacity' => $groupClass->capacity,

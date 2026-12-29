@@ -66,12 +66,10 @@ class ClassBooking extends Model
      */
     public function refusalToCancel(GroupClass $groupClass, bool $byTheMember, CarbonImmutable $now): ?ClassRefused
     {
-        $hours = GymRules::of($this->organization_id)->class_cancel_hours;
-
         return match (true) {
             ! in_array($this->status, [ClassBookingStatus::Booked, ClassBookingStatus::Waiting], true) => ClassRefused::notBooked(),
             $groupClass->starts_at->lessThanOrEqualTo($now) => ClassRefused::alreadyStarted(),
-            $byTheMember && $this->status === ClassBookingStatus::Booked && $now->addHours($hours)->greaterThan($groupClass->starts_at) => ClassRefused::tooLateToCancel($hours),
+            $byTheMember && $this->status === ClassBookingStatus::Booked && $now->greaterThan($groupClass->cancelUntil()) => ClassRefused::tooLateToCancel(GymRules::of($this->organization_id)->class_cancel_hours),
             default => null,
         };
     }

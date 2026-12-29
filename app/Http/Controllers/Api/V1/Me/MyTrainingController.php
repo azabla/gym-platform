@@ -24,8 +24,8 @@ use Illuminate\Validation\Rule;
 /**
  * The signed-in member's personal training in the members app (ADR 0052):
  * their packs with the sessions left, each pack's sessions, asking for a
- * session for the trainer to confirm, and cancelling one up to 12 hours
- * before.
+ * session for the trainer to confirm, and cancelling one in the
+ * time the gym allows (ADR 0082).
  */
 class MyTrainingController extends Controller
 {
@@ -119,8 +119,9 @@ class MyTrainingController extends Controller
     }
 
     /**
-     * Cancel a session asked for, or a booked one up to 12 hours before. It
-     * goes back to the training, and the trainer is told.
+     * Cancel a session asked for, or a booked one until its
+     * `cancel_until`, which each gym sets (ADR 0082). It goes back to the
+     * training, and the trainer is told.
      */
     public function cancel(CurrentMember $currentMember, int $trainingSession): MyTrainingSessionResource
     {

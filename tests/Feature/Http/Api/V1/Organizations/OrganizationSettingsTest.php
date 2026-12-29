@@ -23,6 +23,14 @@ it('shows every staff member the gym\'s settings', function () {
             'refer_a_friend' => ['on' => false, 'reward' => null, 'welcome' => null],
             'pay_in_parts' => ['most_parts' => 3, 'most_days' => 30],
             'shifts' => ['late_after_minutes' => 10],
+            'rules' => [
+                'class_cancel_hours' => 2, 'session_cancel_hours' => 12, 'class_reminder_hours' => 2, 'session_reminder_hours' => 2,
+                'membership_reminder_days' => [5, 3, 1], 'membership_sms_day' => 3, 'membership_ended_message' => true,
+                'pack_reminder_days' => [3, 1], 'pack_sms_day' => null, 'due_reminder_days' => [3, 0, -3], 'reminders_from_hour' => 9,
+                'promo_code_days' => 30, 'welcome_code_days' => 30, 'reward_code_days' => 90,
+                'check_in_again_minutes' => 5, 'inside_minutes' => 90,
+            ],
+            'hidden_features' => [],
             'package' => [
                 'plan' => null,
                 'features' => array_fill_keys(array_column(Feature::cases(), 'value'), 'included'),

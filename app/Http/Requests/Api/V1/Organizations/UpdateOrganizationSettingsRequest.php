@@ -4,6 +4,9 @@ namespace App\Http\Requests\Api\V1\Organizations;
 
 use App\Domains\Billing\Models\AgreementLimits;
 use App\Domains\Billing\Models\PaymentAgreement;
+use App\Domains\Organizations\Models\GymRules;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Rules\GymRule;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shared\Discount\Discount;
 use App\Domains\Shared\Discount\Exceptions\InvalidDiscount;
@@ -13,6 +16,7 @@ use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class UpdateOrganizationSettingsRequest extends FormRequest
 {
@@ -32,7 +36,7 @@ class UpdateOrganizationSettingsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'message_language' => ['required_without_all:refer_a_friend,pay_in_parts,shifts', Rule::enum(Language::class)],
+            'message_language' => [Rule::requiredIf(! $this->hasAny(['refer_a_friend', 'pay_in_parts', 'shifts', 'rules', 'hidden_features'])), Rule::enum(Language::class)],
             'refer_a_friend' => ['sometimes', 'required', 'array:reward,welcome'],
             'refer_a_friend.reward' => ['nullable', 'string', 'max:20', $this->discountThatCanBeRead()],
             'refer_a_friend.welcome' => ['nullable', 'string', 'max:20', $this->discountThatCanBeRead()],
@@ -41,6 +45,29 @@ class UpdateOrganizationSettingsRequest extends FormRequest
             'pay_in_parts.most_days' => ['sometimes', 'required', 'integer', 'min:1', 'max:'.AgreementLimits::HIGHEST_MOST_DAYS],
             'shifts' => ['sometimes', 'required', 'array:late_after_minutes'],
             'shifts.late_after_minutes' => ['required_with:shifts', 'integer', 'min:0', 'max:'.ShiftSettings::MOST_LATE_AFTER_MINUTES],
+            'rules' => ['sometimes', 'required', 'array:'.implode(',', array_column(GymRule::cases(), 'value'))],
+            'hidden_features' => ['sometimes', 'array', 'list'],
+            'hidden_features.*' => [Rule::enum(Feature::class)],
+        ];
+    }
+
+    /**
+     * What each of the gym's numbers may be is in GymRule.
+     *
+     * @return list<Closure>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                if ($validator->errors()->has('rules') || ! $this->has('rules')) {
+                    return;
+                }
+
+                foreach (GymRules::of(app(CurrentOrganization::class)->get())->problemsWith((array) $this->input('rules')) as $name => $problem) {
+                    $validator->errors()->add("rules.{$name}", $problem);
+                }
+            },
         ];
     }
 

@@ -17,6 +17,7 @@ use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Visits\Visits;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
@@ -272,6 +273,14 @@ class GroupClass extends Model
 
             return $booking;
         });
+    }
+
+    /**
+     * Until when a member may give up a booked place in the app (GymRules).
+     */
+    public function cancelUntil(): CarbonImmutable
+    {
+        return $this->starts_at->subHours(GymRules::of($this->organization_id)->class_cancel_hours);
     }
 
     /**

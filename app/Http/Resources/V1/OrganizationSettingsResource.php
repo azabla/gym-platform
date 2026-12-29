@@ -4,10 +4,12 @@ namespace App\Http\Resources\V1;
 
 use App\Domains\Billing\Models\AgreementLimits;
 use App\Domains\Memberships\Models\ReferralTerms;
+use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Packages\Limit;
 use App\Domains\Organizations\Packages\Packages;
+use App\Domains\Organizations\Rules\GymRule;
 use App\Domains\Shifts\Models\ShiftSettings;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -17,10 +19,13 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * members get messages in unless they chose their own (ADR 0034), what the
  * member and the friend get for refer a friend (ADR 0076), what the desk may
  * agree when a member pays in parts (ADR 0077), after how many minutes staff
- * are late for a shift (ADR 0079), and what its platform plan includes: each
- * feature is `included`, `finishing` (no longer in the plan, but what is
- * there can be finished) or `not_included`, and each limit's `most` is null
- * for no limit (ADR 0081).
+ * are late for a shift (ADR 0079), the gym's own numbers, days before what
+ * they are about, or after when negative, and null or no days when off
+ * (`rules`), the features its owners switched off (`hidden_features`,
+ * ADR 0082), and what the gym may use: each feature is `included`,
+ * `finishing` (no longer in the plan, or switched off, but what is there can
+ * be finished) or `not_included`, and each limit's `most` is null for no
+ * limit (ADR 0081).
  *
  * @mixin Organization
  */
@@ -44,6 +49,8 @@ class OrganizationSettingsResource extends JsonResource
             'refer_a_friend' => ['on' => $terms->areOn(), 'reward' => $terms->reward, 'welcome' => $terms->welcome],
             'pay_in_parts' => ['most_parts' => $limits->most_parts, 'most_days' => $limits->most_days],
             'shifts' => ['late_after_minutes' => ShiftSettings::of($this->resource)->late_after_minutes],
+            'rules' => GymRules::of($this->resource)->only(array_column(GymRule::cases(), 'value')),
+            'hidden_features' => array_map(fn (Feature $feature): string => $feature->value, app(Packages::class)->of($this->resource)->hidden),
             'package' => $this->package(app(Packages::class)),
         ];
     }

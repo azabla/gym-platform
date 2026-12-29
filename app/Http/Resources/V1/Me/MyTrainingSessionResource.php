@@ -11,7 +11,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * One of the signed-in member's training sessions, for the members app
  * (ADR 0052): when, in the gym's time, how long, where it stands and whether
- * the member may still cancel it in the app. The trainer's note isn't shown.
+ * the member may still cancel it in the app, and until when a booked one can be. The trainer's note isn't shown.
  *
  * @mixin TrainingSession
  */
@@ -29,6 +29,7 @@ class MyTrainingSessionResource extends JsonResource
             'minutes' => $this->minutes,
             'status' => $this->status,
             'asked_for_in_the_app' => $this->requested_by_member,
+            'cancel_until' => $this->cancelUntil()->setTimezone(app(CurrentOrganization::class)->get()->timezone)->toIso8601String(),
             'can_cancel' => $this->refusalToCancel(true, CarbonImmutable::now()) === null,
         ];
     }
