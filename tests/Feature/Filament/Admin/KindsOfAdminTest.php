@@ -12,12 +12,17 @@ use App\Domains\PlatformBilling\Models\GymSubscription;
 use App\Domains\PlatformBilling\Models\PlatformPlan;
 use App\Domains\PlatformBilling\SubscriptionTerms;
 use App\Filament\Admin\AdminUser;
+use App\Filament\Admin\Pages\Dashboard;
 use App\Filament\Admin\Pages\GymUsePage;
+use App\Filament\Admin\Pages\Health;
 use App\Filament\Admin\Resources\Gyms\GymResource;
 use App\Filament\Admin\Resources\Gyms\Pages\ListGyms;
 use App\Filament\Admin\Resources\Gyms\Pages\ViewGym;
+use App\Filament\Admin\Widgets\FailedJobs;
+use App\Filament\Admin\Widgets\HealthOverview;
+use App\Filament\Admin\Widgets\ScheduledJobs;
+use App\Filament\Admin\Widgets\SmsByDayChart;
 use Filament\Facades\Filament;
-use Filament\Pages\Dashboard;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 
@@ -26,8 +31,8 @@ use Livewire\Livewire;
  * admin panel is a full admin's: a new page, widget or action is refused
  * here until it is added to these lists on purpose.
  */
-const PAGES_FOR_SUPPORT = [Dashboard::class, GymUsePage::class];
-const WIDGETS_FOR_SUPPORT = [];
+const PAGES_FOR_SUPPORT = [Dashboard::class, GymUsePage::class, Health::class];
+const WIDGETS_FOR_SUPPORT = [HealthOverview::class, SmsByDayChart::class, ScheduledJobs::class, FailedJobs::class];
 const RESOURCES_FOR_SUPPORT = [GymResource::class];
 const GYM_ACTIONS_FOR_SUPPORT = ['support', 'resendInvite'];
 

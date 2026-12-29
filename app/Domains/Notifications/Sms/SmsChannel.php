@@ -6,6 +6,7 @@ namespace App\Domains\Notifications\Sms;
 
 use App\Domains\Notifications\Sms\Exceptions\SmsNotSent;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
+use Throwable;
 
 /**
  * A notification channel that sends by SMS, through the configured SmsSender.
@@ -17,7 +18,8 @@ final class SmsChannel
     public function __construct(private SmsSender $smsSender) {}
 
     /**
-     * Send the notification's text to the phone it is routed to, if any.
+     * Send the notification's text to the phone it is routed to, if any, and
+     * count it for the platform's health (ADR 0083).
      *
      * @throws SmsNotSent
      */
@@ -31,9 +33,17 @@ final class SmsChannel
             return;
         }
 
-        $this->smsSender->send(
-            $to instanceof PhoneNumber ? $to : PhoneNumber::of((string) $to),
-            $notification->toSms($notifiable),
-        );
+        $phone = $to instanceof PhoneNumber ? $to : PhoneNumber::of((string) $to);
+        $text = $notification->toSms($notifiable);
+
+        try {
+            $this->smsSender->send($phone, $text);
+        } catch (Throwable $failure) {
+            SmsCounts::failed();
+
+            throw $failure;
+        }
+
+        SmsCounts::sent();
     }
 }
