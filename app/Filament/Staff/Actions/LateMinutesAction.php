@@ -30,7 +30,8 @@ class LateMinutesAction extends Action
     {
         parent::setUp();
 
-        $this->label(__('Change when staff are late'))
+        $this->label(__('Change'))
+            ->modalHeading(__('Change when staff are late'))
             ->icon(Heroicon::OutlinedClock)
             ->color('gray')
             ->modalIcon(Heroicon::OutlinedClock)

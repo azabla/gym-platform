@@ -59,6 +59,7 @@ it('shows the timetable with places left and whether the member can book each', 
         ->assertJsonCount(2, 'data')
         ->assertJsonPath('data.0.class_type.name', 'Boxing')
         ->assertJsonPath('data.0.starts_at', '2026-12-02T18:00:00+03:00')
+        ->assertJsonPath('data.0.cancel_until', '2026-12-02T16:00:00+03:00')
         ->assertJsonPath('data.0.places_left', 10)
         ->assertJsonPath('data.0.can_book', true)
         ->assertJsonPath('data.1.can_book', false)

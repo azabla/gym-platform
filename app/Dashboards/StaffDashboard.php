@@ -195,7 +195,7 @@ final class StaffDashboard
 
     /**
      * About how many members are in now, in all and at each branch: those let
-     * in during the last 90 minutes (ADR 0050). Every branch asked for appears.
+     * in during the last 90 minutes, or what the gym set (ADR 0050, 0082). Every branch asked for appears.
      *
      * @param  list<int>|null  $branchIds
      * @return array{total: int, branches: list<array{branch_id: int, name: string, inside: int}>}

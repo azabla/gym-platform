@@ -181,11 +181,11 @@ A member's training with a trainer (ADR 0052).
 | `POST /me/gyms/{gym}/training/{id}/payment-link` | Pay what is owed on the training (ADR 0053): its open link, which staff may have made, or a new one for everything due, at its branch. Takes `pay` (see Paying in parts). `201` (or `200` for the open link) with the payment link; open its `checkout_url`, then check it as for a membership. `422` on `chapa_account` or `training_pack` ("Nothing is due on this training."). |
 | `GET /me/gyms/{gym}/training-packages` | What the gym sells, cheapest first: `id`, `name`, `description`, `sessions_count`, `valid_days`, `price`, `price_per_session`, and `branches` where it is sold, each with its `trainers` (`id`, `name`); `can_buy` is false while the gym doesn't take online payments or no longer sells training (the list is then empty) |
 | `POST /me/gyms/{gym}/training-packages/{id}/purchase` | Buy it: `branch_id` and `trainer_staff_id` from the list. `201` with a payment link (`training_package`, `trainer`, `checkout_url`); the same choice again gives the same open link (`200`), anything else cancels the unpaid purchase, plan or training. Once paid, the link's `training_pack_id` is the new training, from that day. `422` on `chapa_account`, `branch_id` or `trainer_staff_id`. At most 10 a minute. |
-| `POST /me/gyms/{gym}/training-sessions/{id}/cancel` | Cancel a session asked for, or a booked one up to 12 hours before. `200` with the session; `422` on `training_session` when too late ("Call the gym.") or not booked. |
+| `POST /me/gyms/{gym}/training-sessions/{id}/cancel` | Cancel a session asked for, or a booked one until its `cancel_until`. `200` with the session; `422` on `training_session` when too late ("Call the gym.") or not booked. |
 
 **Training:** `id`, `package` (`id`, `name`), `trainer` (`id`, `name`), `branch`, `status` (`upcoming`, `active`, `used_up`, `expired` or `cancelled`), `starts_on`, `ends_on` (both included; sessions not used by then are lost), `sessions` (`count`, `used`, `booked`, `left_to_book`), `session_lengths` (minutes), `price`, `amount_paid`, `balance_due`, `due_now` and `parts` (see Paying in parts). Offer **Ask for a session** when `status` is `upcoming` or `active` and `left_to_book` is above 0, and **Pay** when `balance_due` is above 0.
 
-**A session:** `id`, `training_pack_id`, `starts_at` (with the gym's offset), `minutes`, `status` (`requested` waiting for the trainer, `booked`, `done`, `no_show`, `cancelled` or `declined`), `asked_for_in_the_app`, `can_cancel` (offer **Cancel** only when true).
+**A session:** `id`, `training_pack_id`, `starts_at` (with the gym's offset), `minutes`, `status` (`requested` waiting for the trainer, `booked`, `done`, `no_show`, `cancelled` or `declined`), `asked_for_in_the_app`, `can_cancel` (offer **Cancel** only when true) and `cancel_until`, the last moment a booked one can be cancelled in the app, with the gym's offset. Each gym sets how long before (12 hours unless changed, ADR 0082), so show the time given, never a fixed number; one still `requested` can be cancelled at any time.
 
 ## Group classes
 
@@ -195,10 +195,10 @@ Classes the member's plan includes (ADR 0055).
 |---|---|
 | `GET /me/gyms/{gym}/classes` | The classes from today for two weeks (or `?from=&to=`, at most two weeks; `?branch_id=`), soonest first, cancelled ones left out |
 | `POST /me/gyms/{gym}/classes/{id}/book` | Book a place. `201` with the booking: `status` `booked`, or `waiting` when the class is full. `422` on `member_id` (already in it, no membership that includes it, another class then) or `group_class` (cancelled or started). At most 20 a minute. |
-| `POST /me/gyms/{gym}/class-bookings/{id}/cancel` | Give up a place up to 2 hours before, or leave the waiting list. `200` with the booking; `422` on `class_booking` when too late ("Call the gym."). A freed place goes to the first member waiting. |
+| `POST /me/gyms/{gym}/class-bookings/{id}/cancel` | Give up a place until the class's `cancel_until`, or leave the waiting list at any time before it starts. `200` with the booking; `422` on `class_booking` when too late ("Call the gym."). A freed place goes to the first member waiting. |
 | `GET /me/gyms/{gym}/class-bookings` | The member's bookings, newest first, 25 a page |
 
-**A class:** `id`, `class_type` (`id`, `name`, `description`), `branch` (`id`, `name`), `trainer` (a name or `null`), `starts_at` (with the gym's offset), `minutes`, `room`, `capacity`, `cancelled`, and on the timetable `places_left`, `waiting`, `my_booking` (`id`, `status`, `booked_with`) or `null`, `can_book` and `why_not` (the reason to show when it can't be booked), and `books_with` when it can. Offer **Book** when `can_book`, as **Join the waiting list** when `places_left` is 0.
+**A class:** `id`, `class_type` (`id`, `name`, `description`), `branch` (`id`, `name`), `trainer` (a name or `null`), `starts_at` and `cancel_until` (both with the gym's offset; the last moment to give up a booked place in the app, which each gym sets, ADR 0082: show it before booking too), `minutes`, `room`, `capacity`, `cancelled`, and on the timetable `places_left`, `waiting`, `my_booking` (`id`, `status`, `booked_with`) or `null`, `can_book` and `why_not` (the reason to show when it can't be booked), and `books_with` when it can. Offer **Book** when `can_book`, as **Join the waiting list** when `places_left` is 0.
 
 **What a place uses** (ADR 0057): `books_with` and `booked_with` are `{"kind": "plan", "class_pass": null}` or `{"kind": "class_pass", "class_pass": {"id", "name"}}`. Show "Uses your 10 classes pass" before booking with a pass. A booking in `GET class-bookings` also has `booked_with`.
 
@@ -303,11 +303,11 @@ A push has a `title` and `body`, safe for a lock screen, and `data`, every value
 | `class_place_given` | a place in a full class came to the member, first on the waiting list (ADR 0055) | `group_class_id` | the timetable |
 | `class_cancelled` | the gym cancelled a class the member booked or was waiting for | `group_class_id` | the timetable |
 | `class_changed` | the gym moved a class the member booked, or changed its trainer | `group_class_id` | the timetable |
-| `class_reminder` | about two hours before a class the member booked | `group_class_id` | the timetable |
+| `class_reminder` | before a class the member booked, about two hours unless the gym chose another time or none (ADR 0082) | `group_class_id` | the timetable |
 | `training_session_booked` | staff booked a session, or confirmed one the member asked for (ADR 0052) | `training_pack_id`, `training_session_id` | that training |
 | `training_session_declined` | the trainer can't take a session the member asked for | `training_pack_id`, `training_session_id` | that training |
 | `training_session_cancelled` | the gym cancelled the member's session | `training_pack_id`, `training_session_id` | that training |
-| `training_session_reminder` | about two hours before a booked session | `training_pack_id`, `training_session_id` | that training |
+| `training_session_reminder` | before a booked session, about two hours unless the gym chose another time or none | `training_pack_id`, `training_session_id` | that training |
 | `promo_code_given` | the gym gave the member a code of their own (ADR 0061); also by SMS when no phone has the app | `promo_code_id`, `code` | the member's codes |
 | `referral_rewarded` | a friend the member sent has paid for their first plan (ADR 0076), under the announcements preference; also by SMS when no phone has the app; it doesn't name the friend | `promo_code_id`, `code` | the member's codes |
 | `training_running_low` | one session or fewer is left to book on a training pack (ADR 0059) | `training_pack_id`, `training_package_id` | that training, offering to buy the package again |
@@ -350,7 +350,10 @@ The scanner is the staff app, signed in as staff (ADR 0004), under `/organizatio
 
 - `branch_id` can be left out by staff who work at only one branch.
 - A gym the platform paused answers every staff route, scans, the door list and offline uploads included, with `403` and `"code": "GYM_PAUSED"`. Show its `message` (contact the platform), keep offline scans stored, and upload them once the gym is back. `GET /me` marks each of the staff member's gyms with `organization.paused` (ADR 0043). A gym closed for good answers `403` with `"code": "GYM_CLOSED"` instead, is marked `organization.closed`, and its offline scans can be dropped: its owners download its data from the staff panel (ADR 0048).
-- What the gym's platform plan doesn't include answers `403` with `"code": "NOT_IN_PACKAGE"`, and adding a member, branch or staff member past its limit `403` with `"code": "PACKAGE_LIMIT"`; show the `message`. `GET settings` has `package`, to hide what isn't there: `plan`, `features` (each of `classes`, `training`, `progress`, `shifts`, `staff_pay`, `shop`, `invoices`, `online_payments`, `offers`, `leads` and `insights` as `included`, `finishing` or `not_included`) and `limits` (`members`, `branches` and `staff`, each `{"most", "now"}`, `most` `null` for no limit). While a feature is `finishing`, show what is there without the buttons that start something new (ADR 0081).
+- What the gym's platform plan doesn't include answers `403` with `"code": "NOT_IN_PACKAGE"`, and adding a member, branch or staff member past its limit `403` with `"code": "PACKAGE_LIMIT"`; show the `message`. `GET settings` has `package`, to hide what isn't there: `plan`, `features` (each of `classes`, `training`, `progress`, `shifts`, `staff_pay`, `shop`, `invoices`, `online_payments`, `offers`, `leads` and `insights` as `included`, `finishing` or `not_included`) and `limits` (`members`, `branches` and `staff`, each `{"most", "now"}`, `most` `null` for no limit). While a feature is `finishing`, show what is there without the buttons that start something new (ADR 0081). A feature the gym's owners switched off (ADR 0082) reads the same, `finishing` or `not_included`.
+- **The gym's own numbers and what it doesn't use** (ADR 0082), in `GET settings`; owners change them with `PATCH settings`:
+  - `rules`, those sent changed and the rest left, a `422` on `rules.<name>` saying what is allowed: `class_cancel_hours` and `session_cancel_hours` (0–72), `class_reminder_hours` and `session_reminder_hours` (1–48), `promo_code_days`, `welcome_code_days` and `reward_code_days` (1–365), `check_in_again_minutes` (0–240), `inside_minutes` (15–480), `reminders_from_hour` (7–20) and `membership_ended_message` (true or false). `membership_reminder_days` and `pack_reminder_days` are up to three days before (1–30), `due_reminder_days` up to three from 14 before to 30 after, the ones after below zero, such as `[3, 0, -3]`; an empty list turns them off. `membership_sms_day` and `pack_sms_day` are one of those days. `null` turns off the two reminder hours and the two SMS days;
+  - `hidden_features`, every feature the gym doesn't use, by the names in `package`, an empty list for none. What is open in one can be finished; one the plan doesn't include is a `403 NOT_IN_PACKAGE`, as are the rules of a feature the gym doesn't have.
 - Send an `Idempotency-Key` header (any text up to 100 characters, new for each scan) so a retry after a lost answer gets the first answer back, instead of `CODE_ALREADY_USED`.
 - Money owed doesn't stop entry: show `membership.balance_due` so the desk can ask for it.
 - Show `member.photo_url` large on the scan result, so the desk sees that the person is the member. It works for 10 minutes, or is `null` without a photo. Staff take photos with `PUT members/{id}/photo` (multipart `photo`) and remove them with `DELETE members/{id}/photo` (ADR 0036).
@@ -367,7 +370,7 @@ When the internet drops, the staff app keeps letting members in from a **door li
 - **Not set up.** `503` means the server has no signing key yet.
 
 **Inside `list`:**
-- `gym`, `generated_at`, `valid_until`, `utc_days` (the two UTC day numbers it holds keys for), and `dates` (the gym's own dates it covers).
+- `gym`, `generated_at`, `valid_until`, `utc_days` (the two UTC day numbers it holds keys for), `check_in_again_minutes` (rule 7 below, set by the gym, ADR 0082), and `dates` (the gym's own dates it covers).
 - `branches`: `id`, `name`, and `hours`, by date: `opens_at` and `closes_at`, or `null` when closed that day. `"00:00"`–`"24:00"` is open all day, and closing earlier than opening runs past midnight into the next date.
 - `credentials`, one per active QR credential:
   - `id` (as in the code) and `last_used_step`;
@@ -382,7 +385,7 @@ When the internet drops, the staff app keeps letting members in from a **door li
 4. `step` is above `last_used_step` (raise it after); otherwise `CODE_ALREADY_USED`.
 5. The branch's hours cover the time, counting the previous date's hours past midnight; otherwise `OUTSIDE_HOURS`.
 6. The date's `days` entry allows it, the branch is in `branch_ids`, and `visits_left` is above 0 (or the member already came in that date); otherwise its reason, `BRANCH_NOT_ALLOWED` or `VISITS_USED_UP`. Count a visit down on the first allowed scan of a date.
-7. No allowed scan of the member in the last 5 minutes; otherwise `ALREADY_CHECKED_IN`.
+7. No allowed scan of the member in the last `check_in_again_minutes` of the list (5 unless the gym changed it); otherwise `ALREADY_CHECKED_IN`.
 
 **Sending the scans.** `POST check-ins/offline` `{"scans": [{"id": "<uuid>", "payload": "GQ1:…", "branch_id": 1, "scanned_at": "2026-10-24T08:30:00+03:00", "decision": "allow"|"deny", "reason_code": "…"}]}`:
 - **Batches.** Up to 200 scans a request, each with an `id` the app made. Keep scans until the server answers for them, and send the same `id`s again after a lost answer.
@@ -443,7 +446,7 @@ The staff app registers its push token like the members app, with `"app": "staff
   - `GET repeating-expenses` (`?stopped=0|1`), `POST repeating-expenses` `{"expense_category_id", "amount", "method", "branch_id", "day_of_month": 1-28, "starts_on", "ends_on", "payee", "note"}` and `POST repeating-expenses/{id}/stop`; each gives `next_on`, the next day it records itself;
   - `GET insights/profit?months=3|6|12` gives taken, spent and profit each month with `by_category`, and `whole_gym_expenses` saying whether the whole gym's expenses are in; `GET reports/insights/profit` is the same as CSV.
 - **Desk, door and reports** in the staff app (ADR 0050):
-  - `GET dashboard` also gives `inside_now`: `total` and `branches` (`branch_id`, `name`, `inside`), about how many members are in now (let in during the last 90 minutes);
+  - `GET dashboard` also gives `inside_now`: `total` and `branches` (`branch_id`, `name`, `inside`), about how many members are in now (let in during the last `rules.inside_minutes`, 90 unless the gym changed it);
   - CSV reports, for a branch (`?branch_id=`) or all of the staff member's branches: `reports/takings-by-staff?from=&to=` (owners, managers, accountants), `reports/members-who-owe` (the same), `reports/lapsed-members` (owners and managers) and `reports/daily-closing?branch_id=&date=` (owners, managers, accountants; the branch is required, the day is today unless given).
 - **Holidays** (ADR 0051): `GET holidays?from=&to=` (both `YYYY-MM-DD`, today to a year on unless given, a year at most) lists Ethiopia's public holidays by date: `holiday` (such as `timket`), `name` in the staff member's language, `date` and `ethiopian_date`.
 - **Personal training** in the staff app (ADR 0052), limited as in the panel (staff to the training sold at their branches, a trainer to their own, without its money):
@@ -522,7 +525,7 @@ Checked in this order; the first that applies is the answer.
 | `MEMBERSHIP_FROZEN` | The membership is frozen today |
 | `BRANCH_NOT_ALLOWED` | The membership isn't valid at this branch |
 | `VISITS_USED_UP` | Every visit of the pack is used or held for booked classes, and the member hasn't come in today, or booked a class today |
-| `ALREADY_CHECKED_IN` | The member was let in less than 5 minutes ago |
+| `ALREADY_CHECKED_IN` | The member was let in a few minutes ago (`rules.check_in_again_minutes`, 5 unless the gym changed it) |
 
 ## Not built yet
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domains\Memberships\Exceptions;
 
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use DomainException;
 
 /**
@@ -28,7 +30,9 @@ final class ReferralRefused extends DomainException
      */
     public static function notInPackage(): self
     {
-        return new self(__('The gym\'s platform plan doesn\'t include refer a friend.'), 'referred_by_member_id');
+        return new self(app(Packages::class)->isHidden(Feature::Offers)
+            ? __('The gym switched off offers, and refer a friend with them.')
+            : __('The gym\'s platform plan doesn\'t include refer a friend.'), 'referred_by_member_id');
     }
 
     public static function themselves(): self

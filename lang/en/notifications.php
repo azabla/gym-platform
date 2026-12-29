@@ -129,7 +129,13 @@ return [
 
     'training_session_reminder' => [
         'title' => 'Session at :at',
-        'body' => 'Your session with :trainer at :gym starts at :at today.',
+        'body' => 'Your session with :trainer at :gym starts at :at :when.',
+    ],
+
+    // The day of a reminder: today, or the date (ADR 0082).
+    'when' => [
+        'today' => 'today',
+        'on_day' => 'on :session_on',
     ],
 
     // Group classes (ADR 0055).
@@ -150,7 +156,7 @@ return [
 
     'class_reminder' => [
         'title' => ':class at :at',
-        'body' => 'Your class, :class at :branch, :gym, starts at :at today.',
+        'body' => 'Your class, :class at :branch, :gym, starts at :at :when.',
     ],
 
     // A promo code the gym gave the member alone (ADR 0061).
@@ -231,6 +237,7 @@ return [
     'training_ending' => [
         'title' => 'Training ending soon',
         'body' => '{1} Your :package training at :gym ends tomorrow, :ends_on. Sessions left to book: :left.|[2,*] Your :package training at :gym ends in :count days, on :ends_on. Sessions left to book: :left.',
+        'sms' => ':gym: your :package training ends on :ends_on. Sessions left to book: :left.',
     ],
 
     'class_pass_running_low' => [
@@ -246,6 +253,7 @@ return [
     'class_pass_ending' => [
         'title' => 'Class pass ending soon',
         'body' => '{1} Your :pass class pass at :gym ends tomorrow, :ends_on. Classes left to book: :left.|[2,*] Your :pass class pass at :gym ends in :count days, on :ends_on. Classes left to book: :left.',
+        'sms' => ':gym: your :pass class pass ends on :ends_on. Classes left to book: :left.',
     ],
 
     'reasons' => [

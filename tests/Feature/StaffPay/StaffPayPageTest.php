@@ -30,6 +30,7 @@ use App\Filament\Staff\Pages\StaffPay;
 use App\Filament\Staff\Pages\StaffPayMonth;
 use App\Filament\Staff\PanelUser;
 use Carbon\CarbonImmutable;
+use Filament\Actions\Testing\TestAction;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -202,8 +203,9 @@ it('lets owners alone change how pay is worked out, and offers tax and pension f
     ($this->list)()->mountTableAction('setPay', $this->hana)->assertMountedActionModalDontSee('Take income tax');
 
     Livewire::test(GymSettings::class)
-        ->callAction('changePaySettings', ['takes_tax' => true, 'takes_pension' => true, 'extra_hours_percent' => 125])
-        ->assertSee('125%');
+        ->callAction(TestAction::make('changePaySettings')->schemaComponent('staff-pay'), ['takes_tax' => true, 'takes_pension' => true, 'extra_hours_percent' => 125])
+        ->assertHasNoActionErrors();
+    Livewire::test(GymSettings::class)->assertSee('125%');
     expect(PaySettings::of($this->gym)->only(['takes_tax', 'takes_pension', 'extra_hours_percent']))->toBe(['takes_tax' => true, 'takes_pension' => true, 'extra_hours_percent' => 125]);
 
     ($this->signIn)($this->accountant);

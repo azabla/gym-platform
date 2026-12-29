@@ -32,6 +32,15 @@ final class NotInPackage extends DomainException
     }
 
     /**
+     * For the gym's staff, when its owners switched the feature off (ADR
+     * 0082). The apps treat it as any feature the gym doesn't have.
+     */
+    public static function hidden(Feature $feature): self
+    {
+        return new self(__('The gym switched this off: :feature. An owner can switch it on in Gym settings.', ['feature' => __($feature->label())]));
+    }
+
+    /**
      * For the gym's members, who don't deal with the platform.
      */
     public static function forMembers(): self

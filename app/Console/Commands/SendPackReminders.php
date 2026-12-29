@@ -9,6 +9,7 @@ use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Classes\Enums\ClassBookingStatus;
 use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Members\Models\Member;
+use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Training\Enums\TrainingSessionStatus;
@@ -29,27 +30,10 @@ use Illuminate\Support\Str;
 class SendPackReminders extends Command
 {
     /**
-     * The days before a pack or pass ends when its member is reminded of what is left.
-     */
-    private const DAYS_BEFORE_END = [3, 1];
-
-    /**
-     * The hour, in each gym's time zone, from which the day's reminders go out.
-     */
-    private const SEND_FROM_HOUR = 9;
-
-    /**
      * How recently the last session or class must have been used for "used
      * up" to be sent, so packs used up long ago aren't messaged.
      */
     private const USED_UP_WITHIN_DAYS = 2;
-
-    /**
-     * The days before an invoice or an agreed part is due when its member is
-     * reminded of what is still owed: 3 days before, on the day and 3 days
-     * after.
-     */
-    private const DAYS_BEFORE_DUE = [3, 0, -3];
 
     /**
      * The name and signature of the console command.
@@ -67,20 +51,20 @@ class SendPackReminders extends Command
 
     /**
      * Execute the console command. It runs every hour; each gym's reminders
-     * go out from 09:00 where the gym is, and each is sent once, however
+     * go out from the hour it chose, 09:00 at first (ADR 0082), and each is sent once, however
      * often the command runs (sent_pack_reminders). "Running low" and "used
      * up" aren't sent to a member who has another pack (or pass) with
      * something left to book, nor "running low" about a single session or
      * class, such as a drop-in. See ADR 0059. Invoices still owed on are
-     * reminded of 3 days before they are due, on the day and 3 days after
-     * (ADR 0072), and so are the parts members agreed to pay (ADR 0077).
+     * reminded of on the days the gym chose (ADR 0072, 0082), and so are the
+     * parts members agreed to pay (ADR 0077).
      */
     public function handle(CurrentOrganization $currentOrganization): int
     {
         $sent = 0;
 
         foreach (Organization::query()->active()->orderBy('id')->get() as $organization) {
-            if (CarbonImmutable::now($organization->timezone)->hour < self::SEND_FROM_HOUR) {
+            if (! GymRules::remindersHaveStarted($organization)) {
                 continue;
             }
 
@@ -95,6 +79,7 @@ class SendPackReminders extends Command
     private function remindAboutTraining(Organization $organization): int
     {
         $today = $organization->today();
+        $rules = GymRules::of($organization);
         $usedUpSince = CarbonImmutable::now()->subDays(self::USED_UP_WITHIN_DAYS);
 
         /** @var Collection<int, TrainingPack> $packs */
@@ -132,8 +117,8 @@ class SendPackReminders extends Command
 
             $daysLeft = (int) $today->diffInDays($pack->ends_on);
 
-            if (in_array($daysLeft, self::DAYS_BEFORE_END, true) && $pack->sessionsLeftToBook() > 0) {
-                $sent += $this->sendOnce($pack, 'training_ending', $daysLeft, fn (): MemberNotification => TrainingPackReminder::ending($pack, $daysLeft));
+            if (in_array($daysLeft, $rules->pack_reminder_days, true) && $pack->sessionsLeftToBook() > 0) {
+                $sent += $this->sendOnce($pack, 'training_ending', $daysLeft, fn (): MemberNotification => TrainingPackReminder::ending($pack, $daysLeft, bySms: $daysLeft === $rules->pack_sms_day));
             }
         }
 
@@ -143,6 +128,7 @@ class SendPackReminders extends Command
     private function remindAboutClassPasses(Organization $organization): int
     {
         $today = $organization->today();
+        $rules = GymRules::of($organization);
         $usedUpSince = CarbonImmutable::now()->subDays(self::USED_UP_WITHIN_DAYS);
 
         /** @var Collection<int, ClassPass> $passes */
@@ -180,8 +166,8 @@ class SendPackReminders extends Command
 
             $daysLeft = (int) $today->diffInDays($pass->ends_on);
 
-            if (in_array($daysLeft, self::DAYS_BEFORE_END, true) && $pass->classesLeftToBook() > 0) {
-                $sent += $this->sendOnce($pass, 'class_pass_ending', $daysLeft, fn (): MemberNotification => ClassPassReminder::ending($pass, $daysLeft));
+            if (in_array($daysLeft, $rules->pack_reminder_days, true) && $pass->classesLeftToBook() > 0) {
+                $sent += $this->sendOnce($pass, 'class_pass_ending', $daysLeft, fn (): MemberNotification => ClassPassReminder::ending($pass, $daysLeft, bySms: $daysLeft === $rules->pack_sms_day));
             }
         }
 
@@ -195,7 +181,7 @@ class SendPackReminders extends Command
         /** @var array<int, Invoice> $invoices */
         $invoices = Invoice::query()
             ->notCancelled()
-            ->whereIn('due_on', array_map(fn (int $days): string => $today->addDays($days)->toDateString(), self::DAYS_BEFORE_DUE))
+            ->whereIn('due_on', array_map(fn (int $days): string => $today->addDays($days)->toDateString(), GymRules::of($organization)->due_reminder_days))
             ->whereHas('member', fn (Builder $query) => $query->whereNull('deleted_at'))
             ->with(['member', 'organization'])
             ->orderBy('id')
@@ -232,7 +218,7 @@ class SendPackReminders extends Command
     private function remindAboutAgreedParts(Organization $organization): int
     {
         $today = $organization->today();
-        $days = array_map(fn (int $days): string => $today->addDays($days)->toDateString(), self::DAYS_BEFORE_DUE);
+        $days = array_map(fn (int $days): string => $today->addDays($days)->toDateString(), GymRules::of($organization)->due_reminder_days);
 
         /** @var array<int, PaymentAgreement> $agreements */
         $agreements = PaymentAgreement::query()

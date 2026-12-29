@@ -3,15 +3,20 @@
 namespace App\Notifications;
 
 use App\Domains\Classes\Models\ClassPass;
+use App\Domains\Members\Models\Member;
 use App\Domains\Notifications\Enums\NotificationTopic;
+use App\Domains\Notifications\Sms\SendableBySms;
+use App\Domains\Notifications\Sms\SmsChannel;
 
 /**
  * The member's class pass is nearly used up, used up, or ends in a few days
  * with classes still to book, so they can buy another in the app (ADR 0059).
  */
-final class ClassPassReminder extends MemberNotification
+final class ClassPassReminder extends MemberNotification implements SendableBySms
 {
     private string $type = '';
+
+    private bool $bySms = false;
 
     public static function runningLow(ClassPass $pass): self
     {
@@ -23,13 +28,16 @@ final class ClassPassReminder extends MemberNotification
         return self::make($pass, 'class_pass_used_up', []);
     }
 
-    public static function ending(ClassPass $pass, int $daysLeft): self
+    public static function ending(ClassPass $pass, int $daysLeft, bool $bySms = false): self
     {
-        return self::make($pass, 'class_pass_ending', [
+        $notification = self::make($pass, 'class_pass_ending', [
             'ends_on' => $pass->ends_on->toDateString(),
             'count' => $daysLeft,
             'left' => $pass->classesLeftToBook(),
         ]);
+        $notification->bySms = $bySms;
+
+        return $notification;
     }
 
     /**
@@ -51,6 +59,22 @@ final class ClassPassReminder extends MemberNotification
         $notification->type = $type;
 
         return $notification;
+    }
+
+    /**
+     * That it ends goes by SMS too on one of the days, when the gym chose
+     * one (ADR 0082).
+     */
+    public function via(Member $member): array
+    {
+        $channels = parent::via($member);
+
+        return $this->bySms ? [...$channels, SmsChannel::class] : $channels;
+    }
+
+    public function toSms(object $notifiable): string
+    {
+        return MessageText::smsTo($notifiable, $this->type, $this->details);
     }
 
     public function databaseType(object $notifiable): string

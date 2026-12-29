@@ -20,6 +20,7 @@ final readonly class GymPackage
      * @param  array<string, int>  $limits  by Limit value; one that isn't there has no limit
      * @param  array<string, CarbonImmutable>  $endsOn  the last day of each feature it has now but its plan doesn't, by Feature value
      * @param  CarbonImmutable|null  $trialEndsOn  while it is on its free trial
+     * @param  list<Feature>  $hidden  what it would have, but its owners switched off (ADR 0082)
      */
     public function __construct(
         public ?string $planName,
@@ -27,6 +28,7 @@ final readonly class GymPackage
         public array $limits = [],
         public array $endsOn = [],
         public ?CarbonImmutable $trialEndsOn = null,
+        public array $hidden = [],
     ) {}
 
     /**
@@ -35,6 +37,23 @@ final readonly class GymPackage
     public static function everything(): self
     {
         return new self(null, Feature::cases());
+    }
+
+    /**
+     * The same without what the gym's owners switched off (ADR 0082).
+     *
+     * @param  list<Feature>  $hidden
+     */
+    public function without(array $hidden): self
+    {
+        return new self(
+            $this->planName,
+            array_values(array_filter($this->features, fn (Feature $feature): bool => ! in_array($feature, $hidden, true))),
+            $this->limits,
+            $this->endsOn,
+            $this->trialEndsOn,
+            array_values(array_filter($this->features, fn (Feature $feature): bool => in_array($feature, $hidden, true))),
+        );
     }
 
     public function includes(Feature $feature): bool

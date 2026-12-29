@@ -89,6 +89,11 @@ final class MessageText
     {
         $replace = [];
 
+        // Reminders kept in inboxes from before they named their day were all for the same day.
+        if (in_array($key, ['notifications.class_reminder.body', 'notifications.training_session_reminder.body'], true)) {
+            $details += ['when' => ['translate' => 'notifications.when.today']];
+        }
+
         foreach ($details as $name => $value) {
             $replace[$name] = match (true) {
                 is_array($value) => self::writePart($value, $language, $forSms),

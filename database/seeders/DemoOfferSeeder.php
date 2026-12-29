@@ -66,7 +66,7 @@ class DemoOfferSeeder extends Seeder
             $nextMonday = CarbonImmutable::parse($gym->today()->next('Monday')->toDateString().' 09:00', $gym->timezone);
 
             if ($active->isNotEmpty() && ! ScheduledOffer::query()->where('offer', self::SCHEDULED_OFFER)->exists()) {
-                ScheduledOffer::schedule($owner, $active, $nextMonday, self::SCHEDULED_OFFER, '20%', $nextMonday->addDays(PromoCode::GIVEN_FOR_DAYS), note: 'Start the year with us');
+                ScheduledOffer::schedule($owner, $active, $nextMonday, self::SCHEDULED_OFFER, '20%', $nextMonday->addDays(30), note: 'Start the year with us');
                 $this->command?->info("The New Year offer is scheduled for {$active->count()} members on {$nextMonday->toDateString()} at 09:00.");
             }
 
@@ -75,7 +75,7 @@ class DemoOfferSeeder extends Seeder
             if ($main !== null && ! Audience::query()->where('name', self::AUDIENCE)->exists()) {
                 $audience = Audience::named($owner, self::AUDIENCE, new AudienceRules(homeBranchId: $main->id, toWinBack: true));
                 $at = $nextMonday->setTime(10, 0);
-                ScheduledOffer::scheduleFor($owner, $audience, AudienceMembers::of($audience, $owner)->count(), $at, self::AUDIENCE_OFFER, '30%', $at->addDays(PromoCode::GIVEN_FOR_DAYS));
+                ScheduledOffer::scheduleFor($owner, $audience, AudienceMembers::of($audience, $owner)->count(), $at, self::AUDIENCE_OFFER, '30%', $at->addDays(30));
                 $this->command?->info("The Come back offer is scheduled for the audience To win back at Main on {$at->toDateString()} at 10:00.");
             }
 

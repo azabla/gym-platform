@@ -294,6 +294,7 @@ class PlatformPlanPage extends Page
         $end = $packages->of($gym)->endOf($feature);
 
         return match (true) {
+            $packages->isHidden($feature, $gym) => __('Included, switched off by you'),
             $end !== null => __('Until :date', ['date' => Dates::long($end)]),
             $packages->includes($feature, $gym) => __('Included'),
             $packages->isFinishing($feature, $gym) => __('Not included: finish what is there'),
@@ -306,6 +307,7 @@ class PlatformPlanPage extends Page
         $packages = app(Packages::class);
 
         return match (true) {
+            $packages->isHidden($feature, $gym) => 'gray',
             $packages->of($gym)->endOf($feature) !== null => 'warning',
             $packages->includes($feature, $gym) => 'success',
             default => 'gray',

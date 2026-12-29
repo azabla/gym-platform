@@ -11,6 +11,7 @@ use App\Domains\Memberships\Models\Lead;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Models\PromoCode;
 use App\Domains\Memberships\Models\ReferralTerms;
+use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Packages\Packages;
@@ -26,12 +27,6 @@ use Illuminate\Support\Facades\DB;
  */
 final class Referrals
 {
-    /** How long the friend has to use their welcome code. */
-    public const WELCOME_FOR_DAYS = 30;
-
-    /** How long the member has: they may have just renewed. */
-    public const REWARD_FOR_DAYS = 90;
-
     /**
      * Record the member who sent the friend, already registered, and give
      * the friend their welcome code, if the gym gives one.
@@ -109,7 +104,7 @@ final class Referrals
                 return null;
             }
 
-            return self::give($referrer, $reward, $friend, $gym, self::REWARD_FOR_DAYS, Coverage::All);
+            return self::give($referrer, $reward, $friend, $gym, GymRules::of($gym)->reward_code_days, Coverage::All);
         });
     }
 
@@ -220,7 +215,7 @@ final class Referrals
         $welcome = ReferralTerms::of($gym)->welcome;
 
         if ($welcome !== null && ! self::gave($friend, $friend)) {
-            self::give($friend, $welcome, $friend, $gym, self::WELCOME_FOR_DAYS, Coverage::None);
+            self::give($friend, $welcome, $friend, $gym, GymRules::of($gym)->welcome_code_days, Coverage::None);
         }
     }
 

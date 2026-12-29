@@ -26,7 +26,7 @@ final readonly class PlanMove
     public static function of(Organization $gym, PlatformPlan $to): self
     {
         $packages = app(Packages::class);
-        $package = $packages->of($gym);
+        $package = $packages->inPlan($gym);
         $ends = [];
 
         foreach ($package->features as $feature) {

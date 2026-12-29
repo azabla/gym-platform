@@ -9,19 +9,15 @@ use App\Domains\Notifications\Sms\SendableBySms;
 use App\Domains\Notifications\Sms\SmsChannel;
 
 /**
- * The member's membership ends in a few days (5, 3 or 1), and nothing later
- * is sold yet. At 3 days it goes by SMS too, for members without the app.
+ * The member's membership ends in a few days, and nothing later is sold yet. On
+ * one of the days the gym chose it goes by SMS too, for members without the
+ * app: one SMS, not three (ADR 0082).
  */
 final class MembershipExpiring extends MemberNotification implements SendableBySms
 {
-    /**
-     * The reminder that also goes by SMS: one SMS, not three.
-     */
-    public const SMS_DAYS_BEFORE_END = 3;
+    private bool $bySms = false;
 
-    private int $daysLeft = 0;
-
-    public static function for(Membership $membership, int $daysLeft): self
+    public static function for(Membership $membership, int $daysLeft, bool $bySms): self
     {
         $notification = new self(
             details: [
@@ -34,7 +30,7 @@ final class MembershipExpiring extends MemberNotification implements SendableByS
                 'membership_id' => (string) $membership->id,
             ],
         );
-        $notification->daysLeft = $daysLeft;
+        $notification->bySms = $bySms;
 
         return $notification;
     }
@@ -43,7 +39,7 @@ final class MembershipExpiring extends MemberNotification implements SendableByS
     {
         $channels = parent::via($member);
 
-        return $this->daysLeft === self::SMS_DAYS_BEFORE_END ? [...$channels, SmsChannel::class] : $channels;
+        return $this->bySms ? [...$channels, SmsChannel::class] : $channels;
     }
 
     public function toSms(object $notifiable): string

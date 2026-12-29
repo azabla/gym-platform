@@ -10,8 +10,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 
 /**
- * Reminds members of their booked training sessions about two hours before
- * (ADR 0052), once each. Runs every quarter of an hour over the gyms that
+ * Reminds members of their booked training sessions at the hours before
+ * the gym chose (ADR 0052, 0082), once each. Runs every quarter of an hour over the gyms that
  * aren't paused.
  */
 class RemindTrainingSessions extends Command
@@ -28,7 +28,7 @@ class RemindTrainingSessions extends Command
      *
      * @var string
      */
-    protected $description = 'Remind members of training sessions starting within two hours';
+    protected $description = 'Remind members of training sessions starting soon';
 
     public function handle(CurrentOrganization $currentOrganization): int
     {
@@ -36,8 +36,8 @@ class RemindTrainingSessions extends Command
         $reminded = 0;
 
         foreach (Organization::query()->active()->get() as $gym) {
-            $reminded += $currentOrganization->run($gym, function () use ($now): int {
-                $sessions = TrainingSession::remindersDue($now);
+            $reminded += $currentOrganization->run($gym, function () use ($gym, $now): int {
+                $sessions = TrainingSession::remindersDue($gym, $now);
 
                 foreach ($sessions as $session) {
                     $session->member()->firstOrFail()->notify(TrainingSessionSoon::for($session));

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Organizations\Packages;
 
+use App\Domains\Organizations\Models\HiddenFeature;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Packages\Exceptions\NotInPackage;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
@@ -24,6 +25,12 @@ final class Packages
     /** @var array<string, GymPackage> */
     private array $packages = [];
 
+    /** @var array<string, GymPackage> */
+    private array $plans = [];
+
+    /** @var array<int, array<string, CarbonImmutable>> the day each was switched off, by gym and Feature value */
+    private array $hidden = [];
+
     /** @var array<string, bool> */
     private array $records = [];
 
@@ -34,13 +41,33 @@ final class Packages
     ) {}
 
     /**
-     * What the gym has today; the current gym's when none is given.
+     * What the gym has today; the current gym's when none is given. What its
+     * owners switched off it doesn't have (ADR 0082).
      */
     public function of(?Organization $gym = null): GymPackage
     {
         $gym ??= $this->currentOrganization->get();
 
-        return $this->packages[$gym->getKey().' '.$gym->today()->toDateString()] ??= $this->includedInPlan->packageOf($gym);
+        return $this->packages[$gym->getKey().' '.$gym->today()->toDateString()] ??= $this->inPlan($gym)->without(Feature::listOf(array_keys($this->hiddenOf($gym))));
+    }
+
+    /**
+     * What the gym's platform plan gives it, switched off by its owners or
+     * not: for what is said about the plan itself.
+     */
+    public function inPlan(?Organization $gym = null): GymPackage
+    {
+        $gym ??= $this->currentOrganization->get();
+
+        return $this->plans[$gym->getKey().' '.$gym->today()->toDateString()] ??= $this->includedInPlan->packageOf($gym);
+    }
+
+    /**
+     * Whether the gym would have the feature, but its owners switched it off.
+     */
+    public function isHidden(Feature $feature, ?Organization $gym = null): bool
+    {
+        return in_array($feature, $this->of($gym)->hidden, true);
     }
 
     public function includes(Feature $feature, ?Organization $gym = null): bool
@@ -50,7 +77,8 @@ final class Packages
 
     /**
      * Whether the gym's plan doesn't include the feature but it still has
-     * records of it to see and finish.
+     * records of it to see and finish. One its owners switched off is there
+     * only while something in it is open, since they asked not to see it.
      */
     public function isFinishing(Feature $feature, ?Organization $gym = null): bool
     {
@@ -60,7 +88,9 @@ final class Packages
 
         $gym ??= $this->currentOrganization->get();
 
-        return $this->records[$gym->getKey().' '.$feature->value] ??= $this->use->hasRecordsOf($feature, $gym);
+        return $this->records[$gym->getKey().' '.$feature->value] ??= $this->isHidden($feature, $gym)
+            ? $this->use->openIn($feature, $gym) !== []
+            : $this->use->hasRecordsOf($feature, $gym);
     }
 
     /**
@@ -77,7 +107,7 @@ final class Packages
     public function require(Feature $feature): void
     {
         if (! $this->includes($feature)) {
-            throw NotInPackage::feature($feature);
+            throw $this->refusalOf($feature);
         }
     }
 
@@ -101,7 +131,7 @@ final class Packages
     public function requireToShow(Feature $feature): void
     {
         if (! $this->shows($feature)) {
-            throw NotInPackage::feature($feature);
+            throw $this->refusalOf($feature);
         }
     }
 
@@ -110,7 +140,40 @@ final class Packages
      */
     public function lastDayOf(Feature $feature, ?Organization $gym = null): ?CarbonImmutable
     {
-        return $this->includes($feature, $gym) ? null : $this->includedInPlan->lastDayOf($feature, $gym ?? $this->currentOrganization->get());
+        if ($this->includes($feature, $gym)) {
+            return null;
+        }
+
+        $gym ??= $this->currentOrganization->get();
+        $hiddenOn = $this->hiddenOf($gym)[$feature->value] ?? null;
+
+        if ($this->isHidden($feature, $gym)) {
+            return $hiddenOn;
+        }
+
+        $last = $this->includedInPlan->lastDayOf($feature, $gym);
+
+        return $last === null || $hiddenOn === null ? $last ?? $hiddenOn : $last->min($hiddenOn);
+    }
+
+    /**
+     * What to say when the gym doesn't have the feature: its plan lacks it,
+     * or its owners switched it off.
+     */
+    public function refusalOf(Feature $feature): NotInPackage
+    {
+        return $this->isHidden($feature) ? NotInPackage::hidden($feature) : NotInPackage::feature($feature);
+    }
+
+    /**
+     * What is still open in the feature, in words, each to be finished once
+     * it is switched off.
+     *
+     * @return list<string>
+     */
+    public function openIn(Feature $feature, ?Organization $gym = null): array
+    {
+        return $this->use->openIn($feature, $gym ?? $this->currentOrganization->get());
     }
 
     /**
@@ -167,11 +230,26 @@ final class Packages
     }
 
     /**
-     * Forget what is remembered, once a plan, a gym's terms or its invoices change.
+     * Forget what is remembered, once a plan, a gym's terms, its invoices or
+     * what its owners switched off change.
      */
     public function forget(): void
     {
         $this->packages = [];
+        $this->plans = [];
+        $this->hidden = [];
         $this->records = [];
+    }
+
+    /**
+     * @return array<string, CarbonImmutable>
+     */
+    private function hiddenOf(Organization $gym): array
+    {
+        return $this->hidden[(int) $gym->getKey()] ??= HiddenFeature::query()->acrossOrganizations()
+            ->where('organization_id', $gym->getKey())
+            ->get()
+            ->mapWithKeys(fn (HiddenFeature $one): array => [$one->feature->value => $one->hidden_on])
+            ->all();
     }
 }

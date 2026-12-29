@@ -11,6 +11,7 @@ use App\Domains\Members\Photos\MemberPhoto;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Visits\Visits;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Models\Organization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
@@ -76,6 +77,7 @@ final class DoorList
             'generated_at' => $now->utc()->toIso8601String(),
             'valid_until' => $validUntil->toIso8601String(),
             'utc_days' => $utcDays,
+            'check_in_again_minutes' => GymRules::of($gym)->check_in_again_minutes,
             'dates' => array_map(fn (CarbonImmutable $date): string => $date->toDateString(), $dates),
             'branches' => $branches->map(fn (Branch $branch): array => [
                 'id' => $branch->id,

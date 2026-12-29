@@ -2,7 +2,10 @@
 
 namespace App\Notifications;
 
+use App\Domains\Members\Models\Member;
 use App\Domains\Notifications\Enums\NotificationTopic;
+use App\Domains\Notifications\Sms\SendableBySms;
+use App\Domains\Notifications\Sms\SmsChannel;
 use App\Domains\Training\Models\TrainingPack;
 
 /**
@@ -10,9 +13,11 @@ use App\Domains\Training\Models\TrainingPack;
  * days with sessions still to book, so they can buy more in the app
  * (ADR 0059).
  */
-final class TrainingPackReminder extends MemberNotification
+final class TrainingPackReminder extends MemberNotification implements SendableBySms
 {
     private string $type = '';
+
+    private bool $bySms = false;
 
     public static function runningLow(TrainingPack $pack): self
     {
@@ -24,13 +29,16 @@ final class TrainingPackReminder extends MemberNotification
         return self::make($pack, 'training_used_up', []);
     }
 
-    public static function ending(TrainingPack $pack, int $daysLeft): self
+    public static function ending(TrainingPack $pack, int $daysLeft, bool $bySms = false): self
     {
-        return self::make($pack, 'training_ending', [
+        $notification = self::make($pack, 'training_ending', [
             'ends_on' => $pack->ends_on->toDateString(),
             'count' => $daysLeft,
             'left' => $pack->sessionsLeftToBook(),
         ]);
+        $notification->bySms = $bySms;
+
+        return $notification;
     }
 
     /**
@@ -52,6 +60,22 @@ final class TrainingPackReminder extends MemberNotification
         $notification->type = $type;
 
         return $notification;
+    }
+
+    /**
+     * That it ends goes by SMS too on one of the days, when the gym chose
+     * one (ADR 0082).
+     */
+    public function via(Member $member): array
+    {
+        $channels = parent::via($member);
+
+        return $this->bySms ? [...$channels, SmsChannel::class] : $channels;
+    }
+
+    public function toSms(object $notifiable): string
+    {
+        return MessageText::smsTo($notifiable, $this->type, $this->details);
     }
 
     public function databaseType(object $notifiable): string

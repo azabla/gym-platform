@@ -32,6 +32,7 @@ use App\Reports\LeadsReport;
 use App\Reports\ReferralsReport;
 use App\Reports\ReportPeriod;
 use Carbon\CarbonImmutable;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 
@@ -53,11 +54,11 @@ beforeEach(function () {
 
 it('lets owners set what each side gets, kept in the money log, and turn it off', function () {
     Livewire::test(GymSettings::class)
-        ->callAction('changeReferralTerms', ['reward' => 'a lot', 'welcome' => '10%'])
+        ->callAction(TestAction::make('changeReferralTerms')->schemaComponent('refer-a-friend'), ['reward' => 'a lot', 'welcome' => '10%'])
         ->assertHasActionErrors(['reward']);
 
     Livewire::test(GymSettings::class)
-        ->callAction('changeReferralTerms', ['reward' => '300', 'welcome' => '10%'])
+        ->callAction(TestAction::make('changeReferralTerms')->schemaComponent('refer-a-friend'), ['reward' => '300', 'welcome' => '10%'])
         ->assertHasNoActionErrors()
         ->assertNotified('Refer a friend is on.');
 
@@ -65,12 +66,12 @@ it('lets owners set what each side gets, kept in the money log, and turn it off'
     expect(ActivityRecord::query()->where('action', ActivityAction::ReferralTermsSet)->count())->toBe(1);
 
     Livewire::test(GymSettings::class)
-        ->callAction('changeReferralTerms', ['reward' => null, 'welcome' => null])
+        ->callAction(TestAction::make('changeReferralTerms')->schemaComponent('refer-a-friend'), ['reward' => null, 'welcome' => null])
         ->assertNotified('Refer a friend is off.');
     expect(ReferralTerms::of($this->gym)->areOn())->toBeFalse();
 
     actingAsStaffInPanel($this->gym, StaffRole::Manager);
-    Livewire::test(GymSettings::class)->assertActionHidden('changeReferralTerms');
+    Livewire::test(GymSettings::class)->assertActionDoesNotExist(TestAction::make('changeReferralTerms')->schemaComponent('refer-a-friend'));
 });
 
 it('registers a member sent by another, and refuses one the member can\'t have sent', function () {

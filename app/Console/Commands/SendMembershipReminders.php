@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Domains\Memberships\Models\Membership;
+use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Notifications\MemberNotification;
@@ -15,16 +16,6 @@ use Illuminate\Support\Str;
 
 class SendMembershipReminders extends Command
 {
-    /**
-     * The days before a membership ends when its member is reminded.
-     */
-    private const DAYS_BEFORE_END = [5, 3, 1];
-
-    /**
-     * The hour, in each gym's time zone, from which the day's reminders go out.
-     */
-    private const SEND_FROM_HOUR = 9;
-
     /**
      * The name and signature of the console command.
      *
@@ -41,7 +32,7 @@ class SendMembershipReminders extends Command
 
     /**
      * Execute the console command. It runs every hour; each gym's reminders
-     * go out from 09:00 where the gym is, and each reminder is sent once,
+     * go out from the hour it chose, 09:00 at first (ADR 0082), and each reminder is sent once,
      * however often the command runs (sent_reminders). Members who already
      * have a later membership aren't reminded. See ADR 0012.
      */
@@ -50,7 +41,7 @@ class SendMembershipReminders extends Command
         $sent = 0;
 
         foreach (Organization::query()->active()->orderBy('id')->get() as $organization) {
-            if (CarbonImmutable::now($organization->timezone)->hour < self::SEND_FROM_HOUR) {
+            if (! GymRules::remindersHaveStarted($organization)) {
                 continue;
             }
 
@@ -65,12 +56,17 @@ class SendMembershipReminders extends Command
     private function remindAt(Organization $organization): int
     {
         $today = $organization->today();
+        $rules = GymRules::of($organization);
         $sent = 0;
 
-        foreach (self::DAYS_BEFORE_END as $daysLeft) {
+        foreach ($rules->membership_reminder_days as $daysLeft) {
             foreach ($this->endingOn($today->addDays($daysLeft)) as $membership) {
-                $sent += $this->sendOnce($membership, 'membership_expiring', $daysLeft, MembershipExpiring::for($membership, $daysLeft));
+                $sent += $this->sendOnce($membership, 'membership_expiring', $daysLeft, MembershipExpiring::for($membership, $daysLeft, bySms: $daysLeft === $rules->membership_sms_day));
             }
+        }
+
+        if (! $rules->membership_ended_message) {
+            return $sent;
         }
 
         foreach ($this->endingOn($today->subDay()) as $membership) {

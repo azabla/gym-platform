@@ -13,6 +13,7 @@ use App\Domains\Memberships\Events\PromoCodeGivenToMember;
 use App\Domains\Memberships\Exceptions\PromoCodeRefused;
 use App\Domains\Memberships\Policies\PromoCodePolicy;
 use App\Domains\Memberships\Pricing\Sale;
+use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shared\Discount\Discount;
@@ -62,9 +63,6 @@ class PromoCode extends Model
     /** A code is 3 to 30 letters, digits or dashes. */
     public const PATTERN = '/^[A-Za-z0-9-]{3,30}$/';
 
-    /** How long a code given to one member lasts unless staff say otherwise (ADR 0061). */
-    public const GIVEN_FOR_DAYS = 30;
-
     /** The most members one offer is given to at once (ADR 0062). */
     public const MOST_MEMBERS_AT_ONCE = 500;
 
@@ -86,7 +84,7 @@ class PromoCode extends Model
 
     /**
      * Give the member a code of their own (ADR 0061): used once, by them
-     * only, from today until the last day (30 days on unless given), for
+     * only, from today until the last day (as many days on as the gym chose, unless given), for
      * plans and all training and class passes as chosen, and the member is
      * told (PromoCodeGivenToMember). Its text is made
      * up, such as GIFT-7K2QXM, so it never carries the member's name. One
@@ -115,7 +113,7 @@ class PromoCode extends Model
                 'code' => self::newGivenCode(),
                 'discount' => trim($discount),
                 'starts_on' => $today,
-                'ends_on' => $endsOn ?? $today->addDays(self::GIVEN_FOR_DAYS),
+                'ends_on' => $endsOn ?? $today->addDays(GymRules::of($member->organization_id)->promo_code_days),
                 'max_uses' => 1,
                 'once_per_member' => true,
             ]);

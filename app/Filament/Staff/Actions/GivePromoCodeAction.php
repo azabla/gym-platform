@@ -7,6 +7,7 @@ namespace App\Filament\Staff\Actions;
 use App\Domains\Members\Models\Member;
 use App\Domains\Memberships\Enums\Coverage;
 use App\Domains\Memberships\Models\PromoCode;
+use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Discount\Discount;
@@ -29,7 +30,7 @@ use Illuminate\Support\Facades\Gate;
 
 /**
  * Give the member a promo code of their own (ADR 0061), such as a win-back
- * or an apology: used once, by them only, ending in 30 days unless staff
+ * or an apology: used once, by them only, ending after the days the gym chose unless staff
  * choose another day. The member is told the code.
  */
 class GivePromoCodeAction extends Action
@@ -75,14 +76,14 @@ class GivePromoCodeAction extends Action
     }
 
     /**
-     * What the form starts with: everything covered, ending in 30 days.
+     * What the form starts with: everything covered, ending after the days the gym chose.
      *
      * @return array<string, mixed>
      */
     public static function defaults(): array
     {
         return [
-            'ends_on' => self::today()->addDays(PromoCode::GIVEN_FOR_DAYS)->toDateString(),
+            'ends_on' => self::today()->addDays(GymRules::of(app(CurrentOrganization::class)->get())->promo_code_days)->toDateString(),
             'covers_plans' => true,
             'covers_training' => true,
             'covers_class_passes' => true,
