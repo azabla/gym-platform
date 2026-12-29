@@ -40,6 +40,8 @@ enum PlatformAction: string
     case AdminRoleChanged = 'admin_role_changed';
     case AdminRemoved = 'admin_removed';
     case AdminAuthenticatorReset = 'admin_authenticator_reset';
+    case FailedJobsTriedAgain = 'failed_jobs_tried_again';
+    case FailedJobsRemoved = 'failed_jobs_removed';
 
     public function label(): string
     {
@@ -75,6 +77,8 @@ enum PlatformAction: string
             self::AdminRoleChanged => 'Kind of admin changed',
             self::AdminRemoved => 'Admin removed',
             self::AdminAuthenticatorReset => 'Authenticator reset',
+            self::FailedJobsTriedAgain => 'Failed jobs tried again',
+            self::FailedJobsRemoved => 'Failed jobs removed',
         };
     }
 
@@ -92,6 +96,7 @@ enum PlatformAction: string
             self::PlanAdded, self::PlanEdited, self::PlanRetired, self::PlanOfferedAgain => PlatformActionKind::Plans,
             self::AdminAdded, self::AdminRoleChanged, self::AdminRemoved, self::AdminAuthenticatorReset => PlatformActionKind::Admins,
             self::PlatformDetailsChanged, self::HolidayAdded, self::HolidayCorrected, self::HolidayRemoved => PlatformActionKind::Platform,
+            self::FailedJobsTriedAgain, self::FailedJobsRemoved => PlatformActionKind::System,
         };
     }
 
@@ -101,6 +106,6 @@ enum PlatformAction: string
      */
     public function isSerious(): bool
     {
-        return in_array($this, [self::GymPaused, self::GymClosed, self::ExtraEnded, self::InvoiceVoided, self::PlatformDetailsChanged, self::AdminAdded, self::AdminRoleChanged, self::AdminRemoved, self::AdminAuthenticatorReset], true);
+        return in_array($this, [self::GymPaused, self::GymClosed, self::ExtraEnded, self::InvoiceVoided, self::PlatformDetailsChanged, self::AdminAdded, self::AdminRoleChanged, self::AdminRemoved, self::AdminAuthenticatorReset, self::FailedJobsRemoved], true);
     }
 }

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Dashboards\JobsThatFailed;
 use App\Dashboards\SystemHealth;
 use App\Domains\Identity\Enums\PlatformRole;
 use App\Domains\Notifications\Sms\Exceptions\SmsNotSent;
@@ -154,8 +155,8 @@ it('shows a failed job whose payload holds a null character, as queued messages 
     ]);
     actingAsPlatformAdminInPanel(PlatformRole::Support);
 
-    expect(app(SystemHealth::class)->failedJobs())->toHaveCount(1)
-        ->and(app(SystemHealth::class)->failedJobs()[0])->toMatchArray(['job' => 'VisitDenied', 'error' => 'RuntimeException', 'times' => 1]);
+    expect(app(JobsThatFailed::class)->kinds())->toHaveCount(1)
+        ->and(app(JobsThatFailed::class)->kinds()[0])->toMatchArray(['job' => 'VisitDenied', 'error' => 'RuntimeException', 'times' => 1]);
     Livewire::test(FailedJobs::class)->assertSee('VisitDenied');
 });
 

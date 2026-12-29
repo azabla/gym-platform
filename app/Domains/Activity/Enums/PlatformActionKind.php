@@ -17,6 +17,7 @@ enum PlatformActionKind: string
     case Plans = 'plans';
     case Admins = 'admins';
     case Platform = 'platform';
+    case System = 'system';
 
     public function label(): string
     {
@@ -29,6 +30,7 @@ enum PlatformActionKind: string
             self::Plans => 'Platform plans',
             self::Admins => 'Admins',
             self::Platform => 'Platform settings',
+            self::System => 'Health of the system',
         };
     }
 

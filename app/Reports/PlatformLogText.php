@@ -91,6 +91,7 @@ final class PlatformLogText
             PlatformAction::AdminAdded => $text('name').', '.lcfirst($role('role')),
             PlatformAction::AdminRoleChanged => $text('name').': '.lcfirst($role('role')).' (was '.lcfirst($role('role_was')).')',
             PlatformAction::AdminRemoved, PlatformAction::AdminAuthenticatorReset => $text('name'),
+            PlatformAction::FailedJobsTriedAgain, PlatformAction::FailedJobsRemoved => $text('job').', '.$text('error').': '.$text('times'),
         };
     }
 

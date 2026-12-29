@@ -14,7 +14,8 @@ use Filament\Support\Icons\Heroicon;
 
 /**
  * How the system itself is doing, for every platform admin (ADR 0083): jobs,
- * SMS and the scheduled commands. It only shows; nothing is retried here.
+ * SMS and the scheduled commands. Full admins can try failed jobs again or
+ * remove them (ADR 0084).
  */
 class Health extends BaseDashboard
 {
