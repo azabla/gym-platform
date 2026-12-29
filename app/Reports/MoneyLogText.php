@@ -6,6 +6,7 @@ use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Enums\StaffPayExpense;
+use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Rules\GymRule;
 use App\Domains\Payroll\Enums\PayBasis;
 use App\Domains\Shared\Dates\ReadableDate;
@@ -99,6 +100,8 @@ final class MoneyLogText
                 ? __('Paying in parts: only owners and managers agree parts')
                 : trans_choice('{1} Paying in parts: receptionists agree 1 part at most, within :days days|[2,*] Paying in parts: receptionists agree :count parts at most, within :days days', (int) $text('most_parts'), ['days' => $text('most_days')]),
             ActivityAction::GymRulesSet => self::rulesSet($details),
+            ActivityAction::FeatureHidden => __(':feature switched off for the gym', ['feature' => __(Feature::tryFrom($text('feature'))?->label() ?? '')]),
+            ActivityAction::FeatureShown => __(':feature switched on again for the gym', ['feature' => __(Feature::tryFrom($text('feature'))?->label() ?? '')]),
             ActivityAction::PartsAgreed => trans_choice('{1} :member pays :total owed on :for in 1 part, on :last_on|[2,*] :member pays :total owed on :for in :count parts, the last on :last_on', (int) $text('parts'), ['member' => $text('member'), 'total' => $text('total'), 'for' => $text('for'), 'last_on' => $date('last_on')])
                 .(($details['replaced'] ?? false) === true ? ' · '.__('agreed again') : '')
                 .(($details['past_the_limits'] ?? false) === true ? ' · '.__('past the desk\'s limits') : ''),

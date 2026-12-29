@@ -132,7 +132,7 @@ it('keeps days once each, the first sent first, and logs them in words', functio
         ->and(MoneyLogText::of(ActivityRecord::query()->sole()))->toBe(implode(' · ', [
             'Reminders that a membership ends: 7 days before, 1 day before (was 5 days before, 3 days before, 1 day before)',
             'The membership reminder that also goes by SMS: No SMS (was 3 days before)',
-            'Reminders of an invoice or a part to pay: On the day, 3 days after (was 3 days before, On the day, 3 days after)',
+            'Reminders of what is due to be paid: On the day, 3 days after (was 3 days before, On the day, 3 days after)',
         ]));
 });
 

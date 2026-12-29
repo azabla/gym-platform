@@ -4,11 +4,13 @@ namespace App\Listeners;
 
 use App\Domains\Organizations\Events\BranchClosureScheduled;
 use App\Domains\Organizations\Events\BranchClosureTakenBack;
+use App\Domains\Organizations\Events\GymFeaturesSwitched;
 use App\Domains\Organizations\Events\GymResumed;
 use App\Domains\Organizations\Events\StaffChanged;
 use App\Domains\Organizations\Models\BranchClosure;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shifts\Models\ClockIn;
 use App\Domains\Shifts\Rota;
@@ -77,6 +79,17 @@ final class KeepTheRota
     public function handleGymResumed(GymResumed $event): void
     {
         $this->atTheGym((int) $event->gym->getKey(), fn () => $this->makeAt(null));
+    }
+
+    /**
+     * Shifts to come leave the rota when the gym's owners switch shifts off,
+     * and are made again when they switch them on (ADR 0082).
+     */
+    public function handleGymFeaturesSwitched(GymFeaturesSwitched $event): void
+    {
+        if (in_array(Feature::Shifts, $event->features, true)) {
+            $this->atTheGym($event->organizationId, fn () => $this->makeAt(null));
+        }
     }
 
     private function makeFor(Staff $staff): void

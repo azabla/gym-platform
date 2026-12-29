@@ -443,7 +443,11 @@ final class GymBilling
                     ->columnSpanFull()
                     ->badge()
                     ->state(fn (Organization $record): array => self::featuresOf($record))
-                    ->color(fn (string $state): string => str_contains($state, ' until ') ? 'warning' : 'success')
+                    ->color(fn (string $state): string => match (true) {
+                        str_contains($state, 'switched off') => 'gray',
+                        str_contains($state, ' until ') => 'warning',
+                        default => 'success',
+                    })
                     ->placeholder('Only what every plan has'),
                 TextEntry::make('package_missing')
                     ->label('Not included')
@@ -466,12 +470,12 @@ final class GymBilling
      */
     private static function featuresOf(Organization $gym): array
     {
-        $package = app(Packages::class)->of($gym);
+        $package = app(Packages::class)->inPlan($gym);
 
-        return array_map(function (Feature $feature) use ($package): string {
+        return array_map(function (Feature $feature) use ($package, $gym): string {
             $end = $package->endOf($feature);
 
-            return $feature->label().($end === null ? '' : ' until '.$end->format('j M Y'));
+            return $feature->label().($end === null ? '' : ' until '.$end->format('j M Y')).(app(Packages::class)->isHidden($feature, $gym) ? ' (switched off by the gym)' : '');
         }, $package->features);
     }
 
@@ -480,7 +484,7 @@ final class GymBilling
      */
     private static function missingFrom(Organization $gym): array
     {
-        $package = app(Packages::class)->of($gym);
+        $package = app(Packages::class)->inPlan($gym);
         $missing = [];
 
         foreach (Feature::cases() as $feature) {

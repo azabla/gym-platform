@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domains\Payroll\Exceptions;
 
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use DomainException;
 
 /**
@@ -29,7 +31,9 @@ final class PayRefused extends DomainException
      */
     public static function noHoursWithoutShifts(): self
     {
-        return new self(__('Paying by the hour needs staff shifts, which the gym\'s platform plan doesn\'t include.'), 'basis');
+        return new self(app(Packages::class)->isHidden(Feature::Shifts)
+            ? __('Paying by the hour needs staff shifts, which the gym switched off.')
+            : __('Paying by the hour needs staff shifts, which the gym\'s platform plan doesn\'t include.'), 'basis');
     }
 
     /**
@@ -37,7 +41,9 @@ final class PayRefused extends DomainException
      */
     public static function notInPackage(): self
     {
-        return new self(__('The gym\'s platform plan no longer includes staff pay. Months from before can still be approved and paid.'), 'month');
+        return new self(app(Packages::class)->isHidden(Feature::StaffPay)
+            ? __('The gym switched off staff pay. Months from before can still be approved and paid.')
+            : __('The gym\'s platform plan no longer includes staff pay. Months from before can still be approved and paid.'), 'month');
     }
 
     public static function amountNeeded(): self

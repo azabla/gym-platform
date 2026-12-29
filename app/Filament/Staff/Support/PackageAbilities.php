@@ -24,7 +24,6 @@ use App\Domains\Memberships\Models\Lead;
 use App\Domains\Memberships\Models\PromoCode;
 use App\Domains\Memberships\Models\RepeatingOffer;
 use App\Domains\Memberships\Models\ScheduledOffer;
-use App\Domains\Organizations\Packages\Exceptions\NotInPackage;
 use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
@@ -157,7 +156,7 @@ final class PackageAbilities
             return null;
         }
 
-        $refusal = NotInPackage::feature($abilities['features'][0]);
+        $refusal = $packages->refusalOf($abilities['features'][0]);
 
         return Response::deny($refusal->getMessage(), $refusal->apiCode);
     }

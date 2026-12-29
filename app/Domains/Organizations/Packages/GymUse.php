@@ -18,5 +18,13 @@ interface GymUse
      */
     public function hasRecordsOf(Feature $feature, Organization $gym): bool;
 
+    /**
+     * What is still open in the feature, in words, such as "3 invoices to be
+     * paid"; none when switching it off leaves nothing to finish (ADR 0082).
+     *
+     * @return list<string>
+     */
+    public function openIn(Feature $feature, Organization $gym): array;
+
     public function countOf(Limit $limit, Organization $gym): int;
 }

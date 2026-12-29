@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Domains\Organizations\Rules;
 
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
+
 /**
  * A number a gym's owners may set for the whole gym (ADR 0082), by its column
  * in gym_rules: what it is, what is allowed, and how it reads. The settings
@@ -45,7 +48,7 @@ enum GymRule: string
             self::MembershipEndedMessage => 'Message the day after a membership ended',
             self::PackReminderDays => 'Reminders that training or a class pass ends',
             self::PackSmsDay => 'The training or class pass reminder that also goes by SMS',
-            self::DueReminderDays => 'Reminders of an invoice or a part to pay',
+            self::DueReminderDays => 'Reminders of what is due to be paid',
             self::RemindersFromHour => 'The day\'s reminders go out from',
             self::PromoCodeDays => 'A promo code given to a member lasts',
             self::WelcomeCodeDays => 'A referred friend\'s code lasts',
@@ -53,6 +56,39 @@ enum GymRule: string
             self::CheckInAgainMinutes => 'The same member can check in again after',
             self::InsideMinutes => 'Counted as inside after checking in for',
         };
+    }
+
+    /**
+     * The features it is about, one of them enough, or none when every gym
+     * has what it is about.
+     *
+     * @return list<Feature>
+     */
+    public function features(): array
+    {
+        return match ($this) {
+            self::ClassCancelHours, self::ClassReminderHours => [Feature::Classes],
+            self::SessionCancelHours, self::SessionReminderHours => [Feature::Training],
+            self::PackReminderDays, self::PackSmsDay => [Feature::Training, Feature::Classes],
+            self::PromoCodeDays, self::WelcomeCodeDays, self::RewardCodeDays => [Feature::Offers],
+            default => [],
+        };
+    }
+
+    /**
+     * Whether the current gym has, or is finishing, what it is about.
+     */
+    public function isOfUse(): bool
+    {
+        $features = $this->features();
+
+        foreach ($features as $feature) {
+            if (app(Packages::class)->shows($feature)) {
+                return true;
+            }
+        }
+
+        return $features === [];
     }
 
     public function least(): int
