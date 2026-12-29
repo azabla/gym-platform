@@ -7,6 +7,7 @@ use App\Dashboards\SystemHealth;
 use App\Domains\Identity\Enums\PlatformRole;
 use App\Domains\Notifications\Sms\Exceptions\SmsNotSent;
 use App\Domains\Notifications\Sms\SendableBySms;
+use App\Domains\Notifications\Sms\SmsAllowance;
 use App\Domains\Notifications\Sms\SmsChannel;
 use App\Domains\Notifications\Sms\SmsCounts;
 use App\Domains\Notifications\Sms\SmsSender;
@@ -111,7 +112,7 @@ it('counts SMS sent and failed by day, keeping no phone or text', function () {
             return 'Hello Hana';
         }
     };
-    $channel = new SmsChannel($sender);
+    $channel = new SmsChannel($sender, app(SmsAllowance::class));
     $to = (new AnonymousNotifiable)->route('sms', '+251911223344');
 
     $this->travelTo(CarbonImmutable::parse('2026-12-09 23:59', 'Africa/Addis_Ababa'));

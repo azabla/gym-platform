@@ -37,6 +37,7 @@ use App\Domains\Notifications\Push\LogPushSender;
 use App\Domains\Notifications\Push\PushSender;
 use App\Domains\Notifications\Sms\AfroMessageSmsSender;
 use App\Domains\Notifications\Sms\LogSmsSender;
+use App\Domains\Notifications\Sms\SmsAllowance;
 use App\Domains\Notifications\Sms\SmsSender;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\GymRules;
@@ -67,6 +68,7 @@ use App\Filament\Staff\Support\PackageAbilities;
 use App\Filament\Staff\Support\SupportAccess;
 use App\Http\ApiDocs\DocumentTheGymInThePath;
 use App\Insights\Insight;
+use App\Notifications\GymSmsAllowance;
 use Carbon\Translator as CarbonTranslator;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
@@ -123,6 +125,9 @@ class AppServiceProvider extends ServiceProvider
         // What a gym may use comes from its platform plan (ADR 0081).
         $this->app->bind(IncludedInPlan::class, PackageOfSubscription::class);
         $this->app->bind(GymUse::class, PackageUse::class);
+
+        // Which gym a text is counted on (ADR 0084).
+        $this->app->bind(SmsAllowance::class, GymSmsAllowance::class);
     }
 
     /**

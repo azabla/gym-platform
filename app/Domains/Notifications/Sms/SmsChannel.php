@@ -15,11 +15,12 @@ use Throwable;
  */
 final class SmsChannel
 {
-    public function __construct(private SmsSender $smsSender) {}
+    public function __construct(private SmsSender $smsSender, private SmsAllowance $allowance) {}
 
     /**
      * Send the notification's text to the phone it is routed to, if any, and
-     * count it for the platform's health (ADR 0083).
+     * count it for the platform's health (ADR 0083) and on the gym it is for,
+     * which may be out of SMS: then it isn't sent, now or later (ADR 0084).
      *
      * @throws SmsNotSent
      */
@@ -35,11 +36,17 @@ final class SmsChannel
 
         $phone = $to instanceof PhoneNumber ? $to : PhoneNumber::of((string) $to);
         $text = $notification->toSms($notifiable);
+        $parts = SmsParts::of($text);
+
+        if (! $this->allowance->take($notifiable, $notification, $parts)) {
+            return;
+        }
 
         try {
             $this->smsSender->send($phone, $text);
         } catch (Throwable $failure) {
             SmsCounts::failed();
+            $this->allowance->giveBack($notifiable, $notification, $parts);
 
             throw $failure;
         }
