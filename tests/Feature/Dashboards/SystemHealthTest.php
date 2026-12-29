@@ -145,6 +145,20 @@ it('shows every admin the failed jobs by kind, never what they were about', func
     $this->get('/admin/health')->assertOk()->assertSee('Health');
 });
 
+it('shows a failed job whose payload holds a null character, as queued messages do', function () {
+    DB::table('failed_jobs')->insert([
+        'uuid' => (string) Str::uuid(), 'connection' => 'redis', 'queue' => 'default',
+        'payload' => json_encode(['uuid' => (string) Str::uuid(), 'displayName' => 'App\\Notifications\\VisitDenied', 'data' => ['command' => "O:29:\"App\\Notifications\\VisitDenied\":1:{s:10:\"\0*\0details\";a:0:{}}"]]),
+        'exception' => 'RuntimeException: It failed.',
+        'failed_at' => '2026-12-10 06:00',
+    ]);
+    actingAsPlatformAdminInPanel(PlatformRole::Support);
+
+    expect(app(SystemHealth::class)->failedJobs())->toHaveCount(1)
+        ->and(app(SystemHealth::class)->failedJobs()[0])->toMatchArray(['job' => 'VisitDenied', 'error' => 'RuntimeException', 'times' => 1]);
+    Livewire::test(FailedJobs::class)->assertSee('VisitDenied');
+});
+
 it('says since when the oldest job waits', function () {
     config(['queue.default' => 'database']);
     dispatch(fn () => null);

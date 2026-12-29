@@ -59,14 +59,15 @@ final readonly class SystemHealth
     /**
      * Kinds of job that failed, the latest first: which job, which error, how
      * many times and when last. The error's own words are left out, as they
-     * can hold a member's phone or name.
+     * can hold a member's phone or name. The payload is read as text: a queued
+     * message holds null characters, which PostgreSQL refuses to read as JSON.
      *
      * @return list<array{job: string, error: string, times: int, last_at: CarbonImmutable}>
      */
     public function failedJobs(int $most = 20): array
     {
         $rows = DB::table('failed_jobs')
-            ->selectRaw("payload::json->>'displayName' AS job, substring(exception from '^[A-Za-z0-9_\\\\]+') AS error, COUNT(*) AS times, MAX(failed_at) AS last_at")
+            ->selectRaw("substring(payload from '\"displayName\":\"([^\"]+)\"') AS job, substring(exception from '^[A-Za-z0-9_\\\\]+') AS error, COUNT(*) AS times, MAX(failed_at) AS last_at")
             ->groupByRaw('1, 2')
             ->orderByDesc('last_at')
             ->limit($most)
