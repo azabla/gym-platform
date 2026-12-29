@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Domains\Organizations\Models\BranchClosure;
+use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Notifications\BranchClosureMessages;
@@ -12,9 +13,6 @@ use Illuminate\Support\Str;
 
 class SendClosureReminders extends Command
 {
-    /** The hour, in each gym's time zone, from which the reminders go out. */
-    private const SEND_FROM_HOUR = 9;
-
     /** Members told about a closure this recently aren't reminded of it. */
     private const TOLD_RECENTLY_DAYS = 2;
 
@@ -43,7 +41,7 @@ class SendClosureReminders extends Command
         $reminded = 0;
 
         foreach (Organization::query()->active()->orderBy('id')->get() as $organization) {
-            if (CarbonImmutable::now($organization->timezone)->hour < self::SEND_FROM_HOUR) {
+            if (! GymRules::remindersHaveStarted($organization)) {
                 continue;
             }
 

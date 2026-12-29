@@ -9,20 +9,31 @@ use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Organizations\Rules\GymRule;
 use App\Domains\Organizations\Rules\RulesInForce;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
  * The numbers a gym's owners set for the whole gym (ADR 0082): how late
- * members may cancel, when they are reminded, and what the door does. Every
- * gym starts with the ones here. What each may be is in GymRule.
+ * members may cancel, when they are reminded, how long codes last, and what
+ * the door does. Every gym starts with the ones here. What each may be is in GymRule.
  *
  * @property int $organization_id
  * @property int $class_cancel_hours
  * @property int $session_cancel_hours
  * @property int|null $class_reminder_hours
  * @property int|null $session_reminder_hours
+ * @property list<int> $membership_reminder_days
+ * @property int|null $membership_sms_day
+ * @property bool $membership_ended_message
+ * @property list<int> $pack_reminder_days
+ * @property int|null $pack_sms_day
+ * @property list<int> $due_reminder_days
+ * @property int $reminders_from_hour
+ * @property int $promo_code_days
+ * @property int $welcome_code_days
+ * @property int $reward_code_days
  * @property int $check_in_again_minutes
  * @property int $inside_minutes
  */
@@ -36,6 +47,11 @@ class GymRules extends Model
      */
     public const REMIND_LATE_BOOKERS_HOURS = 2;
 
+    /**
+     * The day a reminder also goes by SMS, and the reminder's days.
+     */
+    private const SMS_OF = ['membership_sms_day' => 'membership_reminder_days', 'pack_sms_day' => 'pack_reminder_days'];
+
     protected $table = 'gym_rules';
 
     /**
@@ -48,6 +64,16 @@ class GymRules extends Model
         'session_cancel_hours' => 12,
         'class_reminder_hours' => 2,
         'session_reminder_hours' => 2,
+        'membership_reminder_days' => '[5, 3, 1]',
+        'membership_sms_day' => 3,
+        'membership_ended_message' => true,
+        'pack_reminder_days' => '[3, 1]',
+        'pack_sms_day' => null,
+        'due_reminder_days' => '[3, 0, -3]',
+        'reminders_from_hour' => 9,
+        'promo_code_days' => 30,
+        'welcome_code_days' => 30,
+        'reward_code_days' => 90,
         'check_in_again_minutes' => 5,
         'inside_minutes' => 90,
     ];
@@ -67,8 +93,51 @@ class GymRules extends Model
     }
 
     /**
+     * Whether the gym's reminders of the day go out by now (09:00 at first).
+     */
+    public static function remindersHaveStarted(Organization $gym): bool
+    {
+        return CarbonImmutable::now($gym->timezone)->hour >= self::of($gym)->reminders_from_hour;
+    }
+
+    /**
+     * Why the rules given can't be set, by their GymRule value, or none when
+     * they can: each on its own, and the SMS on one of the reminder days.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array<string, string>
+     */
+    public function problemsWith(array $values): array
+    {
+        $problems = [];
+
+        foreach ($values as $name => $value) {
+            $problem = GymRule::from($name)->problemWith($value);
+
+            if ($problem !== null) {
+                $problems[$name] = $problem;
+            }
+        }
+
+        foreach (self::SMS_OF as $sms => $reminders) {
+            if ($problems !== [] || ! array_key_exists($sms, $values) && ! array_key_exists($reminders, $values)) {
+                continue;
+            }
+
+            $values += [$sms => $this->getAttribute($sms), $reminders => $this->getAttribute($reminders)];
+
+            if ($values[$sms] !== null && $values[$reminders] !== [] && ! in_array($values[$sms], $values[$reminders], true)) {
+                $problems[$sms] = __('Send the SMS with one of the reminders: choose one of their days, or no SMS.');
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
      * Change the rules given, by their GymRule value, and log each one that
-     * is different with what it was.
+     * is different with what it was. Reminders turned off take their SMS
+     * with them.
      *
      * @param  array<string, mixed>  $values
      *
@@ -76,19 +145,27 @@ class GymRules extends Model
      */
     public function set(array $values, ?Staff $by): void
     {
+        $problems = $this->problemsWith($values);
+
+        if ($problems !== []) {
+            throw new InvalidArgumentException(array_key_first($problems).': '.array_first($problems));
+        }
+
+        foreach (self::SMS_OF as $sms => $reminders) {
+            if (($values[$reminders] ?? null) === []) {
+                $values[$sms] = null;
+            }
+        }
+
         $changes = [];
+        $logged = fn (mixed $value): mixed => is_array($value) ? implode(', ', $value) : $value;
 
         foreach ($values as $name => $value) {
-            $rule = GymRule::from($name);
-            $problem = $rule->problemWith($value);
+            $values[$name] = GymRule::from($name)->tidy($value);
 
-            if ($problem !== null) {
-                throw new InvalidArgumentException("{$name}: {$problem}");
-            }
-
-            if ($this->getAttribute($name) !== $value) {
-                $changes[$name] = $value;
-                $changes["{$name}_was"] = $this->getAttribute($name);
+            if ($this->getAttribute($name) !== $values[$name]) {
+                $changes[$name] = $logged($values[$name]);
+                $changes["{$name}_was"] = $logged($this->getAttribute($name));
             }
         }
 
@@ -113,6 +190,16 @@ class GymRules extends Model
             'session_cancel_hours' => 'integer',
             'class_reminder_hours' => 'integer',
             'session_reminder_hours' => 'integer',
+            'membership_reminder_days' => 'array',
+            'membership_sms_day' => 'integer',
+            'membership_ended_message' => 'boolean',
+            'pack_reminder_days' => 'array',
+            'pack_sms_day' => 'integer',
+            'due_reminder_days' => 'array',
+            'reminders_from_hour' => 'integer',
+            'promo_code_days' => 'integer',
+            'welcome_code_days' => 'integer',
+            'reward_code_days' => 'integer',
             'check_in_again_minutes' => 'integer',
             'inside_minutes' => 'integer',
         ];

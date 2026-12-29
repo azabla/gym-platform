@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Staff\Actions;
 
 use App\Domains\Memberships\Models\ReferralTerms;
-use App\Domains\Memberships\Referrals\Referrals;
+use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
@@ -46,10 +46,10 @@ class ReferralTermsAction extends Action
             ->schema([
                 self::discountField('reward')
                     ->label(__('The member gets'))
-                    ->helperText(__('Once the friend\'s first plan is paid in full. It is for memberships, training and class passes, and lasts :days days.', ['days' => Referrals::REWARD_FOR_DAYS])),
+                    ->helperText(__('Once the friend\'s first plan is paid in full. It is for memberships, training and class passes, and lasts :days days.', ['days' => GymRules::of(app(CurrentOrganization::class)->get())->reward_code_days])),
                 self::discountField('welcome')
                     ->label(__('The friend gets'))
-                    ->helperText(__('When they are registered. It is for a membership, and lasts :days days.', ['days' => Referrals::WELCOME_FOR_DAYS])),
+                    ->helperText(__('When they are registered. It is for a membership, and lasts :days days.', ['days' => GymRules::of(app(CurrentOrganization::class)->get())->welcome_code_days])),
             ])
             ->action(function (array $data): void {
                 $terms = self::terms();

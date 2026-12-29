@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Api\V1\Organizations;
 use App\Audiences\AudienceMembers;
 use App\Domains\Memberships\Enums\ScheduledOfferStatus;
 use App\Domains\Memberships\Exceptions\ScheduledOfferRefused;
-use App\Domains\Memberships\Models\PromoCode;
 use App\Domains\Memberships\Models\ScheduledOffer;
+use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Http\Controllers\Controller;
@@ -57,8 +57,8 @@ class ScheduledOfferController extends Controller
      * future, for member_ids or a saved audience_id (ADR 0065), whose members
      * are worked out when it goes; one over 500 members now is refused.
      * Members not of this gym are left out; those not allowed a code when it
-     * goes are skipped then. With no ends_on, codes last 30 days from the
-     * day it goes.
+     * goes are skipped then. With no ends_on, codes last from the day it
+     * goes as long as the gym chose, 30 days at first.
      */
     public function store(StoreScheduledOfferRequest $request, CurrentStaff $currentStaff, CurrentOrganization $currentOrganization): JsonResponse
     {
@@ -66,7 +66,7 @@ class ScheduledOfferController extends Controller
         $givenOn = CarbonImmutable::parse($sendAt->setTimezone($currentOrganization->get()->timezone)->toDateString());
 
         $staff = $currentStaff->get();
-        $endsOn = $request->endsOn() ?? $givenOn->addDays(PromoCode::GIVEN_FOR_DAYS);
+        $endsOn = $request->endsOn() ?? $givenOn->addDays(GymRules::of($currentOrganization->get())->promo_code_days);
         $note = $request->filled('note') ? $request->string('note')->toString() : null;
         $audience = $request->audience();
 

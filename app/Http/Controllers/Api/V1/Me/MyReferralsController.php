@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Me;
 use App\Domains\Members\CurrentMember;
 use App\Domains\Memberships\Models\ReferralTerms;
 use App\Domains\Memberships\Referrals\Referrals;
+use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
@@ -33,8 +34,8 @@ class MyReferralsController extends Controller
             'on' => $isOn,
             'code' => $member->referral_code,
             'link' => $packages->includes(Feature::Leads) ? JoinController::inviteLinkOf($member, $gym) : null,
-            'you_get' => ! $isOn || $terms->reward === null ? null : ['discount' => $terms->reward, 'days' => Referrals::REWARD_FOR_DAYS],
-            'friend_gets' => ! $isOn || $terms->welcome === null ? null : ['discount' => $terms->welcome, 'days' => Referrals::WELCOME_FOR_DAYS],
+            'you_get' => ! $isOn || $terms->reward === null ? null : ['discount' => $terms->reward, 'days' => GymRules::of($gym)->reward_code_days],
+            'friend_gets' => ! $isOn || $terms->welcome === null ? null : ['discount' => $terms->welcome, 'days' => GymRules::of($gym)->welcome_code_days],
             'friends' => Referrals::countsFor($member),
         ]]);
     }

@@ -237,6 +237,7 @@ return [
     'training_ending' => [
         'title' => 'Training ending soon',
         'body' => '{1} Your :package training at :gym ends tomorrow, :ends_on. Sessions left to book: :left.|[2,*] Your :package training at :gym ends in :count days, on :ends_on. Sessions left to book: :left.',
+        'sms' => ':gym: your :package training ends on :ends_on. Sessions left to book: :left.',
     ],
 
     'class_pass_running_low' => [
@@ -252,6 +253,7 @@ return [
     'class_pass_ending' => [
         'title' => 'Class pass ending soon',
         'body' => '{1} Your :pass class pass at :gym ends tomorrow, :ends_on. Classes left to book: :left.|[2,*] Your :pass class pass at :gym ends in :count days, on :ends_on. Classes left to book: :left.',
+        'sms' => ':gym: your :pass class pass ends on :ends_on. Classes left to book: :left.',
     ],
 
     'reasons' => [

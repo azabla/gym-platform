@@ -16,7 +16,7 @@ class MemberPromoCodeController extends Controller
 {
     /**
      * Give the member a promo code of their own (ADR 0061): used once, by
-     * them only, ending in 30 days unless ends_on says otherwise, covering
+     * them only, ending after the gym's days (30 at first) unless ends_on says otherwise, covering
      * plans, training and class passes unless told not to. The member is
      * told the code.
      */
