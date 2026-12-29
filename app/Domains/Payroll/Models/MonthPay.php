@@ -21,6 +21,7 @@ use App\Domains\Payroll\Enums\PayBasis;
 use App\Domains\Payroll\Enums\PayLineKind;
 use App\Domains\Payroll\Events\PaySentForApproval;
 use App\Domains\Payroll\Events\StaffPaid;
+use App\Domains\Payroll\Events\StaffPaymentUndone;
 use App\Domains\Payroll\Exceptions\PayRefused;
 use App\Domains\Payroll\PaidHow;
 use App\Domains\Payroll\Policies\PayPolicy;
@@ -352,6 +353,7 @@ class MonthPay extends Model
             ]);
 
             $pay->forceFill(['paid_at' => null, 'paid_by_staff_id' => null, 'paid_on' => null, 'paid_method' => null, 'paid_reference' => null, 'expense_id' => null])->save();
+            StaffPaymentUndone::dispatch($pay, $by);
         });
 
         $this->refresh();

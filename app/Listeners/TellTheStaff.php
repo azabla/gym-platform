@@ -21,6 +21,7 @@ use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Payroll\Events\AdvanceGiven;
 use App\Domains\Payroll\Events\PaySentForApproval;
 use App\Domains\Payroll\Events\StaffPaid;
+use App\Domains\Payroll\Events\StaffPaymentUndone;
 use App\Domains\Shifts\Events\DaysChanged;
 use App\Domains\Shifts\Events\WeekSet;
 use App\Domains\Training\Events\TrainingBoughtInApp;
@@ -45,6 +46,7 @@ use App\Notifications\RepeatStopped;
 use App\Notifications\StaffRecipients;
 use App\Notifications\TurnedAwayAtTheDoor;
 use App\Notifications\WeekChangedForYou;
+use App\Notifications\YourPaymentWasUndone;
 use App\Notifications\YouWerePaid;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -328,6 +330,19 @@ final class TellTheStaff
         }
 
         $this->atTheGym($event->pay->organization_id, fn () => Staff::query()->find($event->pay->staff_id)?->notify(YouWerePaid::for($event->pay)));
+    }
+
+    /**
+     * Someone else undid a month of pay marked paid by mistake (ADR 0080), so
+     * who was told they were paid hears that they weren't yet.
+     */
+    public function handleStaffPaymentUndone(StaffPaymentUndone $event): void
+    {
+        if ($event->pay->staff_id === $event->by->id) {
+            return;
+        }
+
+        $this->atTheGym($event->pay->organization_id, fn () => Staff::query()->find($event->pay->staff_id)?->notify(YourPaymentWasUndone::for($event->pay)));
     }
 
     /**
