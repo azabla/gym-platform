@@ -120,7 +120,8 @@ class GymInvoice extends Model
             }
 
             $branches = max(1, Branch::query()->acrossOrganizations()->where('organization_id', $gym->getKey())->count());
-            $charge = $subscription->charge($branches);
+            $extras = $subscription->nextExtras();
+            $charge = $subscription->charge($branches, $extras);
             $platform = PlatformDetails::current();
             $endsOn = $startsOn->addMonthsNoOverflow($subscription->months_per_invoice)->subDay();
 
@@ -148,6 +149,10 @@ class GymInvoice extends Model
                 'from_address' => $platform->address,
                 'from_phone' => $platform->phone,
             ])->save();
+
+            foreach ($extras as $extra) {
+                $extra->forceFill(['gym_invoice_id' => $invoice->getKey()])->save();
+            }
 
             $subscription->forceFill(['next_period_starts_on' => $endsOn->addDay()])->save();
 
@@ -442,6 +447,16 @@ class GymInvoice extends Model
     public function plan(): BelongsTo
     {
         return $this->belongsTo(PlatformPlan::class, 'platform_plan_id');
+    }
+
+    /**
+     * The extras it charges for (ADR 0083).
+     *
+     * @return HasMany<GymInvoiceExtra, $this>
+     */
+    public function extras(): HasMany
+    {
+        return $this->hasMany(GymInvoiceExtra::class)->orderBy('id');
     }
 
     /** @return BelongsTo<User, $this> */

@@ -130,9 +130,10 @@ class GymExtra extends Model
     }
 
     /**
-     * End it now rather than on its last day, and tell the gym's owners.
+     * End it now rather than on its last day, and tell the gym's owners. One
+     * already invoiced lasts to the end of the time it was invoiced for.
      *
-     * @throws BillingRefused when it has ended or no reason is given
+     * @throws BillingRefused when it has ended, already ends then, or no reason is given
      */
     public function end(string $reason, ?User $by): void
     {
@@ -143,6 +144,10 @@ class GymExtra extends Model
         $this->changeWhileRunning(function (Organization $gym) use ($reason, $by): void {
             $lastDay = $this->lastDayIfEndedNow($gym->today());
 
+            if ($this->ends_on !== null && $lastDay->equalTo($this->ends_on)) {
+                throw BillingRefused::extraInvoicedToItsEnd();
+            }
+
             PlatformLog::record(PlatformAction::ExtraEnded, $by, $gym, [...$this->forTheLog(), 'ends_on' => $lastDay, 'ends_on_was' => $this->ends_on, 'reason' => trim($reason)]);
             $this->forceFill(['ends_on' => $lastDay, 'ending_reminder_sent_at' => CarbonImmutable::now()])->save();
             GymExtraEnding::dispatch($this);
@@ -150,11 +155,24 @@ class GymExtra extends Model
     }
 
     /**
-     * The last day it would have when ended today: yesterday.
+     * The last day it would have when ended today: yesterday, or the last one
+     * its gym was invoiced for, though never after the one it has.
      */
     public function lastDayIfEndedNow(CarbonImmutable $today): CarbonImmutable
     {
-        return $today->subDay();
+        $invoicedUntil = GymInvoiceExtra::query()->acrossOrganizations()
+            ->where('gym_extra_id', $this->getKey())
+            ->whereIn('gym_invoice_id', GymInvoice::query()->acrossOrganizations()->where('organization_id', $this->organization_id)->whereNull('voided_at')->select('id'))
+            ->max('paid_until');
+        $yesterday = $today->subDay();
+
+        if ($invoicedUntil === null) {
+            return $yesterday;
+        }
+
+        $lastDay = CarbonImmutable::parse((string) $invoicedUntil, $today->timezone);
+
+        return $yesterday->max($this->ends_on === null ? $lastDay : $lastDay->min($this->ends_on));
     }
 
     /**

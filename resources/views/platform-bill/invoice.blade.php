@@ -5,6 +5,8 @@
     $payTo = \App\Domains\PlatformBilling\Models\PlatformDetails::current()->pay_to;
     $perMonth = $invoice->monthly_price->add($invoice->extra_branch_price->multiply($invoice->branches - 1));
     $beforeDiscount = $perMonth->multiply($invoice->months);
+    $extras = $invoice->extras()->acrossOrganizations()->get();
+    $planTotal = $invoice->total->subtract(\App\Domains\PlatformBilling\Models\GymInvoiceExtra::totalOf($extras));
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -94,9 +96,15 @@
                 @if ($invoice->discount_percent > 0)
                     <tr>
                         <td>{{ __(':percent% off for paying :months months at once', ['percent' => $invoice->discount_percent, 'months' => $invoice->months]) }}</td>
-                        <td class="amount">−{{ $beforeDiscount->subtract($invoice->total)->format() }}</td>
+                        <td class="amount">−{{ $beforeDiscount->subtract($planTotal)->format() }}</td>
                     </tr>
                 @endif
+                @foreach ($extras as $extra)
+                    <tr>
+                        <td>{{ __('Extra') }}: {{ $extra->name() }} · {{ trans_choice(':count month|:count months', $extra->months) }} × {{ $extra->monthly_price->format() }}</td>
+                        <td class="amount">{{ $extra->amount->format() }}</td>
+                    </tr>
+                @endforeach
                 <tr class="total">
                     <td>{{ __('Total') }}</td>
                     <td class="amount">{{ $invoice->total->format() }}</td>

@@ -14,6 +14,7 @@ use App\Domains\PlatformBilling\Enums\GymBillStatus;
 use App\Domains\PlatformBilling\Exceptions\BillingRefused;
 use App\Domains\PlatformBilling\GymBills;
 use App\Domains\PlatformBilling\GymCharge;
+use App\Domains\PlatformBilling\Models\GymInvoiceExtra;
 use App\Domains\PlatformBilling\Models\GymSubscription;
 use App\Domains\PlatformBilling\Models\PlanRequest;
 use App\Domains\PlatformBilling\Models\PlatformPlan;
@@ -377,7 +378,8 @@ final class GymBilling
 
         $months = (int) $get('months_per_invoice');
         $branches = max(1, Branch::query()->acrossOrganizations()->where('organization_id', $gym->getKey())->count());
-        $charge = new GymCharge($monthly, $extra, $branches, $months, $plan->discountFor($months));
+        $startsOn = GymSubscription::of($gym)?->next_period_starts_on->max($gym->today()) ?? $gym->today();
+        $charge = new GymCharge($monthly, $extra, $branches, $months, $plan->discountFor($months), GymInvoiceExtra::totalOf(GymInvoiceExtra::linesFor($gym, $plan, $startsOn, $months)));
 
         return self::chargeLine($charge);
     }
@@ -523,12 +525,13 @@ final class GymBilling
     public static function chargeLine(GymCharge $charge): string
     {
         return sprintf(
-            '%s for %d %s, %d %s (VAT inside: %s)',
+            '%s for %d %s, %d %s%s (VAT inside: %s)',
             $charge->total->format(),
             $charge->branches,
             $charge->branches === 1 ? 'branch' : 'branches',
             $charge->months,
             $charge->months === 1 ? 'month' : 'months',
+            $charge->extras->isZero() ? '' : ', with '.$charge->extras->format().' for its extras',
             $charge->vat->format(),
         );
     }

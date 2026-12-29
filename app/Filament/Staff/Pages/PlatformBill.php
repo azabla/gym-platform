@@ -10,6 +10,7 @@ use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\PlatformBilling\GymBills;
 use App\Domains\PlatformBilling\Models\GymInvoice;
+use App\Domains\PlatformBilling\Models\GymInvoiceExtra;
 use App\Domains\PlatformBilling\Models\GymSubscription;
 use App\Domains\PlatformBilling\Models\PlatformDetails;
 use App\Domains\Shared\Money\Money;
@@ -75,6 +76,7 @@ class PlatformBill extends Page implements HasTable
         $gym = self::gym();
         $subscription = GymSubscription::of($gym);
         $status = app(GymBills::class)->statusOf($gym);
+        $extras = $subscription?->nextExtras() ?? [];
 
         return $schema->components([
             Section::make(__('Your plan'))
@@ -95,6 +97,13 @@ class PlatformBill extends Page implements HasTable
                         ->label(__('Next invoice'))
                         ->state(self::nextInvoiceLine($subscription))
                         ->columnSpan(['md' => 2]),
+                    TextEntry::make('extras')
+                        ->label(__('Of which extras'))
+                        ->helperText(__('What the platform added on top of your plan. See Platform plan.'))
+                        ->state(array_map(self::extraLine(...), $extras))
+                        ->listWithLineBreaks()
+                        ->visible($extras !== [])
+                        ->columnSpanFull(),
                 ]),
             Section::make(__('How to pay'))
                 ->description(__('Pay into one of these accounts with the invoice number as the reason. The platform records your payment and the invoice shows it as paid.'))
@@ -207,6 +216,14 @@ class PlatformBill extends Page implements HasTable
         }
 
         return $line;
+    }
+
+    /**
+     * "Members: 50 more · 2 months × 300.00 ETB = 600.00 ETB".
+     */
+    private static function extraLine(GymInvoiceExtra $extra): string
+    {
+        return $extra->name().' · '.trans_choice(':count month|:count months', $extra->months).' × '.$extra->monthly_price->format().' = '.$extra->amount->format();
     }
 
     private static function nextInvoiceLine(GymSubscription $subscription): string

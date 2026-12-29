@@ -102,6 +102,11 @@ final class BillingRefused extends DomainException
         return new self('Choose a day after its last day now, or no end.');
     }
 
+    public static function extraInvoicedToItsEnd(): self
+    {
+        return new self('The gym was invoiced for this until its last day, so it can\'t end sooner.');
+    }
+
     public static function extraEnded(): self
     {
         return new self('This extra has already ended.');

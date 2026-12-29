@@ -282,9 +282,12 @@ class GymSubscription extends Model
     }
 
     /**
-     * What the gym's next invoice comes to with this many branches.
+     * What the gym's next invoice comes to with this many branches and these
+     * extras.
+     *
+     * @param  list<GymInvoiceExtra>  $extras
      */
-    public function charge(int $branches): GymCharge
+    public function charge(int $branches, array $extras = []): GymCharge
     {
         return new GymCharge(
             $this->monthlyPrice(),
@@ -292,15 +295,31 @@ class GymSubscription extends Model
             max(1, $branches),
             $this->months_per_invoice,
             $this->plan->discountFor($this->months_per_invoice),
+            GymInvoiceExtra::totalOf($extras),
         );
     }
 
     /**
-     * What the gym's next invoice comes to with the branches it has now.
+     * What the gym's next invoice comes to with the branches and extras it has now.
      */
     public function chargeNow(): GymCharge
     {
-        return $this->charge(Branch::query()->acrossOrganizations()->where('organization_id', $this->organization_id)->count());
+        return $this->charge(
+            Branch::query()->acrossOrganizations()->where('organization_id', $this->organization_id)->count(),
+            $this->nextExtras(),
+        );
+    }
+
+    /**
+     * The extras the gym's next invoice charges for (ADR 0083), as they are now.
+     *
+     * @return list<GymInvoiceExtra>
+     */
+    public function nextExtras(): array
+    {
+        $gym = Organization::query()->findOrFail($this->organization_id);
+
+        return GymInvoiceExtra::linesFor($gym, $this->plan, $this->next_period_starts_on->max($gym->today()), $this->months_per_invoice);
     }
 
     /**
