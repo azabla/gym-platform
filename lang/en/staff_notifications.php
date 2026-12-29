@@ -247,6 +247,12 @@ return [
         'sms' => '{0} :gym: your payslip for :pay_month is ready. Open My pay in the panel.|{1} :gym: you were paid for :pay_month. Your payslip is under My pay in the panel.',
     ],
 
+    'staff_payment_undone' => [
+        'title' => 'Your pay for :pay_month',
+        'body' => 'Your pay for :pay_month was marked paid by mistake. It still waits to be paid, and you will be told when it is.',
+        'sms' => ':gym: your pay for :pay_month was marked paid by mistake. It still waits to be paid, and we will tell you when it is.',
+    ],
+
     'staff_advance_given' => [
         'title' => 'Salary advance',
         'body' => 'You were given an advance on your salary. It comes off your pay from :pay_month.',

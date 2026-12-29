@@ -97,3 +97,13 @@ it('words Filament\'s own buttons and messages as the glossary sets', function (
         // A line left out of the override keeps Filament's own.
         ->and(__('filament-tables::table.actions.enable_reordering.label'))->toBe('እንደገና መደርደር');
 });
+
+it('names the menu\'s groups and the user menu in Amharic, though the panel is set up in English', function () {
+    actingAsStaffInPanel($this->gym, StaffRole::Owner);
+    auth()->user()->update(['message_language' => 'am']);
+
+    $this->get(MemberResource::getUrl('index', tenant: $this->gym))
+        ->assertOk()
+        ->assertSeeText(['የጂም ማዋቀሪያ', 'ሪፖርቶች', 'የእኔ ማሳወቂያዎች', 'የእኔ መሳሪያዎች'])
+        ->assertDontSeeText(['Gym setup', 'Reports', 'Front desk', 'My notifications', 'My devices']);
+});

@@ -67,3 +67,14 @@ it('is offered only once a plan is sold to walk-ins, which owners set on the pla
 
     expect($this->dayPass->refresh()->sold_to_walk_ins)->toBeTrue();
 });
+
+it('refuses a transaction number already recorded, and sells nothing', function () {
+    $sell = fn (string $phone, string $reference) => Livewire::test(Dashboard::class)
+        ->callAction('walkIn', ['full_name' => 'Abel Tesfaye', 'phone' => $phone, 'branch_id' => $this->branch->id, 'plan_id' => $this->dayPass->id, 'amount' => '200', 'method' => 'telebirr', 'reference' => $reference]);
+
+    $sell('0911556677', 'CJ12ABC34D')->assertHasNoActionErrors();
+    $sell('0911556688', 'cj12 abc34d')->assertHasActionErrors(['reference']);
+
+    expect(Payment::query()->count())->toBe(1)
+        ->and(Member::query()->count())->toBe(1);
+});

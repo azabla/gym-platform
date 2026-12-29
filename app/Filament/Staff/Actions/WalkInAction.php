@@ -99,7 +99,8 @@ class WalkInAction extends Action
                     ->prefixIcon(Heroicon::OutlinedHashtag)
                     ->visible(fn (Get $get): bool => PaymentMethod::tryFrom((string) $get('method'))?->hasReference() ?? false)
                     ->required()
-                    ->maxLength(100),
+                    ->maxLength(100)
+                    ->rules(fn (Get $get): array => [MoneyAction::notRecordedAlready(PaymentMethod::tryFrom((string) $get('method')))]),
             ])
             ->action(function (array $data, Action $action): void {
                 $branch = Branch::query()->findOrFail((int) $data['branch_id']);

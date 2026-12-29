@@ -419,6 +419,7 @@ The staff app registers its push token like the members app, with `"app": "staff
 | `staff_late` | someone hasn't clocked in for a shift that started longer ago than the gym lets pass, for owners and managers of the branch, once a shift | `shift_id` | that shift on the rota |
 | `staff_pay_to_approve` | staff pay for a month was sent for approval, for owners, once until nothing of the month waits (ADR 0080) | `pay_to_approve`, a month such as `2026-11` | that month of staff pay |
 | `staff_paid` | the staff member's month of pay was marked paid; it never says how much | `month_pay_id` | their own pay |
+| `staff_payment_undone` | the staff member's month of pay is no longer marked paid; it says neither how much nor why | `month_pay_id` | their own pay |
 | `staff_advance_given` | the staff member was given an advance on their salary; it never says how much | `salary_advance_id` | their own pay |
 | `staff_bill_issued`, `staff_bill_due_today`, `staff_bill_overdue`, `staff_bill_pauses_tomorrow`, `staff_bill_paused`, `staff_bill_paid`, `staff_bill_paid_reopened` | the platform's invoice to the gym, for owners only (ADR 0045) | `gym_invoice_id` | the platform bill |
 | `staff_plan_changed`, `staff_plan_changed_same_features`, `staff_plan_declined`, `staff_trial_ending` | the gym's platform plan, for owners only: it changed, their request for another was declined, or the free trial ends in three days and the plan lacks some of it (ADR 0081) | `platform_plan_id` | the platform plan, in the staff panel |

@@ -21,6 +21,7 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Navigation\NavigationGroup as MenuGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -86,16 +87,19 @@ class StaffPanelProvider extends PanelProvider
             ->font('Inter')
             ->darkMode()
             ->sidebarCollapsibleOnDesktop()
-            ->navigationGroups(NavigationGroup::class)
+            // Named when the menu is drawn: the panel is set up before anyone's language is known.
+            ->navigationGroups(collect(NavigationGroup::cases())
+                ->mapWithKeys(fn (NavigationGroup $group): array => [$group->name => MenuGroup::make(fn (): string => $group->getLabel())])
+                ->all())
             // Each staff member's own message language, push and SMS (ADR 0034 and ADR 0035).
             ->userMenuItems([
                 Action::make('myNotifications')
-                    ->label('My notifications')
+                    ->label(fn (): string => __('My notifications'))
                     ->icon(Heroicon::OutlinedBellAlert)
                     ->url(fn (): string => MyNotifications::getUrl()),
                 // The phones signed in as them, to sign out a lost one (ADR 0046).
                 Action::make('myDevices')
-                    ->label('My devices')
+                    ->label(fn (): string => __('My devices'))
                     ->icon(Heroicon::OutlinedDevicePhoneMobile)
                     ->url(fn (): string => MyDevices::getUrl()),
             ])

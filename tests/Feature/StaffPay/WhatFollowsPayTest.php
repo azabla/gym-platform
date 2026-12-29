@@ -26,6 +26,7 @@ use App\Notifications\AdvanceGivenToYou;
 use App\Notifications\MessageText;
 use App\Notifications\PayWaitsForYou;
 use App\Notifications\StaffNotification;
+use App\Notifications\YourPaymentWasUndone;
 use App\Notifications\YouWerePaid;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -103,6 +104,22 @@ it('tells someone they were paid and given an advance, never how much', function
         expect(json_encode($message->toArray($this->hana)))->not->toContain('000')->not->toContain('School')->not->toContain('FT26335XYZ');
     }
     Notification::assertNotSentTo([$this->owner, $this->accountant, $this->dawit], YouWerePaid::class);
+});
+
+it('tells someone their pay was marked paid by mistake, never how much or why, unless they undid it', function () {
+    Notification::fake();
+    $pay = ($this->approve)($this->hana);
+    $pay->markPaid(($this->how)(), $this->accountant);
+    $own = ($this->approve)($this->owner);
+    $own->markPaid(($this->how)('FT26335ABC'), $this->accountant);
+
+    $pay->undoPayment($this->accountant, 'Sent to the wrong account');
+    $own->undoPayment($this->owner, 'Not sent yet');
+
+    expect(($this->told)($this->hana, YourPaymentWasUndone::class))->toBe(['Your pay for Nov 2026 was marked paid by mistake. It still waits to be paid, and you will be told when it is.'])
+        ->and(($this->told)($this->hana, YourPaymentWasUndone::class, 'sms', 'am'))->toBe(['Demo Gym፦ የኖቬምበር 2026 ደመወዝዎ እንደተከፈለ የተመዘገበው በስህተት ነው። ገና አልተከፈለም፤ ሲከፈል መልዕክት ይደርስዎታል።'])
+        ->and(json_encode(Notification::sent($this->hana, YourPaymentWasUndone::class)->sole()->toArray($this->hana)))->not->toContain('000')->not->toContain('wrong');
+    Notification::assertNotSentTo([$this->owner, $this->accountant, $this->dawit], YourPaymentWasUndone::class);
 });
 
 it('says only that the payslip is ready when nothing was left to pay', function () {
