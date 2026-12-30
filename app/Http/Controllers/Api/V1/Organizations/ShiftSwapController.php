@@ -14,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 /**
  * Swapping shifts in the staff app (ADR 0085), as on the panel's My shifts
@@ -27,7 +28,7 @@ class ShiftSwapController extends Controller
     public function __construct(private CurrentOrganization $currentOrganization, private CurrentStaff $currentStaff) {}
 
     /**
-     * The swaps the staff member asked for or is asked, and for owners and
+     * The swaps the staff member asked for, is asked or could take, and for owners and
      * managers those agreed between staff they manage, the newest first.
      * With ?waiting=1, only the ones waiting for the staff member.
      */
@@ -39,7 +40,7 @@ class ShiftSwapController extends Controller
 
         $page = ShiftSwap::query()
             ->with(['staff.user', 'staff.branches', 'colleague.user', 'colleague.branches', 'answeredBy.user', 'branch', 'backBranch', 'shift', 'backShift'])
-            ->seenBy($staff)
+            ->seenBy($staff, CarbonImmutable::now())
             ->when($request->boolean('waiting'), fn ($query) => $query->waitingFor($staff, CarbonImmutable::now()))
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE);
@@ -71,20 +72,23 @@ class ShiftSwapController extends Controller
 
     /**
      * Ask a colleague to take one's own `shift_id`, or, with `back_shift_id`,
-     * to exchange it for that shift of theirs. An optional `note`.
+     * to exchange it for that shift of theirs; or, with `for_everyone`
+     * instead of a colleague, offer it to all who could take it. An optional
+     * `note`.
      */
     public function store(Request $request): JsonResponse
     {
         $request->validate([
             'shift_id' => ['required', 'integer'],
-            'colleague_staff_id' => ['required', 'integer'],
-            'back_shift_id' => ['nullable', 'integer'],
+            'for_everyone' => ['nullable', 'boolean'],
+            'colleague_staff_id' => [Rule::requiredIf(! $request->boolean('for_everyone')), 'prohibited_if:for_everyone,true', 'integer'],
+            'back_shift_id' => ['nullable', 'prohibited_if:for_everyone,true', 'integer'],
             'note' => ['nullable', 'string', 'max:200'],
         ]);
         $shift = Shift::query()->findOrFail($request->integer('shift_id'));
         Gate::authorize('askToSwap', [ShiftSwap::class, $shift]);
 
-        $swap = ShiftSwap::ask(
+        $swap = $request->boolean('for_everyone') ? ShiftSwap::offer($shift, $request->input('note'), CarbonImmutable::now()) : ShiftSwap::ask(
             $shift,
             Staff::query()->findOrFail($request->integer('colleague_staff_id')),
             $request->filled('back_shift_id') ? Shift::query()->findOrFail($request->integer('back_shift_id')) : null,
@@ -96,11 +100,12 @@ class ShiftSwapController extends Controller
     }
 
     /**
-     * Agree, as the colleague asked. It then waits for approval.
+     * Agree, as the colleague asked, or take one offered to everyone. It then
+     * waits for approval.
      */
     public function accept(ShiftSwap $shiftSwap): JsonResponse
     {
-        Gate::authorize('answerSwap', $shiftSwap);
+        Gate::authorize('acceptSwap', $shiftSwap);
         $shiftSwap->accept($this->currentStaff->get(), CarbonImmutable::now());
 
         return response()->json(['data' => $this->describe($shiftSwap)]);
@@ -111,7 +116,7 @@ class ShiftSwapController extends Controller
      */
     public function decline(ShiftSwap $shiftSwap): JsonResponse
     {
-        Gate::authorize('answerSwap', $shiftSwap);
+        Gate::authorize('declineSwap', $shiftSwap);
         $shiftSwap->decline();
 
         return response()->json(['data' => $this->describe($shiftSwap)]);
@@ -163,6 +168,7 @@ class ShiftSwapController extends Controller
             'id' => $swap->id,
             'status' => $status->value,
             'staff' => ['id' => $swap->staff_id, 'name' => (string) $swap->staff?->user?->name],
+            'is_for_everyone' => $swap->is_for_everyone,
             'colleague' => $swap->colleague === null ? null : ['id' => $swap->colleague->id, 'name' => (string) $swap->colleague->user?->name],
             'shift' => $this->times($swap->starts_at, $swap->ends_at, $swap->branch_id, $swap->branch?->name),
             'in_return' => $swap->back_starts_at === null || $swap->back_ends_at === null || $swap->back_branch_id === null
@@ -172,8 +178,8 @@ class ShiftSwapController extends Controller
             'answered_by' => $swap->answeredBy?->user?->name,
             'answered_at' => $swap->answered_at?->toIso8601String(),
             'answer_note' => $swap->answer_note,
-            'can_accept' => $status === SwapStatus::Asked && Gate::allows('answerSwap', $swap),
-            'can_decline' => $isOpen && Gate::allows('answerSwap', $swap),
+            'can_accept' => $status === SwapStatus::Asked && Gate::allows('acceptSwap', $swap),
+            'can_decline' => $isOpen && Gate::allows('declineSwap', $swap),
             'can_withdraw' => $isOpen && Gate::allows('withdrawSwap', $swap),
             'can_approve' => $status === SwapStatus::Accepted && Gate::allows('approveSwap', $swap),
         ];

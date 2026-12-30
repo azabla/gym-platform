@@ -59,9 +59,11 @@ final class SwapTexts
      */
     public static function waiting(ShiftSwap $swap): string
     {
-        return $swap->status === SwapStatus::Accepted
-            ? __('Swap waits for approval')
-            : __('Swap waits for :name', ['name' => (string) $swap->colleague?->user?->name]);
+        return match (true) {
+            $swap->status === SwapStatus::Accepted => __('Swap waits for approval'),
+            $swap->colleague === null => __('Offered to everyone'),
+            default => __('Swap waits for :name', ['name' => (string) $swap->colleague->user?->name]),
+        };
     }
 
     private static function when(CarbonImmutable $startsAt, CarbonImmutable $endsAt, ?string $branch, string $timezone): string

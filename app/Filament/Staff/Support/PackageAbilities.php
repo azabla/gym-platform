@@ -94,7 +94,7 @@ final class PackageAbilities
             Shift::class => self::of([Feature::Shifts], ['viewAny', 'viewOwn'], ['manage'], ['correct']),
             LeaveDay::class => self::of([Feature::Shifts], ['seeLeave', 'seeLeaveOf'], ['setLeaveOf'], []),
             LeaveRequest::class => self::of([Feature::Shifts], [], ['askForLeave'], ['answerLeave', 'withdrawLeave']),
-            ShiftSwap::class => self::of([Feature::Shifts], [], ['askToSwap'], ['answerSwap', 'withdrawSwap', 'approveSwap']),
+            ShiftSwap::class => self::of([Feature::Shifts], [], ['askToSwap'], ['acceptSwap', 'declineSwap', 'withdrawSwap', 'approveSwap']),
             ClockIn::class => self::of([Feature::Shifts], ['viewAny', 'view', 'export'], ['create'], ['correct']),
             ClockInScreen::class => self::of([Feature::Shifts], ['viewAny'], ['create'], ['delete']),
 

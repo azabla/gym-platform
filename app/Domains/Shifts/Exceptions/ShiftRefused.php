@@ -113,6 +113,11 @@ final class ShiftRefused extends DomainException
         return new self(__('One of these shifts is in another swap already. That one is answered or taken back first.'), 'shift_id');
     }
 
+    public static function nobodyCouldTakeIt(): self
+    {
+        return new self(__('No colleague could take this shift: they are off or work then.'), 'shift_id');
+    }
+
     public static function doesNotWorkThere(string $name): self
     {
         return new self(__(':name doesn\'t work at that branch.', ['name' => $name]), 'colleague_staff_id');

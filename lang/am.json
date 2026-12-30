@@ -2938,7 +2938,7 @@
     ":name doesn't work at that branch.": ":name በዚያ ቅርንጫፍ አይሰሩም።",
     ":name has time off that day.": ":name በዚያ ቀን እረፍት ላይ ናቸው።",
     ":name already works at that time.": ":name በዚያ ሰዓት ሌላ ፈረቃ አላቸው።",
-    "Waiting for the colleague": "የባልደረባ ምላሽ በመጠባበቅ ላይ",
+    "Waiting for a colleague": "የባልደረባ ምላሽ በመጠባበቅ ላይ",
     "Ended: the shift started or changed": "አብቅቷል፦ ፈረቃው ጀምሯል ወይም ተቀይሯል",
     ":name works :shift instead of :other.": "በ:other ምትክ :name :shift ይሰራሉ።",
     "Swap waits for approval": "የፈረቃ ቅያሬው ማጽደቅ ይጠብቃል",
@@ -2966,5 +2966,9 @@
     "The rota changes, and both are told.": "የፈረቃ ሰሌዳው ይቀየራል፤ ለሁለቱም ይነገራል።",
     "The shift stays yours. You can ask again.": "ፈረቃው የእርስዎ ሆኖ ይቆያል። እንደገና መጠየቅ ይችላሉ።",
     "Swapped with :name": "ከ:name ጋር የተቀያየረ",
-    "Swapped with :name, approved by :by": "ከ:name ጋር የተቀያየረ፤ ያጸደቀው :by"
+    "Swapped with :name, approved by :by": "ከ:name ጋር የተቀያየረ፤ ያጸደቀው :by",
+    "No colleague could take this shift: they are off or work then.": "ይህን ፈረቃ ሊወስድ የሚችል ባልደረባ የለም፦ እረፍት ላይ ናቸው ወይም በዚያ ሰዓት ይሰራሉ።",
+    "Take it": "ውሰደው",
+    "Offered to everyone": "ለሁሉም የቀረበ",
+    "Offer it to everyone: the first to agree gets it": "ለሁሉም አቅርብ፦ መጀመሪያ የተስማማው ያገኘዋል"
 }

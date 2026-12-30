@@ -192,7 +192,7 @@ class MyShifts extends Page implements HasTable
 
         $this->openSwaps = [];
 
-        foreach (ShiftSwap::query()->with(['staff.user', 'colleague.user'])->seenBy(app(CurrentStaff::class)->get())->open(CarbonImmutable::now())->get() as $swap) {
+        foreach (ShiftSwap::query()->with(['staff.user', 'colleague.user'])->seenBy(app(CurrentStaff::class)->get(), CarbonImmutable::now())->open(CarbonImmutable::now())->get() as $swap) {
             foreach (array_filter([$swap->shift_id, $swap->back_shift_id]) as $shiftId) {
                 $this->openSwaps[$shiftId] = $swap;
             }

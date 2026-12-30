@@ -28,6 +28,7 @@ use App\Domains\Shifts\Events\LeaveAnswered;
 use App\Domains\Shifts\Events\LeaveAsked;
 use App\Domains\Shifts\Events\SwapMoved;
 use App\Domains\Shifts\Events\WeekSet;
+use App\Domains\Shifts\Models\ShiftSwap;
 use App\Domains\Training\Events\TrainingBoughtInApp;
 use App\Domains\Training\Events\TrainingSessionAsked;
 use App\Domains\Training\Events\TrainingSessionCancelled;
@@ -345,7 +346,7 @@ final class TellTheStaff
 
             // The text for each, and who gets it.
             $news = match ($event->status) {
-                SwapStatus::Asked => [[$exchanges ? 'staff_exchange_asked' : 'staff_swap_asked', [$colleague]]],
+                SwapStatus::Asked => $swap->is_for_everyone ? [['staff_shift_offered', self::whoCouldTake($swap)]] : [[$exchanges ? 'staff_exchange_asked' : 'staff_swap_asked', [$colleague]]],
                 SwapStatus::Accepted => [['staff_swap_accepted', [$asker]], ['staff_swap_to_approve', StaffRecipients::forSwap($swap)->all()]],
                 SwapStatus::Declined => [['staff_swap_declined', [$asker]]],
                 SwapStatus::Approved => [[$exchanges ? 'staff_exchange_approved' : 'staff_swap_approved', [$asker, $colleague]]],
@@ -359,6 +360,16 @@ final class TellTheStaff
                 Notification::send(array_filter($staff), ShiftSwapNews::for($swap, $type));
             }
         });
+    }
+
+    /**
+     * @return list<Staff>
+     */
+    private static function whoCouldTake(ShiftSwap $swap): array
+    {
+        $shift = $swap->shift()->first();
+
+        return $shift === null ? [] : array_values(ShiftSwap::whoCouldTake($shift, CarbonImmutable::now())->all());
     }
 
     /**

@@ -49,7 +49,7 @@ class SwapsTable extends TableWidget
 
         return Tables::standard($table, Heroicon::OutlinedArrowsRightLeft, __('No swaps'), __('Ask from one of your shifts on My shifts. What colleagues ask you shows here too.'))
             ->heading(__('Swaps'))
-            ->query(fn (): Builder => ShiftSwap::query()->seenBy(app(CurrentStaff::class)->get()))
+            ->query(fn (): Builder => ShiftSwap::query()->seenBy(app(CurrentStaff::class)->get(), CarbonImmutable::now()))
             ->modifyQueryUsing(fn (Builder $query): Builder => $query
                 ->with(['staff.user', 'staff.branches', 'colleague.user', 'colleague.branches', 'answeredBy.user', 'branch', 'backBranch', 'shift', 'backShift'])
                 ->orderByRaw('CASE WHEN status IN (?, ?) AND starts_at > ? THEN 0 ELSE 1 END', [SwapStatus::Asked->value, SwapStatus::Accepted->value, CarbonImmutable::now()->utc()])
@@ -61,7 +61,7 @@ class SwapsTable extends TableWidget
                 TextColumn::make('offered')->label(__('Shift'))
                     ->state(fn (ShiftSwap $record): string => SwapTexts::offered($record, $timezone))
                     ->wrap(),
-                TextColumn::make('colleague.user.name')->label(__('Colleague'))->placeholder('–'),
+                TextColumn::make('colleague.user.name')->label(__('Colleague'))->placeholder(__('Everyone')),
                 TextColumn::make('in_return')->label(__('In return'))
                     ->state(fn (ShiftSwap $record): ?string => SwapTexts::inReturn($record, $timezone))
                     ->placeholder('–')
@@ -83,10 +83,11 @@ class SwapsTable extends TableWidget
                     }),
             ])
             ->recordActions([
-                $this->answerAction('accept', __('Agree'), Heroicon::OutlinedCheck, 'success', 'answerSwap', [SwapStatus::Asked])
+                $this->answerAction('accept', __('Agree'), Heroicon::OutlinedCheck, 'success', 'acceptSwap', [SwapStatus::Asked])
+                    ->label(fn (ShiftSwap $record): string => $record->is_for_everyone ? __('Take it') : __('Agree'))
                     ->modalDescription(__('An owner or manager approves it next. Until then nothing changes.'))
                     ->action(fn (ShiftSwap $record, Action $action) => $this->answer($action, fn () => $record->accept(app(CurrentStaff::class)->get(), CarbonImmutable::now()), __('Agreed. It waits for approval now.'))),
-                $this->answerAction('decline', __('Decline'), Heroicon::OutlinedXMark, 'danger', 'answerSwap', SwapStatus::OPEN)
+                $this->answerAction('decline', __('Decline'), Heroicon::OutlinedXMark, 'danger', 'declineSwap', SwapStatus::OPEN)
                     ->modalDescription(__('Your shifts stay as they are, and your colleague is told.'))
                     ->action(fn (ShiftSwap $record, Action $action) => $this->answer($action, fn () => $record->decline(), __('Declined.'))),
                 $this->answerAction('approve', __('Approve'), Heroicon::OutlinedCheck, 'success', 'approveSwap', [SwapStatus::Accepted])

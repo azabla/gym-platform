@@ -29,9 +29,26 @@ final class ShiftSwapPolicy
     }
 
     /**
-     * Agree or not, as the colleague asked.
+     * Agree, as the colleague asked, or as anyone with the role at the branch
+     * when it is offered to everyone and nobody took it yet.
      */
-    public function answerSwap(User $user, ShiftSwap $swap): bool
+    public function acceptSwap(User $user, ShiftSwap $swap): bool
+    {
+        $staff = $this->staffFor($user);
+
+        if ($staff === null || $swap->colleague_staff_id !== null || ! $swap->is_for_everyone) {
+            return $staff !== null && $swap->colleague_staff_id === $staff->id;
+        }
+
+        return $swap->staff_id !== $staff->id
+            && $swap->staff?->role === $staff->role
+            && in_array($swap->branch_id, $staff->branchesWorkedAt()->modelKeys(), true);
+    }
+
+    /**
+     * Not agree, or no longer.
+     */
+    public function declineSwap(User $user, ShiftSwap $swap): bool
     {
         $staff = $this->staffFor($user);
 

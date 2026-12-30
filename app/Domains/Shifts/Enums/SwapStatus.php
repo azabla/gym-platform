@@ -25,7 +25,7 @@ enum SwapStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Asked => 'Waiting for the colleague',
+            self::Asked => 'Waiting for a colleague',
             self::Accepted => 'Waiting for approval',
             self::Approved => 'Approved',
             self::Declined => 'Declined',

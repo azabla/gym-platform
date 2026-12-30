@@ -269,6 +269,11 @@ return [
         'body' => ':name asks to exchange shifts: you work :shift, and they work :back.',
     ],
 
+    'staff_shift_offered' => [
+        'title' => 'A shift to take',
+        'body' => ':name offers :shift. The first to agree gets it, once an owner or manager approves.',
+    ],
+
     'staff_swap_accepted' => [
         'title' => ':colleague agreed',
         'body' => ':colleague agreed to swap :shift with you. It waits for an owner or manager now.',

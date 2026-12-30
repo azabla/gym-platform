@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * A shift a staff member asks a colleague to take, or to exchange for one of
- * the colleague's (ADR 0085). The colleague agrees first, then an owner or
+ * the colleague's, or offers to everyone who could take it (ADR 0085). The colleague agrees first, then an owner or
  * manager approves, and only then does the rota change. What the rota allows
  * is checked each time, as it can change in between; one whose shift
  * started, moved or went before that has lapsed.
@@ -75,6 +75,32 @@ class ShiftSwap extends Model
             }
 
             return self::start($shift, $colleague, $back, $note);
+        });
+    }
+
+    /**
+     * Offer the shift to every colleague who could take it: the first to
+     * agree gets it, once it is approved.
+     *
+     * @throws ShiftRefused
+     */
+    public static function offer(Shift $shift, ?string $note, CarbonImmutable $now): self
+    {
+        return DB::transaction(function () use ($shift, $note, $now): self {
+            self::lockPeople($shift->staff_id, null);
+            $shift = Shift::query()->find($shift->id);
+
+            if ($shift === null || ! self::isToCome($shift, $now)) {
+                throw ShiftRefused::swapShiftGone();
+            }
+
+            $refusal = self::refusalOfAnother($shift, null, $now) ?? (self::whoCouldTake($shift, $now)->isEmpty() ? ShiftRefused::nobodyCouldTakeIt() : null);
+
+            if ($refusal !== null) {
+                throw $refusal;
+            }
+
+            return self::start($shift, null, null, $note);
         });
     }
 
@@ -156,7 +182,8 @@ class ShiftSwap extends Model
     }
 
     /**
-     * The colleague agrees. It then waits for an owner or manager.
+     * The colleague agrees, or the first of everyone it is offered to. It
+     * then waits for an owner or manager.
      *
      * @throws ShiftRefused
      */
@@ -165,7 +192,7 @@ class ShiftSwap extends Model
         $this->move([SwapStatus::Asked], SwapStatus::Accepted, function () use ($by, $now): array {
             $this->throwUnlessTheyCan($by, $now);
 
-            return ['accepted_at' => $now->utc()];
+            return ['colleague_staff_id' => $by->id, 'accepted_at' => $now->utc()];
         }, $by);
     }
 
@@ -389,23 +416,53 @@ class ShiftSwap extends Model
     }
 
     /**
-     * Those the staff member asked for or was asked, and for those who
-     * approve, the ones their colleagues agreed on.
+     * Those the staff member asked for, was asked or could take, and for
+     * those who approve, the ones their staff agreed on.
      *
      * @param  Builder<self>  $query
      */
     #[Scope]
-    protected function seenBy(Builder $query, Staff $staff): void
+    protected function seenBy(Builder $query, Staff $staff, CarbonImmutable $now): void
     {
         $query->where(fn (Builder $query) => $query
             ->where('staff_id', $staff->id)
             ->orWhere('colleague_staff_id', $staff->id)
+            ->orWhere(fn (Builder $query) => $query->offeredTo($staff, $now))
             ->orWhere(fn (Builder $query) => $query->whereNotNull('accepted_at')->betweenStaffOf($staff)));
     }
 
     /**
-     * Those waiting for the staff member: as the colleague asked, or to
-     * approve.
+     * Shifts offered to everyone that nobody took yet and the staff member
+     * could: their role, at a branch they work at, on a day they aren't off
+     * and at a time they don't work.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function offeredTo(Builder $query, Staff $staff, CarbonImmutable $now): void
+    {
+        $query->open($now)
+            ->where('status', SwapStatus::Asked)
+            ->whereNull('colleague_staff_id')
+            ->where('staff_id', '!=', $staff->id)
+            ->whereIn('branch_id', $staff->branchesWorkedAt()->modelKeys())
+            ->whereHas('staff', fn (Builder $asker) => $asker->where('role', $staff->role))
+            ->whereNotExists(Shift::query()->selectRaw('1')->from('shifts as theirs')->withoutGlobalScopes()
+                ->whereColumn('theirs.organization_id', 'shift_swaps.organization_id')
+                ->where('theirs.staff_id', $staff->id)
+                ->whereNull('theirs.taken_off_at')
+                ->whereColumn('theirs.starts_at', '<', 'shift_swaps.ends_at')
+                ->whereColumn('theirs.ends_at', '>', 'shift_swaps.starts_at'))
+            ->whereNotExists(StaffTimeOff::query()->selectRaw('1')->withoutGlobalScopes()
+                ->whereColumn('staff_time_off.organization_id', 'shift_swaps.organization_id')
+                ->where('staff_time_off.staff_id', $staff->id)
+                ->whereColumn('staff_time_off.starts_on', '<=', 'shift_swaps.day')
+                ->whereColumn('staff_time_off.ends_on', '>=', 'shift_swaps.day'));
+    }
+
+    /**
+     * Those waiting for the staff member: as the colleague asked, to take, or
+     * to approve.
      *
      * @param  Builder<self>  $query
      */
@@ -414,6 +471,7 @@ class ShiftSwap extends Model
     {
         $query->open($now)->where(fn (Builder $query) => $query
             ->where(fn (Builder $query) => $query->where('status', SwapStatus::Asked)->where('colleague_staff_id', $staff->id))
+            ->orWhere(fn (Builder $query) => $query->offeredTo($staff, $now))
             ->orWhere(fn (Builder $query) => $query->where('status', SwapStatus::Accepted)->betweenStaffOf($staff)));
     }
 

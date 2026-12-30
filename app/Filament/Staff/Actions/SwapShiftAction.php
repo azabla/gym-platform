@@ -24,7 +24,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Ask a colleague to take one of one's shifts, or to exchange it (ADR 0085).
+ * Ask a colleague to take one of one's shifts, or to exchange it, or offer it
+ * to everyone who could (ADR 0085).
  */
 class SwapShiftAction extends Action
 {
@@ -59,6 +60,7 @@ class SwapShiftAction extends Action
                     ->native(false)
                     ->required()
                     ->live()
+                    ->visible(fn (Get $get): bool => $get('how') !== 'everyone')
                     ->options(fn (Shift $record, Get $get): array => self::names(self::isExchange($get)
                         ? ShiftSwap::colleaguesOf($record)
                         : ShiftSwap::whoCouldTake($record, CarbonImmutable::now())))
@@ -76,13 +78,15 @@ class SwapShiftAction extends Action
                 Gate::authorize('askToSwap', [ShiftSwap::class, $record]);
 
                 try {
-                    ShiftSwap::ask(
-                        $record,
-                        Staff::query()->findOrFail((int) $data['colleague_staff_id']),
-                        $data['how'] === 'exchange' ? Shift::query()->findOrFail((int) $data['back_shift_id']) : null,
-                        $data['note'] ?? null,
-                        CarbonImmutable::now(),
-                    );
+                    $data['how'] === 'everyone'
+                        ? ShiftSwap::offer($record, $data['note'] ?? null, CarbonImmutable::now())
+                        : ShiftSwap::ask(
+                            $record,
+                            Staff::query()->findOrFail((int) $data['colleague_staff_id']),
+                            $data['how'] === 'exchange' ? Shift::query()->findOrFail((int) $data['back_shift_id']) : null,
+                            $data['note'] ?? null,
+                            CarbonImmutable::now(),
+                        );
                 } catch (ShiftRefused $refusal) {
                     Refusals::halt($this, $refusal);
                 }
@@ -99,6 +103,7 @@ class SwapShiftAction extends Action
         return [
             'take' => __('A colleague takes it'),
             'exchange' => __('Exchange it for one of theirs'),
+            'everyone' => __('Offer it to everyone: the first to agree gets it'),
         ];
     }
 

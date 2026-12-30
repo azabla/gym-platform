@@ -26,7 +26,7 @@ use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 
 /*
- * Swapping shifts between two colleagues (ADR 0085).
+ * Swapping shifts, between two colleagues or offered to everyone (ADR 0085).
  */
 
 beforeEach(function () {
@@ -235,4 +235,53 @@ it('goes from My shifts to Requests to the rota in the panel', function () {
 
     expect(($this->shiftOf)($this->selam, '2026-12-09')?->swapped_with_staff_id)->toBe($asks->id);
     Livewire::test(WeeklyRota::class)->assertSeeHtml("Swapped with {$asks->user->name}");
+});
+
+it('offers a shift to everyone who could take it, and gives it to the first', function () {
+    $liya = ($this->works)('Liya', StaffRole::Receptionist, [$this->main]);
+    $busy = ($this->works)('Sara', StaffRole::Receptionist, [$this->main], [[3, '10:00', '18:00']]);
+    $off = ($this->works)('Tigist', StaffRole::Receptionist, [$this->main]);
+    StaffTimeOff::add($off, CarbonImmutable::parse('2026-12-09'), CarbonImmutable::parse('2026-12-09'), null, $this->owner, CarbonImmutable::now());
+    $bole = ($this->works)('Dawit', StaffRole::Receptionist, [$this->bole]);
+    Notification::fake();
+    Sanctum::actingAs($this->hana->user);
+    $body = ['shift_id' => ($this->shiftOf)($this->hana, '2026-12-09')->id, 'for_everyone' => true];
+    $this->postJson(($this->to)('shift-swaps.store'), [...$body, 'colleague_staff_id' => $liya->id])->assertJsonValidationErrors(['colleague_staff_id']);
+    $id = $this->postJson(($this->to)('shift-swaps.store'), $body)->assertCreated()->assertJsonPath('data.colleague', null)->json('data.id');
+
+    expect(swapNews($this->hana, $this->selam, $liya, $busy, $off, $bole, $this->manager))->toBe(['Selam staff_shift_offered', 'Liya staff_shift_offered']);
+
+    foreach ([[$liya, 1], [$busy, 0], [$off, 0], [$bole, 0], [$this->manager, 0]] as [$staff, $sees]) {
+        Sanctum::actingAs($staff->user);
+        $this->getJson(($this->to)('shift-swaps.index', waiting: 1))->assertOk()->assertJsonCount($sees, 'data');
+    }
+
+    Sanctum::actingAs($busy->user);
+    $this->postJson(($this->to)('shift-swaps.accept', shift_swap: $id))->assertUnprocessable();
+    Sanctum::actingAs($bole->user);
+    $this->postJson(($this->to)('shift-swaps.accept', shift_swap: $id))->assertForbidden();
+
+    // Both open it; Liya is first.
+    $selams = ShiftSwap::query()->findOrFail($id);
+    ShiftSwap::query()->findOrFail($id)->accept($liya, CarbonImmutable::now());
+    expect(fn () => $selams->accept($this->selam, CarbonImmutable::now()))->toThrow(ShiftRefused::class);
+    Sanctum::actingAs($this->selam->user);
+    $this->getJson(($this->to)('shift-swaps.index'))->assertOk()->assertJsonCount(0, 'data');
+
+    ShiftSwap::query()->findOrFail($id)->approve($this->manager, CarbonImmutable::now());
+    expect(($this->rota)())->toContain('Wed 06 Liya')->not->toContain('Wed 06 Hana');
+});
+
+it('is taken from Requests in the panel, and not offered when nobody could take it', function () {
+    StaffTimeOff::add($this->hana, CarbonImmutable::parse('2026-12-08'), CarbonImmutable::parse('2026-12-08'), null, $this->owner, CarbonImmutable::now());
+    expect(fn () => ShiftSwap::offer(($this->shiftOf)($this->selam, '2026-12-08'), null, CarbonImmutable::now()))->toThrow(ShiftRefused::class, 'No colleague');
+    $swap = ShiftSwap::offer(($this->shiftOf)($this->hana, '2026-12-09'), null, CarbonImmutable::now());
+    $taker = actingAsStaffInPanel($this->gym, StaffRole::Receptionist, $this->main);
+
+    Livewire::test(SwapsTable::class)
+        ->assertTableActionHidden('decline', $swap)
+        ->callTableAction('accept', $swap)
+        ->assertHasNoTableActionErrors();
+
+    expect($swap->refresh()->colleague_staff_id)->toBe($taker->id)->and($swap->status)->toBe(SwapStatus::Accepted);
 });

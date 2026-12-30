@@ -262,6 +262,11 @@ return [
         'body' => ':name ፈረቃ እንድትቀያየሩ ጠይቀዋል፦ እርስዎ :shift ይሰራሉ፤ እነሱ ደግሞ :back ይሰራሉ።',
     ],
 
+    'staff_shift_offered' => [
+        'title' => 'የሚወሰድ ፈረቃ',
+        'body' => ':name :shift አቅርበዋል። መጀመሪያ የተስማማው ባለቤት ወይም ስራ አስኪያጅ ሲያጸድቅ ያገኘዋል።',
+    ],
+
     'staff_swap_accepted' => [
         'title' => ':colleague ተስማምተዋል',
         'body' => ':colleague ከእርስዎ ጋር :shift ለመቀያየር ተስማምተዋል። አሁን የባለቤት ወይም የስራ አስኪያጅ ማጽደቅ ይጠበቃል።',
