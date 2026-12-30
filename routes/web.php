@@ -9,9 +9,8 @@ use App\Http\Controllers\Staff\ForgotStaffPasswordController;
 use App\Http\Controllers\Staff\StaffPasswordController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+// Who opens the bare address is staff; members have their app and their gym's own page.
+Route::redirect('/', '/staff');
 
 // Says only whether the system is well, for a service outside to watch (ADR 0084).
 Route::get('health', HealthController::class)->withoutMiddleware('web')->middleware('throttle:60,1')->name('health');

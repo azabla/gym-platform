@@ -6,6 +6,9 @@ name: CI
 on:
   push:
   pull_request:
+  # Every morning too, as problems are found in packages that haven't changed.
+  schedule:
+    - cron: '0 5 * * *'
 
 permissions:
   contents: read
@@ -48,6 +51,26 @@ jobs:
 
       - name: Run static analysis
         run: vendor/bin/phpstan analyse --memory-limit=1G
+
+  # Packages with known security problems fail the build, so they are updated
+  # as they are found (ADR 0088). Both read the lock files alone.
+  packages:
+    name: Package security
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+
+      - name: Check the PHP packages
+        run: composer audit --locked --abandoned=report
+
+      - name: Check the JavaScript packages
+        run: npm audit --package-lock-only
 
   tests:
     name: Pest

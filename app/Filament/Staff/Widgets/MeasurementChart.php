@@ -19,6 +19,9 @@ use Illuminate\Database\Eloquent\Model;
  */
 class MeasurementChart extends ChartWidget
 {
+    /** Shown on a member's page only: the dashboard takes every widget discovered. */
+    protected static bool $isDiscovered = false;
+
     public ?Model $record = null;
 
     public ?string $filter = 'weight';
