@@ -3155,5 +3155,14 @@
     "What this branch does differently from the rest of the gym. The others are under Gym settings.": "ይህ ቅርንጫፍ ከሌላው ጂም በተለየ የሚያደርገው። ሌሎቹ በጂም ቅንብሮች ስር ናቸው።",
     "Let in during the last :least to :most minutes, by branch": "እንደ ቅርንጫፉ ባለፉት :least እስከ :most ደቂቃዎች የገቡ",
     "Branch's numbers changed": "የቅርንጫፍ ቁጥሮች ተቀይረዋል",
-    "the gym's": "የጂሙ"
+    "the gym's": "የጂሙ",
+    "Fee for cancelling a class late": "የቡድን ስልጠና ዘግይቶ ለመሰረዝ የሚከፈል",
+    "Fee for not coming to a class": "ወደ ቡድን ስልጠና ላለመምጣት የሚከፈል",
+    "Fee for cancelling a training session late": "የግል ስልጠና ክፍለ ጊዜ ዘግይቶ ለመሰረዝ የሚከፈል",
+    "Fee for not coming to a training session": "ወደ ግል ስልጠና ክፍለ ጊዜ ላለመምጣት የሚከፈል",
+    "Choose an amount from 0 to :most.": "ከ0 እስከ :most ያለ መጠን ይምረጡ።",
+    "No fee": "ክፍያ የለውም",
+    "0 for no fee, and at most :most.": "ክፍያ ከሌለው 0፣ ቢበዛ :most።",
+    "Fees for cancelling late and not coming": "ዘግይቶ ለመሰረዝና ላለመምጣት የሚከፈል",
+    "Charged as an invoice by itself. The class or session still counts as before: cancelled late it is given back, and not coming uses it up. What is booked already never costs more than when it was booked.": "በራሱ እንደ ክፍያ መጠየቂያ ይጠየቃል። ስልጠናው ወይም ክፍለ ጊዜው እንደበፊቱ ይቆጠራል፦ ዘግይቶ ከተሰረዘ ይመለሳል፣ ካልመጡ ግን ጥቅም ላይ እንደዋለ ይቆጠራል። አስቀድሞ የተያዘው ከተያዘበት ጊዜ በላይ አያስከፍልም።"
 }

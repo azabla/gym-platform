@@ -64,7 +64,7 @@ class UpdateOrganizationSettingsRequest extends FormRequest
                     return;
                 }
 
-                foreach (GymRules::of(app(CurrentOrganization::class)->get())->problemsWith((array) $this->input('rules')) as $name => $problem) {
+                foreach (GymRules::of(app(CurrentOrganization::class)->get())->problemsWith(GymRule::read((array) $this->input('rules'))) as $name => $problem) {
                     $validator->errors()->add("rules.{$name}", $problem);
                 }
             },

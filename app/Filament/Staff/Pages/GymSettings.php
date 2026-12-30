@@ -106,6 +106,9 @@ class GymSettings extends Page
             self::rulesSection('bookings', __('Bookings'), [GymRule::ClassCancelHours, GymRule::ClassReminderHours, GymRule::SessionCancelHours, GymRule::SessionReminderHours])
                 ->description(__('For everything booked, also before you change it. The desk can cancel at any time.'))
                 ->icon(Heroicon::OutlinedCalendar),
+            self::rulesSection('fees', __('Fees for cancelling late and not coming'), [GymRule::ClassLateCancelFee, GymRule::ClassNoShowFee, GymRule::SessionLateCancelFee, GymRule::SessionNoShowFee])
+                ->description(__('Charged as an invoice by itself. The class or session still counts as before: cancelled late it is given back, and not coming uses it up. What is booked already never costs more than when it was booked.'))
+                ->icon(Heroicon::OutlinedReceiptPercent),
             Section::make(__('Paying in parts'))
                 ->key('pay-in-parts')
                 ->headerActions([self::reopening(AgreementLimitsAction::make())])

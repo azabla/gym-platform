@@ -82,7 +82,7 @@ class OrganizationSettingsController extends Controller
             }
 
             if ($request->has('rules')) {
-                $this->setRules($organization, $request->array('rules'), $currentStaff->get());
+                $this->setRules($organization, GymRule::read($request->array('rules')), $currentStaff->get());
             }
         });
 

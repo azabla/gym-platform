@@ -17,7 +17,8 @@ class BranchRulesController extends Controller
 {
     /**
      * The branch's numbers (ADR 0087): those of its `own`, null where the
-     * gym's counts, and those `in_force` there.
+     * gym's counts, and those `in_force` there. Fees are amounts written as text, such as
+     * "150.00".
      */
     public function show(Branch $branch): JsonResponse
     {
@@ -35,7 +36,7 @@ class BranchRulesController extends Controller
     {
         Gate::authorize('setRules', $branch);
         $request->validate(['rules' => ['required', 'array:'.implode(',', array_column(GymRule::perBranch(), 'value'))]]);
-        $values = $request->array('rules');
+        $values = GymRule::read($request->array('rules'));
         $problems = BranchRules::problemsWith($values);
 
         if ($problems !== []) {
@@ -56,8 +57,8 @@ class BranchRulesController extends Controller
         $names = array_column(GymRule::perBranch(), 'value');
 
         return response()->json(['data' => [
-            'own' => BranchRules::of($branch)->only($names),
-            'in_force' => GymRules::at($branch->id, $branch->organization_id)->only($names),
+            'own' => GymRule::write(BranchRules::of($branch)->only($names)),
+            'in_force' => GymRule::write(GymRules::at($branch->id, $branch->organization_id)->only($names)),
         ]]);
     }
 }

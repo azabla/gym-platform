@@ -8,6 +8,9 @@ use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Rules\GymRule;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Shared\Money\Money;
+use App\Rules\ValidMoneyAmount;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -37,7 +40,7 @@ class GymRulesAction extends Action
             ->color('gray')
             ->modalWidth(Width::Large)
             ->visible(fn (): bool => $rules !== [] && Gate::allows('update', app(CurrentOrganization::class)->get()))
-            ->fillForm(fn (): array => self::rules()->only(array_map(fn (GymRule $rule): string => $rule->value, $rules)))
+            ->fillForm(fn (): array => GymRule::write(self::rules()->only(array_map(fn (GymRule $rule): string => $rule->value, $rules))))
             ->schema(array_map(self::field(...), $rules))
             ->action(function (array $data) use ($rules): void {
                 Gate::authorize('update', app(CurrentOrganization::class)->get());
@@ -77,17 +80,40 @@ class GymRulesAction extends Action
                 ->required()
                 ->native(false)
                 ->options(array_combine(range($rule->least(), $rule->most()), array_map($rule->inWords(...), range($rule->least(), $rule->most())))),
-            default => TextInput::make($rule->value)->label($label)
-                ->integer()
+            default => self::number($rule)
                 ->required(! $rule->canBeOff())
-                ->minValue($rule->least())
-                ->maxValue($rule->most())
-                ->suffix(self::unitOf($rule))
                 ->placeholder($rule->canBeOff() ? __('Off') : null)
-                ->helperText($rule->canBeOff()
-                    ? __('From :least to :most. Leave it empty to turn it off.', ['least' => $rule->least(), 'most' => $rule->most()])
-                    : __('From :least to :most.', ['least' => $rule->least(), 'most' => $rule->most()])),
+                ->when($rule->canBeOff(), fn (TextInput $input): TextInput => $input
+                    ->helperText(__('From :least to :most. Leave it empty to turn it off.', ['least' => $rule->least(), 'most' => $rule->most()]))),
         };
+    }
+
+    /**
+     * The field of one number, or of an amount, with what it may be.
+     */
+    public static function number(GymRule $rule): TextInput
+    {
+        $input = TextInput::make($rule->value)->label(__($rule->label()));
+
+        if ($rule->isMoney()) {
+            return $input
+                ->prefix('ETB')
+                ->helperText(__('0 for no fee, and at most :most.', ['most' => Money::ofMinor($rule->most())->format()]))
+                ->rules([new ValidMoneyAmount, fn (): Closure => function (string $attribute, mixed $value, Closure $fail) use ($rule): void {
+                    $problem = $rule->problemWith(GymRule::read([$rule->value => $value])[$rule->value]);
+
+                    if ($problem !== null) {
+                        $fail($problem);
+                    }
+                }]);
+        }
+
+        return $input
+            ->integer()
+            ->minValue($rule->least())
+            ->maxValue($rule->most())
+            ->suffix(self::unitOf($rule))
+            ->helperText(__('From :least to :most.', ['least' => $rule->least(), 'most' => $rule->most()]));
     }
 
     /**
@@ -115,7 +141,7 @@ class GymRulesAction extends Action
         return array_combine($days, array_map(GymRule::dayInWords(...), $days));
     }
 
-    public static function unitOf(GymRule $rule): string
+    private static function unitOf(GymRule $rule): string
     {
         return match ($rule) {
             GymRule::PromoCodeDays, GymRule::WelcomeCodeDays, GymRule::RewardCodeDays, GymRule::AnnualLeaveDays => __('days'),
@@ -124,12 +150,13 @@ class GymRulesAction extends Action
         };
     }
 
-    private static function read(GymRule $rule, mixed $value): mixed
+    public static function read(GymRule $rule, mixed $value): mixed
     {
         return match (true) {
             $rule->choices() !== [] => $value,
             $rule->isOnOrOff() => (bool) $value,
             $rule->isDays() => array_map(intval(...), array_values((array) $value)),
+            $rule->isMoney() => GymRule::read([$rule->value => $value])[$rule->value],
             default => $value === null || $value === '' ? null : (int) $value,
         };
     }

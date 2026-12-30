@@ -24,6 +24,10 @@ use InvalidArgumentException;
  * @property int|null $session_cancel_hours
  * @property int|null $check_in_again_minutes
  * @property int|null $inside_minutes
+ * @property int|null $class_late_cancel_fee in minor units
+ * @property int|null $class_no_show_fee in minor units
+ * @property int|null $session_late_cancel_fee in minor units
+ * @property int|null $session_no_show_fee in minor units
  */
 class BranchRules extends Model
 {

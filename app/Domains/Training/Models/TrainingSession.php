@@ -9,6 +9,8 @@ use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Rules\GymRule;
+use App\Domains\Organizations\Rules\KeepsItsFees;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shared\Money\Currency;
 use App\Domains\Shared\Money\Money;
@@ -47,7 +49,7 @@ use Illuminate\Support\Facades\DB;
 class TrainingSession extends Model
 {
     /** @use HasFactory<TrainingSessionFactory> */
-    use BelongsToOrganization, HasFactory;
+    use BelongsToOrganization, HasFactory, KeepsItsFees;
 
     /** The session lengths staff choose from, in minutes. */
     public const LENGTHS = [30, 45, 60, 90, 120];
@@ -212,9 +214,24 @@ class TrainingSession extends Model
         return $this->starts_at->subHours($this->cancelHours());
     }
 
+    protected function feesBranchId(): int
+    {
+        return (int) $this->pack?->branch_id;
+    }
+
+    protected static function lateCancelRule(): GymRule
+    {
+        return GymRule::SessionLateCancelFee;
+    }
+
+    protected static function noShowRule(): GymRule
+    {
+        return GymRule::SessionNoShowFee;
+    }
+
     private function cancelHours(): int
     {
-        return GymRules::at((int) $this->pack?->branch_id, $this->organization_id)->session_cancel_hours;
+        return GymRules::at($this->feesBranchId(), $this->organization_id)->session_cancel_hours;
     }
 
     /**
@@ -390,6 +407,8 @@ class TrainingSession extends Model
             'earned_minor' => 'integer',
             'cancelled_at' => 'immutable_datetime',
             'reminded_at' => 'immutable_datetime',
+            'late_cancel_fee_minor' => 'integer',
+            'no_show_fee_minor' => 'integer',
         ];
     }
 }

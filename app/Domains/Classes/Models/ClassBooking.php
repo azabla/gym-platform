@@ -11,6 +11,8 @@ use App\Domains\Members\Models\Member;
 use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Rules\GymRule;
+use App\Domains\Organizations\Rules\KeepsItsFees;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,7 +34,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ClassBooking extends Model
 {
-    use BelongsToOrganization;
+    use BelongsToOrganization, KeepsItsFees;
 
     /**
      * Give up the place: by staff, or by the member (nobody). A booked place
@@ -176,6 +178,21 @@ class ClassBooking extends Model
         return $this->belongsTo(Staff::class, 'marked_by_staff_id')->withTrashed();
     }
 
+    protected function feesBranchId(): int
+    {
+        return (int) $this->groupClass?->branch_id;
+    }
+
+    protected static function lateCancelRule(): GymRule
+    {
+        return GymRule::ClassLateCancelFee;
+    }
+
+    protected static function noShowRule(): GymRule
+    {
+        return GymRule::ClassNoShowFee;
+    }
+
     /**
      * @return array<string, string>
      */
@@ -186,6 +203,8 @@ class ClassBooking extends Model
             'cancelled_at' => 'immutable_datetime',
             'marked_at' => 'immutable_datetime',
             'reminded_at' => 'immutable_datetime',
+            'late_cancel_fee_minor' => 'integer',
+            'no_show_fee_minor' => 'integer',
         ];
     }
 }

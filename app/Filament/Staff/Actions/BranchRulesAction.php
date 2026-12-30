@@ -56,21 +56,15 @@ class BranchRulesAction extends Action
             ->modalHeading(fn (Branch $record): string => __('Numbers of :branch', ['branch' => $record->name]))
             ->modalDescription(__('Leave one empty to use the gym\'s.'))
             ->visible(fn (Branch $record): bool => Gate::allows('setRules', $record))
-            ->fillForm(fn (Branch $record): array => BranchRules::of($record)->only(array_column(self::rules(), 'value')))
-            ->schema(fn (Branch $record): array => array_map(fn (GymRule $rule): TextInput => TextInput::make($rule->value)
-                ->label(__($rule->label()))
-                ->integer()
-                ->minValue($rule->least())
-                ->maxValue($rule->most())
-                ->suffix(GymRulesAction::unitOf($rule))
-                ->placeholder(self::sameAsTheGym($rule, $record))
-                ->helperText(__('From :least to :most.', ['least' => $rule->least(), 'most' => $rule->most()])), self::rules()))
+            ->fillForm(fn (Branch $record): array => GymRule::write(BranchRules::of($record)->only(array_column(self::rules(), 'value'))))
+            ->schema(fn (Branch $record): array => array_map(fn (GymRule $rule): TextInput => GymRulesAction::number($rule)
+                ->placeholder(self::sameAsTheGym($rule, $record)), self::rules()))
             ->action(function (array $data, Branch $record): void {
                 Gate::authorize('setRules', $record);
                 $values = [];
 
                 foreach (self::rules() as $rule) {
-                    $values[$rule->value] = filled($data[$rule->value] ?? null) ? (int) $data[$rule->value] : null;
+                    $values[$rule->value] = filled($data[$rule->value] ?? null) ? GymRulesAction::read($rule, $data[$rule->value]) : null;
                 }
 
                 BranchRules::of($record)->set($values, app(CurrentStaff::class)->get());
