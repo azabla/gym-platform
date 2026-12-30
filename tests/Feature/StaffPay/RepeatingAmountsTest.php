@@ -95,7 +95,7 @@ it('gives an allowance for the days someone was here, and takes a deduction whol
     ($this->deduction)();
 
     expect(($this->lines)())->toBe(['salary 6000.00', 'allowance 600.00', 'repeating_deduction -200.00'])
-        ->and(($this->sheet)()->lines[1]->details)->toBe(['days' => 20, 'of_days' => 30, 'untaxed_minor' => 40000])
+        ->and(($this->sheet)()->lines[1]->details)->toMatchArray(['days' => 20, 'of_days' => 30, 'untaxed_minor' => 40000])
         ->and(($this->sheet)()->lines[1]->taxed()->toDecimal())->toBe('200.00');
 
     // Left on 20 November, so ten days.

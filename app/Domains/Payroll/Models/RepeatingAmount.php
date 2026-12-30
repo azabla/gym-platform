@@ -271,6 +271,21 @@ class RepeatingAmount extends Model
         return $amounts;
     }
 
+    /**
+     * The person's that run in the month but are left out of it.
+     *
+     * @return list<self>
+     */
+    public static function leftOutOf(CarbonImmutable $month, int $staffId): array
+    {
+        return array_values(self::query()
+            ->where('staff_id', $staffId)
+            ->whereJsonContains('months_left_out', $month->startOfMonth()->toDateString())
+            ->orderBy('id')
+            ->get()
+            ->all());
+    }
+
     /** @return BelongsTo<Staff, $this> */
     public function staff(): BelongsTo
     {

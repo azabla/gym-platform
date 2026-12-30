@@ -76,6 +76,14 @@ enum PayLineKind: string
     }
 
     /**
+     * Whether its note says what it is, better than its kind.
+     */
+    public function isNamedByItsNote(): bool
+    {
+        return $this->isTyped() || $this->isRepeating();
+    }
+
+    /**
      * Whether the law takes it, rather than the gym.
      */
     public function isStatutory(): bool

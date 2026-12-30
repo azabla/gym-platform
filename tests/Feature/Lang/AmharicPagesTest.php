@@ -24,6 +24,7 @@ use App\Domains\Payroll\Enums\PayLineKind;
 use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Models\PaySettings;
 use App\Domains\Payroll\Models\PayTerms;
+use App\Domains\Payroll\Models\RepeatingAmount;
 use App\Domains\Payroll\Sheets\PaySheets;
 use App\Domains\PlatformBilling\Models\GymInvoice;
 use App\Domains\PlatformBilling\Models\GymSubscription;
@@ -38,6 +39,7 @@ use App\Filament\Staff\Pages\MyPay;
 use App\Filament\Staff\Pages\StaffPay;
 use App\Filament\Staff\Pages\StaffPayMonth;
 use Carbon\CarbonImmutable;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Illuminate\Database\Eloquent\Model;
@@ -176,6 +178,8 @@ it('shows one person\'s pay for a month in Amharic', function () {
     PayTerms::setFor($this->staff, PayBasis::Monthly, Money::of('20,000'), $month, true, true, $this->staff);
     Shift::factory()->create(['staff_id' => $this->staff->id, 'branch_id' => $this->branch->id, 'day' => '2026-11-23', 'starts_at' => '2026-11-23 05:00', 'ends_at' => '2026-11-23 13:00']);
     MonthPay::addLine($this->staff, $month, PayLineKind::Deduction, Money::of('9,000'), 'የጠፋ ቁልፍ', false, $this->staff);
+    RepeatingAmount::start($this->staff, PayLineKind::Allowance, 'ትራንስፖርት', Money::of('1,000'), Money::of('600'), $month, null, $this->staff);
+    RepeatingAmount::start($this->staff, PayLineKind::RepeatingDeduction, 'ቁጠባ', Money::of('100'), Money::zero(), $month, $month->addMonth(), $this->staff);
 
     $page = Livewire::withQueryParams(['person' => $this->staff->id, 'month' => '2026-11'])->test(StaffPayMonth::class);
     expect($page->html())->toContain('የገቢ ግብር')
@@ -183,6 +187,10 @@ it('shows one person\'s pay for a month in Amharic', function () {
         ->and(latinWordsShownIn($page->mountAction('approvePay')->getMountedActionModalHtml()))->toBe([])
         ->and(latinWordsShownIn($page->unmountAction()->mountAction('setPay')->getMountedActionModalHtml()))->toBe([])
         ->and(latinWordsShownIn($page->unmountAction()->mountAction('giveAdvance')->getMountedActionModalHtml()))->toBe([]);
+
+    foreach (['startRepeating', 'changeRepeating', 'stopRepeating'] as $action) {
+        expect(latinWordsShownIn($page->unmountAction()->mountAction(TestAction::make($action)->schemaComponent('repeating'))->getMountedActionModalHtml()))->toBe([]);
+    }
 
     $pay = MonthPay::approve($this->staff, $month, app(PaySheets::class)->for($this->staff, $month, CarbonImmutable::now())->net(), true, $this->staff);
     $payslip = (string) $this->get(MyPay::payslipOf($pay))->assertOk()->getContent();

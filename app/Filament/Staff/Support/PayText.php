@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Support;
 
+use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Payroll\Enums\PayBasis;
 use App\Domains\Payroll\Enums\PayLineKind;
+use App\Domains\Payroll\Models\PayTerms;
 use App\Domains\Shared\Money\Money;
 
 /**
@@ -56,6 +58,23 @@ final class PayText
             ])) ?: null,
             PayLineKind::Addition, PayLineKind::RepeatingDeduction, PayLineKind::Deduction => null,
         };
+    }
+
+    /**
+     * The first days pay may change on, as "2026-12-01" => "Dec 2026".
+     *
+     * @return array<string, string>
+     */
+    public static function monthsToStart(): array
+    {
+        $gym = app(CurrentOrganization::class)->get();
+        $options = [];
+
+        for ($month = PayTerms::earliestStart($gym); $month->lessThanOrEqualTo(PayTerms::latestStart($gym)); $month = $month->addMonth()) {
+            $options[$month->toDateString()] = Dates::month($month);
+        }
+
+        return $options;
     }
 
     /**

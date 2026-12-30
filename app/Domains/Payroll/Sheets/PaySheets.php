@@ -339,7 +339,7 @@ final class PaySheets
 
         foreach ($repeating as $one) {
             if ($one->kind === PayLineKind::RepeatingDeduction) {
-                $lines[] = new SheetLine($one->kind, $one->amount->negate(), isTaxed: false, note: $one->name);
+                $lines[] = new SheetLine($one->kind, $one->amount->negate(), ['repeating_amount_id' => $one->id], isTaxed: false, note: $one->name);
 
                 continue;
             }
@@ -348,7 +348,7 @@ final class PaySheets
 
             if ($amount->isPositive()) {
                 $untaxed = $one->untaxed->share($days, $month->daysInMonth);
-                $lines[] = new SheetLine($one->kind, $amount, ['days' => $days, 'of_days' => $month->daysInMonth, 'untaxed_minor' => $untaxed->minor], isTaxed: $untaxed->isLessThan($amount), note: $one->name);
+                $lines[] = new SheetLine($one->kind, $amount, ['days' => $days, 'of_days' => $month->daysInMonth, 'untaxed_minor' => $untaxed->minor, 'repeating_amount_id' => $one->id], isTaxed: $untaxed->isLessThan($amount), note: $one->name);
             }
         }
 

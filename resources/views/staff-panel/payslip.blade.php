@@ -69,11 +69,11 @@
                         @foreach ($lines as $line)
                             <tr>
                                 <td>
-                                    {{ $line->kind->isTyped() ? $line->note : __($line->kind->label()) }}
+                                    {{ $line->kind->isNamedByItsNote() ? $line->note : __($line->kind->label()) }}
                                     @if (($from = \App\Filament\Staff\Support\PayText::from($line->kind, $line->details)) !== null)
                                         <div class="muted">{{ $from }}</div>
                                     @endif
-                                    @if (! $line->kind->isTyped() && $line->note !== null)
+                                    @if (! $line->kind->isNamedByItsNote() && $line->note !== null)
                                         <div class="muted">{{ $line->note }}</div>
                                     @endif
                                 </td>

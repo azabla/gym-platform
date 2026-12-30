@@ -158,7 +158,7 @@ class SetPayAction extends Action
                 ? Select::make('starts_on')->label(__('From'))
                     ->required()
                     ->native(false)
-                    ->options(self::monthsToStart())
+                    ->options(PayText::monthsToStart())
                     ->helperText(__('Months before it keep what they had.'))
                 : DatePicker::make('starts_on')->hint(Dates::otherCalendarHint())->live()
                     ->label(__('From'))
@@ -204,23 +204,6 @@ class SetPayAction extends Action
         } catch (InvalidArgumentException) {
             return null;
         }
-    }
-
-    /**
-     * The first days pay may change on, as "2026-12-01" => "Dec 2026".
-     *
-     * @return array<string, string>
-     */
-    private static function monthsToStart(): array
-    {
-        $gym = app(CurrentOrganization::class)->get();
-        $options = [];
-
-        for ($month = PayTerms::earliestStart($gym); $month->lessThanOrEqualTo(PayTerms::latestStart($gym)); $month = $month->addMonth()) {
-            $options[$month->toDateString()] = Dates::month($month);
-        }
-
-        return $options;
     }
 
     /**
