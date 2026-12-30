@@ -17,6 +17,7 @@ use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Rules\RulesInForce;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
@@ -253,18 +254,28 @@ class CheckIn extends Model
 
     /**
      * About how many members are in each branch now (ADR 0050): those let in
-     * during the minutes the gym chose (GymRules), counted once. No check-out is recorded, so
-     * it is an estimate.
+     * during the minutes the gym, or the branch, chose (GymRules), counted once.
+     * No check-out is recorded, so it is an estimate.
      *
      * @param  list<int>|null  $branchIds
      * @return array<int, int> by branch id
      */
     public static function insideNow(?array $branchIds): array
     {
+        $gym = app(CurrentOrganization::class)->get();
+        $atBranches = app(RulesInForce::class)->atBranches($gym->id);
+
         return self::query()
             ->madeAtAnyOf($branchIds)
             ->where('result', CheckInResult::Allowed)
-            ->where('checked_in_at', '>=', CarbonImmutable::now()->subMinutes(GymRules::of(app(CurrentOrganization::class)->get())->inside_minutes))
+            ->where(function (Builder $query) use ($gym, $atBranches): void {
+                $since = fn (GymRules $rules): CarbonImmutable => CarbonImmutable::now()->subMinutes($rules->inside_minutes);
+                $query->where(fn (Builder $others) => $others->whereNotIn('branch_id', array_keys($atBranches))->where('checked_in_at', '>=', $since(GymRules::of($gym))));
+
+                foreach ($atBranches as $branchId => $rules) {
+                    $query->orWhere(fn (Builder $one) => $one->where('branch_id', $branchId)->where('checked_in_at', '>=', $since($rules)));
+                }
+            })
             ->groupBy('branch_id')
             ->selectRaw('branch_id, COUNT(DISTINCT member_id) AS inside')
             ->toBase()

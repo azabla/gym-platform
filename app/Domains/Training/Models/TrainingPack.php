@@ -229,6 +229,7 @@ class TrainingPack extends Model
             $session->requested_by_member = $bookedBy === null;
             $session->booked_by_staff_id = $bookedBy?->id;
             $session->note = $note;
+            $session->keepFeesInForce();
             $session->save();
 
             $bookedBy === null ? TrainingSessionAsked::dispatch($session) : TrainingSessionBooked::dispatch($session);
@@ -460,7 +461,7 @@ class TrainingPack extends Model
     /** @return HasMany<TrainingSession, $this> */
     public function sessions(): HasMany
     {
-        return $this->hasMany(TrainingSession::class);
+        return $this->hasMany(TrainingSession::class)->chaperone('pack');
     }
 
     /**

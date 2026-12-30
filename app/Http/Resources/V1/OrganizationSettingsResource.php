@@ -49,7 +49,7 @@ class OrganizationSettingsResource extends JsonResource
             'refer_a_friend' => ['on' => $terms->areOn(), 'reward' => $terms->reward, 'welcome' => $terms->welcome],
             'pay_in_parts' => ['most_parts' => $limits->most_parts, 'most_days' => $limits->most_days],
             'shifts' => ['late_after_minutes' => ShiftSettings::of($this->resource)->late_after_minutes],
-            'rules' => GymRules::of($this->resource)->only(array_column(GymRule::cases(), 'value')),
+            'rules' => GymRule::write(GymRules::of($this->resource)->only(array_column(GymRule::cases(), 'value'))),
             'hidden_features' => array_map(fn (Feature $feature): string => $feature->value, app(Packages::class)->of($this->resource)->hidden),
             'package' => $this->package(app(Packages::class)),
         ];

@@ -11,6 +11,7 @@ use App\Domains\Billing\Models\CashHandover;
 use App\Domains\Billing\Models\Charge;
 use App\Domains\Billing\Models\Expense;
 use App\Domains\Billing\Models\Invoice;
+use App\Domains\Billing\Models\MissedFee;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Billing\Models\PaymentLink;
@@ -40,6 +41,7 @@ use App\Domains\Notifications\Sms\LogSmsSender;
 use App\Domains\Notifications\Sms\SmsAllowance;
 use App\Domains\Notifications\Sms\SmsSender;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Models\BranchRules;
 use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Models\HiddenFeature;
 use App\Domains\Organizations\Models\Staff;
@@ -295,6 +297,7 @@ class AppServiceProvider extends ServiceProvider
             'discount_group' => DiscountGroup::class,
             'referral_terms' => ReferralTerms::class,
             'agreement_limits' => AgreementLimits::class,
+            'branch_rules' => BranchRules::class,
             'gym_rules' => GymRules::class,
             'hidden_feature' => HiddenFeature::class,
             'payment_agreement' => PaymentAgreement::class,
@@ -302,6 +305,7 @@ class AppServiceProvider extends ServiceProvider
             'cash_handover' => CashHandover::class,
             'charge' => Charge::class,
             'invoice' => Invoice::class,
+            'missed_fee' => MissedFee::class,
             'repeating_invoice' => RepeatingInvoice::class,
             'product' => Product::class,
             'stock_movement' => StockMovement::class,

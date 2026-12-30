@@ -19,7 +19,7 @@ use Carbon\CarbonImmutable;
  * The rules at the door, the same for a QR scan and a desk check-in: the
  * branch open now, a membership valid today, not frozen, valid at this branch, with
  * a visit left when it is a visit pack, and no other check-in in the last few
- * minutes, as the gym set them (GymRules). Money owed doesn't stop anyone; the desk sees it and can ask. See
+ * minutes, as the gym or the branch set them (GymRules). Money owed doesn't stop anyone; the desk sees it and can ask. See
  * ADR 0011 and ADR 0016.
  */
 final class AccessEvaluator
@@ -46,7 +46,7 @@ final class AccessEvaluator
                 ?? $this->denialForVisits($membership, $day),
         };
 
-        return new AccessDecision($membership, $denial ?? $this->denialForAnotherCheckIn($member, $at));
+        return new AccessDecision($membership, $denial ?? $this->denialForAnotherCheckIn($member, $branch, $at));
     }
 
     /**
@@ -94,12 +94,12 @@ final class AccessEvaluator
         return CheckInDenial::VisitsUsedUp;
     }
 
-    private function denialForAnotherCheckIn(Member $member, CarbonImmutable $at): ?CheckInDenial
+    private function denialForAnotherCheckIn(Member $member, Branch $branch, CarbonImmutable $at): ?CheckInDenial
     {
         $recentlyLetIn = CheckIn::query()
             ->whereBelongsTo($member)
             ->where('result', CheckInResult::Allowed)
-            ->where('checked_in_at', '>', $at->subMinutes(GymRules::of($member->organization_id)->check_in_again_minutes))
+            ->where('checked_in_at', '>', $at->subMinutes(GymRules::at($branch->id, $member->organization_id)->check_in_again_minutes))
             ->where('checked_in_at', '<=', $at)
             ->exists();
 

@@ -6,14 +6,18 @@ namespace App\Domains\Organizations\Models;
 
 use App\Domains\Activity\Activity;
 use App\Domains\Activity\Enums\ActivityAction;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Rules\GymRule;
 use App\Domains\Organizations\Rules\LeaveYear;
 use App\Domains\Organizations\Rules\RulesInForce;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
+use App\Domains\Shared\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use LogicException;
 
 /**
  * The numbers a gym's owners set for the whole gym (ADR 0082): how late
@@ -39,6 +43,10 @@ use InvalidArgumentException;
  * @property int $inside_minutes
  * @property int $annual_leave_days
  * @property string $leave_year_starts a LeaveYear value
+ * @property int $class_late_cancel_fee in minor units
+ * @property int $class_no_show_fee in minor units
+ * @property int $session_late_cancel_fee in minor units
+ * @property int $session_no_show_fee in minor units
  */
 class GymRules extends Model
 {
@@ -56,6 +64,8 @@ class GymRules extends Model
     private const SMS_OF = ['membership_sms_day' => 'membership_reminder_days', 'pack_sms_day' => 'pack_reminder_days'];
 
     protected $table = 'gym_rules';
+
+    private bool $areOfABranch = false;
 
     /**
      * What every gym starts with.
@@ -81,6 +91,10 @@ class GymRules extends Model
         'inside_minutes' => 90,
         'annual_leave_days' => 16,
         'leave_year_starts' => LeaveYear::January->value,
+        'class_late_cancel_fee' => 0,
+        'class_no_show_fee' => 0,
+        'session_late_cancel_fee' => 0,
+        'session_no_show_fee' => 0,
     ];
 
     protected static function booted(): void
@@ -95,6 +109,35 @@ class GymRules extends Model
     public static function of(Organization|int $gym): self
     {
         return app(RulesInForce::class)->of($gym instanceof Organization ? $gym->id : $gym);
+    }
+
+    /**
+     * The rules in force at the branch (ADR 0087): its own numbers, and the
+     * gym's for the rest. To read only; a branch's are set in BranchRules.
+     */
+    public static function at(int $branchId, Organization|int $gym): self
+    {
+        return app(RulesInForce::class)->atBranches($gym instanceof Organization ? $gym->id : $gym)[$branchId] ?? self::of($gym);
+    }
+
+    /**
+     * These rules with a branch's own numbers in their place.
+     */
+    public function withThoseOf(BranchRules $own): self
+    {
+        $rules = clone $this;
+        $rules->areOfABranch = true;
+
+        return $rules->forceFill(array_filter($own->only(array_column(GymRule::perBranch(), 'value')), fn (mixed $value): bool => $value !== null));
+    }
+
+    /**
+     * A fee for cancelling late or not coming (ADR 0087): nothing while the
+     * gym doesn't use invoices, which it is charged with.
+     */
+    public function fee(GymRule $rule): Money
+    {
+        return app(Packages::class)->includes(Feature::Invoices) ? Money::ofMinor((int) $this->getAttribute($rule->value)) : Money::zero();
     }
 
     /**
@@ -158,6 +201,10 @@ class GymRules extends Model
      */
     public function set(array $values, ?Staff $by): void
     {
+        if ($this->areOfABranch) {
+            throw new LogicException('Set a branch\'s numbers with BranchRules::set().');
+        }
+
         $problems = $this->problemsWith($values);
 
         if ($problems !== []) {
@@ -216,6 +263,10 @@ class GymRules extends Model
             'check_in_again_minutes' => 'integer',
             'inside_minutes' => 'integer',
             'annual_leave_days' => 'integer',
+            'class_late_cancel_fee' => 'integer',
+            'class_no_show_fee' => 'integer',
+            'session_late_cancel_fee' => 'integer',
+            'session_no_show_fee' => 'integer',
         ];
     }
 }

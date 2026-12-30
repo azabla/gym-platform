@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Organizations;
 
+use App\Domains\Billing\Fees\MissedFees;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Training\Enums\TrainingSessionStatus;
@@ -128,12 +129,14 @@ class TrainingSessionController extends Controller
 
     /**
      * Cancel a booked or asked-for session; it goes back to the training and
-     * the member is told.
+     * the member is told. Too late to be free, they are charged its
+     * `cancel_fee_now` unless `charge_fee` is false (ADR 0087).
      */
-    public function cancel(TrainingSession $trainingSession, CurrentStaff $currentStaff): TrainingSessionResource
+    public function cancel(Request $request, TrainingSession $trainingSession, CurrentStaff $currentStaff): TrainingSessionResource
     {
         Gate::authorize('update', $trainingSession);
-        $trainingSession->cancel($currentStaff->get(), CarbonImmutable::now());
+        $request->validate(['charge_fee' => ['sometimes', 'boolean']]);
+        MissedFees::cancelAsStaff($trainingSession, $currentStaff->get(), $request->boolean('charge_fee', true), CarbonImmutable::now());
 
         return self::answer($trainingSession);
     }

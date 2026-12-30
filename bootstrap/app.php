@@ -7,6 +7,7 @@ use App\Domains\Billing\Exceptions\AgreementRefused;
 use App\Domains\Billing\Exceptions\CashCountRefused;
 use App\Domains\Billing\Exceptions\CashHandoverRefused;
 use App\Domains\Billing\Exceptions\ExpenseRefused;
+use App\Domains\Billing\Exceptions\FeeRefused;
 use App\Domains\Billing\Exceptions\InvoiceRefused;
 use App\Domains\Billing\Exceptions\PaymentRefused;
 use App\Domains\Billing\Exceptions\ShopSaleRefused;
@@ -165,6 +166,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]));
 
         // An invoice raised or cancelled against its rules (ADR 0071).
+        $exceptions->map(fn (FeeRefused $exception) => ValidationException::withMessages([
+            $exception->field => $exception->getMessage(),
+        ]));
         $exceptions->map(fn (InvoiceRefused $exception) => ValidationException::withMessages([
             $exception->field => $exception->getMessage(),
         ]));

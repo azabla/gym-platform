@@ -137,7 +137,9 @@ class InvoiceResource extends Resource
                             ->color('primary'),
                         TextEntry::make('branch.name')->label(__('Branch'))->badge()->color('gray'),
                         TextEntry::make('raised')->label(__('Raised'))
-                            ->state(fn (Invoice $record): string => __(':date by :name', ['date' => Dates::long($record->issued_on), 'name' => (string) $record->issuedBy?->user?->name])),
+                            ->state(fn (Invoice $record): string => $record->issued_by_staff_id === null
+                                ? __(':date, by itself', ['date' => Dates::long($record->issued_on)])
+                                : __(':date by :name', ['date' => Dates::long($record->issued_on), 'name' => (string) $record->issuedBy?->user?->name])),
                         TextEntry::make('repeats')->label(__('Repeats'))
                             ->visible(fn (Invoice $record): bool => $record->repeating_invoice_id !== null)
                             ->state(fn (Invoice $record): string => $record->repeatingInvoice === null ? '' : RepeatingInvoiceResource::describe($record->repeatingInvoice->frequency, $record->repeatingInvoice->day))
@@ -208,7 +210,7 @@ class InvoiceResource extends Resource
                     ->color(fn (Invoice $record, HasTable $livewire): string => $record->isOverdueWith(self::pageBalanceOf($record, $livewire), self::today()) ? 'danger' : 'gray')
                     ->sortable(),
                 TextColumn::make('branch.name')->label(__('Branch'))->badge()->color('gray')->toggleable(),
-                TextColumn::make('issuedBy.user.name')->label(__('Raised by'))->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('issuedBy.user.name')->label(__('Raised by'))->placeholder(__('By itself'))->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 SelectFilter::make('status')->label(__('Status'))

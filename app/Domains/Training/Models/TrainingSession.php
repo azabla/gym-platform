@@ -9,6 +9,8 @@ use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Rules\GymRule;
+use App\Domains\Organizations\Rules\KeepsItsFees;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Shared\Money\Currency;
 use App\Domains\Shared\Money\Money;
@@ -47,7 +49,7 @@ use Illuminate\Support\Facades\DB;
 class TrainingSession extends Model
 {
     /** @use HasFactory<TrainingSessionFactory> */
-    use BelongsToOrganization, HasFactory;
+    use BelongsToOrganization, HasFactory, KeepsItsFees;
 
     /** The session lengths staff choose from, in minutes. */
     public const LENGTHS = [30, 45, 60, 90, 120];
@@ -89,14 +91,18 @@ class TrainingSession extends Model
     /**
      * Cancel the session, giving its session back to the pack. Staff cancel
      * any booked or asked-for session; the member only in time (GymRules).
+     * Where the gym may charge for it, cancel through Billing's MissedFees
+     * (ADR 0087).
+     *
+     * @param  bool  $agreedToPay  whether the member pays the fee for cancelling late
      *
      * @throws TrainingRefused
      */
-    public function cancel(?Staff $by, CarbonImmutable $now): void
+    public function cancel(?Staff $by, CarbonImmutable $now, bool $agreedToPay = false): void
     {
-        DB::transaction(function () use ($by, $now): void {
+        DB::transaction(function () use ($by, $now, $agreedToPay): void {
             $session = static::query()->whereKey($this->id)->lockForUpdate()->firstOrFail();
-            $refusal = $session->refusalToCancel($by === null, $now);
+            $refusal = $session->refusalToCancel($by === null && ! $agreedToPay, $now);
 
             if ($refusal !== null) {
                 throw $refusal;
@@ -209,7 +215,37 @@ class TrainingSession extends Model
      */
     public function cancelUntil(): CarbonImmutable
     {
-        return $this->starts_at->subHours(GymRules::of($this->organization_id)->session_cancel_hours);
+        return $this->starts_at->subHours($this->cancelHours());
+    }
+
+    public function freeToCancelUntil(): CarbonImmutable
+    {
+        return $this->cancelUntil();
+    }
+
+    protected function isBookedAt(CarbonImmutable $now): bool
+    {
+        return $this->status === TrainingSessionStatus::Booked && $this->starts_at->greaterThan($now);
+    }
+
+    protected function feesBranchId(): int
+    {
+        return (int) $this->pack?->branch_id;
+    }
+
+    protected static function lateCancelRule(): GymRule
+    {
+        return GymRule::SessionLateCancelFee;
+    }
+
+    protected static function noShowRule(): GymRule
+    {
+        return GymRule::SessionNoShowFee;
+    }
+
+    private function cancelHours(): int
+    {
+        return GymRules::at($this->feesBranchId(), $this->organization_id)->session_cancel_hours;
     }
 
     /**
@@ -219,7 +255,7 @@ class TrainingSession extends Model
     {
         return match (true) {
             ! $this->status->holdsASession() => TrainingRefused::sessionNotBooked(),
-            $byTheMember && $this->status === TrainingSessionStatus::Booked && $now->greaterThan($this->cancelUntil()) => TrainingRefused::tooLateToCancel(GymRules::of($this->organization_id)->session_cancel_hours),
+            $byTheMember && $this->status === TrainingSessionStatus::Booked && $now->greaterThan($this->cancelUntil()) => TrainingRefused::tooLateToCancel($this->cancelHours()),
             default => null,
         };
     }
@@ -385,6 +421,8 @@ class TrainingSession extends Model
             'earned_minor' => 'integer',
             'cancelled_at' => 'immutable_datetime',
             'reminded_at' => 'immutable_datetime',
+            'late_cancel_fee_minor' => 'integer',
+            'no_show_fee_minor' => 'integer',
         ];
     }
 }

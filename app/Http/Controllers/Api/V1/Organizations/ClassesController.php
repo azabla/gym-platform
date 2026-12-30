@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Organizations;
 
+use App\Domains\Billing\Fees\MissedFees;
 use App\Domains\Classes\Enums\ClassBookingStatus;
 use App\Domains\Classes\Models\ClassBooking;
 use App\Domains\Classes\Models\ClassSchedule;
@@ -257,13 +258,16 @@ class ClassesController extends Controller
     }
 
     /**
-     * Give up a member's place; a freed place goes to the first waiting.
+     * Give up a member's place; a freed place goes to the first waiting. Too
+     * late to be free, the member is charged the booking's `cancel_fee_now`
+     * unless `charge_fee` is false (ADR 0087).
      */
-    public function cancelBooking(ClassBooking $classBooking, CurrentStaff $currentStaff): JsonResponse
+    public function cancelBooking(Request $request, ClassBooking $classBooking, CurrentStaff $currentStaff): JsonResponse
     {
         $groupClass = $classBooking->groupClass()->firstOrFail();
         Gate::authorize('run', $groupClass);
-        $classBooking->cancel($currentStaff->get(), CarbonImmutable::now());
+        $request->validate(['charge_fee' => ['sometimes', 'boolean']]);
+        MissedFees::cancelAsStaff($classBooking, $currentStaff->get(), $request->boolean('charge_fee', true), CarbonImmutable::now());
 
         return response()->json(['data' => self::withBookings($groupClass->refresh())]);
     }
@@ -348,6 +352,7 @@ class ClassesController extends Controller
                 'member' => ['id' => $booking->member_id, 'full_name' => (string) $booking->member?->full_name, 'phone' => (string) $booking->member?->phone],
                 'status' => $booking->status,
                 'in_the_app' => $booking->booked_by_staff_id === null,
+                'cancel_fee_now' => $booking->setRelation('groupClass', $groupClass)->feeToCancelAt(CarbonImmutable::now()),
             ])->all(),
         ];
     }

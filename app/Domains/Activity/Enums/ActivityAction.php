@@ -28,6 +28,7 @@ enum ActivityAction: string
     case ReferralTermsSet = 'referral_terms_set';
     case AgreementLimitsSet = 'agreement_limits_set';
     case GymRulesSet = 'gym_rules_set';
+    case BranchRulesSet = 'branch_rules_set';
     case FeatureHidden = 'feature_hidden';
     case FeatureShown = 'feature_shown';
     case PartsAgreed = 'parts_agreed';
@@ -36,6 +37,7 @@ enum ActivityAction: string
     case CashCountChecked = 'cash_count_checked';
     case CashFloatSet = 'cash_float_set';
     case ChargePriced = 'charge_priced';
+    case MissedFeeLeftOff = 'missed_fee_left_off';
     case InvoiceRaised = 'invoice_raised';
     case InvoiceCancelled = 'invoice_cancelled';
     case RepeatingInvoiceStarted = 'repeating_invoice_started';
@@ -105,6 +107,7 @@ enum ActivityAction: string
             self::DiscountGroupSaved => 'Discount group saved',
             self::ReferralTermsSet => 'Refer a friend changed',
             self::AgreementLimitsSet => 'Limits for paying in parts changed',
+            self::BranchRulesSet => 'Branch\'s numbers changed',
             self::GymRulesSet => 'Gym\'s numbers changed',
             self::FeatureHidden => 'Part of the system switched off',
             self::FeatureShown => 'Part of the system switched on',
@@ -114,6 +117,7 @@ enum ActivityAction: string
             self::CashCountChecked => 'Cash count checked',
             self::CashFloatSet => 'Opening float set',
             self::ChargePriced => 'Charge price set',
+            self::MissedFeeLeftOff => 'Late cancel fee left off',
             self::InvoiceRaised => 'Invoice raised',
             self::InvoiceCancelled => 'Invoice cancelled',
             self::RepeatingInvoiceStarted => 'Repeating invoice started',

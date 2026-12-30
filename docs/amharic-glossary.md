@@ -334,6 +334,7 @@ Ethiopian date first, with the Gregorian date beside it.
 | waiting list | ተጠባባቂ ዝርዝር | | | |
 | came, no-show | | | መጥቷል, አልመጣም | |
 | room | ክፍል | | | |
+| late cancel fee, fee for not coming (ADR 0087) | ዘግይቶ ለመሰረዝ የሚከፈል, ላለመምጣት የሚከፈል; ዘግይቶ የመሰረዝ ክፍያ in a sentence | | | a member is asked for a fee: ይጠየቃሉ; a fee staff leave off ቀርቷል |
 | taken (a trainer, ADR 0056) | ሥራ አለው | | | "(taken then)" is (በዚያ ሰዓት ሥራ አለው) |
 | class pass (ADR 0057) | የቡድን ስልጠና ካርድ (ካርዶች), ካርድ for short | ካርድ ሽጥ, ካርድ አክል | | a punch card of classes; a member's are የአባላት ካርዶች |
 | drop-in | የአንድ ጊዜ ካርድ | | | a pass of 1 class |

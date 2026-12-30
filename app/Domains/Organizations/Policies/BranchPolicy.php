@@ -42,10 +42,6 @@ final class BranchPolicy
     }
 
     /**
-     * Owners and managers who work at the branch change its details and set
-     * its opening hours (ADR 0016 and ADR 0023).
-     */
-    /**
      * Set the branch's opening float (ADR 0067): owners only.
      */
     public function setCashFloat(User $user, Branch $branch): bool
@@ -53,6 +49,18 @@ final class BranchPolicy
         return $this->view($user, $branch) && $this->currentStaff->get()->role === StaffRole::Owner;
     }
 
+    /**
+     * Give the branch numbers of its own (ADR 0087): owners only.
+     */
+    public function setRules(User $user, Branch $branch): bool
+    {
+        return $this->view($user, $branch) && $this->currentStaff->get()->role === StaffRole::Owner;
+    }
+
+    /**
+     * Owners and managers who work at the branch change its details and set
+     * its opening hours (ADR 0016 and ADR 0023).
+     */
     public function update(User $user, Branch $branch): bool
     {
         $staff = $this->currentStaff->get();

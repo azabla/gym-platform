@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Domains\Organizations\Rules;
 
+use App\Domains\Organizations\Packages\Exceptions\NotInPackage;
 use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Packages\Packages;
+use App\Domains\Shared\Money\Exceptions\InvalidMoneyAmount;
+use App\Domains\Shared\Money\Money;
 
 /**
  * A number a gym's owners may set for the whole gym (ADR 0082), by its column
@@ -13,7 +16,8 @@ use App\Domains\Organizations\Packages\Packages;
  * page, the staff API and the log all ask here. What every gym starts with is
  * in GymRules. Most are one whole number; reminders of what ends or is due
  * are a list of days before it, or after it when negative. When the leave
- * year starts is one of a few choices.
+ * year starts is one of a few choices. Fees are amounts, kept in minor units
+ * (ADR 0087).
  */
 enum GymRule: string
 {
@@ -35,6 +39,11 @@ enum GymRule: string
     case InsideMinutes = 'inside_minutes';
     case AnnualLeaveDays = 'annual_leave_days';
     case LeaveYearStarts = 'leave_year_starts';
+
+    case ClassLateCancelFee = 'class_late_cancel_fee';
+    case ClassNoShowFee = 'class_no_show_fee';
+    case SessionLateCancelFee = 'session_late_cancel_fee';
+    case SessionNoShowFee = 'session_no_show_fee';
 
     /** The most reminders of one thing. */
     public const MOST_DAYS = 3;
@@ -60,6 +69,10 @@ enum GymRule: string
             self::InsideMinutes => 'Counted as inside after checking in for',
             self::AnnualLeaveDays => 'Annual leave a year',
             self::LeaveYearStarts => 'The leave year starts on',
+            self::ClassLateCancelFee => 'Fee for cancelling a class late',
+            self::ClassNoShowFee => 'Fee for not coming to a class',
+            self::SessionLateCancelFee => 'Fee for cancelling a training session late',
+            self::SessionNoShowFee => 'Fee for not coming to a training session',
         };
     }
 
@@ -72,8 +85,8 @@ enum GymRule: string
     public function features(): array
     {
         return match ($this) {
-            self::ClassCancelHours, self::ClassReminderHours => [Feature::Classes],
-            self::SessionCancelHours, self::SessionReminderHours => [Feature::Training],
+            self::ClassCancelHours, self::ClassReminderHours, self::ClassLateCancelFee, self::ClassNoShowFee => [Feature::Classes],
+            self::SessionCancelHours, self::SessionReminderHours, self::SessionLateCancelFee, self::SessionNoShowFee => [Feature::Training],
             self::PackReminderDays, self::PackSmsDay => [Feature::Training, Feature::Classes],
             self::PromoCodeDays, self::WelcomeCodeDays, self::RewardCodeDays => [Feature::Offers],
             self::AnnualLeaveDays, self::LeaveYearStarts => [Feature::Shifts],
@@ -88,6 +101,11 @@ enum GymRule: string
     {
         $features = $this->features();
 
+        // A fee is charged as an invoice.
+        if ($this->isMoney() && ! app(Packages::class)->includes(Feature::Invoices)) {
+            return false;
+        }
+
         foreach ($features as $feature) {
             if (app(Packages::class)->shows($feature)) {
                 return true;
@@ -97,10 +115,36 @@ enum GymRule: string
         return $features === [];
     }
 
+    /**
+     * The numbers a branch may have of its own (ADR 0087): what happens at
+     * one branch. The rest are the same for the whole gym.
+     *
+     * @return list<self>
+     */
+    public static function perBranch(): array
+    {
+        return [self::ClassCancelHours, self::SessionCancelHours, self::ClassLateCancelFee, self::ClassNoShowFee, self::SessionLateCancelFee, self::SessionNoShowFee, self::CheckInAgainMinutes, self::InsideMinutes];
+    }
+
+    /**
+     * Refuse to set it at a gym that doesn't have what it is about.
+     *
+     * @throws NotInPackage
+     */
+    public function requireItsUse(): void
+    {
+        if (! $this->isOfUse()) {
+            $packages = app(Packages::class);
+
+            throw $packages->refusalOf($this->isMoney() && ! $packages->includes(Feature::Invoices) ? Feature::Invoices : $this->features()[0]);
+        }
+    }
+
     public function least(): int
     {
         return match ($this) {
-            self::ClassCancelHours, self::SessionCancelHours, self::CheckInAgainMinutes, self::MembershipEndedMessage, self::AnnualLeaveDays, self::LeaveYearStarts => 0,
+            self::ClassCancelHours, self::SessionCancelHours, self::CheckInAgainMinutes, self::MembershipEndedMessage, self::AnnualLeaveDays, self::LeaveYearStarts,
+            self::ClassLateCancelFee, self::ClassNoShowFee, self::SessionLateCancelFee, self::SessionNoShowFee => 0,
             self::DueReminderDays => -30,
             self::RemindersFromHour => 7,
             self::InsideMinutes => 15,
@@ -122,7 +166,57 @@ enum GymRule: string
             self::InsideMinutes => 480,
             self::AnnualLeaveDays => 60,
             self::LeaveYearStarts => 0,
+            // 10,000 ETB.
+            self::ClassLateCancelFee, self::ClassNoShowFee, self::SessionLateCancelFee, self::SessionNoShowFee => 1_000_000,
         };
+    }
+
+    /**
+     * Whether it is an amount of money, kept in minor units.
+     */
+    public function isMoney(): bool
+    {
+        return in_array($this, [self::ClassLateCancelFee, self::ClassNoShowFee, self::SessionLateCancelFee, self::SessionNoShowFee], true);
+    }
+
+    /**
+     * Values as people and the API give them, as they are kept: an amount is
+     * written as text, such as "150.00". One that can't be read is false,
+     * which problemWith() refuses.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    public static function read(array $values): array
+    {
+        foreach ($values as $name => $value) {
+            if ($value !== null && self::from($name)->isMoney()) {
+                try {
+                    $values[$name] = is_string($value) ? Money::of($value)->minor : false;
+                } catch (InvalidMoneyAmount) {
+                    $values[$name] = false;
+                }
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * Values as they are kept, as the API gives them and forms show them.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    public static function write(array $values): array
+    {
+        foreach ($values as $name => $value) {
+            if ($value !== null && self::from($name)->isMoney()) {
+                $values[$name] = Money::ofMinor((int) $value)->toDecimal();
+            }
+        }
+
+        return $values;
     }
 
     /**
@@ -182,6 +276,10 @@ enum GymRule: string
             return $this->canBeOff() ? null : __('This can\'t be turned off.');
         }
 
+        if ($this->isMoney()) {
+            return $this->allows($value) ? null : __('Choose an amount from 0 to :most.', ['most' => Money::ofMinor($this->most())->format()]);
+        }
+
         return $this->allows($value) ? null : __('Choose a whole number from :least to :most.', ['least' => $this->least(), 'most' => $this->most()]);
     }
 
@@ -225,6 +323,10 @@ enum GymRule: string
         }
 
         $number = (int) $value;
+
+        if ($this->isMoney()) {
+            return $number === 0 ? __('No fee') : Money::ofMinor($number)->format();
+        }
 
         return match ($this) {
             self::MembershipSmsDay, self::PackSmsDay => self::dayInWords($number),

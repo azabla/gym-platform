@@ -2,14 +2,19 @@
 
 namespace App\Http\Controllers\Api\V1\Me;
 
+use App\Domains\Billing\Fees\MissedFees;
 use App\Domains\Classes\Enums\ClassBookingStatus;
 use App\Domains\Classes\Models\ClassBooking;
 use App\Domains\Classes\Models\ClassSchedule;
 use App\Domains\Classes\Models\GroupClass;
 use App\Domains\Members\CurrentMember;
 use App\Domains\Members\Models\Member;
+use App\Domains\Organizations\Models\GymRules;
+use App\Domains\Organizations\Rules\GymRule;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Shared\Money\Money;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Me\CancelForAFeeRequest;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -71,12 +76,15 @@ class MyClassesController extends Controller
     /**
      * Give up a place, or leave the waiting list: a booked place until the
      * class's `cancel_until`, which each gym sets (ADR 0082). A freed place
-     * goes to the first member waiting.
+     * goes to the first member waiting. Later it costs `cancel_fee_now` when
+     * the gym has a fee: send that amount as `fee`, such as "100.00", once
+     * the member agreed. It is a `422` on `fee` without it, or when the fee
+     * changed since (ADR 0087).
      */
-    public function cancel(CurrentMember $currentMember, int $classBooking): JsonResponse
+    public function cancel(CancelForAFeeRequest $request, CurrentMember $currentMember, int $classBooking): JsonResponse
     {
         $booking = ClassBooking::query()->where('member_id', $currentMember->get()->id)->findOrFail($classBooking);
-        $booking->cancel(null, CarbonImmutable::now());
+        MissedFees::cancelAsTheMember($booking, $request->fee(), CarbonImmutable::now());
 
         return response()->json(['data' => self::booking($booking->refresh()->load('groupClass.classType', 'groupClass.branch'))]);
     }
@@ -112,10 +120,22 @@ class MyClassesController extends Controller
             'places_left' => max(0, $groupClass->capacity - $groupClass->bookedCount()),
             'waiting' => $groupClass->waitingCount(),
             'my_booking' => $booking === null ? null : ['id' => $booking->id, 'status' => $booking->status, 'booked_with' => self::bookedWith($booking)],
+            'late_cancel_fee' => self::inForce($groupClass, GymRule::ClassLateCancelFee),
+            'no_show_fee' => self::inForce($groupClass, GymRule::ClassNoShowFee),
             'can_book' => $booking === null && $refusal === null,
             'why_not' => $refusal?->getMessage(),
             'books_with' => $booking === null && $refusal === null ? self::booksWith($groupClass, $member) : null,
         ];
+    }
+
+    /**
+     * A fee a booking made now would keep (ADR 0087), or null for none.
+     */
+    private static function inForce(GroupClass $groupClass, GymRule $rule): ?Money
+    {
+        $fee = GymRules::at($groupClass->branch_id, $groupClass->organization_id)->fee($rule);
+
+        return $fee->isPositive() ? $fee : null;
     }
 
     /**
@@ -154,6 +174,9 @@ class MyClassesController extends Controller
             'id' => $booking->id,
             'status' => $booking->status,
             'booked_with' => self::bookedWith($booking),
+            'late_cancel_fee' => $booking->lateCancelFee(),
+            'no_show_fee' => $booking->noShowFee(),
+            'cancel_fee_now' => $booking->feeToCancelAt(CarbonImmutable::now()),
             'can_cancel' => $groupClass !== null && $booking->refusalToCancel($groupClass, true, CarbonImmutable::now()) === null,
             'class' => $groupClass === null ? null : self::classOf($groupClass),
         ];

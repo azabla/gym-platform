@@ -198,6 +198,11 @@ class GroupClass extends Model
         }
 
         DB::transaction(function () use ($trainer, $startsAt, $minutes, $capacity, $room): void {
+            // Moved by the gym, it costs nobody who had a place anything to miss.
+            if (! $this->starts_at->equalTo($startsAt)) {
+                $this->bookings()->where('status', ClassBookingStatus::Booked)->update(['late_cancel_fee_minor' => null, 'no_show_fee_minor' => null]);
+            }
+
             $moved = ! $this->starts_at->equalTo($startsAt) || $this->trainer_staff_id !== $trainer?->id;
 
             $this->forceFill([
@@ -269,7 +274,14 @@ class GroupClass extends Model
                 'class_pass_id' => $pass?->id,
                 'status' => $status,
                 'booked_by_staff_id' => $bookedBy?->id,
-            ])->save();
+            ]);
+
+            // Someone waiting has no place yet, and gets its fees with it.
+            if ($status === ClassBookingStatus::Booked) {
+                $booking->keepFeesInForce();
+            }
+
+            $booking->save();
 
             return $booking;
         });
@@ -280,7 +292,7 @@ class GroupClass extends Model
      */
     public function cancelUntil(): CarbonImmutable
     {
-        return $this->starts_at->subHours(GymRules::of($this->organization_id)->class_cancel_hours);
+        return $this->starts_at->subHours(GymRules::at($this->branch_id, $this->organization_id)->class_cancel_hours);
     }
 
     /**
@@ -420,7 +432,14 @@ class GroupClass extends Model
                 }
             }
 
-            $booking->forceFill(['status' => ClassBookingStatus::Booked, 'class_pass_id' => $pass?->id])->save();
+            $booking->forceFill(['status' => ClassBookingStatus::Booked, 'class_pass_id' => $pass?->id]);
+
+            // A place that comes too late to give up free costs nothing to miss.
+            if (CarbonImmutable::now()->lessThanOrEqualTo($this->cancelUntil())) {
+                $booking->keepFeesInForce();
+            }
+
+            $booking->save();
             $free--;
             ClassPlaceGiven::dispatch($booking);
         }
