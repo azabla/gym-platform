@@ -92,7 +92,8 @@ class TrainerHoursController extends Controller
 
     /**
      * Give a trainer time off: `trainer_staff_id`, `starts_on`, `ends_on`
-     * (both included, from today), a `kind` (annual, sick, unpaid or other,
+     * (both included, from today). A trainer asks for their own with
+     * `leave-requests` instead (ADR 0085). It has a `kind` (annual, sick, unpaid or other,
      * which it is when left out) and an optional `reason`. Sessions booked
      * or asked for on those days are cancelled, and their members told;
      * `cancelled_sessions` says how many.
@@ -147,7 +148,7 @@ class TrainerHoursController extends Controller
      */
     private static function describe(TrainerTimeOff $timeOff): array
     {
-        $isSeen = Gate::allows('delete', $timeOff);
+        $isSeen = Gate::allows('seeReason', $timeOff);
 
         return [
             'id' => $timeOff->id,

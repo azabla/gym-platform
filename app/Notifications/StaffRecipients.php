@@ -71,6 +71,19 @@ final class StaffRecipients
     }
 
     /**
+     * What someone asks about their shifts (ADR 0085): the owners and
+     * managers who manage them, never themselves.
+     *
+     * @return Collection<int, Staff>
+     */
+    public static function forRequestsOf(Staff $person): Collection
+    {
+        return self::withRolesAt(self::ROLES_FOR_THE_ROTA, null)
+            ->filter(fn (Staff $staff): bool => ! $staff->is($person) && $person->role->isManagedBy($staff->role) && $staff->covers($person))
+            ->values();
+    }
+
+    /**
      * Staff pay waiting for approval (ADR 0080): the owners.
      *
      * @return Collection<int, Staff>

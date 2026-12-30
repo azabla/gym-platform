@@ -188,19 +188,10 @@ class LeavePage extends Page implements HasTable
     private static function people(): Builder
     {
         $staff = app(CurrentStaff::class)->get();
-        $managed = array_values(array_filter(StaffRole::cases(), fn (StaffRole $role): bool => $role->isManagedBy($staff->role)));
-        $branchIds = $staff->limitedToBranchIds();
 
         return Staff::query()
             ->with('user')
-            ->where(fn (Builder $query) => $query
-                ->whereKey($staff->id)
-                ->orWhere(fn (Builder $query) => $query
-                    ->whereIn('role', $managed)
-                    // As Staff::covers(): nobody who also works at a branch they don't.
-                    ->when($branchIds !== null, fn (Builder $query) => $query
-                        ->where('works_at_all_branches', false)
-                        ->whereDoesntHave('branches', fn (Builder $branches) => $branches->whereKeyNot($branchIds)))))
+            ->where(fn (Builder $query) => $query->whereKey($staff->id)->orWhere(fn (Builder $query) => $query->managedBy($staff)))
             ->orderBy(User::query()->select('name')->whereColumn('users.id', 'staff.user_id'));
     }
 

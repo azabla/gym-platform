@@ -50,7 +50,7 @@ class StaffTimeOff extends Model
      *
      * @throws ShiftRefused
      */
-    public static function add(Staff $staff, CarbonImmutable $startsOn, CarbonImmutable $endsOn, ?string $reason, Staff $addedBy, CarbonImmutable $now, LeaveKind $kind = LeaveKind::Other): self
+    public static function add(Staff $staff, CarbonImmutable $startsOn, CarbonImmutable $endsOn, ?string $reason, Staff $addedBy, CarbonImmutable $now, LeaveKind $kind = LeaveKind::Other, bool $isTold = true): self
     {
         $refusal = static::refusalToAdd($staff, $startsOn, $endsOn);
 
@@ -58,7 +58,7 @@ class StaffTimeOff extends Model
             throw $refusal;
         }
 
-        return DB::transaction(function () use ($staff, $startsOn, $endsOn, $reason, $addedBy, $now, $kind): self {
+        return DB::transaction(function () use ($staff, $startsOn, $endsOn, $reason, $addedBy, $now, $kind, $isTold): self {
             Rota::lock($staff);
             $workedMinutes = Rota::minutesPlanned($staff, $startsOn, $endsOn);
 
@@ -79,7 +79,11 @@ class StaffTimeOff extends Model
             $theirs()->onTheRota()->update(['taken_off_at' => $now->utc(), 'staff_time_off_id' => $timeOff->id]);
 
             Rota::make($staff, $now);
-            $timeOff->announce($endsOn, $addedBy);
+
+            // Whoever asked for it is told of the answer instead (ADR 0085).
+            if ($isTold) {
+                $timeOff->announce($endsOn, $addedBy);
+            }
 
             return $timeOff;
         });

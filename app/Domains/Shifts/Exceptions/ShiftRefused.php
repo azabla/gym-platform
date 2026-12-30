@@ -88,6 +88,21 @@ final class ShiftRefused extends DomainException
         return new self(__('Time off can last up to :days days. Add the rest after it.', ['days' => $days]), 'ends_on');
     }
 
+    public static function trainersTimeOffInThePast(): self
+    {
+        return new self(__('Time off can start today at the earliest.'), 'starts_on');
+    }
+
+    public static function askedAlready(): self
+    {
+        return new self(__('You asked for time off on some of these days already. Take that back first.'), 'starts_on');
+    }
+
+    public static function noLongerWaiting(): self
+    {
+        return new self(__('This was answered or taken back already.'), 'request');
+    }
+
     public static function timeOffTooLongAgo(int $days): self
     {
         return new self(__('Time off can be recorded up to :days days back.', ['days' => $days]), 'starts_on');

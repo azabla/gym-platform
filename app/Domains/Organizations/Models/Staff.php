@@ -346,6 +346,25 @@ class Staff extends Model
     }
 
     /**
+     * The staff someone manages: by their role (ADR 0019), and at no branch
+     * the other doesn't work at, as covers() says. Never the person alone.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function managedBy(Builder $query, Staff $staff): void
+    {
+        $branchIds = $staff->limitedToBranchIds();
+
+        $query
+            ->whereKeyNot($staff->id)
+            ->whereIn('role', array_values(array_filter(StaffRole::cases(), fn (StaffRole $role): bool => $role->isManagedBy($staff->role))))
+            ->when($branchIds !== null, fn (Builder $query) => $query
+                ->where('works_at_all_branches', false)
+                ->whereDoesntHave('branches', fn (Builder $branches) => $branches->whereKeyNot($branchIds)));
+    }
+
+    /**
      * Refuse when the staff member is an owner and no other owner of the gym
      * would be left. The gym's owners are locked first, so two owners can't
      * remove each other at the same moment.

@@ -9,9 +9,11 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Shifts\Models\LeaveRequest;
 use App\Domains\Training\Exceptions\TrainingRefused;
 use App\Domains\Training\Models\TrainerHour;
 use App\Domains\Training\Models\TrainerTimeOff;
+use App\Filament\Staff\Actions\AskForTimeOffAction;
 use App\Filament\Staff\Actions\Refusals;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Support\Dates;
@@ -94,6 +96,12 @@ class TrainerHours extends Page implements HasTable
         return $schema->components([
             EmbeddedTable::make(),
         ]);
+    }
+
+    protected function getHeaderActions(): array
+    {
+        // A trainer asks for their own time off (ADR 0085).
+        return [AskForTimeOffAction::make()->visible(fn (): bool => self::isTrainer() && Gate::allows('askForLeave', LeaveRequest::class))];
     }
 
     public function table(Table $table): Table
@@ -332,7 +340,7 @@ class TrainerHours extends Page implements HasTable
             : __(':from to :to', ['from' => Dates::short($timeOff->starts_on), 'to' => Dates::short($timeOff->ends_on)]);
 
         // Why someone is off can be about their health, so only they and who manages them see it.
-        return Gate::allows('delete', $timeOff)
+        return Gate::allows('seeReason', $timeOff)
             ? implode(' · ', array_filter([$days, $timeOff->kind === null ? null : __($timeOff->kind->label()), $timeOff->reason]))
             : $days;
     }

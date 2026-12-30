@@ -114,7 +114,7 @@ it('hides what the plan doesn\'t include from everyone\'s menu, and keeps the re
         ->and(array_intersect($kept, [
             'ClassTypeResource', 'ClassScheduleResource', 'GroupClassResource', 'ClassPassTypeResource', 'ClassPassResource',
             'TrainingPackageResource', 'TrainingPackResource', 'TrainingSessionResource', 'TrainerHours', 'TrainerPay', 'MyEarnings',
-            'WeeklyRota', 'MyShifts', 'ClockIns', 'ClockInScreens', 'Hours', 'StaffPay', 'MyPay',
+            'WeeklyRota', 'MyShifts', 'ClockIns', 'ClockInScreens', 'Hours', 'ShiftRequests', 'LeavePage', 'StaffPay', 'MyPay',
             'ProductResource', 'StockResource', 'ShopSaleResource', 'StockMovementResource',
             'InvoiceResource', 'ChargeResource', 'RepeatingInvoiceResource', 'OnlinePayments', 'PaymentLinkResource',
             'PromoCodeResource', 'DiscountGroupResource', 'ScheduledOfferResource', 'RepeatingOfferResource', 'AudienceResource', 'RepeatingAnnouncementResource',

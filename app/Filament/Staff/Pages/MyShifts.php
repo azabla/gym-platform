@@ -12,6 +12,7 @@ use App\Domains\Shifts\Standings\HoursWorked;
 use App\Domains\Shifts\Standings\ShiftStanding;
 use App\Domains\Shifts\Standings\ShiftStandings;
 use App\Domains\Shifts\Standings\StaffHours;
+use App\Filament\Staff\Actions\AskForTimeOffAction;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Support\Dates;
 use App\Filament\Staff\Support\ShiftTexts;
@@ -72,6 +73,11 @@ class MyShifts extends Page implements HasTable
         return $schema->components([
             EmbeddedTable::make(),
         ]);
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [AskForTimeOffAction::make()];
     }
 
     public function table(Table $table): Table

@@ -5,8 +5,10 @@ declare(strict_types=1);
 use App\Domains\Members\Models\Member;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Models\HiddenFeature;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Training\Enums\TrainingSessionStatus;
 use App\Domains\Training\Models\TrainerHour;
@@ -61,8 +63,18 @@ it('refuses overlapping windows', function () {
     expect(TrainerHour::query()->count())->toBe(0);
 });
 
-it('lets a trainer add their own time off, cancelling the sessions on it, but not set hours', function () {
+it('has a trainer ask for time off at a gym with shifts', function () {
+    actingAsStaffInPanel($this->gym, StaffRole::Trainer);
+    $trainer = app(CurrentStaff::class)->get();
+
+    Livewire::test(TrainerHours::class)
+        ->assertActionVisible('askForTimeOff')
+        ->assertTableActionHidden('addTimeOff', $trainer);
+});
+
+it('lets a trainer add their own time off at a gym without shifts, cancelling the sessions on it, but not set hours', function () {
     actingAsOrganization($this->gym);
+    HiddenFeature::setTo($this->gym, [Feature::Shifts], Staff::factory()->for($this->gym)->owner()->create());
     $pack = TrainingPack::factory()->for(Member::factory()->for($this->main, 'homeBranch'))->trainedBy($this->abebe)->create(['starts_on' => '2026-12-01', 'ends_on' => '2026-12-31']);
     $session = TrainingSession::factory()->for($pack, 'pack')->create(['starts_at' => CarbonImmutable::parse('2026-12-03 07:00', 'Africa/Addis_Ababa')->utc()]);
     actingAsStaffInPanel($this->gym, StaffRole::Trainer);

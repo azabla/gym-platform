@@ -23,6 +23,8 @@ use App\Domains\Payroll\Events\PaySentForApproval;
 use App\Domains\Payroll\Events\StaffPaid;
 use App\Domains\Payroll\Events\StaffPaymentUndone;
 use App\Domains\Shifts\Events\DaysChanged;
+use App\Domains\Shifts\Events\LeaveAnswered;
+use App\Domains\Shifts\Events\LeaveAsked;
 use App\Domains\Shifts\Events\WeekSet;
 use App\Domains\Training\Events\TrainingBoughtInApp;
 use App\Domains\Training\Events\TrainingSessionAsked;
@@ -44,6 +46,8 @@ use App\Notifications\PayWaitsForYou;
 use App\Notifications\RefundNeeded;
 use App\Notifications\RepeatStopped;
 use App\Notifications\StaffRecipients;
+use App\Notifications\TimeOffAnswered;
+use App\Notifications\TimeOffAsked;
 use App\Notifications\TurnedAwayAtTheDoor;
 use App\Notifications\WeekChangedForYou;
 use App\Notifications\YourPaymentWasUndone;
@@ -301,6 +305,27 @@ final class TellTheStaff
         }
 
         $this->atTheGym($event->staff->organization_id, fn () => $event->staff->notify(DaysChangedForYou::for($event->staff, $event->firstDay, $event->lastDay, $event->by)));
+    }
+
+    /**
+     * Someone asks for time off (ADR 0085): the owners and managers who can
+     * answer.
+     */
+    public function handleLeaveAsked(LeaveAsked $event): void
+    {
+        $request = $event->request;
+
+        $this->atTheGym($request->organization_id, fn () => Notification::send(StaffRecipients::forRequestsOf($request->staff()->firstOrFail()), TimeOffAsked::for($request)));
+    }
+
+    /**
+     * Time off someone asked for was approved or refused (ADR 0085): them.
+     */
+    public function handleLeaveAnswered(LeaveAnswered $event): void
+    {
+        $request = $event->request;
+
+        $this->atTheGym($request->organization_id, fn () => Staff::query()->find($request->staff_id)?->notify(TimeOffAnswered::for($request)));
     }
 
     /**

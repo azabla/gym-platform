@@ -5,8 +5,10 @@ declare(strict_types=1);
 use App\Domains\Members\Models\Member;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Models\HiddenFeature;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Training\Models\TrainerHour;
 use App\Domains\Training\Models\TrainerTimeOff;
 use App\Domains\Training\Models\TrainingPack;
@@ -64,7 +66,19 @@ it('gives the trainer\'s free times for booking, in the staff app and the member
         ->assertJsonValidationErrors(['starts_at']);
 });
 
-it('lets a trainer add time off, cancelling their sessions on it, and remove it', function () {
+it('has a trainer ask for time off at a gym with shifts', function () {
+    $timeOff = TrainerTimeOff::add($this->trainer, CarbonImmutable::parse('2026-12-03'), CarbonImmutable::parse('2026-12-03'), 'Sick', $this->trainer, CarbonImmutable::now());
+    Sanctum::actingAs($this->trainer->user);
+
+    $this->postJson('/api/v1/organizations/demo-gym/trainer-time-off', ['trainer_staff_id' => $this->trainer->id, 'starts_on' => '2026-12-08', 'ends_on' => '2026-12-08'])
+        ->assertForbidden()
+        ->assertJsonPath('message', 'Ask for time off, and an owner or manager approves it.');
+    $this->deleteJson("/api/v1/organizations/demo-gym/trainer-time-off/{$timeOff->id}")->assertForbidden();
+    $this->getJson('/api/v1/organizations/demo-gym/trainer-time-off')->assertOk()->assertJsonPath('data.0.reason', 'Sick');
+});
+
+it('lets a trainer add time off at a gym without shifts, cancelling their sessions on it, and remove it', function () {
+    HiddenFeature::setTo($this->gym, [Feature::Shifts], Staff::factory()->for($this->gym)->owner()->create());
     TrainingSession::factory()->for($this->pack, 'pack')->create(['starts_at' => CarbonImmutable::parse('2026-12-03 07:00', 'Africa/Addis_Ababa')->utc()]);
     Sanctum::actingAs($this->trainer->user);
 

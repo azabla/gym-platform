@@ -235,6 +235,21 @@ return [
         'sms' => '{0} :gym፦ :by ከ:starts_on እስከ :ends_on ያሉ ፈረቃዎችዎን ቀይረዋል። በእነዚህ ቀናት አይሰሩም።|{1} :gym፦ :by ከ:starts_on እስከ :ends_on ያሉ ፈረቃዎችዎን ቀይረዋል። በእነዚህ ቀናት 1 ፈረቃ አለዎት።|[2,*] :gym፦ :by ከ:starts_on እስከ :ends_on ያሉ ፈረቃዎችዎን ቀይረዋል። በእነዚህ ቀናት :count ፈረቃዎች አሉዎት።',
     ],
 
+    'staff_time_off_asked' => [
+        'title' => 'የእረፍት ጥያቄ',
+        'body' => '{1} :name በ:starts_on እረፍት ጠይቀዋል።|[2,*] :name ከ:starts_on እስከ :ends_on እረፍት ጠይቀዋል።',
+    ],
+
+    'staff_time_off_approved' => [
+        'title' => 'እረፍትዎ ጸድቋል',
+        'body' => '{1} :by የ:starts_on እረፍትዎን አጽድቀዋል።|[2,*] :by ከ:starts_on እስከ :ends_on ያለውን እረፍትዎን አጽድቀዋል።',
+    ],
+
+    'staff_time_off_refused' => [
+        'title' => 'እረፍትዎ አልተፈቀደም',
+        'body' => '{1} :by የ:starts_on እረፍትዎን አልፈቀዱም። ፈረቃዎ እንዳለ ይቆያል።|[2,*] :by ከ:starts_on እስከ :ends_on ያለውን እረፍትዎን አልፈቀዱም። ፈረቃዎችዎ እንዳሉ ይቆያሉ።',
+    ],
+
     'staff_late' => [
         'title' => ':name አርፍደዋል',
         'body' => ':name በ:branch መግቢያቸውን አልመዘገቡም። ፈረቃው በ:from ጀምሯል።',

@@ -240,6 +240,22 @@ return [
         'sms' => '{0} :gym: :by changed your shifts from :starts_on to :ends_on. You aren\'t working on those days.|{1} :gym: :by changed your shifts from :starts_on to :ends_on. You have 1 shift on those days.|[2,*] :gym: :by changed your shifts from :starts_on to :ends_on. You have :count shifts on those days.',
     ],
 
+    // Asking for time off (ADR 0085): in the inbox and by push only, so no SMS. Never the kind.
+    'staff_time_off_asked' => [
+        'title' => 'Time off asked for',
+        'body' => '{1} :name asks for time off on :starts_on.|[2,*] :name asks for time off from :starts_on to :ends_on.',
+    ],
+
+    'staff_time_off_approved' => [
+        'title' => 'Time off approved',
+        'body' => '{1} :by approved your time off on :starts_on.|[2,*] :by approved your time off from :starts_on to :ends_on.',
+    ],
+
+    'staff_time_off_refused' => [
+        'title' => 'Time off refused',
+        'body' => '{1} :by refused your time off on :starts_on. Your shifts stay as they are.|[2,*] :by refused your time off from :starts_on to :ends_on. Your shifts stay as they are.',
+    ],
+
     // To owners and managers of the branch, once a shift.
     'staff_late' => [
         'title' => ':name is late',

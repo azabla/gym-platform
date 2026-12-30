@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domains\Training\Calendar;
 
+use App\Domains\Organizations\Enums\LeaveKind;
+use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Trainers\TrainersTimeOff;
 use App\Domains\Training\Models\TrainerTimeOff;
 use Carbon\CarbonImmutable;
@@ -34,5 +36,10 @@ final class TimeOffOfTrainers implements TrainersTimeOff
         }
 
         return $kinds;
+    }
+
+    public function give(Staff $trainer, CarbonImmutable $startsOn, CarbonImmutable $endsOn, ?string $reason, LeaveKind $kind, Staff $by, CarbonImmutable $now): void
+    {
+        TrainerTimeOff::add($trainer, $startsOn, $endsOn, $reason, $by, $now, $kind);
     }
 }
