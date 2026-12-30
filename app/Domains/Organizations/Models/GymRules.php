@@ -7,6 +7,7 @@ namespace App\Domains\Organizations\Models;
 use App\Domains\Activity\Activity;
 use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Organizations\Rules\GymRule;
+use App\Domains\Organizations\Rules\LeaveYear;
 use App\Domains\Organizations\Rules\RulesInForce;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use Carbon\CarbonImmutable;
@@ -36,6 +37,8 @@ use InvalidArgumentException;
  * @property int $reward_code_days
  * @property int $check_in_again_minutes
  * @property int $inside_minutes
+ * @property int $annual_leave_days
+ * @property string $leave_year_starts a LeaveYear value
  */
 class GymRules extends Model
 {
@@ -76,6 +79,8 @@ class GymRules extends Model
         'reward_code_days' => 90,
         'check_in_again_minutes' => 5,
         'inside_minutes' => 90,
+        'annual_leave_days' => 16,
+        'leave_year_starts' => LeaveYear::January->value,
     ];
 
     protected static function booted(): void
@@ -90,6 +95,14 @@ class GymRules extends Model
     public static function of(Organization|int $gym): self
     {
         return app(RulesInForce::class)->of($gym instanceof Organization ? $gym->id : $gym);
+    }
+
+    /**
+     * When the gym counts annual leave afresh (ADR 0085).
+     */
+    public function leaveYear(): LeaveYear
+    {
+        return LeaveYear::from($this->leave_year_starts);
     }
 
     /**
@@ -202,6 +215,7 @@ class GymRules extends Model
             'reward_code_days' => 'integer',
             'check_in_again_minutes' => 'integer',
             'inside_minutes' => 'integer',
+            'annual_leave_days' => 'integer',
         ];
     }
 }

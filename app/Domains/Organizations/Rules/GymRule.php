@@ -12,7 +12,8 @@ use App\Domains\Organizations\Packages\Packages;
  * in gym_rules: what it is, what is allowed, and how it reads. The settings
  * page, the staff API and the log all ask here. What every gym starts with is
  * in GymRules. Most are one whole number; reminders of what ends or is due
- * are a list of days before it, or after it when negative.
+ * are a list of days before it, or after it when negative. When the leave
+ * year starts is one of a few choices.
  */
 enum GymRule: string
 {
@@ -32,6 +33,8 @@ enum GymRule: string
     case RewardCodeDays = 'reward_code_days';
     case CheckInAgainMinutes = 'check_in_again_minutes';
     case InsideMinutes = 'inside_minutes';
+    case AnnualLeaveDays = 'annual_leave_days';
+    case LeaveYearStarts = 'leave_year_starts';
 
     /** The most reminders of one thing. */
     public const MOST_DAYS = 3;
@@ -55,6 +58,8 @@ enum GymRule: string
             self::RewardCodeDays => 'The code for sending a friend lasts',
             self::CheckInAgainMinutes => 'The same member can check in again after',
             self::InsideMinutes => 'Counted as inside after checking in for',
+            self::AnnualLeaveDays => 'Annual leave a year',
+            self::LeaveYearStarts => 'The leave year starts on',
         };
     }
 
@@ -71,6 +76,7 @@ enum GymRule: string
             self::SessionCancelHours, self::SessionReminderHours => [Feature::Training],
             self::PackReminderDays, self::PackSmsDay => [Feature::Training, Feature::Classes],
             self::PromoCodeDays, self::WelcomeCodeDays, self::RewardCodeDays => [Feature::Offers],
+            self::AnnualLeaveDays, self::LeaveYearStarts => [Feature::Shifts],
             default => [],
         };
     }
@@ -94,7 +100,7 @@ enum GymRule: string
     public function least(): int
     {
         return match ($this) {
-            self::ClassCancelHours, self::SessionCancelHours, self::CheckInAgainMinutes, self::MembershipEndedMessage => 0,
+            self::ClassCancelHours, self::SessionCancelHours, self::CheckInAgainMinutes, self::MembershipEndedMessage, self::AnnualLeaveDays, self::LeaveYearStarts => 0,
             self::DueReminderDays => -30,
             self::RemindersFromHour => 7,
             self::InsideMinutes => 15,
@@ -114,6 +120,8 @@ enum GymRule: string
             self::PromoCodeDays, self::WelcomeCodeDays, self::RewardCodeDays => 365,
             self::CheckInAgainMinutes => 240,
             self::InsideMinutes => 480,
+            self::AnnualLeaveDays => 60,
+            self::LeaveYearStarts => 0,
         };
     }
 
@@ -134,6 +142,18 @@ enum GymRule: string
     }
 
     /**
+     * What there is to choose from, by value, or none when it isn't a choice.
+     *
+     * @return array<string, string>
+     */
+    public function choices(): array
+    {
+        return $this === self::LeaveYearStarts
+            ? array_column(array_map(fn (LeaveYear $year): array => [$year->value, __($year->label())], LeaveYear::cases()), 1, 0)
+            : [];
+    }
+
+    /**
      * Whether it is a number that can be turned off, kept as null.
      */
     public function canBeOff(): bool
@@ -148,6 +168,10 @@ enum GymRule: string
     {
         if ($this->isOnOrOff()) {
             return is_bool($value) ? null : __('Choose on or off.');
+        }
+
+        if ($this->choices() !== []) {
+            return is_string($value) && isset($this->choices()[$value]) ? null : __('Choose one of these: :choices.', ['choices' => implode(', ', array_keys($this->choices()))]);
         }
 
         if ($this->isDays()) {
@@ -192,6 +216,10 @@ enum GymRule: string
             return $value === true ? __('On') : __('Off');
         }
 
+        if ($this->choices() !== []) {
+            return $this->choices()[(string) $value] ?? '';
+        }
+
         if ($value === null) {
             return in_array($this, [self::MembershipSmsDay, self::PackSmsDay], true) ? __('No SMS') : __('Off');
         }
@@ -202,6 +230,7 @@ enum GymRule: string
             self::MembershipSmsDay, self::PackSmsDay => self::dayInWords($number),
             self::RemindersFromHour => sprintf('%02d:00', $number),
             self::PromoCodeDays, self::WelcomeCodeDays, self::RewardCodeDays => trans_choice('{1} 1 day|[2,*] :count days', $number),
+            self::AnnualLeaveDays => trans_choice('{0} No days|{1} 1 day|[2,*] :count days', $number),
             self::CheckInAgainMinutes, self::InsideMinutes => trans_choice('{0} At once|{1} 1 minute|[2,*] :count minutes', $number),
             default => trans_choice('{0} It starts|{1} 1 hour before|[2,*] :count hours before', $number),
         };

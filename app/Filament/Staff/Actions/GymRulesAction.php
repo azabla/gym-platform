@@ -59,6 +59,10 @@ class GymRulesAction extends Action
         $label = __($rule->label());
 
         return match (true) {
+            $rule->choices() !== [] => Select::make($rule->value)->label($label)
+                ->required()
+                ->native(false)
+                ->options($rule->choices()),
             $rule->isOnOrOff() => Toggle::make($rule->value)->label($label),
             $rule->isDays() => Select::make($rule->value)->label($label)
                 ->multiple()
@@ -114,7 +118,7 @@ class GymRulesAction extends Action
     private static function unitOf(GymRule $rule): string
     {
         return match ($rule) {
-            GymRule::PromoCodeDays, GymRule::WelcomeCodeDays, GymRule::RewardCodeDays => __('days'),
+            GymRule::PromoCodeDays, GymRule::WelcomeCodeDays, GymRule::RewardCodeDays, GymRule::AnnualLeaveDays => __('days'),
             GymRule::CheckInAgainMinutes, GymRule::InsideMinutes => __('minutes'),
             default => __('hours before'),
         };
@@ -123,6 +127,7 @@ class GymRulesAction extends Action
     private static function read(GymRule $rule, mixed $value): mixed
     {
         return match (true) {
+            $rule->choices() !== [] => $value,
             $rule->isOnOrOff() => (bool) $value,
             $rule->isDays() => array_map(intval(...), array_values((array) $value)),
             default => $value === null || $value === '' ? null : (int) $value,

@@ -8,8 +8,10 @@ use App\Domains\Organizations\Enums\LeaveKind;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
 use App\Domains\Organizations\Trainers\TrainersTimeOff;
+use App\Domains\Shifts\Policies\LeavePolicy;
 use App\Domains\Shifts\Rota;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +26,7 @@ use Illuminate\Support\Facades\DB;
  * @property LeaveKind $kind
  * @property int $minutes
  */
+#[UsePolicy(LeavePolicy::class)]
 class LeaveDay extends Model
 {
     use BelongsToOrganization;

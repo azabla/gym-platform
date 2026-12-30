@@ -54,6 +54,7 @@ use App\Http\Controllers\Api\V1\Organizations\HolidayController;
 use App\Http\Controllers\Api\V1\Organizations\InsightController;
 use App\Http\Controllers\Api\V1\Organizations\InvoiceController;
 use App\Http\Controllers\Api\V1\Organizations\LeadController;
+use App\Http\Controllers\Api\V1\Organizations\LeaveController;
 use App\Http\Controllers\Api\V1\Organizations\MemberController;
 use App\Http\Controllers\Api\V1\Organizations\MemberDataController;
 use App\Http\Controllers\Api\V1\Organizations\MemberDiscountGroupController;
@@ -486,6 +487,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::put('staff/{staff}/shifts', [RotaController::class, 'setDay'])->name('staff.shifts.update');
                 Route::post('staff/{staff}/time-off', [RotaController::class, 'addTimeOff'])->name('staff.time-off.store');
                 Route::delete('staff-time-off/{time_off}', [RotaController::class, 'removeTimeOff'])->name('staff-time-off.destroy');
+                Route::get('leave', [LeaveController::class, 'index'])->name('leave.index');
+                Route::get('leave/mine', [LeaveController::class, 'mine'])->name('leave.mine');
+                Route::put('staff/{staff}/leave', [LeaveController::class, 'update'])->name('staff.leave.update');
                 Route::post('shifts/{shift}/take-off', [RotaController::class, 'takeOff'])->name('shifts.take-off');
                 Route::post('shifts/{shift}/undo', [RotaController::class, 'undo'])->name('shifts.undo');
                 Route::get('clock-in', [ClockInController::class, 'mine'])->name('clock-in.show');

@@ -165,7 +165,7 @@ it('logs who changed a number, what it was and what it is, and only what changed
         ->and(MoneyLogText::of($record))->toBe('Members cancel a class in the app until: 4 hours before (was 2 hours before) · Reminder of a class: Off (was 2 hours before)');
 });
 
-it('refuses a number out of range', function (string $rule, ?int $value) {
+it('refuses a number out of range', function (string $rule, int|string|null $value) {
     expect(fn () => GymRules::of($this->gym)->set([$rule => $value], $this->owner))->toThrow(InvalidArgumentException::class)
         ->and(GymRules::query()->count())->toBe(0);
 })->with([
@@ -174,4 +174,7 @@ it('refuses a number out of range', function (string $rule, ?int $value) {
     ['class_reminder_hours', 0],
     ['check_in_again_minutes', 241],
     ['inside_minutes', 14],
+    ['annual_leave_days', 61],
+    ['leave_year_starts', 'tir'],
+    ['leave_year_starts', null],
 ]);

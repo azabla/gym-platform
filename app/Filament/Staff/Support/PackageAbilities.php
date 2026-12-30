@@ -34,6 +34,7 @@ use App\Domains\Payroll\Models\PayTerms;
 use App\Domains\Payroll\Models\SalaryAdvance;
 use App\Domains\Shifts\Models\ClockIn;
 use App\Domains\Shifts\Models\ClockInScreen;
+use App\Domains\Shifts\Models\LeaveDay;
 use App\Domains\Shifts\Models\Shift;
 use App\Domains\Training\Models\Measurement;
 use App\Domains\Training\Models\TrainerHour;
@@ -89,6 +90,7 @@ final class PackageAbilities
             Measurement::class => self::of([Feature::Progress], ['track'], ['record'], ['delete']),
 
             Shift::class => self::of([Feature::Shifts], ['viewAny', 'viewOwn'], ['manage'], ['correct']),
+            LeaveDay::class => self::of([Feature::Shifts], ['seeLeave', 'seeLeaveOf'], ['setLeaveOf'], []),
             ClockIn::class => self::of([Feature::Shifts], ['viewAny', 'view', 'export'], ['create'], ['correct']),
             ClockInScreen::class => self::of([Feature::Shifts], ['viewAny'], ['create'], ['delete']),
 

@@ -6,6 +6,7 @@ namespace App\Filament\Staff\Pages;
 
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Shifts\Leave\LeaveBalances;
 use App\Domains\Shifts\Models\Shift;
 use App\Domains\Shifts\Standings\HoursWorked;
 use App\Domains\Shifts\Standings\ShiftStanding;
@@ -123,7 +124,19 @@ class MyShifts extends Page implements HasTable
             $hours->extraMinutes > 0 ? __('Extra: :time.', ['time' => ShiftTexts::duration($hours->extraMinutes)]) : null,
             $hours->timesLate > 0 ? trans_choice('{1} Late once.|[2,*] Late :count times.', $hours->timesLate) : null,
             $hours->missed > 0 ? trans_choice('{1} 1 shift missed.|[2,*] :count shifts missed.', $hours->missed) : null,
+            __('Annual leave left this leave year: :left of :allowed days.', self::leave()),
         ]));
+    }
+
+    /**
+     * @return array{left: int, allowed: int}
+     */
+    private static function leave(): array
+    {
+        $gym = app(CurrentOrganization::class)->get();
+        $balance = LeaveBalances::ofOne($gym, app(CurrentStaff::class)->get(), $gym->today());
+
+        return ['left' => $balance->left(), 'allowed' => $balance->allowed()];
     }
 
     private function isShowingPast(): bool
