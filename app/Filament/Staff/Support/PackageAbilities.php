@@ -28,9 +28,12 @@ use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Payroll\Models\AuthorityPayment;
+use App\Domains\Payroll\Models\BankFile;
 use App\Domains\Payroll\Models\MonthPay;
+use App\Domains\Payroll\Models\PayAccount;
 use App\Domains\Payroll\Models\PaySettings;
 use App\Domains\Payroll\Models\PayTerms;
+use App\Domains\Payroll\Models\RepeatingAmount;
 use App\Domains\Payroll\Models\SalaryAdvance;
 use App\Domains\Shifts\Models\ClockIn;
 use App\Domains\Shifts\Models\ClockInScreen;
@@ -99,11 +102,14 @@ final class PackageAbilities
             ClockInScreen::class => self::of([Feature::Shifts], ['viewAny'], ['create'], ['delete']),
 
             // A month after the last one the plan included is refused by MonthPay itself.
-            MonthPay::class => self::of([Feature::StaffPay], ['seePay', 'seePayOf', 'seeOwnPay', 'seePayslip'], ['changePaySettings'], ['setPay', 'payPerson', 'payAuthorities', 'approvePay']),
-            PayTerms::class => self::of([Feature::StaffPay], ['seePay', 'seePayOf', 'seeOwnPay', 'seePayslip'], ['changePaySettings'], ['setPay', 'payPerson', 'payAuthorities', 'approvePay']),
-            SalaryAdvance::class => self::of([Feature::StaffPay], ['seePay', 'seePayOf', 'seeOwnPay', 'seePayslip'], ['changePaySettings'], ['setPay', 'payPerson', 'payAuthorities', 'approvePay']),
-            PaySettings::class => self::of([Feature::StaffPay], ['seePay', 'seePayOf', 'seeOwnPay', 'seePayslip'], ['changePaySettings'], ['setPay', 'payPerson', 'payAuthorities', 'approvePay']),
-            AuthorityPayment::class => self::of([Feature::StaffPay], ['seePay', 'seePayOf', 'seeOwnPay', 'seePayslip'], ['changePaySettings'], ['setPay', 'payPerson', 'payAuthorities', 'approvePay']),
+            MonthPay::class => self::ofStaffPay(),
+            PayTerms::class => self::ofStaffPay(),
+            SalaryAdvance::class => self::ofStaffPay(),
+            RepeatingAmount::class => self::ofStaffPay(),
+            PayAccount::class => self::ofStaffPay(),
+            BankFile::class => self::ofStaffPay(),
+            PaySettings::class => self::ofStaffPay(),
+            AuthorityPayment::class => self::ofStaffPay(),
 
             Product::class => self::of([Feature::Shop], ['viewAny'], ['create', 'restore'], ['update', 'delete']),
             ShopSale::class => self::of([Feature::Shop], ['viewAny', 'view'], ['create'], ['void']),
@@ -192,5 +198,20 @@ final class PackageAbilities
     private static function of(array $features, array $see, array $start, array $finish): array
     {
         return ['features' => $features, 'see' => $see, 'start' => $start, 'finish' => $finish];
+    }
+
+    /**
+     * What PayPolicy decides, the same for every model of staff pay.
+     *
+     * @return array{features: list<Feature>, see: list<string>, start: list<string>, finish: list<string>}
+     */
+    private static function ofStaffPay(): array
+    {
+        return self::of(
+            [Feature::StaffPay],
+            ['seePay', 'seePayOf', 'seeOwnPay', 'seePayslip', 'seePayAccount'],
+            ['changePaySettings', 'enterPayAccount'],
+            ['setPay', 'payPerson', 'payAuthorities', 'approvePay', 'confirmPayAccount', 'removePayAccount', 'makeBankFile', 'useBankFile'],
+        );
     }
 }

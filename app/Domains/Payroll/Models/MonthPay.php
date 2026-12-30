@@ -284,11 +284,13 @@ class MonthPay extends Model
      * whole gym. Pay an advance took all of has nothing to pay out, and no
      * expense.
      *
-     * @throws PayRefused when it isn't approved, or was paid already
+     * @param  BankFile|null  $through  the file it was sent in, given only by BankFile::markPaid()
+     *
+     * @throws PayRefused when it isn't approved, was paid already or waits in a bank file
      */
-    public function markPaid(PaidHow $how, Staff $by): void
+    public function markPaid(PaidHow $how, Staff $by, ?BankFile $through = null): void
     {
-        DB::transaction(function () use ($how, $by): void {
+        DB::transaction(function () use ($how, $by, $through): void {
             $pay = self::lock($this);
 
             if ($pay->approved_at === null) {
@@ -299,6 +301,7 @@ class MonthPay extends Model
                 throw PayRefused::alreadyPaid();
             }
 
+            $pay->refuseInABankFile($through);
             $net = $pay->sheet()->net();
             $pay->forceFill([
                 'paid_at' => CarbonImmutable::now(),
@@ -352,6 +355,8 @@ class MonthPay extends Model
                 'reason' => trim($reason),
             ]);
 
+            // It may go in another bank file, when it was paid by one.
+            BankFileLine::query()->held()->where('month_pay_id', $pay->id)->update(['released_at' => CarbonImmutable::now()]);
             $pay->forceFill(['paid_at' => null, 'paid_by_staff_id' => null, 'paid_on' => null, 'paid_method' => null, 'paid_reference' => null, 'expense_id' => null])->save();
             StaffPaymentUndone::dispatch($pay, $by);
         });
@@ -381,6 +386,8 @@ class MonthPay extends Model
             if ($pay->approved_at === null && $pay->sent_at === null) {
                 throw PayRefused::notSentYet();
             }
+
+            $pay->refuseInABankFile();
 
             if ($pay->approved_at !== null) {
                 Activity::record(ActivityAction::PaySentBack, $pay, $by, null, [
@@ -505,6 +512,21 @@ class MonthPay extends Model
         return $pay;
     }
 
+    /**
+     * Pay in a bank file is paid with the file, so nobody is paid twice
+     * (ADR 0086).
+     *
+     * @throws PayRefused
+     */
+    private function refuseInABankFile(?BankFile $exceptThis = null): void
+    {
+        $holding = BankFileLine::query()->held()->where('month_pay_id', $this->id)->first();
+
+        if ($holding !== null && $holding->bank_file_id !== $exceptThis?->id) {
+            throw PayRefused::inABankFile();
+        }
+    }
+
     private static function lock(self $pay): self
     {
         Staff::query()->withTrashed()->whereKey($pay->staff_id)->lockForUpdate()->first();
@@ -540,9 +562,12 @@ class MonthPay extends Model
     }
 
     /**
+     * Everyone who works here in the month, or did until some day of it, paid
+     * or not, by name: those whose pay the reader sees.
+     *
      * @return Builder<Staff>
      */
-    private static function staffIn(Organization $gym, CarbonImmutable $month, Staff $reader): Builder
+    public static function staffIn(Organization $gym, CarbonImmutable $month, Staff $reader): Builder
     {
         $branchIds = $reader->limitedToBranchIds();
         $firstMoment = CarbonImmutable::parse($month->startOfMonth()->toDateString(), $gym->timezone)->utc();

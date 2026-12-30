@@ -107,6 +107,9 @@ class EraseClosedGyms extends Command
             DB::table('clock_in_changes')->where('organization_id', $gymId)->update(['reason' => '']);
             // Why staff got more or less pay or an advance, and what it was sent with (ADR 0080).
             DB::table('month_pay_lines')->where('organization_id', $gymId)->whereNotNull('note')->update(['note' => '']);
+            DB::table('pay_accounts')->where('organization_id', $gymId)->delete();
+            DB::table('bank_file_lines')->where('organization_id', $gymId)->update(['holder_name' => '', 'number' => null, 'last_four' => '']);
+            DB::table('repeating_amounts')->where('organization_id', $gymId)->update(['name' => '']);
             DB::table('month_pays')->where('organization_id', $gymId)->update(['paid_reference' => null]);
             DB::table('salary_advances')->where('organization_id', $gymId)->update(['reference' => null, 'note' => null]);
             DB::table('salary_advances')->where('organization_id', $gymId)->whereNotNull('cancel_reason')->update(['cancel_reason' => '']);

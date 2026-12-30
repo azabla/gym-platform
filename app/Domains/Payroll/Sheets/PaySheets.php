@@ -16,6 +16,7 @@ use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Models\MonthPayLine;
 use App\Domains\Payroll\Models\PaySettings;
 use App\Domains\Payroll\Models\PayTerms;
+use App\Domains\Payroll\Models\RepeatingAmount;
 use App\Domains\Payroll\Models\SalaryAdvance;
 use App\Domains\Payroll\Statutory\IncomeTax;
 use App\Domains\Payroll\Statutory\Pension;
@@ -58,6 +59,7 @@ final class PaySheets
         $openIds = array_keys($open);
         $advancesDue = SalaryAdvance::dueBy($month, $openIds);
         $advancesLeft = SalaryAdvance::leftOf($openIds);
+        $repeating = RepeatingAmount::inMonth($month, $openIds);
         $extraPercent = $settings->extra_hours_percent;
         $sheets = [];
 
@@ -73,7 +75,7 @@ final class PaySheets
                     $suggested[] = self::carried($gym, $toCarry[$id], $before, $person, $approvedBefore->get($id), $factsBefore[$id], $extraPercent);
                 }
 
-                $sheets[$id] = self::workedOut($gym, $open[$id], $month, $person, $facts[$id], $suggested, $pay, $settings, self::hasLeftBy($gym, $person, $month) ? $advancesLeft[$id] : $advancesDue[$id], $advancesLeft[$id]);
+                $sheets[$id] = self::workedOut($gym, $open[$id], $month, $person, $facts[$id], $repeating[$id] ?? [], $suggested, $pay, $settings, self::hasLeftBy($gym, $person, $month) ? $advancesLeft[$id] : $advancesDue[$id], $advancesLeft[$id]);
             }
         }
 
@@ -219,14 +221,15 @@ final class PaySheets
      * Pay still open: what counts by itself, what was decided of the
      * suggestions, and what was typed.
      *
+     * @param  list<RepeatingAmount>  $repeating
      * @param  list<Suggestion>  $suggested
      */
-    private static function workedOut(Organization $gym, PayTerms $terms, CarbonImmutable $month, Staff $person, MonthFacts $facts, array $suggested, ?MonthPay $pay, PaySettings $settings, Money $advanceDue, Money $advanceLeft): PaySheet
+    private static function workedOut(Organization $gym, PayTerms $terms, CarbonImmutable $month, Staff $person, MonthFacts $facts, array $repeating, array $suggested, ?MonthPay $pay, PaySettings $settings, Money $advanceDue, Money $advanceLeft): PaySheet
     {
         $status = $pay === null ? MonthPayStatus::Preparing : $pay->status();
         $id = $pay?->id;
         $kept = $pay === null ? new Collection : $pay->lines->toBase();
-        $lines = self::counted($gym, $terms, $month, $person, $facts);
+        $lines = [...self::counted($gym, $terms, $month, $person, $facts), ...self::repeating($gym, $terms, $month, $person, $repeating)];
         $suggestions = [];
 
         foreach ($suggested as $suggestion) {
@@ -321,6 +324,38 @@ final class PaySheets
     }
 
     /**
+     * The allowances and deductions that repeat (ADR 0086). An allowance is
+     * for the days the person was here, like a salary, and so is the part of
+     * it that isn't taxed; a deduction is taken whole.
+     *
+     * @param  list<RepeatingAmount>  $repeating
+     * @return list<SheetLine>
+     */
+    private static function repeating(Organization $gym, PayTerms $terms, CarbonImmutable $month, Staff $person, array $repeating): array
+    {
+        [$first, $last] = self::daysPaid($gym, $terms, $month, $person);
+        $days = max(0, (int) $first->diffInDays($last) + 1);
+        $lines = [];
+
+        foreach ($repeating as $one) {
+            if ($one->kind === PayLineKind::RepeatingDeduction) {
+                $lines[] = new SheetLine($one->kind, $one->amount->negate(), ['repeating_amount_id' => $one->id], isTaxed: false, note: $one->name);
+
+                continue;
+            }
+
+            $amount = $one->amount->share($days, $month->daysInMonth);
+
+            if ($amount->isPositive()) {
+                $untaxed = $one->untaxed->share($days, $month->daysInMonth);
+                $lines[] = new SheetLine($one->kind, $amount, ['days' => $days, 'of_days' => $month->daysInMonth, 'untaxed_minor' => $untaxed->minor, 'repeating_amount_id' => $one->id], isTaxed: $untaxed->isLessThan($amount), note: $one->name);
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
      * The income tax and pension the law takes, for a gym that takes them
      * and a person whose pay says so. Tax is on everything taxed, before the
      * pension; pension only on what they earned in their normal hours.
@@ -331,7 +366,7 @@ final class PaySheets
     private static function takenByLaw(array $lines, PayTerms $terms, PaySettings $settings, CarbonImmutable $month): array
     {
         $taken = [];
-        $taxed = array_reduce($lines, fn (Money $sum, SheetLine $line): Money => $line->isTaxed ? $sum->add($line->amount) : $sum, Money::zero());
+        $taxed = array_reduce($lines, fn (Money $sum, SheetLine $line): Money => $sum->add($line->taxed()), Money::zero());
         $normal = array_reduce($lines, fn (Money $sum, SheetLine $line): Money => $sum->add(self::forNormalHours($line)), Money::zero());
 
         if ($settings->takes_tax && $terms->takes_tax && $taxed->isPositive()) {

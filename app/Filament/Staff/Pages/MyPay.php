@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Pages;
 
+use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Payroll\Enums\PayAccountStatus;
 use App\Domains\Payroll\Models\MonthPay;
+use App\Domains\Payroll\Models\PayAccount;
 use App\Domains\Payroll\Models\PayTerms;
 use App\Domains\Payroll\Models\SalaryAdvance;
 use App\Domains\Shared\Money\Money;
+use App\Filament\Staff\Actions\EnterPayAccountAction;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Support\Badges;
 use App\Filament\Staff\Support\Dates;
@@ -17,8 +21,11 @@ use App\Filament\Staff\Support\TranslatesItsTitle;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
@@ -49,6 +56,13 @@ class MyPay extends Page implements HasTable
 
     protected ?string $subheading = 'What you were paid each month, with a payslip to print.';
 
+    /**
+     * Their own accounts by status, looked up once.
+     *
+     * @var array<string, PayAccount>|null
+     */
+    private ?array $accounts = null;
+
     public static function canAccess(): bool
     {
         return Gate::allows('seeOwnPay', MonthPay::class);
@@ -66,6 +80,7 @@ class MyPay extends Page implements HasTable
     public function content(Schema $schema): Schema
     {
         return $schema->components([
+            $this->accountSection(),
             EmbeddedTable::make(),
         ]);
     }
@@ -97,6 +112,46 @@ class MyPay extends Page implements HasTable
                     ->color('gray')
                     ->url(fn (MonthPay $record): string => self::payslipOf($record), shouldOpenInNewTab: true),
             ]);
+    }
+
+    /**
+     * The bank account they are paid to (ADR 0086), one that waits for an
+     * owner, and why the last one was refused.
+     */
+    private function accountSection(): Section
+    {
+        $entry = fn (string $name, string $label, PayAccountStatus $status): TextEntry => TextEntry::make($name)->label($label)
+            ->state(fn (): ?string => ($account = $this->account($status)) === null ? null : "{$account->number} · {$account->bankName()}")
+            ->helperText(fn (): ?string => ($account = $this->account($status)) === null ? null : implode(': ', array_filter([$account->holder_name, $account->refuse_reason])));
+
+        return Section::make(__('Bank account'))
+            ->key('account')
+            ->description(__('Where your pay is sent, when the gym pays by bank transfer.'))
+            ->icon(Heroicon::OutlinedBuildingLibrary)
+            ->headerActions([
+                EnterPayAccountAction::make()
+                    ->record(fn (): Staff => app(CurrentStaff::class)->get())
+                    ->after(function (): void {
+                        $this->accounts = null;
+                    }),
+            ])
+            ->schema([
+                Grid::make(['default' => 1, 'lg' => 3])->schema([
+                    $entry('in_use', __('Pay goes to'), PayAccountStatus::InUse)->placeholder(__('None yet')),
+                    $entry('waiting', __('Waiting for an owner to confirm'), PayAccountStatus::Waiting)->color('warning')
+                        ->visible(fn (): bool => $this->account(PayAccountStatus::Waiting) !== null),
+                    $entry('refused', __('Refused'), PayAccountStatus::Refused)->color('danger')
+                        ->visible(fn (): bool => $this->account(PayAccountStatus::Refused) !== null),
+                ]),
+            ]);
+    }
+
+    private function account(PayAccountStatus $status): ?PayAccount
+    {
+        $staffId = app(CurrentStaff::class)->get()->id;
+        $this->accounts ??= PayAccount::of([$staffId])[$staffId];
+
+        return $this->accounts[$status->value] ?? null;
     }
 
     /**

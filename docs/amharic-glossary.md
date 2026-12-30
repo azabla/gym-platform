@@ -301,6 +301,12 @@ Ethiopian date first, with the Gregorian date beside it.
 | approve | ማጽደቅ | አጽድቅ | የጸደቀ | |
 | waiting for approval | | | ማጽደቅ በመጠበቅ ላይ | |
 | send back | | መልሰህ ላክ | | |
+| repeating (amount) | የሚደጋገም | | | ADR 0086 |
+| allowance | አበል (አበሎች) | | | |
+| untaxed | ግብር የማይከፈልበት | | | |
+| bank account | የባንክ ሂሳብ | | | |
+| bank file | የባንክ ፋይል (የባንክ ፋይሎች) | | | to cancel one is ሰርዝ |
+| transfer (by bank) | ዝውውር (ዝውውሮች) | | አልተሳካም when it failed | |
 
 ### Progress (ADR 0074)
 

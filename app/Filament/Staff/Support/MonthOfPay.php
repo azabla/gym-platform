@@ -7,6 +7,7 @@ namespace App\Filament\Staff\Support;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Payroll\Models\BankFileLine;
 use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Sheets\PaySheet;
 use App\Domains\Payroll\Sheets\PaySheets;
@@ -26,6 +27,7 @@ final readonly class MonthOfPay
      * @param  Collection<int, Staff>  $withoutPay  working here with no pay set
      * @param  array<int, PaySheet>  $sheets  by staff id
      * @param  array<int, Money>  $paidElsewhere  what salary expenses of the month name people for, by staff id
+     * @param  list<int>  $inBankFiles  the staff ids of those whose pay waits in a bank file (ADR 0086)
      */
     private function __construct(
         public CarbonImmutable $month,
@@ -33,6 +35,7 @@ final readonly class MonthOfPay
         public Collection $withoutPay,
         public array $sheets,
         public array $paidElsewhere,
+        public array $inBankFiles,
     ) {}
 
     public static function of(CarbonImmutable $month): self
@@ -47,6 +50,7 @@ final readonly class MonthOfPay
             MonthPay::withoutPaySet($gym, $month, $reader),
             app(PaySheets::class)->of($gym, $month, $people, CarbonImmutable::now()),
             SalariesElsewhere::naming($people, $month),
+            BankFileLine::staffWaitingIn($month),
         );
     }
 

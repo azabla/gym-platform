@@ -76,6 +76,71 @@ final class PayRefused extends DomainException
         return new self(__('A month this would change is approved already. Start from a later one, or have it sent back first.'), 'starts_on');
     }
 
+    public static function noName(): self
+    {
+        return new self(__('Say what it is for.'), 'name');
+    }
+
+    public static function untaxedMoreThanTheAmount(): self
+    {
+        return new self(__('The untaxed part can\'t be more than the amount.'), 'untaxed');
+    }
+
+    public static function endsBeforeItStarts(): self
+    {
+        return new self(__('Its last month can\'t be before its first.'), 'last_month');
+    }
+
+    public static function notRunningThen(): self
+    {
+        return new self(__('It doesn\'t count in that month.'), 'month');
+    }
+
+    public static function noBankName(): self
+    {
+        return new self(__('Type the bank\'s name.'), 'other_bank');
+    }
+
+    public static function noHolderName(): self
+    {
+        return new self(__('Type the name on the account.'), 'holder_name');
+    }
+
+    public static function notAnAccountNumber(int $fewest, int $most): self
+    {
+        return new self(__('An account number has :fewest to :most digits and nothing else.', ['fewest' => $fewest, 'most' => $most]), 'number');
+    }
+
+    public static function accountAlreadyInUse(): self
+    {
+        return new self(__('Their pay goes to this account already.'), 'number');
+    }
+
+    public static function accountChanged(): self
+    {
+        return new self(__('This account no longer waits: it was changed or answered since. Look again.'), 'account');
+    }
+
+    public static function nobodyForABankFile(): self
+    {
+        return new self(__('Nobody\'s approved pay can go in a bank file now.'), 'month');
+    }
+
+    public static function inABankFile(): self
+    {
+        return new self(__('This pay is in a bank file. Mark the file paid, or cancel it if it wasn\'t sent.'), 'month');
+    }
+
+    public static function everyTransferFailed(): self
+    {
+        return new self(__('Nobody is ticked. If the bank paid nobody, cancel the file instead.'), 'paid');
+    }
+
+    public static function bankFileOver(): self
+    {
+        return new self(__('This bank file is already marked paid or cancelled.'), 'bank_file');
+    }
+
     public static function notPaidHere(): self
     {
         return new self(__('This person isn\'t paid here that month. Set their pay first.'), 'staff_id');

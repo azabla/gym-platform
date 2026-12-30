@@ -87,6 +87,7 @@ demo: ## Add two months of demo activity to Demo Gym, and the platform's bill to
 	$(EXEC) php artisan db:seed --class=DemoPlanChangeSeeder
 	$(EXEC) php artisan db:seed --class=DemoShiftsSeeder
 	$(EXEC) php artisan db:seed --class=DemoPaySeeder
+	$(EXEC) php artisan db:seed --class=DemoPayExtrasSeeder
 	$(EXEC) php artisan db:seed --class=DemoShiftRequestsSeeder
 	$(EXEC) php artisan db:seed --class=DemoPackagesSeeder
 	$(EXEC) php artisan db:seed --class=DemoGymSettingsSeeder

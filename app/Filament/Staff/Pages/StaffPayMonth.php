@@ -10,9 +10,11 @@ use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Payroll\Enums\MonthPayStatus;
 use App\Domains\Payroll\Enums\PayLineKind;
 use App\Domains\Payroll\Exceptions\PayRefused;
+use App\Domains\Payroll\Models\BankFileLine;
 use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Models\MonthPayLine;
 use App\Domains\Payroll\Models\PaySettings;
+use App\Domains\Payroll\Models\RepeatingAmount;
 use App\Domains\Payroll\Models\SalaryAdvance;
 use App\Domains\Payroll\Sheets\PaySheet;
 use App\Domains\Payroll\Sheets\PaySheets;
@@ -30,6 +32,7 @@ use App\Filament\Staff\Support\Dates;
 use App\Filament\Staff\Support\Months;
 use App\Filament\Staff\Support\PayText;
 use App\Filament\Staff\Support\PayWarnings;
+use App\Filament\Staff\Support\RepeatingAmountsSection;
 use App\Filament\Staff\Support\ShiftTexts;
 use App\Filament\Staff\Support\Tables;
 use App\Rules\ValidMoneyAmount;
@@ -123,6 +126,13 @@ class StaffPayMonth extends Page implements HasTable
     {
         return $schema->components(fn (): array => [
             ...array_map(fn (string $warning): Callout => Callout::make($warning)->warning(), $this->warnings()),
+            Callout::make(__('In a bank file'))
+                ->description(__('Mark the file paid once the bank sent it, or cancel it to pay another way or send this back.'))
+                ->info()
+                ->visible(fn (): bool => $this->isInABankFile())
+                ->footer([
+                    Action::make('bankFiles')->label(__('Bank files'))->link()->url(fn (): string => BankFiles::getUrl()),
+                ]),
             Section::make(__('At a glance'))
                 ->icon(Heroicon::OutlinedSparkles)
                 ->schema([
@@ -147,6 +157,7 @@ class StaffPayMonth extends Page implements HasTable
                     ]),
                 ]),
             EmbeddedTable::make(),
+            RepeatingAmountsSection::make(fn (): Staff => $this->staffOrFail(), fn (): CarbonImmutable => $this->monthShown(), fn () => $this->forget()),
             $this->advancesSection(),
             Section::make(__('What they worked'))
                 ->description(__('From their clock-ins against the rota, on the days they are paid for.'))
@@ -205,6 +216,8 @@ class StaffPayMonth extends Page implements HasTable
                     ->color('gray')
                     ->visible(fn (array $record): bool => $record['isSuggested'] && ! $record['isLeftOut'] && $this->mayPrepare())
                     ->action(fn (array $record, Action $action) => $this->decide($record, Money::zero(), null, $action)),
+                $this->leaveOutRepeatingAction(),
+                $this->putBackRepeatingAction(),
                 $this->changeAction(),
                 Action::make('remove')->label(__('Remove'))
                     ->icon(Heroicon::OutlinedTrash)
@@ -244,7 +257,7 @@ class StaffPayMonth extends Page implements HasTable
             MarkPaidAction::make()
                 ->record(fn (): ?Staff => $this->staff())
                 ->inMonth(fn (): CarbonImmutable => $this->monthShown())
-                ->visible(fn (): bool => $this->sheetOrNull()?->status === MonthPayStatus::Approved && Gate::allows('payPerson', [MonthPay::class, $this->staffOrFail()]))
+                ->visible(fn (): bool => $this->sheetOrNull()?->status === MonthPayStatus::Approved && ! $this->isInABankFile() && Gate::allows('payPerson', [MonthPay::class, $this->staffOrFail()]))
                 ->after(fn () => $this->forget()),
             Action::make('payslip')->label(__('Payslip'))
                 ->icon(Heroicon::OutlinedPrinter)
@@ -269,6 +282,35 @@ class StaffPayMonth extends Page implements HasTable
                 $this->undoPaymentAction(),
             ]),
         ];
+    }
+
+    /**
+     * Leave a repeating amount out of this month alone (ADR 0086).
+     */
+    private function leaveOutRepeatingAction(): Action
+    {
+        return Action::make('leaveOutRepeating')->label(__('Leave out this month'))
+            ->icon(Heroicon::OutlinedXMark)
+            ->color('gray')
+            ->visible(fn (array $record): bool => $record['repeatingId'] !== null && ! $record['isLeftOut'] && $this->mayPrepare())
+            ->action(fn (array $record, Action $action) => $this->try($action, fn () => $this->repeatingAmount($record)->leaveOut($this->monthShown())));
+    }
+
+    private function putBackRepeatingAction(): Action
+    {
+        return Action::make('putBackRepeating')->label(__('Count it'))
+            ->icon(Heroicon::OutlinedCheck)
+            ->color('success')
+            ->visible(fn (array $record): bool => $record['repeatingId'] !== null && $record['isLeftOut'] && $this->mayPrepare())
+            ->action(fn (array $record, Action $action) => $this->try($action, fn () => $this->repeatingAmount($record)->putBack($this->monthShown())));
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function repeatingAmount(array $row): RepeatingAmount
+    {
+        return RepeatingAmount::query()->where('staff_id', $this->staffOrFail()->id)->findOrFail($row['repeatingId']);
     }
 
     private function changeAction(): Action
@@ -342,7 +384,7 @@ class StaffPayMonth extends Page implements HasTable
             ->modalIcon(Heroicon::OutlinedArrowUturnLeft)
             ->modalWidth(Width::Medium)
             ->modalDescription(__('It can be changed again, and its amounts are worked out afresh. What was decided and typed stays.'))
-            ->visible(fn (): bool => in_array($this->sheetOrNull()?->status, [MonthPayStatus::Waiting, MonthPayStatus::Approved], true) && Gate::allows('approvePay', MonthPay::class))
+            ->visible(fn (): bool => in_array($this->sheetOrNull()?->status, [MonthPayStatus::Waiting, MonthPayStatus::Approved], true) && ! $this->isInABankFile() && Gate::allows('approvePay', MonthPay::class))
             ->schema([
                 Textarea::make('reason')->label(__('Reason'))->required()->maxLength(200)->rows(2)->placeholder(__('The bonus is missing')),
             ])
@@ -460,6 +502,7 @@ class StaffPayMonth extends Page implements HasTable
         $rows = [
             ...array_map(fn (SheetLine $line): array => $this->rowOfLine($line, $sheet->suggestionOf($line->kind)), $sheet->lines),
             ...array_map($this->rowOfSuggestion(...), array_filter($sheet->suggestions, fn (Suggestion $suggestion): bool => ! in_array($suggestion->kind, $counted, true))),
+            ...array_map($this->rowOfOneLeftOut(...), $this->isOpen() ? RepeatingAmount::leftOutOf($this->monthShown(), $sheet->staffId) : []),
         ];
         $order = array_flip(array_map(fn (PayLineKind $kind): string => $kind->value, PayLineKind::cases()));
         usort($rows, fn (array $one, array $other): int => $order[$one['kind']] <=> $order[$other['kind']]);
@@ -475,13 +518,20 @@ class StaffPayMonth extends Page implements HasTable
         [$state, $color] = match (true) {
             $line->kind->isTyped() => [__('Typed in'), 'info'],
             $line->kind->isStatutory() => [__('By law'), 'gray'],
+            $line->kind->isRepeating() => [__('Every month'), 'gray'],
             $suggestion === null => [__('By itself'), 'gray'],
             $suggestion->amount->equals($line->amount) => [__('Accepted'), 'success'],
             default => [__('Changed by hand'), 'info'],
         };
 
+        $repeatingId = $line->kind->isRepeating() ? (int) ($line->details['repeating_amount_id'] ?? 0) : null;
+
         return [
-            '__key' => $line->kind->value.($line->kind->isTyped() ? "-{$line->id}" : ''),
+            '__key' => $line->kind->value.match (true) {
+                $line->kind->isTyped() => "-{$line->id}",
+                $repeatingId !== null => "-{$repeatingId}",
+                default => '',
+            },
             'kind' => $line->kind->value,
             'what' => __($line->kind->label()),
             'from' => PayText::from($line->kind, $line->details),
@@ -494,6 +544,7 @@ class StaffPayMonth extends Page implements HasTable
             'isToDecide' => false,
             'isLeftOut' => false,
             'lineId' => $line->kind->isTyped() ? $line->id : null,
+            'repeatingId' => $repeatingId,
         ];
     }
 
@@ -522,6 +573,32 @@ class StaffPayMonth extends Page implements HasTable
             'isToDecide' => true,
             'isLeftOut' => ! $suggestion->isUndecided(),
             'lineId' => null,
+            'repeatingId' => null,
+        ];
+    }
+
+    /**
+     * A repeating amount left out of this month.
+     *
+     * @return array<string, mixed>
+     */
+    private function rowOfOneLeftOut(RepeatingAmount $amount): array
+    {
+        return [
+            '__key' => "{$amount->kind->value}-{$amount->id}",
+            'kind' => $amount->kind->value,
+            'what' => __($amount->kind->label()),
+            'from' => null,
+            'note' => $amount->name,
+            'state' => __('Left out'),
+            'color' => 'gray',
+            'suggested' => null,
+            'amount' => null,
+            'isSuggested' => false,
+            'isToDecide' => false,
+            'isLeftOut' => true,
+            'lineId' => null,
+            'repeatingId' => $amount->id,
         ];
     }
 
@@ -568,6 +645,11 @@ class StaffPayMonth extends Page implements HasTable
             $pay->sent_at !== null => __('Sent by :name, :when', ['name' => (string) $pay->sentBy?->user?->name, 'when' => Dates::asDateTime($timezone)($pay->sent_at)]),
             default => null,
         };
+    }
+
+    private function isInABankFile(): bool
+    {
+        return $this->sheetOrNull()?->status === MonthPayStatus::Approved && in_array($this->staffOrFail()->id, BankFileLine::staffWaitingIn($this->monthShown()), true);
     }
 
     private function gymsPension(): ?string

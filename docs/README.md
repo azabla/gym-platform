@@ -18,7 +18,7 @@ app/Domains/Memberships/   Plans a gym sells, and the memberships staff sell fro
 app/Domains/Classes/       Group classes: class types and the plans they are in, the weekly timetable and its classes, bookings with a waiting list, and attendance
 app/Domains/Training/      Personal training: packages a gym sells, members' training with a trainer, sessions booked and marked, and trainers' pay a session; members' body measurements and goals
 app/Domains/Shifts/        Staff shifts: each person's week and the rota made from it, time off and asking for it, days of leave, swaps, clocking in with the code a branch's screen shows, and hours worked
-app/Domains/Payroll/       Staff pay: what each person is paid, their month worked out, approved and paid, advances, and income tax and pension
+app/Domains/Payroll/       Staff pay: what each person is paid, their month worked out, approved and paid, advances, income tax and pension, amounts that repeat, bank accounts and bank files
 app/Domains/Billing/       Payments and refunds for memberships, training, class passes, invoices (with the price list of charges and repeating invoices) and shop sales, receipts and balances; the desk shop's products and stock; what the gym spends (expenses, categories, repeating expenses); Chapa/ talks to each gym's Chapa account
 app/Domains/Notifications/ Sending messages: SMS through AfroMessage, or to the log in development
 app/Domains/Announcements/ Announcements from a gym to its members, now or scheduled
@@ -146,6 +146,10 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Salary advance | Money given to a staff member before their pay, taken back from it over 1 to 12 months (ADR 0080). |
 | Payslip | One person's month of pay as it was approved, line by line, to read or print. They see their own once it is paid (ADR 0080). |
 | Paid over | Income tax or pension of a month sent to the tax office or the pension fund, recorded as an expense (ADR 0080). |
+| Repeating amount | An allowance or a deduction that counts in someone's pay every month until it is stopped (ADR 0086). |
+| Untaxed part | How much of an allowance no income tax is taken from (ADR 0086). |
+| Bank account (of staff) | Where someone's pay goes. A new one waits for an owner to confirm it, and the old one stays in use until then (ADR 0086). |
+| Bank file | A month's approved pay to send through one bank, to download and give to it. Open until it is marked paid or cancelled (ADR 0086). |
 | Visit pack | A plan that allows a number of visits within its dates, such as 10 visits in 60 days. A visit is a day with a check-in that let the member in (ADR 0016). |
 | Opening hours | When a branch is open, by weekday, in the gym's time zone. A branch without any is always open. Check-ins outside them are turned away. A closing time earlier than the opening time means after midnight, such as Friday 18:00–02:00 (ADR 0037). |
 | Closure | Days a branch is closed, or open other hours, such as a holiday or repairs, with a reason. It overrides the weekly hours on those days, and members of the branch are told by push when it starts within 14 days (ADR 0037), again at 09:00 the day before, and when it is taken back. A closure marked every year comes back on the same Ethiopian date (ADR 0039). |
@@ -277,6 +281,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0083](adr/0083-admin-control.md) | Admin control: extras for one gym and their charge, full and support admins, the admin log, the platform's details, and figures for income, use and health |
 | [0084](adr/0084-admin-alerts-and-sms-limits.md) | Alerts to admins when something breaks, trying failed jobs again, and how many SMS each gym may send a month |
 | [0085](adr/0085-time-off-requests-and-shift-swaps.md) | Staff ask for time off and swap shifts, a manager approves, annual days left are counted, and unpaid leave is suggested in Staff pay |
+| [0086](adr/0086-pay-extras.md) | Pay amounts that repeat every month, bank accounts an owner confirms, and a file for each bank to pay staff with, so nobody is paid twice |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 

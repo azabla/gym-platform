@@ -72,6 +72,17 @@ enum ActivityAction: string
     case AdvanceCancelled = 'advance_cancelled';
     case PayTaxPaid = 'pay_tax_paid';
     case PayTaxUndone = 'pay_tax_undone';
+    case RepeatingAmountStarted = 'repeating_amount_started';
+    case RepeatingAmountChanged = 'repeating_amount_changed';
+    case RepeatingAmountStopped = 'repeating_amount_stopped';
+    case PayAccountEntered = 'pay_account_entered';
+    case PayAccountConfirmed = 'pay_account_confirmed';
+    case PayAccountRefused = 'pay_account_refused';
+    case PayAccountRemoved = 'pay_account_removed';
+    case BankFileMade = 'bank_file_made';
+    case BankFileDownloaded = 'bank_file_downloaded';
+    case BankFilePaid = 'bank_file_paid';
+    case BankFileCancelled = 'bank_file_cancelled';
 
     public function label(): string
     {
@@ -139,6 +150,17 @@ enum ActivityAction: string
             self::AdvanceCancelled => 'Salary advance cancelled',
             self::PayTaxPaid => 'Tax or pension paid over',
             self::PayTaxUndone => 'Tax or pension payment undone',
+            self::RepeatingAmountStarted => 'Repeating pay amount started',
+            self::RepeatingAmountChanged => 'Repeating pay amount changed',
+            self::RepeatingAmountStopped => 'Repeating pay amount stopped',
+            self::PayAccountEntered => 'Staff bank account entered',
+            self::PayAccountConfirmed => 'Staff bank account confirmed',
+            self::PayAccountRefused => 'Staff bank account refused',
+            self::PayAccountRemoved => 'Staff bank account removed',
+            self::BankFileMade => 'Bank file made',
+            self::BankFileDownloaded => 'Bank file downloaded',
+            self::BankFilePaid => 'Bank file marked paid',
+            self::BankFileCancelled => 'Bank file cancelled',
         };
     }
 
@@ -149,7 +171,7 @@ enum ActivityAction: string
      */
     public static function aboutStaffPay(): array
     {
-        return [self::PayTermsSet, self::PaySettingsSet, self::PayApproved, self::PaySentBack, self::PayPaid, self::PayPaymentUndone, self::AdvanceGiven, self::AdvanceCancelled, self::PayTaxPaid, self::PayTaxUndone];
+        return [self::PayTermsSet, self::PaySettingsSet, self::PayApproved, self::PaySentBack, self::PayPaid, self::PayPaymentUndone, self::AdvanceGiven, self::AdvanceCancelled, self::PayTaxPaid, self::PayTaxUndone, self::RepeatingAmountStarted, self::RepeatingAmountChanged, self::RepeatingAmountStopped, self::PayAccountEntered, self::PayAccountConfirmed, self::PayAccountRefused, self::PayAccountRemoved, self::BankFileMade, self::BankFileDownloaded, self::BankFilePaid, self::BankFileCancelled];
     }
 
     /**

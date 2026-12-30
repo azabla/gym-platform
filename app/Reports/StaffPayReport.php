@@ -36,8 +36,8 @@ final class StaffPayReport extends Report
     {
         return [
             'Staff member', 'Role', 'Paid', 'Rate',
-            'Salary', 'Hourly pay', 'Training sessions', 'Extra hours', 'Changes to the month before', 'Additions',
-            'Missed shifts', 'Late or gone early', 'Unpaid leave', 'Deductions', 'Advance taken back', 'Income tax', 'Pension',
+            'Salary', 'Hourly pay', 'Training sessions', 'Extra hours', 'Changes to the month before', 'Allowances', 'Additions',
+            'Missed shifts', 'Late or gone early', 'Unpaid leave', 'Repeating deductions', 'Deductions', 'Advance taken back', 'Income tax', 'Pension',
             'To pay', 'Gym\'s pension', 'Currency', 'Status', 'Paid on', 'Method', 'Reference',
         ];
     }

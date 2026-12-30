@@ -19,11 +19,16 @@ use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\BranchClosure;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Models\Staff;
+use App\Domains\Payroll\Enums\Bank;
 use App\Domains\Payroll\Enums\PayBasis;
 use App\Domains\Payroll\Enums\PayLineKind;
+use App\Domains\Payroll\Models\BankFile;
 use App\Domains\Payroll\Models\MonthPay;
+use App\Domains\Payroll\Models\PayAccount;
 use App\Domains\Payroll\Models\PaySettings;
 use App\Domains\Payroll\Models\PayTerms;
+use App\Domains\Payroll\Models\RepeatingAmount;
 use App\Domains\Payroll\Sheets\PaySheets;
 use App\Domains\PlatformBilling\Models\GymInvoice;
 use App\Domains\PlatformBilling\Models\GymSubscription;
@@ -33,11 +38,14 @@ use App\Domains\Shared\Money\Money;
 use App\Domains\Shifts\Models\ClockIn;
 use App\Domains\Shifts\Models\ClockInScreen;
 use App\Domains\Shifts\Models\Shift;
+use App\Filament\Staff\Pages\BankFiles;
 use App\Filament\Staff\Pages\MyEarnings;
 use App\Filament\Staff\Pages\MyPay;
+use App\Filament\Staff\Pages\PayAccounts;
 use App\Filament\Staff\Pages\StaffPay;
 use App\Filament\Staff\Pages\StaffPayMonth;
 use Carbon\CarbonImmutable;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Illuminate\Database\Eloquent\Model;
@@ -176,6 +184,8 @@ it('shows one person\'s pay for a month in Amharic', function () {
     PayTerms::setFor($this->staff, PayBasis::Monthly, Money::of('20,000'), $month, true, true, $this->staff);
     Shift::factory()->create(['staff_id' => $this->staff->id, 'branch_id' => $this->branch->id, 'day' => '2026-11-23', 'starts_at' => '2026-11-23 05:00', 'ends_at' => '2026-11-23 13:00']);
     MonthPay::addLine($this->staff, $month, PayLineKind::Deduction, Money::of('9,000'), 'የጠፋ ቁልፍ', false, $this->staff);
+    RepeatingAmount::start($this->staff, PayLineKind::Allowance, 'ትራንስፖርት', Money::of('1,000'), Money::of('600'), $month, null, $this->staff);
+    RepeatingAmount::start($this->staff, PayLineKind::RepeatingDeduction, 'ቁጠባ', Money::of('100'), Money::zero(), $month, $month->addMonth(), $this->staff);
 
     $page = Livewire::withQueryParams(['person' => $this->staff->id, 'month' => '2026-11'])->test(StaffPayMonth::class);
     expect($page->html())->toContain('የገቢ ግብር')
@@ -184,11 +194,52 @@ it('shows one person\'s pay for a month in Amharic', function () {
         ->and(latinWordsShownIn($page->unmountAction()->mountAction('setPay')->getMountedActionModalHtml()))->toBe([])
         ->and(latinWordsShownIn($page->unmountAction()->mountAction('giveAdvance')->getMountedActionModalHtml()))->toBe([]);
 
+    foreach (['startRepeating', 'changeRepeating', 'stopRepeating'] as $action) {
+        expect(latinWordsShownIn($page->unmountAction()->mountAction(TestAction::make($action)->schemaComponent('repeating'))->getMountedActionModalHtml()))->toBe([]);
+    }
+
     $pay = MonthPay::approve($this->staff, $month, app(PaySheets::class)->for($this->staff, $month, CarbonImmutable::now())->net(), true, $this->staff);
     $payslip = (string) $this->get(MyPay::payslipOf($pay))->assertOk()->getContent();
     expect($payslip)->toContain('የገቢ ግብር')
         ->and(latinWordsShownIn($payslip))->toBe([])
         ->and(latinWordsShownIn(Livewire::test(StaffPay::class)->html()))->toBe([]);
+});
+
+it('shows the bank accounts staff are paid to in Amharic', function () {
+    PayAccount::enter($this->staff, Bank::Awash, null, 'ሐና', '1111111111', $this->staff);
+    $accountant = Staff::factory()->for($this->gym)->create(['role' => StaffRole::Accountant, 'works_at_all_branches' => true]);
+    PayAccount::enter($accountant, Bank::Dashen, null, 'ሐና', '2222222222', $accountant);
+
+    $page = Livewire::test(PayAccounts::class);
+    expect($page->html())->toContain('አዋሽ ባንክ')->and(latinWordsShownIn($page->html()))->toBe([]);
+
+    foreach (['confirm', 'refuse', 'enterPayAccount'] as $action) {
+        expect(latinWordsShownIn($page->mountTableAction($action, $accountant)->getMountedActionModalHtml()))->toBe([]);
+        $page->unmountAction();
+    }
+
+    expect(latinWordsShownIn(Livewire::test(MyPay::class)->html()))->toBe([]);
+});
+
+it('shows the files to pay staff through a bank in Amharic', function () {
+    $month = CarbonImmutable::parse('2026-11-01');
+    PayTerms::setFor($this->staff, PayBasis::Monthly, Money::of('20,000'), $month, false, false, $this->staff);
+    PayAccount::enter($this->staff, Bank::Awash, null, 'ሐና', '1111111111', $this->staff);
+    MonthPay::approve($this->staff, $month, Money::of('20,000'), false, $this->staff);
+
+    $page = Livewire::withQueryParams(['filters' => ['month' => ['value' => '2026-11']]])->test(StaffPay::class);
+    expect(latinWordsShownIn($page->mountAction('makeBankFiles')->getMountedActionModalHtml()))->toBe([]);
+    $file = BankFile::makeAll($this->gym, $month, $this->staff)[0];
+
+    $files = Livewire::test(BankFiles::class);
+    expect($files->html())->toContain('አዋሽ ባንክ')->and(latinWordsShownIn($files->html()))->toBe([]);
+
+    foreach (['people', 'csv', 'markFilePaid', 'cancelFile'] as $action) {
+        expect(latinWordsShownIn($files->mountTableAction($action, $file)->getMountedActionModalHtml()))->toBe([]);
+        $files->unmountAction();
+    }
+
+    expect(latinWordsShownIn(Livewire::withQueryParams(['person' => $this->staff->id, 'month' => '2026-11'])->test(StaffPayMonth::class)->html()))->toBe([]);
 });
 
 it('shows every custom page and widget in Amharic', function () {

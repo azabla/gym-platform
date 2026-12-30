@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Support;
 
+use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Payroll\Enums\PayBasis;
 use App\Domains\Payroll\Enums\PayLineKind;
+use App\Domains\Payroll\Models\PayTerms;
 use App\Domains\Shared\Money\Money;
 
 /**
@@ -50,8 +52,29 @@ final class PayText
             PayLineKind::Advance => __(':left was left to take back', ['left' => $money('left_minor')]),
             PayLineKind::IncomeTax => __('On :amount', ['amount' => $money('on_minor')]),
             PayLineKind::Pension => __(':percent% of :amount', ['percent' => $number('percent'), 'amount' => $money('on_minor')]),
-            PayLineKind::Addition, PayLineKind::Deduction => null,
+            PayLineKind::Allowance => implode(' · ', array_filter([
+                $number('days') === $number('of_days') ? null : __(':days of the month\'s :of_days days', ['days' => $number('days'), 'of_days' => $number('of_days')]),
+                $number('untaxed_minor') === 0 ? null : __(':amount untaxed', ['amount' => $money('untaxed_minor')]),
+            ])) ?: null,
+            PayLineKind::Addition, PayLineKind::RepeatingDeduction, PayLineKind::Deduction => null,
         };
+    }
+
+    /**
+     * The first days pay may change on, as "2026-12-01" => "Dec 2026".
+     *
+     * @return array<string, string>
+     */
+    public static function monthsToStart(): array
+    {
+        $gym = app(CurrentOrganization::class)->get();
+        $options = [];
+
+        for ($month = PayTerms::earliestStart($gym); $month->lessThanOrEqualTo(PayTerms::latestStart($gym)); $month = $month->addMonth()) {
+            $options[$month->toDateString()] = Dates::month($month);
+        }
+
+        return $options;
     }
 
     /**

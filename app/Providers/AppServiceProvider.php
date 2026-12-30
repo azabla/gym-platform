@@ -53,8 +53,10 @@ use App\Domains\Organizations\Trainers\TrainerCalendar;
 use App\Domains\Organizations\Trainers\TrainersTimeOff;
 use App\Domains\Organizations\Trainers\TrainerWeeks;
 use App\Domains\Payroll\Models\AuthorityPayment;
+use App\Domains\Payroll\Models\BankFile;
 use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Models\PaySettings;
+use App\Domains\Payroll\Models\RepeatingAmount;
 use App\Domains\Payroll\Models\SalaryAdvance;
 use App\Domains\PlatformBilling\PackageOfSubscription;
 use App\Domains\Shared\PhoneNumber\Exceptions\InvalidPhoneNumber;
@@ -314,6 +316,8 @@ class AppServiceProvider extends ServiceProvider
             'pay_settings' => PaySettings::class,
             'month_pay' => MonthPay::class,
             'salary_advance' => SalaryAdvance::class,
+            'repeating_amount' => RepeatingAmount::class,
+            'bank_file' => BankFile::class,
             'authority_payment' => AuthorityPayment::class,
         ]);
     }
