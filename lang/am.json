@@ -2970,5 +2970,7 @@
     "No colleague could take this shift: they are off or work then.": "ይህን ፈረቃ ሊወስድ የሚችል ባልደረባ የለም፦ እረፍት ላይ ናቸው ወይም በዚያ ሰዓት ይሰራሉ።",
     "Take it": "ውሰደው",
     "Offered to everyone": "ለሁሉም የቀረበ",
-    "Offer it to everyone: the first to agree gets it": "ለሁሉም አቅርብ፦ መጀመሪያ የተስማማው ያገኘዋል"
+    "Offer it to everyone: the first to agree gets it": "ለሁሉም አቅርብ፦ መጀመሪያ የተስማማው ያገኘዋል",
+    "{1} 1 day, :time|[2,*] :count days, :time": "{1} 1 ቀን፣ :time|[2,*] :count ቀን፣ :time",
+    "unpaid leave :change": "ያለ ክፍያ ፈቃድ :change"
 }

@@ -45,6 +45,7 @@ final class PayText
             PayLineKind::ExtraHours => __(':time past their shifts, at :percent% of an hour\'s pay', ['time' => $time('minutes'), 'percent' => $number('percent')]),
             PayLineKind::Missed => trans_choice('{1} 1 shift, :time|[2,*] :count shifts, :time', $number('shifts'), ['time' => $time('minutes')]),
             PayLineKind::Late => trans_choice('{1} Once, :time|[2,*] :count times, :time in all', $number('times'), ['time' => $time('minutes')]),
+            PayLineKind::Unpaid => trans_choice('{1} 1 day, :time|[2,*] :count days, :time', $number('days'), ['time' => $time('minutes')]),
             PayLineKind::Carried => self::changes($details),
             PayLineKind::Advance => __(':left was left to take back', ['left' => $money('left_minor')]),
             PayLineKind::IncomeTax => __('On :amount', ['amount' => $money('on_minor')]),
@@ -68,6 +69,7 @@ final class PayText
             ($details['extra_minutes'] ?? 0) === 0 ? null : __('extra hours :change', ['change' => $time('extra_minutes')]),
             ($details['missed_minutes'] ?? 0) === 0 ? null : __('missed shifts :change', ['change' => $time('missed_minutes')]),
             ($details['late_minutes'] ?? 0) === 0 ? null : __('late or gone early :change', ['change' => $time('late_minutes')]),
+            ($details['unpaid_minutes'] ?? 0) === 0 ? null : __('unpaid leave :change', ['change' => $time('unpaid_minutes')]),
         ]);
         $month = Dates::month((string) ($details['month'] ?? 'now'));
 

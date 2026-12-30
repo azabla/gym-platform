@@ -116,8 +116,9 @@ final class Rota
     /**
      * The days the staff member works from the first to the last, leaving out
      * days off, with how many minutes: what a day of leave takes (ADR 0085).
-     * A day changed by hand counts as it was set. Someone with no week set
-     * works every day but Sunday, for no known minutes.
+     * A day changed by hand, or whose shifts have started, counts as it was;
+     * the others follow their week now. Someone with no week set works every
+     * day but Sunday, for no known minutes.
      *
      * @return array<string, int>
      */
@@ -139,11 +140,11 @@ final class Rota
             $minutes[$plan['day']] = ($minutes[$plan['day']] ?? 0) + (int) $plan['starts_at']->diffInMinutes($plan['ends_at']);
         }
 
-        $changedDays = Shift::query()->where('staff_id', $staff->id)->onDays($firstDay, $lastDay)->get()
+        $daysAsMade = Shift::query()->where('staff_id', $staff->id)->onDays($firstDay, $lastDay)->get()
             ->groupBy(fn (Shift $shift): string => $shift->day->toDateString())
-            ->filter(fn (Collection $shifts): bool => $shifts->contains(fn (Shift $shift): bool => $shift->changed_at !== null));
+            ->filter(fn (Collection $shifts): bool => $shifts->contains(fn (Shift $shift): bool => $shift->changed_at !== null || $shift->hasStarted(CarbonImmutable::now())));
 
-        foreach ($changedDays as $day => $shifts) {
+        foreach ($daysAsMade as $day => $shifts) {
             unset($minutes[$day]);
             $worked = $shifts->filter(fn (Shift $shift): bool => $shift->taken_off_at === null || $shift->staff_time_off_id !== null);
 

@@ -146,8 +146,8 @@ final class PaySheets
     }
 
     /**
-     * What the hours suggest for a salary: missed shifts and late minutes
-     * taken off, and extra hours added. An hourly rate is already paid for
+     * What the hours suggest for a salary: missed shifts, late minutes and
+     * unpaid leave taken off, and extra hours added. An hourly rate is already paid for
      * the hours worked and no others.
      *
      * @return list<Suggestion>
@@ -167,6 +167,7 @@ final class PaySheets
             new Suggestion(PayLineKind::ExtraHours, $salary->share($hours->extraMinutes, $hours->rotaMinutes)->percentage($extraPercent * 100), ['minutes' => $hours->extraMinutes, 'percent' => $extraPercent, ...$rota]),
             new Suggestion(PayLineKind::Missed, $salary->share(min($hours->missedMinutes, $hours->rotaMinutes), $hours->rotaMinutes)->negate(), ['shifts' => $hours->missedShifts, 'minutes' => $hours->missedMinutes, ...$rota]),
             new Suggestion(PayLineKind::Late, $salary->share(min($hours->lateOrEarlyMinutes, $hours->rotaMinutes), $hours->rotaMinutes)->negate(), ['times' => $hours->timesLateOrEarly, 'minutes' => $hours->lateOrEarlyMinutes, ...$rota]),
+            new Suggestion(PayLineKind::Unpaid, $salary->share(min($hours->unpaidMinutes, $hours->rotaMinutes), $hours->rotaMinutes)->negate(), ['days' => $hours->unpaidDays, 'minutes' => $hours->unpaidMinutes, ...$rota]),
         ];
     }
 
@@ -196,6 +197,7 @@ final class PaySheets
                 [PayLineKind::ExtraHours, 'extra_minutes', $now->hours->extraMinutes - $then->hours->extraMinutes, $extraPercent],
                 [PayLineKind::Missed, 'missed_minutes', $now->hours->missedMinutes - $then->hours->missedMinutes, -100],
                 [PayLineKind::Late, 'late_minutes', $now->hours->lateOrEarlyMinutes - $then->hours->lateOrEarlyMinutes, -100],
+                [PayLineKind::Unpaid, 'unpaid_minutes', $now->hours->unpaidMinutes - $then->hours->unpaidMinutes, -100],
             ];
 
             foreach ($changes as [$kind, $detail, $minutes, $percent]) {
@@ -351,13 +353,13 @@ final class PaySheets
 
     /**
      * How much of the line is for the person's normal hours: their salary or
-     * hourly pay, less what they missed. Of what was carried from the month
+     * hourly pay, less what they missed or had off unpaid. Of what was carried from the month
      * before, the part that was, and no more than was counted of it.
      */
     private static function forNormalHours(SheetLine $line): Money
     {
         if ($line->kind !== PayLineKind::Carried) {
-            return in_array($line->kind, [PayLineKind::Salary, PayLineKind::Hours, PayLineKind::Missed, PayLineKind::Late], true) ? $line->amount : Money::zero();
+            return in_array($line->kind, [PayLineKind::Salary, PayLineKind::Hours, PayLineKind::Missed, PayLineKind::Late, PayLineKind::Unpaid], true) ? $line->amount : Money::zero();
         }
 
         $normal = (int) ($line->details['normal_minor'] ?? 0);
