@@ -156,6 +156,8 @@ class LeaveRequest extends Model
                 'answer_note' => self::tidy($note),
             ])->save();
 
+            $this->unsetRelations();
+
             LeaveAnswered::dispatch($this);
         });
     }

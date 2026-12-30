@@ -2945,7 +2945,7 @@
     "Swap waits for :name": "የፈረቃ ቅያሬው የ:nameን ምላሽ ይጠብቃል",
     "Swap": "ተቀያየር",
     "Swap this shift": "ይህን ፈረቃ ተቀያየር",
-    "It stays yours until your colleague agrees and an owner or manager approves.": "ባልደረባዎ እስኪስማሙና ባለቤት ወይም ስራ አስኪያጅ እስኪያጸድቅ ድረስ የእርስዎ ሆኖ ይቆያል።",
+    ":shift. It stays yours until your colleague agrees and an owner or manager approves.": ":shift። ባልደረባዎ እስኪስማሙና ባለቤት ወይም ስራ አስኪያጅ እስኪያጸድቅ ድረስ የእርስዎ ሆኖ ይቆያል።",
     "How": "እንዴት",
     "A colleague takes it": "ባልደረባ ይውሰደው",
     "Exchange it for one of theirs": "ከእነሱ ፈረቃ ጋር ተቀያየር",
@@ -2972,5 +2972,7 @@
     "Offered to everyone": "ለሁሉም የቀረበ",
     "Offer it to everyone: the first to agree gets it": "ለሁሉም አቅርብ፦ መጀመሪያ የተስማማው ያገኘዋል",
     "{1} 1 day, :time|[2,*] :count days, :time": "{1} 1 ቀን፣ :time|[2,*] :count ቀን፣ :time",
-    "unpaid leave :change": "ያለ ክፍያ ፈቃድ :change"
+    "unpaid leave :change": "ያለ ክፍያ ፈቃድ :change",
+    "What it means": "ምን ማለት እንደሆነ",
+    "What it takes": "ምን ይወስዳል"
 }

@@ -159,7 +159,7 @@ class ShiftRequests extends Page implements HasTable
             ->modalSubmitActionLabel(__('Approve'))
             ->visible(fn (LeaveRequest $record): bool => $this->mayAnswer($record))
             ->schema([
-                TextEntry::make('facts')
+                TextEntry::make('facts')->label(__('What it means'))
                     ->hiddenLabel()
                     ->listWithLineBreaks()
                     ->state(fn (LeaveRequest $record): array => LeaveTexts::forWhoeverAnswers($record)),

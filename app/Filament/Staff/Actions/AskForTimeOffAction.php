@@ -69,7 +69,7 @@ class AskForTimeOffAction extends Action
                 ]),
                 TextInput::make('reason')->label(__('Reason'))->maxLength(200)->placeholder(__('Sick, holiday'))
                     ->helperText(__('Only owners and managers see it.')),
-                TextEntry::make('what_it_takes')
+                TextEntry::make('what_it_takes')->label(__('What it takes'))
                     ->hiddenLabel()
                     ->listWithLineBreaks()
                     ->color('gray')

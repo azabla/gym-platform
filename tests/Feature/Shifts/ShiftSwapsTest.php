@@ -261,9 +261,12 @@ it('offers a shift to everyone who could take it, and gives it to the first', fu
     Sanctum::actingAs($bole->user);
     $this->postJson(($this->to)('shift-swaps.accept', shift_swap: $id))->assertForbidden();
 
-    // Both open it; Liya is first.
+    // Both open it; Liya is first, and Hana is told who it was.
     $selams = ShiftSwap::query()->findOrFail($id);
-    ShiftSwap::query()->findOrFail($id)->accept($liya, CarbonImmutable::now());
+    Notification::fake();
+    Sanctum::actingAs($liya->user);
+    $this->postJson(($this->to)('shift-swaps.accept', shift_swap: $id))->assertOk()->assertJsonPath('data.colleague.name', 'Liya');
+    expect(Notification::sent($this->hana, ShiftSwapNews::class)->sole()->toArray($this->hana)['details']['colleague'])->toBe('Liya');
     expect(fn () => $selams->accept($this->selam, CarbonImmutable::now()))->toThrow(ShiftRefused::class);
     Sanctum::actingAs($this->selam->user);
     $this->getJson(($this->to)('shift-swaps.index'))->assertOk()->assertJsonCount(0, 'data');

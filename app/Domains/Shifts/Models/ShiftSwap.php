@@ -292,6 +292,8 @@ class ShiftSwap extends Model
 
             $before = $this->status;
             $this->forceFill([...($carryOut === null ? [] : $carryOut()), 'status' => $to])->save();
+            // Who took an offer, or answered, may have been looked up before as nobody.
+            $this->unsetRelations();
 
             SwapMoved::dispatch($this, $to, $before);
         });

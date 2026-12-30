@@ -85,6 +85,7 @@ class SwapsTable extends TableWidget
             ->recordActions([
                 $this->answerAction('accept', __('Agree'), Heroicon::OutlinedCheck, 'success', 'acceptSwap', [SwapStatus::Asked])
                     ->label(fn (ShiftSwap $record): string => $record->is_for_everyone ? __('Take it') : __('Agree'))
+                    ->modalSubmitActionLabel(fn (ShiftSwap $record): string => $record->is_for_everyone ? __('Take it') : __('Agree'))
                     ->modalDescription(__('An owner or manager approves it next. Until then nothing changes.'))
                     ->action(fn (ShiftSwap $record, Action $action) => $this->answer($action, fn () => $record->accept(app(CurrentStaff::class)->get(), CarbonImmutable::now()), __('Agreed. It waits for approval now.'))),
                 $this->answerAction('decline', __('Decline'), Heroicon::OutlinedXMark, 'danger', 'declineSwap', SwapStatus::OPEN)
@@ -93,7 +94,7 @@ class SwapsTable extends TableWidget
                 $this->answerAction('approve', __('Approve'), Heroicon::OutlinedCheck, 'success', 'approveSwap', [SwapStatus::Accepted])
                     ->modalDescription(__('The rota changes, and both are told.'))
                     ->schema([
-                        TextEntry::make('changes')->hiddenLabel()->listWithLineBreaks()->state(fn (ShiftSwap $record): array => SwapTexts::whatChanges($record, $timezone)),
+                        TextEntry::make('changes')->label(__('What changes'))->hiddenLabel()->listWithLineBreaks()->state(fn (ShiftSwap $record): array => SwapTexts::whatChanges($record, $timezone)),
                     ])
                     ->action(fn (ShiftSwap $record, Action $action) => $this->answer($action, fn () => $record->approve(app(CurrentStaff::class)->get(), CarbonImmutable::now()), __('Approved. They are told.'))),
                 $this->answerAction('refuse', __('Refuse'), Heroicon::OutlinedXMark, 'danger', 'approveSwap', [SwapStatus::Accepted])

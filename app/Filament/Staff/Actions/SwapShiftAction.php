@@ -43,7 +43,7 @@ class SwapShiftAction extends Action
             ->modalIcon(Heroicon::OutlinedArrowsRightLeft)
             ->modalWidth(Width::Large)
             ->modalHeading(__('Swap this shift'))
-            ->modalDescription(fn (Shift $record): string => SwapTexts::shift($record, self::timezone()).'. '.__('It stays yours until your colleague agrees and an owner or manager approves.'))
+            ->modalDescription(fn (Shift $record): string => __(':shift. It stays yours until your colleague agrees and an owner or manager approves.', ['shift' => SwapTexts::shift($record, self::timezone())]))
             ->modalSubmitActionLabel(__('Ask'))
             ->visible(fn (Shift $record): bool => ! $record->hasStarted(CarbonImmutable::now()) && Gate::allows('askToSwap', [ShiftSwap::class, $record]))
             ->schema([
@@ -65,7 +65,7 @@ class SwapShiftAction extends Action
                         ? ShiftSwap::colleaguesOf($record)
                         : ShiftSwap::whoCouldTake($record, CarbonImmutable::now())))
                     ->afterStateUpdated(fn (Set $set): mixed => $set('back_shift_id', null))
-                    ->helperText(__('Those with the same role at this branch who aren\'t off or working then.')),
+                    ->helperText(fn (Get $get): ?string => self::isExchange($get) ? null : __('Those with the same role at this branch who aren\'t off or working then.')),
                 Select::make('back_shift_id')->label(__('For their shift'))
                     ->native(false)
                     ->required()
