@@ -17,10 +17,13 @@ enum PayLineKind: string
     case ExtraHours = 'extra_hours';
     // What changed in the month before after it was approved; may go either way.
     case Carried = 'carried';
+    // What repeats every month until it is stopped (ADR 0086).
+    case Allowance = 'allowance';
     case Addition = 'addition';
     case Missed = 'missed';
     case Late = 'late';
     case Unpaid = 'unpaid';
+    case RepeatingDeduction = 'repeating_deduction';
     case Deduction = 'deduction';
     case Advance = 'advance';
     case IncomeTax = 'income_tax';
@@ -34,10 +37,12 @@ enum PayLineKind: string
             self::Sessions => 'Training sessions',
             self::ExtraHours => 'Extra hours',
             self::Carried => 'Changes to the month before',
+            self::Allowance => 'Allowance',
             self::Addition => 'Addition',
             self::Missed => 'Missed shifts',
             self::Late => 'Late or gone early',
             self::Unpaid => 'Unpaid leave',
+            self::RepeatingDeduction => 'Repeating deduction',
             self::Deduction => 'Deduction',
             self::Advance => 'Advance taken back',
             self::IncomeTax => 'Income tax',
@@ -59,6 +64,15 @@ enum PayLineKind: string
     public function isTyped(): bool
     {
         return $this === self::Addition || $this === self::Deduction;
+    }
+
+    /**
+     * Whether it counts by itself every month until it is stopped; there may
+     * be several (ADR 0086).
+     */
+    public function isRepeating(): bool
+    {
+        return $this === self::Allowance || $this === self::RepeatingDeduction;
     }
 
     /**

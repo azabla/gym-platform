@@ -25,4 +25,13 @@ final readonly class SheetLine
         public ?string $note = null,
         public ?int $id = null,
     ) {}
+
+    /**
+     * How much of it income tax is on: all or none, but for an allowance with
+     * a part that isn't taxed (ADR 0086).
+     */
+    public function taxed(): Money
+    {
+        return $this->isTaxed ? $this->amount->subtract(Money::ofMinor((int) ($this->details['untaxed_minor'] ?? 0))) : Money::zero();
+    }
 }

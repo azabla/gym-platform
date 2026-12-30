@@ -31,6 +31,7 @@ use App\Domains\Payroll\Models\AuthorityPayment;
 use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Models\PaySettings;
 use App\Domains\Payroll\Models\PayTerms;
+use App\Domains\Payroll\Models\RepeatingAmount;
 use App\Domains\Payroll\Models\SalaryAdvance;
 use App\Domains\Shifts\Models\ClockIn;
 use App\Domains\Shifts\Models\ClockInScreen;
@@ -102,6 +103,7 @@ final class PackageAbilities
             MonthPay::class => self::of([Feature::StaffPay], ['seePay', 'seePayOf', 'seeOwnPay', 'seePayslip'], ['changePaySettings'], ['setPay', 'payPerson', 'payAuthorities', 'approvePay']),
             PayTerms::class => self::of([Feature::StaffPay], ['seePay', 'seePayOf', 'seeOwnPay', 'seePayslip'], ['changePaySettings'], ['setPay', 'payPerson', 'payAuthorities', 'approvePay']),
             SalaryAdvance::class => self::of([Feature::StaffPay], ['seePay', 'seePayOf', 'seeOwnPay', 'seePayslip'], ['changePaySettings'], ['setPay', 'payPerson', 'payAuthorities', 'approvePay']),
+            RepeatingAmount::class => self::of([Feature::StaffPay], ['seePay', 'seePayOf', 'seeOwnPay', 'seePayslip'], ['changePaySettings'], ['setPay', 'payPerson', 'payAuthorities', 'approvePay']),
             PaySettings::class => self::of([Feature::StaffPay], ['seePay', 'seePayOf', 'seeOwnPay', 'seePayslip'], ['changePaySettings'], ['setPay', 'payPerson', 'payAuthorities', 'approvePay']),
             AuthorityPayment::class => self::of([Feature::StaffPay], ['seePay', 'seePayOf', 'seeOwnPay', 'seePayslip'], ['changePaySettings'], ['setPay', 'payPerson', 'payAuthorities', 'approvePay']),
 

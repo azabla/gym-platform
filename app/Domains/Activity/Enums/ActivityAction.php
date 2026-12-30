@@ -72,6 +72,9 @@ enum ActivityAction: string
     case AdvanceCancelled = 'advance_cancelled';
     case PayTaxPaid = 'pay_tax_paid';
     case PayTaxUndone = 'pay_tax_undone';
+    case RepeatingAmountStarted = 'repeating_amount_started';
+    case RepeatingAmountChanged = 'repeating_amount_changed';
+    case RepeatingAmountStopped = 'repeating_amount_stopped';
 
     public function label(): string
     {
@@ -139,6 +142,9 @@ enum ActivityAction: string
             self::AdvanceCancelled => 'Salary advance cancelled',
             self::PayTaxPaid => 'Tax or pension paid over',
             self::PayTaxUndone => 'Tax or pension payment undone',
+            self::RepeatingAmountStarted => 'Repeating pay amount started',
+            self::RepeatingAmountChanged => 'Repeating pay amount changed',
+            self::RepeatingAmountStopped => 'Repeating pay amount stopped',
         };
     }
 
@@ -149,7 +155,7 @@ enum ActivityAction: string
      */
     public static function aboutStaffPay(): array
     {
-        return [self::PayTermsSet, self::PaySettingsSet, self::PayApproved, self::PaySentBack, self::PayPaid, self::PayPaymentUndone, self::AdvanceGiven, self::AdvanceCancelled, self::PayTaxPaid, self::PayTaxUndone];
+        return [self::PayTermsSet, self::PaySettingsSet, self::PayApproved, self::PaySentBack, self::PayPaid, self::PayPaymentUndone, self::AdvanceGiven, self::AdvanceCancelled, self::PayTaxPaid, self::PayTaxUndone, self::RepeatingAmountStarted, self::RepeatingAmountChanged, self::RepeatingAmountStopped];
     }
 
     /**

@@ -50,7 +50,11 @@ final class PayText
             PayLineKind::Advance => __(':left was left to take back', ['left' => $money('left_minor')]),
             PayLineKind::IncomeTax => __('On :amount', ['amount' => $money('on_minor')]),
             PayLineKind::Pension => __(':percent% of :amount', ['percent' => $number('percent'), 'amount' => $money('on_minor')]),
-            PayLineKind::Addition, PayLineKind::Deduction => null,
+            PayLineKind::Allowance => implode(' · ', array_filter([
+                $number('days') === $number('of_days') ? null : __(':days of the month\'s :of_days days', ['days' => $number('days'), 'of_days' => $number('of_days')]),
+                $number('untaxed_minor') === 0 ? null : __(':amount untaxed', ['amount' => $money('untaxed_minor')]),
+            ])) ?: null,
+            PayLineKind::Addition, PayLineKind::RepeatingDeduction, PayLineKind::Deduction => null,
         };
     }
 

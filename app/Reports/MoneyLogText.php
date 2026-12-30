@@ -9,6 +9,7 @@ use App\Domains\Billing\Enums\StaffPayExpense;
 use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Rules\GymRule;
 use App\Domains\Payroll\Enums\PayBasis;
+use App\Domains\Payroll\Enums\PayLineKind;
 use App\Domains\Shared\Dates\ReadableDate;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -49,6 +50,9 @@ final class MoneyLogText
         $date = fn (string $key): string => $text($key) === '' ? '' : ReadableDate::short(CarbonImmutable::parse($text($key)), app()->getLocale());
         $staffPay = fn (): string => __(StaffPayExpense::tryFrom($text('kind'))?->label() ?? '');
         $month = fn (): string => ReadableDate::month(CarbonImmutable::parse($text('month')), app()->getLocale());
+        $aMonth = fn (string $key): string => ReadableDate::month(CarbonImmutable::parse($text($key)), app()->getLocale());
+        $way = fn (): string => $text('kind') === PayLineKind::Allowance->value ? __('added') : __('taken off');
+        $untaxed = fn (): string => $text('untaxed') === '' ? '' : ' '.__('(:amount of it untaxed)', ['amount' => $text('untaxed')]);
         $method = fn (): string => self::methodName($text('method'));
         $repeats = fn (): string => $text('frequency') === 'weekly'
             ? __('every :weekday', ['weekday' => ReadableDate::weekday((int) $text('day'), app()->getLocale())])
@@ -165,6 +169,16 @@ final class MoneyLogText
             ActivityAction::AdvanceCancelled => __('Advance of :amount to :person cancelled: :reason', ['amount' => $text('amount'), 'person' => $text('person'), 'reason' => $text('reason')]),
             ActivityAction::PayTaxPaid => __(':what for :month paid over: :amount by :method, on :paid_on', ['what' => $staffPay(), 'month' => $month(), 'amount' => $text('amount'), 'method' => $method(), 'paid_on' => $date('paid_on')]),
             ActivityAction::PayTaxUndone => __(':what of :amount for :month no longer recorded as paid over: :reason', ['what' => $staffPay(), 'amount' => $text('amount'), 'month' => $month(), 'reason' => $text('reason')]),
+            ActivityAction::RepeatingAmountStarted => __(':person: :name, :amount :way every month from :month', ['person' => $text('person'), 'name' => $text('name'), 'amount' => $text('amount'), 'way' => $way(), 'month' => $aMonth('first_month')])
+                .($text('last_month') === '' ? '' : ' '.__('until :month', ['month' => $aMonth('last_month')]))
+                .$untaxed(),
+            ActivityAction::RepeatingAmountChanged => __(':person: :name from :month: :amount every month, was :was', ['person' => $text('person'), 'name' => $text('name'), 'month' => $aMonth('first_month'), 'amount' => $text('amount'), 'was' => $text('was')])
+                .$untaxed(),
+            ActivityAction::RepeatingAmountStopped => match (true) {
+                ($details['taken_away'] ?? false) === true => __(':person: :name of :amount every month taken away', ['person' => $text('person'), 'name' => $text('name'), 'amount' => $text('amount')]),
+                $text('last_month') === '' => __(':person: :name of :amount carries on every month', ['person' => $text('person'), 'name' => $text('name'), 'amount' => $text('amount')]),
+                default => __(':person: :name of :amount stops after :month', ['person' => $text('person'), 'name' => $text('name'), 'amount' => $text('amount'), 'month' => $aMonth('last_month')]),
+            },
         };
 
         return ($details['backdated'] ?? false) === true ? $line.' · '.__('backdated') : $line;

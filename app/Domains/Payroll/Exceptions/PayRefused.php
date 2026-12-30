@@ -76,6 +76,26 @@ final class PayRefused extends DomainException
         return new self(__('A month this would change is approved already. Start from a later one, or have it sent back first.'), 'starts_on');
     }
 
+    public static function noName(): self
+    {
+        return new self(__('Say what it is for.'), 'name');
+    }
+
+    public static function untaxedMoreThanTheAmount(): self
+    {
+        return new self(__('The untaxed part can\'t be more than the amount.'), 'untaxed');
+    }
+
+    public static function endsBeforeItStarts(): self
+    {
+        return new self(__('Its last month can\'t be before its first.'), 'last_month');
+    }
+
+    public static function notRunningThen(): self
+    {
+        return new self(__('It doesn\'t count in that month.'), 'month');
+    }
+
     public static function notPaidHere(): self
     {
         return new self(__('This person isn\'t paid here that month. Set their pay first.'), 'staff_id');
