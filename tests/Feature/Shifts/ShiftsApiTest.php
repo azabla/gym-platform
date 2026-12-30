@@ -54,7 +54,7 @@ it('gives a week of the rota with how each shift stands and who is off', functio
     expect($hana['minutes'])->toBe(960)
         ->and(array_column($hana['shifts'], 'state'))->toBe(['worked', 'missed'])
         ->and($hana['shifts'][0])->toMatchArray(['id' => $worked->id, 'starts_at' => '2026-12-07T06:00:00+03:00', 'came_at' => '2026-12-07T06:25:00+03:00', 'minutes_late' => 25])
-        ->and($hana['time_off'])->toBe([['id' => $timeOff->id, 'starts_on' => '2026-12-11', 'ends_on' => '2026-12-12', 'reason' => 'Wedding']]);
+        ->and($hana['time_off'])->toBe([['id' => $timeOff->id, 'starts_on' => '2026-12-11', 'ends_on' => '2026-12-12', 'reason' => 'Wedding', 'kind' => 'other']]);
 
     $this->getJson(($this->to)('rota.index', ['branch_id' => $this->bole->id]))->assertJsonValidationErrorFor('branch_id');
 
@@ -101,8 +101,8 @@ it('gives time off and removes it, and a manager can\'t excuse their own days go
     $manager = actingAsStaff($this->gym, StaffRole::Manager, $this->main);
     ($this->shift)('2026-12-08', '06:00', '14:00');
 
-    $timeOff = $this->postJson(($this->to)('staff.time-off.store', ['staff' => $this->hana->id]), ['starts_on' => '2026-12-08', 'ends_on' => '2026-12-10', 'reason' => 'Sick'])
-        ->assertCreated()->assertJsonPath('data.reason', 'Sick');
+    $timeOff = $this->postJson(($this->to)('staff.time-off.store', ['staff' => $this->hana->id]), ['starts_on' => '2026-12-08', 'ends_on' => '2026-12-10', 'reason' => 'Sick', 'kind' => 'sick'])
+        ->assertCreated()->assertJsonPath('data.reason', 'Sick')->assertJsonPath('data.kind', 'sick');
     expect(Shift::query()->where('staff_id', $this->hana->id)->onTheRota()->count())->toBe(0);
     $this->deleteJson(($this->to)('staff-time-off.destroy', ['time_off' => $timeOff->json('data.id')]))->assertNoContent();
     expect(Shift::query()->where('staff_id', $this->hana->id)->onTheRota()->count())->toBe(1);

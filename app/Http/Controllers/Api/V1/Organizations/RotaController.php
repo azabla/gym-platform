@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Organizations;
 
 use App\Domains\Identity\Models\User;
+use App\Domains\Organizations\Enums\LeaveKind;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
@@ -62,7 +63,7 @@ class RotaController extends Controller
             ->with('user')
             ->orderBy(User::query()->select('name')->whereColumn('users.id', 'staff.user_id'))
             ->get();
-        $shifts = Shift::query()->with('branch')
+        $shifts = Shift::query()->with(['branch', 'swappedWith.user'])
             ->onDays($monday, $sunday)
             ->whereIn('branch_id', $chosen ?? $theirBranchIds)
             ->orderBy('starts_at')
@@ -70,7 +71,7 @@ class RotaController extends Controller
             ->toBase();
         $standings = ShiftStandings::of($gym, $shifts, CarbonImmutable::now());
         $shiftsBy = $shifts->groupBy('staff_id');
-        $timeOffBy = $this->timeOffIn($monday, $sunday);
+        $timeOffBy = $this->timeOffIn($monday, $sunday, $people->toBase());
 
         return response()->json([
             'starts_on' => $monday->toDateString(),
@@ -100,7 +101,7 @@ class RotaController extends Controller
             'to' => ['nullable', 'date_format:Y-m-d', Rule::when($request->filled('from'), 'after_or_equal:from')],
         ]);
 
-        $shifts = Shift::query()->with('branch')
+        $shifts = Shift::query()->with(['branch', 'swappedWith.user'])
             ->where('staff_id', $this->currentStaff->get()->id)
             ->onTheRota()
             ->onDays($this->dayIn($request, 'from') ?? $gym->today(), $this->dayIn($request, 'to') ?? Rota::lastDay($gym))
@@ -172,7 +173,7 @@ class RotaController extends Controller
         $windows = array_map(self::windowIn(...), array_values((array) $request->input('shifts')));
         Shift::setDay($staff, $day, $windows, $request->input('note'), $this->currentStaff->get(), CarbonImmutable::now());
 
-        $shifts = Shift::query()->with('branch')->where('staff_id', $staff->id)->onTheRota()->onDays($day, $day)->orderBy('starts_at')->get()->toBase();
+        $shifts = Shift::query()->with(['branch', 'swappedWith.user'])->where('staff_id', $staff->id)->onTheRota()->onDays($day, $day)->orderBy('starts_at')->get()->toBase();
         $standings = ShiftStandings::of($gym, $shifts, CarbonImmutable::now());
 
         return response()->json([
@@ -182,7 +183,8 @@ class RotaController extends Controller
 
     /**
      * Give the person days off, `starts_on` to `ends_on`, both included,
-     * with an optional `reason` only owners and managers see. Their shifts
+     * with a `kind` (annual, sick, unpaid or other, which it is when left
+     * out) and an optional `reason`, seen by those who manage them. Their shifts
      * on them go; days gone by, up to 31 back, no longer count as missed,
      * which a manager can't do for themselves.
      */
@@ -193,6 +195,7 @@ class RotaController extends Controller
             'starts_on' => ['required', 'date_format:Y-m-d'],
             'ends_on' => ['required', 'date_format:Y-m-d'],
             'reason' => ['nullable', 'string', 'max:200'],
+            'kind' => ['nullable', Rule::enum(LeaveKind::class)],
         ]);
 
         $startsOn = CarbonImmutable::parse($request->string('starts_on')->toString());
@@ -205,9 +208,10 @@ class RotaController extends Controller
             $request->input('reason'),
             $this->currentStaff->get(),
             CarbonImmutable::now(),
+            $request->enum('kind', LeaveKind::class) ?? LeaveKind::Other,
         );
 
-        return response()->json(['data' => self::describe($timeOff->id, $timeOff->starts_on, $timeOff->ends_on, $timeOff->reason)], Response::HTTP_CREATED);
+        return response()->json(['data' => self::describe($timeOff->id, $timeOff->starts_on, $timeOff->ends_on, $timeOff->reason, $timeOff->kind)], Response::HTTP_CREATED);
     }
 
     /**
@@ -271,38 +275,42 @@ class RotaController extends Controller
     {
         $gym = $this->currentOrganization->get();
 
-        return response()->json(['data' => ShiftDetails::of($shift->load('branch'), ShiftStandings::on($gym, $shift, CarbonImmutable::now()), $gym->timezone)]);
+        return response()->json(['data' => ShiftDetails::of($shift->load(['branch', 'swappedWith.user']), ShiftStandings::on($gym, $shift, CarbonImmutable::now()), $gym->timezone)]);
     }
 
     /**
-     * Everyone's time off in the days, by staff id: with its reason for
-     * owners and managers. A trainer's is their Trainer hours' time off, so
-     * its id is one of those.
+     * Everyone's time off in the days, by staff id: with its reason and
+     * kind for those who manage the person. A trainer's is their Trainer
+     * hours' time off, so its id is one of those.
      *
-     * @return array<int, list<array{id: int, starts_on: string, ends_on: string, reason: string|null}>>
+     * @param  Collection<int, Staff>  $people
+     * @return array<int, list<array{id: int, starts_on: string, ends_on: string, reason: string|null, kind: string|null}>>
      */
-    private function timeOffIn(CarbonImmutable $firstDay, CarbonImmutable $lastDay): array
+    private function timeOffIn(CarbonImmutable $firstDay, CarbonImmutable $lastDay, Collection $people): array
     {
-        $seesReasons = $this->currentStaff->get()->role->managesStaff();
+        $people = $people->keyBy('id');
+        $sees = fn (int $staffId): bool => $people->has($staffId) && Gate::allows('manage', [Shift::class, $people->get($staffId)]);
         $timeOff = [];
 
         foreach (StaffTimeOff::query()->overlapping($firstDay, $lastDay)->orderBy('starts_on')->get() as $days) {
-            $timeOff[(int) $days->staff_id][] = self::describe($days->id, $days->starts_on, $days->ends_on, $seesReasons ? $days->reason : null);
+            $isSeen = $sees((int) $days->staff_id);
+            $timeOff[(int) $days->staff_id][] = self::describe($days->id, $days->starts_on, $days->ends_on, $isSeen ? $days->reason : null, $isSeen ? $days->kind : null);
         }
 
         foreach (TrainerTimeOff::query()->where('starts_on', '<=', $lastDay->toDateString())->where('ends_on', '>=', $firstDay->toDateString())->orderBy('starts_on')->get() as $days) {
-            $timeOff[(int) $days->trainer_staff_id][] = self::describe($days->id, $days->starts_on, $days->ends_on, $seesReasons ? $days->reason : null);
+            $isSeen = $sees((int) $days->trainer_staff_id);
+            $timeOff[(int) $days->trainer_staff_id][] = self::describe($days->id, $days->starts_on, $days->ends_on, $isSeen ? $days->reason : null, $isSeen ? $days->kind : null);
         }
 
         return $timeOff;
     }
 
     /**
-     * @return array{id: int, starts_on: string, ends_on: string, reason: string|null}
+     * @return array{id: int, starts_on: string, ends_on: string, reason: string|null, kind: string|null}
      */
-    private static function describe(int $id, CarbonImmutable $startsOn, CarbonImmutable $endsOn, ?string $reason): array
+    private static function describe(int $id, CarbonImmutable $startsOn, CarbonImmutable $endsOn, ?string $reason, ?LeaveKind $kind): array
     {
-        return ['id' => $id, 'starts_on' => $startsOn->toDateString(), 'ends_on' => $endsOn->toDateString(), 'reason' => $reason];
+        return ['id' => $id, 'starts_on' => $startsOn->toDateString(), 'ends_on' => $endsOn->toDateString(), 'reason' => $reason, 'kind' => $kind?->value];
     }
 
     /**

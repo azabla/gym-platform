@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Shifts\Models;
 
+use App\Domains\Organizations\Enums\LeaveKind;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
@@ -28,6 +29,7 @@ use Illuminate\Support\Facades\DB;
  * @property CarbonImmutable $starts_on
  * @property CarbonImmutable $ends_on
  * @property string|null $reason
+ * @property LeaveKind|null $kind none when recorded before kinds were kept (ADR 0085)
  */
 class StaffTimeOff extends Model
 {
@@ -35,6 +37,9 @@ class StaffTimeOff extends Model
 
     /** How many days back it can still be recorded. */
     public const DAYS_BACK = 31;
+
+    /** The most days in one go. */
+    public const MOST_DAYS = 366;
 
     protected $table = 'staff_time_off';
 
@@ -45,7 +50,7 @@ class StaffTimeOff extends Model
      *
      * @throws ShiftRefused
      */
-    public static function add(Staff $staff, CarbonImmutable $startsOn, CarbonImmutable $endsOn, ?string $reason, Staff $addedBy, CarbonImmutable $now): self
+    public static function add(Staff $staff, CarbonImmutable $startsOn, CarbonImmutable $endsOn, ?string $reason, Staff $addedBy, CarbonImmutable $now, LeaveKind $kind = LeaveKind::Other, bool $isTold = true): self
     {
         $refusal = static::refusalToAdd($staff, $startsOn, $endsOn);
 
@@ -53,8 +58,9 @@ class StaffTimeOff extends Model
             throw $refusal;
         }
 
-        return DB::transaction(function () use ($staff, $startsOn, $endsOn, $reason, $addedBy, $now): self {
+        return DB::transaction(function () use ($staff, $startsOn, $endsOn, $reason, $addedBy, $now, $kind, $isTold): self {
             Rota::lock($staff);
+            $workedMinutes = Rota::minutesPlanned($staff, $startsOn, $endsOn);
 
             $timeOff = new self;
             $timeOff->forceFill([
@@ -63,15 +69,21 @@ class StaffTimeOff extends Model
                 'starts_on' => $startsOn->toDateString(),
                 'ends_on' => $endsOn->toDateString(),
                 'reason' => $reason === null || trim($reason) === '' ? null : trim($reason),
+                'kind' => $kind,
                 'added_by_staff_id' => $addedBy->id,
             ])->save();
+            LeaveDay::follow($staff, $startsOn, $endsOn, $workedMinutes);
 
             $theirs = fn (): Builder => Shift::query()->where('staff_id', $staff->id)->onDays($startsOn, $endsOn);
             $theirs()->where('starts_at', '>', $now->utc())->delete();
             $theirs()->onTheRota()->update(['taken_off_at' => $now->utc(), 'staff_time_off_id' => $timeOff->id]);
 
             Rota::make($staff, $now);
-            $timeOff->announce($endsOn, $addedBy);
+
+            // Whoever asked for it is told of the answer instead (ADR 0085).
+            if ($isTold) {
+                $timeOff->announce($endsOn, $addedBy);
+            }
 
             return $timeOff;
         });
@@ -85,6 +97,7 @@ class StaffTimeOff extends Model
             $staff->trashed() => ShiftRefused::staffArchived(),
             $staff->role === StaffRole::Trainer => ShiftRefused::trainersKeepTrainerHours(),
             $endsOn->lessThan($startsOn) => ShiftRefused::datesOutOfOrder(),
+            $startsOn->diffInDays($endsOn) >= self::MOST_DAYS => ShiftRefused::timeOffTooLong(self::MOST_DAYS),
             $startsOn->lessThan($today->subDays(self::DAYS_BACK)) => ShiftRefused::timeOffTooLongAgo(self::DAYS_BACK),
             default => null,
         };
@@ -107,6 +120,8 @@ class StaffTimeOff extends Model
             }
 
             $this->delete();
+            // Days other time off still covers keep what they counted as worked.
+            LeaveDay::follow($staff, $this->starts_on, $this->ends_on, []);
 
             Rota::make($staff, $now);
             // Their shifts after that aren't made yet.
@@ -158,6 +173,7 @@ class StaffTimeOff extends Model
         return [
             'starts_on' => 'immutable_date',
             'ends_on' => 'immutable_date',
+            'kind' => LeaveKind::class,
         ];
     }
 }

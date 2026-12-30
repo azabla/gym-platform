@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Organizations;
 
+use App\Domains\Organizations\Enums\LeaveKind;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
@@ -14,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 /**
  * Trainers' working hours and time off in the staff app (ADR 0054), as on the
@@ -68,7 +70,8 @@ class TrainerHoursController extends Controller
 
     /**
      * Time off not over yet, soonest first; ?trainer_id= for one trainer's.
-     * A trainer sees their own.
+     * A trainer sees their own. The reason and kind are for the trainer and
+     * those who manage them.
      */
     public function timeOff(Request $request, CurrentStaff $currentStaff, CurrentOrganization $currentOrganization): JsonResponse
     {
@@ -80,6 +83,7 @@ class TrainerHoursController extends Controller
             ->fromDay($currentOrganization->get()->today())
             ->when($staff->role === StaffRole::Trainer, fn ($query) => $query->where('trainer_staff_id', $staff->id))
             ->when($request->filled('trainer_id'), fn ($query) => $query->where('trainer_staff_id', $request->integer('trainer_id')))
+            ->with('trainer')
             ->orderBy('starts_on')
             ->get();
 
@@ -88,7 +92,9 @@ class TrainerHoursController extends Controller
 
     /**
      * Give a trainer time off: `trainer_staff_id`, `starts_on`, `ends_on`
-     * (both included, from today) and an optional `reason`. Sessions booked
+     * (both included, from today). A trainer asks for their own with
+     * `leave-requests` instead (ADR 0085). It has a `kind` (annual, sick, unpaid or other,
+     * which it is when left out) and an optional `reason`. Sessions booked
      * or asked for on those days are cancelled, and their members told;
      * `cancelled_sessions` says how many.
      */
@@ -99,6 +105,7 @@ class TrainerHoursController extends Controller
             'starts_on' => ['required', 'date_format:Y-m-d'],
             'ends_on' => ['required', 'date_format:Y-m-d'],
             'reason' => ['nullable', 'string', 'max:200'],
+            'kind' => ['nullable', Rule::enum(LeaveKind::class)],
         ]);
 
         $trainer = Staff::query()->where('role', StaffRole::Trainer)->findOrFail($request->integer('trainer_staff_id'));
@@ -107,7 +114,7 @@ class TrainerHoursController extends Controller
         $startsOn = CarbonImmutable::parse($request->string('starts_on')->toString());
         $endsOn = CarbonImmutable::parse($request->string('ends_on')->toString());
         $cancelled = $endsOn->lessThan($startsOn) ? 0 : TrainerTimeOff::sessionsDuring($trainer, $startsOn, $endsOn)->count();
-        $timeOff = TrainerTimeOff::add($trainer, $startsOn, $endsOn, $request->input('reason'), $currentStaff->get(), CarbonImmutable::now());
+        $timeOff = TrainerTimeOff::add($trainer, $startsOn, $endsOn, $request->input('reason'), $currentStaff->get(), CarbonImmutable::now(), $request->enum('kind', LeaveKind::class) ?? LeaveKind::Other);
 
         return response()->json(['data' => [...self::describe($timeOff), 'cancelled_sessions' => $cancelled]], Response::HTTP_CREATED);
     }
@@ -137,16 +144,19 @@ class TrainerHoursController extends Controller
     }
 
     /**
-     * @return array{id: int, trainer_staff_id: int, starts_on: string, ends_on: string, reason: string|null}
+     * @return array{id: int, trainer_staff_id: int, starts_on: string, ends_on: string, reason: string|null, kind: string|null}
      */
     private static function describe(TrainerTimeOff $timeOff): array
     {
+        $isSeen = Gate::allows('seeReason', $timeOff);
+
         return [
             'id' => $timeOff->id,
             'trainer_staff_id' => $timeOff->trainer_staff_id,
             'starts_on' => $timeOff->starts_on->toDateString(),
             'ends_on' => $timeOff->ends_on->toDateString(),
-            'reason' => $timeOff->reason,
+            'reason' => $isSeen ? $timeOff->reason : null,
+            'kind' => $isSeen ? $timeOff->kind?->value : null,
         ];
     }
 }

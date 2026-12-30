@@ -20,6 +20,7 @@ enum PayLineKind: string
     case Addition = 'addition';
     case Missed = 'missed';
     case Late = 'late';
+    case Unpaid = 'unpaid';
     case Deduction = 'deduction';
     case Advance = 'advance';
     case IncomeTax = 'income_tax';
@@ -36,6 +37,7 @@ enum PayLineKind: string
             self::Addition => 'Addition',
             self::Missed => 'Missed shifts',
             self::Late => 'Late or gone early',
+            self::Unpaid => 'Unpaid leave',
             self::Deduction => 'Deduction',
             self::Advance => 'Advance taken back',
             self::IncomeTax => 'Income tax',
@@ -72,6 +74,6 @@ enum PayLineKind: string
      */
     public static function suggested(): array
     {
-        return [self::ExtraHours, self::Carried, self::Missed, self::Late, self::Advance];
+        return [self::ExtraHours, self::Carried, self::Missed, self::Late, self::Unpaid, self::Advance];
     }
 }

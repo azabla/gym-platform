@@ -33,6 +33,7 @@ use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Models\PayTerms;
 use App\Domains\Shared\Dates\ReadableDate;
 use App\Domains\Shifts\Models\ClockIn;
+use App\Domains\Shifts\Models\LeaveRequest;
 use App\Domains\Shifts\Models\Shift;
 use App\Domains\Training\Models\Measurement;
 use App\Domains\Training\Models\ProgressGoal;
@@ -104,7 +105,10 @@ final class PackageUse implements GymUse
             Feature::Training => [$counted('{1} 1 member\'s training with sessions left|[2,*] :count members\' trainings with sessions left', TrainingPack::query()->notCancelled()
                 ->where('ends_on', '>=', $today->toDateString())->withSessionCounts()->get()
                 ->filter(fn (TrainingPack $pack): bool => $pack->sessionsLeft() > 0)->count())],
-            Feature::Shifts => [$counted('{1} 1 person clocked in|[2,*] :count people clocked in', ClockIn::query()->counted()->whereNull('clocked_out_at')->count())],
+            Feature::Shifts => [
+                $counted('{1} 1 person clocked in|[2,*] :count people clocked in', ClockIn::query()->counted()->whereNull('clocked_out_at')->count()),
+                $counted('{1} 1 request for time off to answer|[2,*] :count requests for time off to answer', LeaveRequest::query()->waiting()->count()),
+            ],
             Feature::StaffPay => [$this->payToFinish($gym)],
             Feature::Invoices => [$counted('{1} 1 invoice to be paid|[2,*] :count invoices to be paid', Invoice::query()
                 ->where(fn (Builder $query) => $query->withStatus(InvoiceStatus::Open)->orWhere(fn (Builder $partPaid) => $partPaid->withStatus(InvoiceStatus::PartPaid)))->count())],

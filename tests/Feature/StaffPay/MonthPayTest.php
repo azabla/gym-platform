@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Members\Models\Member;
+use App\Domains\Organizations\Enums\LeaveKind;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
@@ -25,6 +26,7 @@ use App\Domains\Shared\Money\Money;
 use App\Domains\Shifts\Models\ClockIn;
 use App\Domains\Shifts\Models\ClockInScreen;
 use App\Domains\Shifts\Models\Shift;
+use App\Domains\Shifts\Models\StaffHour;
 use App\Domains\Shifts\Models\StaffTimeOff;
 use App\Domains\Training\Enums\TrainingSessionStatus;
 use App\Domains\Training\Models\TrainingPack;
@@ -364,4 +366,35 @@ it('takes pension on hours carried from the month before, not on sessions carrie
     MonthPay::acceptAll($this->hana, $this->december, $this->owner);
 
     expect(($this->lines)($this->december))->toBe(['hours 0.00', 'carried 700.00', 'pension -28.00']);
+});
+
+it('suggests taking off unpaid leave once, not also as missed, and values an hour by the whole rota', function (string $given, int $shifts, string $unpaid, int $missed) {
+    ($this->pays)(PayBasis::Monthly, '8,000');
+    $this->travelTo(CarbonImmutable::parse('2026-11-01 10:00', 'Africa/Addis_Ababa'));
+    StaffHour::setFor($this->hana, array_map(fn (int $weekday): array => ['weekday' => $weekday, 'branch_id' => $this->main->id, 'starts_at' => '08:00', 'ends_at' => '16:00'], [1, 2, 3, 4, 5]), $this->owner, CarbonImmutable::now());
+    $give = fn (string $from, string $until, LeaveKind $kind) => StaffTimeOff::add($this->hana, CarbonImmutable::parse($from), CarbonImmutable::parse($until), null, $this->owner, CarbonImmutable::now(), $kind);
+    $this->travelTo(CarbonImmutable::parse($given, 'Africa/Addis_Ababa'));
+    $give('2026-11-09', '2026-11-10', LeaveKind::Unpaid);
+    $give('2026-11-11', '2026-11-11', LeaveKind::Annual);
+    $facts = app(PaySheets::class)->for($this->hana, $this->november, CarbonImmutable::now())->facts->hours;
+
+    expect([$facts->rotaMinutes, $facts->unpaidDays, $facts->unpaidMinutes])->toBe([$shifts * 480, 2, 960])
+        ->and(($this->sheet)()->suggestionOf(PayLineKind::Unpaid)->amount->toDecimal())->toBe($unpaid)
+        ->and($facts->missedShifts)->toBe($missed);
+})->with([
+    // Shifts are made four weeks ahead: up to the 28th, then all month.
+    'in advance' => ['2026-11-01 11:00', 20, '-800.00', 0],
+    'afterwards' => ['2026-11-12 10:00', 21, '-761.90', 5],
+]);
+
+it('carries unpaid leave recorded after the month was approved', function () {
+    ($this->pays)(PayBasis::Monthly, '8,000');
+    ($this->tenShifts)(3);
+    // It was agreed to let the missed shift pass.
+    MonthPay::decide($this->hana, $this->november, PayLineKind::Missed, Money::zero(), $this->owner);
+    ($this->approve)();
+    StaffTimeOff::add($this->hana, CarbonImmutable::parse('2026-11-03'), CarbonImmutable::parse('2026-11-03'), null, $this->owner, CarbonImmutable::now(), LeaveKind::Unpaid);
+
+    expect(($this->lines)())->toBe(['salary 8000.00'])
+        ->and(($this->undecided)($this->december))->toBe(['carried -800.00']);
 });

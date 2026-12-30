@@ -28,7 +28,7 @@ it('shows every staff member the gym\'s settings', function () {
                 'membership_reminder_days' => [5, 3, 1], 'membership_sms_day' => 3, 'membership_ended_message' => true,
                 'pack_reminder_days' => [3, 1], 'pack_sms_day' => null, 'due_reminder_days' => [3, 0, -3], 'reminders_from_hour' => 9,
                 'promo_code_days' => 30, 'welcome_code_days' => 30, 'reward_code_days' => 90,
-                'check_in_again_minutes' => 5, 'inside_minutes' => 90,
+                'check_in_again_minutes' => 5, 'inside_minutes' => 90, 'annual_leave_days' => 16, 'leave_year_starts' => 'january',
             ],
             'hidden_features' => [],
             'package' => [

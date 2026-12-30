@@ -48,6 +48,8 @@ final readonly class MonthFacts
                 timesLateOrEarly: $kept['timesLateOrEarly'] ?? 0,
                 lateOrEarlyMinutes: $kept['lateOrEarlyMinutes'] ?? 0,
                 toCheck: $kept['toCheck'] ?? 0,
+                unpaidDays: $kept['unpaidDays'] ?? 0,
+                unpaidMinutes: $kept['unpaidMinutes'] ?? 0,
             ),
             $kept['sessions'] ?? 0,
             Money::ofMinor($kept['sessionsEarnedMinor'] ?? 0),

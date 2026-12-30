@@ -129,6 +129,9 @@ class GymSettings extends Page
                     TextEntry::make('late_after')->label(__('Late, or gone early, after'))
                         ->state(trans_choice('{0} Any minute|{1} 1 minute|[2,*] :count minutes', ShiftSettings::of($gym)->late_after_minutes)),
                 ]),
+            self::rulesSection('leave', __('Leave'), [GymRule::AnnualLeaveDays, GymRule::LeaveYearStarts])
+                ->description(__('The days of annual leave everyone has. Give someone another number under Shifts, on Leave.'))
+                ->icon(Heroicon::OutlinedSun),
             Section::make(__('Staff pay'))
                 ->key('staff-pay')
                 ->headerActions([self::reopening(PaySettingsAction::make()->label(__('Change')))])

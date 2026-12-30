@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Training\Events;
 
 use App\Domains\Organizations\Models\Staff;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 
@@ -16,5 +17,9 @@ final class TrainerTimeOffRemoved implements ShouldDispatchAfterCommit
 {
     use Dispatchable;
 
-    public function __construct(public readonly Staff $trainer) {}
+    public function __construct(
+        public readonly Staff $trainer,
+        public readonly CarbonImmutable $startsOn,
+        public readonly CarbonImmutable $endsOn,
+    ) {}
 }

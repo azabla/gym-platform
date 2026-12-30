@@ -229,5 +229,6 @@ it('forgets why staff were off, and why their times changed, when a closed gym i
 
     expect(DB::table('shifts')->whereNotNull('note')->count())->toBe(0)
         ->and(DB::table('staff_time_off')->pluck('reason')->all())->toBe([null])
+        ->and(DB::table('staff_time_off')->whereNotNull('kind')->count() + DB::table('leave_days')->count())->toBe(0)
         ->and(DB::table('clock_in_changes')->pluck('reason')->all())->toBe(['']);
 });

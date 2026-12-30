@@ -277,6 +277,12 @@ Ethiopian date first, with the Gregorian date beside it.
 | hours worked | የተሰሩ ሰዓቶች | | | |
 | extra (time) | ተጨማሪ | | | |
 | missed (a shift) | | | አልመጣም, ያልመጣባቸው ፈረቃዎች | አልተሳካም is a goal not reached |
+| time off, leave | እረፍት; ፈቃድ for a kind of it | እረፍት ጠይቅ | እረፍት ላይ | ADR 0085; annual leave is ዓመታዊ ፈቃድ, unpaid ያለ ክፍያ ፈቃድ |
+| request | ጥያቄ (ጥያቄዎች) | | በመጠባበቅ ላይ | |
+| refuse (a request) | | ውድቅ አድርግ | ያልተፈቀደ | |
+| take back (a request) | | መልስ | የተመለሰ | never ሰርዝ, which cancels something agreed |
+| swap (of shifts) | የፈረቃ ቅያሬ (ቅያሬዎች) | ተቀያየር | | |
+| colleague | ባልደረባ (ባልደረቦች) | | | |
 
 ### Staff pay (ADR 0080)
 

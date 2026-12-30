@@ -34,7 +34,10 @@ use App\Domains\Payroll\Models\PayTerms;
 use App\Domains\Payroll\Models\SalaryAdvance;
 use App\Domains\Shifts\Models\ClockIn;
 use App\Domains\Shifts\Models\ClockInScreen;
+use App\Domains\Shifts\Models\LeaveDay;
+use App\Domains\Shifts\Models\LeaveRequest;
 use App\Domains\Shifts\Models\Shift;
+use App\Domains\Shifts\Models\ShiftSwap;
 use App\Domains\Training\Models\Measurement;
 use App\Domains\Training\Models\TrainerHour;
 use App\Domains\Training\Models\TrainerRate;
@@ -84,11 +87,14 @@ final class PackageAbilities
             TrainerRate::class => self::of([Feature::Training], ['viewAny', 'viewOwn', 'export'], [], ['create']),
             // Trainers' hours are their shifts too (ADR 0079).
             TrainerHour::class => self::of([Feature::Training, Feature::Shifts], ['viewAny'], [], ['setFor']),
-            TrainerTimeOff::class => self::of([Feature::Training, Feature::Shifts], ['viewAny'], [], ['addFor', 'delete']),
+            TrainerTimeOff::class => self::of([Feature::Training, Feature::Shifts], ['viewAny', 'seeReason'], [], ['addFor', 'delete']),
 
             Measurement::class => self::of([Feature::Progress], ['track'], ['record'], ['delete']),
 
             Shift::class => self::of([Feature::Shifts], ['viewAny', 'viewOwn'], ['manage'], ['correct']),
+            LeaveDay::class => self::of([Feature::Shifts], ['seeLeave', 'seeLeaveOf'], ['setLeaveOf'], []),
+            LeaveRequest::class => self::of([Feature::Shifts], [], ['askForLeave'], ['answerLeave', 'withdrawLeave']),
+            ShiftSwap::class => self::of([Feature::Shifts], [], ['askToSwap'], ['acceptSwap', 'declineSwap', 'withdrawSwap', 'approveSwap']),
             ClockIn::class => self::of([Feature::Shifts], ['viewAny', 'view', 'export'], ['create'], ['correct']),
             ClockInScreen::class => self::of([Feature::Shifts], ['viewAny'], ['create'], ['delete']),
 

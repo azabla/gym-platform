@@ -6,6 +6,7 @@ use App\Domains\Notifications\Enums\StaffNotificationTopic;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Shifts\Models\ShiftSwap;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -68,6 +69,34 @@ final class StaffRecipients
     public static function forTheRotaAt(Branch $branch): Collection
     {
         return self::withRolesAt(self::ROLES_FOR_THE_ROTA, [$branch->getKey()]);
+    }
+
+    /**
+     * What someone asks about their shifts (ADR 0085): the owners and
+     * managers who manage them, never themselves.
+     *
+     * @return Collection<int, Staff>
+     */
+    public static function forRequestsOf(Staff $person): Collection
+    {
+        return self::withRolesAt(self::ROLES_FOR_THE_ROTA, null)
+            ->filter(fn (Staff $staff): bool => ! $staff->is($person) && $person->role->isManagedBy($staff->role) && $staff->covers($person))
+            ->values();
+    }
+
+    /**
+     * A swap of shifts to approve (ADR 0085): the owners and managers who
+     * manage both people.
+     *
+     * @return Collection<int, Staff>
+     */
+    public static function forSwap(ShiftSwap $swap): Collection
+    {
+        $colleague = $swap->colleague()->firstOrFail();
+
+        return self::forRequestsOf($swap->staff()->firstOrFail())
+            ->filter(fn (Staff $staff): bool => ! $staff->is($colleague) && $colleague->role->isManagedBy($staff->role) && $staff->covers($colleague))
+            ->values();
     }
 
     /**

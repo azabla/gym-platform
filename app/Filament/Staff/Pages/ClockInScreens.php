@@ -43,7 +43,7 @@ class ClockInScreens extends Page implements HasTable
 
     protected static string|UnitEnum|null $navigationGroup = NavigationGroup::Shifts;
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 6;
 
     protected static ?string $title = 'Clock-in screens';
 

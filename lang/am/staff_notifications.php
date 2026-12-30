@@ -235,6 +235,73 @@ return [
         'sms' => '{0} :gym፦ :by ከ:starts_on እስከ :ends_on ያሉ ፈረቃዎችዎን ቀይረዋል። በእነዚህ ቀናት አይሰሩም።|{1} :gym፦ :by ከ:starts_on እስከ :ends_on ያሉ ፈረቃዎችዎን ቀይረዋል። በእነዚህ ቀናት 1 ፈረቃ አለዎት።|[2,*] :gym፦ :by ከ:starts_on እስከ :ends_on ያሉ ፈረቃዎችዎን ቀይረዋል። በእነዚህ ቀናት :count ፈረቃዎች አሉዎት።',
     ],
 
+    'staff_time_off_asked' => [
+        'title' => 'የእረፍት ጥያቄ',
+        'body' => '{1} :name በ:starts_on እረፍት ጠይቀዋል።|[2,*] :name ከ:starts_on እስከ :ends_on እረፍት ጠይቀዋል።',
+    ],
+
+    'staff_time_off_approved' => [
+        'title' => 'እረፍትዎ ጸድቋል',
+        'body' => '{1} :by የ:starts_on እረፍትዎን አጽድቀዋል።|[2,*] :by ከ:starts_on እስከ :ends_on ያለውን እረፍትዎን አጽድቀዋል።',
+    ],
+
+    'staff_time_off_refused' => [
+        'title' => 'እረፍትዎ አልተፈቀደም',
+        'body' => '{1} :by የ:starts_on እረፍትዎን አልፈቀዱም። ፈረቃዎ እንዳለ ይቆያል።|[2,*] :by ከ:starts_on እስከ :ends_on ያለውን እረፍትዎን አልፈቀዱም። ፈረቃዎችዎ እንዳሉ ይቆያሉ።',
+    ],
+
+    'one_shift' => ':starts_on ከ:from–:until በ:branch',
+
+    'staff_swap_asked' => [
+        'title' => 'ፈረቃ ይወስዳሉ?',
+        'body' => ':name ይህን ፈረቃቸውን እንዲወስዱላቸው ጠይቀዋል፦ :shift።',
+    ],
+
+    'staff_exchange_asked' => [
+        'title' => 'ፈረቃ ይቀያየራሉ?',
+        'body' => ':name ፈረቃ እንድትቀያየሩ ጠይቀዋል፦ እርስዎ :shift ይሰራሉ፤ እነሱ ደግሞ :back ይሰራሉ።',
+    ],
+
+    'staff_shift_offered' => [
+        'title' => 'የሚወሰድ ፈረቃ',
+        'body' => ':name :shift አቅርበዋል። መጀመሪያ የተስማማው ባለቤት ወይም ስራ አስኪያጅ ሲያጸድቅ ያገኘዋል።',
+    ],
+
+    'staff_swap_accepted' => [
+        'title' => ':colleague ተስማምተዋል',
+        'body' => ':colleague ከእርስዎ ጋር :shift ለመቀያየር ተስማምተዋል። አሁን የባለቤት ወይም የስራ አስኪያጅ ማጽደቅ ይጠበቃል።',
+    ],
+
+    'staff_swap_declined' => [
+        'title' => ':colleague መቀያየር አይችሉም',
+        'body' => ':colleague ከእርስዎ ጋር :shift መቀያየር አይችሉም። ፈረቃዎችዎ እንዳሉ ይቆያሉ።',
+    ],
+
+    'staff_swap_withdrawn' => [
+        'title' => 'የፈረቃ ቅያሬው ተመልሷል',
+        'body' => ':name የ:shift የፈረቃ ቅያሬ ጥያቄያቸውን መልሰዋል። ፈረቃዎችዎ እንዳሉ ይቆያሉ።',
+    ],
+
+    'staff_swap_to_approve' => [
+        'title' => 'የሚጸድቅ የፈረቃ ቅያሬ',
+        'body' => ':name እና :colleague :shift ለመቀያየር ተስማምተዋል። የእርስዎን ማጽደቅ ይጠብቃል።',
+    ],
+
+    'staff_swap_approved' => [
+        'title' => 'የፈረቃ ቅያሬው ጸድቋል',
+        'body' => ':by የፈረቃ ቅያሬውን አጽድቀዋል። በ:name ምትክ :colleague :shift ይሰራሉ።',
+    ],
+
+    'staff_exchange_approved' => [
+        'title' => 'የፈረቃ ቅያሬው ጸድቋል',
+        'body' => ':by የፈረቃ ቅያሬውን አጽድቀዋል። :colleague :shift ይሰራሉ፤ :name ደግሞ :back ይሰራሉ።',
+    ],
+
+    'staff_swap_refused' => [
+        'title' => 'የፈረቃ ቅያሬው አልተፈቀደም',
+        'body' => ':by የ:shift የፈረቃ ቅያሬን አልፈቀዱም። ፈረቃዎችዎ እንዳሉ ይቆያሉ።',
+    ],
+
     'staff_late' => [
         'title' => ':name አርፍደዋል',
         'body' => ':name በ:branch መግቢያቸውን አልመዘገቡም። ፈረቃው በ:from ጀምሯል።',

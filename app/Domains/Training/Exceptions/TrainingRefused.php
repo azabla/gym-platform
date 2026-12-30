@@ -119,6 +119,11 @@ final class TrainingRefused extends DomainException
         return new self(__('Time off can\'t end before it starts.'), 'ends_on');
     }
 
+    public static function timeOffTooLong(int $days): self
+    {
+        return new self(__('Time off can last up to :days days. Add the rest after it.', ['days' => $days]), 'ends_on');
+    }
+
     public static function timeOffInThePast(): self
     {
         return new self(__('Time off can start today at the earliest.'), 'starts_on');

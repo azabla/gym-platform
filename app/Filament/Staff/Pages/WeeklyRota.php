@@ -23,6 +23,7 @@ use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Support\Badges;
 use App\Filament\Staff\Support\Dates;
 use App\Filament\Staff\Support\Forms\DatePicker;
+use App\Filament\Staff\Support\Forms\LeaveKindField;
 use App\Filament\Staff\Support\ShiftTexts;
 use App\Filament\Staff\Support\Tables;
 use App\Filament\Staff\Support\TranslatesItsTitle;
@@ -307,6 +308,7 @@ class WeeklyRota extends Page implements HasTable
             ->modalDescription(fn (Staff $record): string => __('Days :name doesn\'t work. Their shifts on them are taken off the rota, and one they missed no longer counts as missed.', ['name' => (string) $record->user?->name]))
             ->visible(fn (Staff $record): bool => $record->role !== StaffRole::Trainer && $this->may('manage', $record))
             ->schema(fn (Staff $record): array => [
+                LeaveKindField::make(),
                 Grid::make(2)->schema([
                     DatePicker::make('starts_on')->hint(Dates::otherCalendarHint())->live()
                         ->label(__('From'))
@@ -328,7 +330,7 @@ class WeeklyRota extends Page implements HasTable
             ])
             ->action(function (array $data, Staff $record, Action $action): void {
                 try {
-                    StaffTimeOff::add($record, CarbonImmutable::parse((string) $data['starts_on']), CarbonImmutable::parse((string) $data['ends_on']), $data['reason'] ?? null, app(CurrentStaff::class)->get(), CarbonImmutable::now());
+                    StaffTimeOff::add($record, CarbonImmutable::parse((string) $data['starts_on']), CarbonImmutable::parse((string) $data['ends_on']), $data['reason'] ?? null, app(CurrentStaff::class)->get(), CarbonImmutable::now(), LeaveKindField::chosen($data));
                 } catch (ShiftRefused $refusal) {
                     Refusals::halt($action, $refusal);
                 }
@@ -539,7 +541,7 @@ class WeeklyRota extends Page implements HasTable
 
         [$monday, $sunday] = [$this->monday(), $this->monday()->addDays(6)];
         $shifts = Shift::query()
-            ->with(['branch', 'changedBy.user'])
+            ->with(['branch', 'changedBy.user', 'swappedWith.user'])
             ->onDays($monday, $sunday)
             ->whereIn('branch_id', $this->branchIdsShown())
             ->orderBy('starts_at')
@@ -616,7 +618,9 @@ class WeeklyRota extends Page implements HasTable
     {
         $changes = $this->shiftsOf($staff, $offset)
             ->filter(fn (Shift $shift): bool => $shift->changed_at !== null)
-            ->map(fn (Shift $shift): string => __('Changed by :name', ['name' => (string) $shift->changedBy?->user?->name]).($shift->note === null ? '' : ": {$shift->note}"))
+            ->map(fn (Shift $shift): string => ($shift->swapped_with_staff_id === null
+                ? __('Changed by :name', ['name' => (string) $shift->changedBy?->user?->name])
+                : __('Swapped with :name, approved by :by', ['name' => (string) $shift->swappedWith?->user?->name, 'by' => (string) $shift->changedBy?->user?->name])).($shift->note === null ? '' : ": {$shift->note}"))
             ->unique();
 
         return $changes->isEmpty() ? null : $changes->implode("\n");
@@ -692,7 +696,7 @@ class WeeklyRota extends Page implements HasTable
             ? Dates::short($timeOff->starts_on)
             : __(':from to :to', ['from' => Dates::short($timeOff->starts_on), 'to' => Dates::short($timeOff->ends_on)]);
 
-        return $timeOff->reason === null ? $days : "{$days} · {$timeOff->reason}";
+        return implode(' · ', array_filter([$days, $timeOff->kind === null ? null : __($timeOff->kind->label()), $timeOff->reason]));
     }
 
     /**

@@ -41,6 +41,8 @@ arch('value objects are final and readonly')
         'App\Domains\Attendance\Access\AccessDecision',
         'App\Domains\Shifts\Standings\ShiftStanding',
         'App\Domains\Shifts\Standings\HoursWorked',
+        'App\Domains\Shifts\Leave\LeaveBalance',
+        'App\Domains\Shifts\Leave\LeaveFacts',
         'App\Domains\Organizations\Pay\PersonHours',
         'App\Domains\Payroll\Sheets\MonthFacts',
         'App\Domains\Payroll\Sheets\PaySheet',

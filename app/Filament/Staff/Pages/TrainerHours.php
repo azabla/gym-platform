@@ -9,13 +9,16 @@ use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Shifts\Models\LeaveRequest;
 use App\Domains\Training\Exceptions\TrainingRefused;
 use App\Domains\Training\Models\TrainerHour;
 use App\Domains\Training\Models\TrainerTimeOff;
+use App\Filament\Staff\Actions\AskForTimeOffAction;
 use App\Filament\Staff\Actions\Refusals;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Support\Dates;
 use App\Filament\Staff\Support\Forms\DatePicker;
+use App\Filament\Staff\Support\Forms\LeaveKindField;
 use App\Filament\Staff\Support\Tables;
 use App\Filament\Staff\Support\TranslatesItsTitle;
 use BackedEnum;
@@ -93,6 +96,12 @@ class TrainerHours extends Page implements HasTable
         return $schema->components([
             EmbeddedTable::make(),
         ]);
+    }
+
+    protected function getHeaderActions(): array
+    {
+        // A trainer asks for their own time off (ADR 0085).
+        return [AskForTimeOffAction::make()->visible(fn (): bool => self::isTrainer() && Gate::allows('askForLeave', LeaveRequest::class))];
     }
 
     public function table(Table $table): Table
@@ -200,6 +209,7 @@ class TrainerHours extends Page implements HasTable
             ->modalDescription(fn (Staff $record): string => __('Days :name doesn\'t work. Sessions booked or asked for on them are cancelled, and the members are told.', ['name' => (string) $record->user?->name]))
             ->visible(fn (Staff $record): bool => Gate::allows('addFor', [TrainerTimeOff::class, $record]))
             ->schema(fn (Staff $record): array => [
+                LeaveKindField::make(),
                 Grid::make(2)->schema([
                     DatePicker::make('starts_on')->hint(Dates::otherCalendarHint())->live()
                         ->label(__('From'))
@@ -217,7 +227,8 @@ class TrainerHours extends Page implements HasTable
                         ->afterOrEqual('starts_on')
                         ->default(self::today()->toDateString()),
                 ]),
-                TextInput::make('reason')->label(__('Reason'))->maxLength(200)->placeholder(__('Sick, holiday')),
+                TextInput::make('reason')->label(__('Reason'))->maxLength(200)->placeholder(__('Sick, holiday'))
+                    ->helperText(__('Only owners and managers see it.')),
                 TextEntry::make('sessions_to_cancel')
                     ->hiddenLabel()
                     ->icon(Heroicon::OutlinedExclamationTriangle)
@@ -226,7 +237,7 @@ class TrainerHours extends Page implements HasTable
             ])
             ->action(function (array $data, Staff $record, Action $action): void {
                 try {
-                    TrainerTimeOff::add($record, CarbonImmutable::parse((string) $data['starts_on']), CarbonImmutable::parse((string) $data['ends_on']), $data['reason'] ?? null, app(CurrentStaff::class)->get(), CarbonImmutable::now());
+                    TrainerTimeOff::add($record, CarbonImmutable::parse((string) $data['starts_on']), CarbonImmutable::parse((string) $data['ends_on']), $data['reason'] ?? null, app(CurrentStaff::class)->get(), CarbonImmutable::now(), LeaveKindField::chosen($data));
                 } catch (TrainingRefused $refusal) {
                     Refusals::halt($action, $refusal);
                 }
@@ -328,7 +339,10 @@ class TrainerHours extends Page implements HasTable
             ? Dates::short($timeOff->starts_on)
             : __(':from to :to', ['from' => Dates::short($timeOff->starts_on), 'to' => Dates::short($timeOff->ends_on)]);
 
-        return $timeOff->reason === null ? $days : "{$days} · {$timeOff->reason}";
+        // Why someone is off can be about their health, so only they and who manages them see it.
+        return Gate::allows('seeReason', $timeOff)
+            ? implode(' · ', array_filter([$days, $timeOff->kind === null ? null : __($timeOff->kind->label()), $timeOff->reason]))
+            : $days;
     }
 
     /**

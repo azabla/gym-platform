@@ -22,8 +22,13 @@ use App\Domains\Payroll\Events\AdvanceGiven;
 use App\Domains\Payroll\Events\PaySentForApproval;
 use App\Domains\Payroll\Events\StaffPaid;
 use App\Domains\Payroll\Events\StaffPaymentUndone;
+use App\Domains\Shifts\Enums\SwapStatus;
 use App\Domains\Shifts\Events\DaysChanged;
+use App\Domains\Shifts\Events\LeaveAnswered;
+use App\Domains\Shifts\Events\LeaveAsked;
+use App\Domains\Shifts\Events\SwapMoved;
 use App\Domains\Shifts\Events\WeekSet;
+use App\Domains\Shifts\Models\ShiftSwap;
 use App\Domains\Training\Events\TrainingBoughtInApp;
 use App\Domains\Training\Events\TrainingSessionAsked;
 use App\Domains\Training\Events\TrainingSessionCancelled;
@@ -43,7 +48,10 @@ use App\Notifications\OnlinePaymentReceived;
 use App\Notifications\PayWaitsForYou;
 use App\Notifications\RefundNeeded;
 use App\Notifications\RepeatStopped;
+use App\Notifications\ShiftSwapNews;
 use App\Notifications\StaffRecipients;
+use App\Notifications\TimeOffAnswered;
+use App\Notifications\TimeOffAsked;
 use App\Notifications\TurnedAwayAtTheDoor;
 use App\Notifications\WeekChangedForYou;
 use App\Notifications\YourPaymentWasUndone;
@@ -301,6 +309,67 @@ final class TellTheStaff
         }
 
         $this->atTheGym($event->staff->organization_id, fn () => $event->staff->notify(DaysChangedForYou::for($event->staff, $event->firstDay, $event->lastDay, $event->by)));
+    }
+
+    /**
+     * Someone asks for time off (ADR 0085): the owners and managers who can
+     * answer.
+     */
+    public function handleLeaveAsked(LeaveAsked $event): void
+    {
+        $request = $event->request;
+
+        $this->atTheGym($request->organization_id, fn () => Notification::send(StaffRecipients::forRequestsOf($request->staff()->firstOrFail()), TimeOffAsked::for($request)));
+    }
+
+    /**
+     * Time off someone asked for was approved or refused (ADR 0085): them.
+     */
+    public function handleLeaveAnswered(LeaveAnswered $event): void
+    {
+        $request = $event->request;
+
+        $this->atTheGym($request->organization_id, fn () => Staff::query()->find($request->staff_id)?->notify(TimeOffAnswered::for($request)));
+    }
+
+    /**
+     * A swap of shifts moved on (ADR 0085): whoever it waits for next, or
+     * whom the answer concerns.
+     */
+    public function handleSwapMoved(SwapMoved $event): void
+    {
+        $swap = $event->swap;
+
+        $this->atTheGym($swap->organization_id, function () use ($event, $swap): void {
+            [$asker, $colleague] = [Staff::query()->find($swap->staff_id), Staff::query()->find($swap->colleague_staff_id)];
+            $exchanges = $swap->isExchange();
+
+            // The text for each, and who gets it.
+            $news = match ($event->status) {
+                SwapStatus::Asked => $swap->is_for_everyone ? [['staff_shift_offered', self::whoCouldTake($swap)]] : [[$exchanges ? 'staff_exchange_asked' : 'staff_swap_asked', [$colleague]]],
+                SwapStatus::Accepted => [['staff_swap_accepted', [$asker]], ['staff_swap_to_approve', StaffRecipients::forSwap($swap)->all()]],
+                SwapStatus::Declined => [['staff_swap_declined', [$asker]]],
+                SwapStatus::Approved => [[$exchanges ? 'staff_exchange_approved' : 'staff_swap_approved', [$asker, $colleague]]],
+                SwapStatus::Refused => [['staff_swap_refused', [$asker, $colleague]]],
+                // Someone only asked had nothing to count on yet.
+                SwapStatus::Withdrawn => $event->before === SwapStatus::Accepted ? [['staff_swap_withdrawn', [$colleague]]] : [],
+                SwapStatus::Lapsed => [],
+            };
+
+            foreach ($news as [$type, $staff]) {
+                Notification::send(array_filter($staff), ShiftSwapNews::for($swap, $type));
+            }
+        });
+    }
+
+    /**
+     * @return list<Staff>
+     */
+    private static function whoCouldTake(ShiftSwap $swap): array
+    {
+        $shift = $swap->shift()->first();
+
+        return $shift === null ? [] : array_values(ShiftSwap::whoCouldTake($shift, CarbonImmutable::now())->all());
     }
 
     /**
