@@ -28,6 +28,7 @@ use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Payroll\Models\AuthorityPayment;
+use App\Domains\Payroll\Models\BankFile;
 use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Models\PayAccount;
 use App\Domains\Payroll\Models\PaySettings;
@@ -106,6 +107,7 @@ final class PackageAbilities
             SalaryAdvance::class => self::ofStaffPay(),
             RepeatingAmount::class => self::ofStaffPay(),
             PayAccount::class => self::ofStaffPay(),
+            BankFile::class => self::ofStaffPay(),
             PaySettings::class => self::ofStaffPay(),
             AuthorityPayment::class => self::ofStaffPay(),
 
@@ -209,7 +211,7 @@ final class PackageAbilities
             [Feature::StaffPay],
             ['seePay', 'seePayOf', 'seeOwnPay', 'seePayslip', 'seePayAccount'],
             ['changePaySettings', 'enterPayAccount'],
-            ['setPay', 'payPerson', 'payAuthorities', 'approvePay', 'confirmPayAccount', 'removePayAccount'],
+            ['setPay', 'payPerson', 'payAuthorities', 'approvePay', 'confirmPayAccount', 'removePayAccount', 'makeBankFile', 'useBankFile'],
         );
     }
 }

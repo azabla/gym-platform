@@ -79,6 +79,9 @@ enum ActivityAction: string
     case PayAccountConfirmed = 'pay_account_confirmed';
     case PayAccountRefused = 'pay_account_refused';
     case PayAccountRemoved = 'pay_account_removed';
+    case BankFileMade = 'bank_file_made';
+    case BankFileDownloaded = 'bank_file_downloaded';
+    case BankFileCancelled = 'bank_file_cancelled';
 
     public function label(): string
     {
@@ -153,6 +156,9 @@ enum ActivityAction: string
             self::PayAccountConfirmed => 'Staff bank account confirmed',
             self::PayAccountRefused => 'Staff bank account refused',
             self::PayAccountRemoved => 'Staff bank account removed',
+            self::BankFileMade => 'Bank file made',
+            self::BankFileDownloaded => 'Bank file downloaded',
+            self::BankFileCancelled => 'Bank file cancelled',
         };
     }
 
@@ -163,7 +169,7 @@ enum ActivityAction: string
      */
     public static function aboutStaffPay(): array
     {
-        return [self::PayTermsSet, self::PaySettingsSet, self::PayApproved, self::PaySentBack, self::PayPaid, self::PayPaymentUndone, self::AdvanceGiven, self::AdvanceCancelled, self::PayTaxPaid, self::PayTaxUndone, self::RepeatingAmountStarted, self::RepeatingAmountChanged, self::RepeatingAmountStopped, self::PayAccountEntered, self::PayAccountConfirmed, self::PayAccountRefused, self::PayAccountRemoved];
+        return [self::PayTermsSet, self::PaySettingsSet, self::PayApproved, self::PaySentBack, self::PayPaid, self::PayPaymentUndone, self::AdvanceGiven, self::AdvanceCancelled, self::PayTaxPaid, self::PayTaxUndone, self::RepeatingAmountStarted, self::RepeatingAmountChanged, self::RepeatingAmountStopped, self::PayAccountEntered, self::PayAccountConfirmed, self::PayAccountRefused, self::PayAccountRemoved, self::BankFileMade, self::BankFileDownloaded, self::BankFileCancelled];
     }
 
     /**

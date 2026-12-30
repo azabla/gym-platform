@@ -12,11 +12,13 @@ use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Payroll\Enums\MonthPayStatus;
 use App\Domains\Payroll\Exceptions\PayRefused;
 use App\Domains\Payroll\Models\AuthorityPayment;
+use App\Domains\Payroll\Models\BankFile;
 use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Sheets\PaySheet;
 use App\Domains\Payroll\Sheets\SalariesElsewhere;
 use App\Domains\Shared\Money\Money;
 use App\Filament\Staff\Actions\ApprovePayAction;
+use App\Filament\Staff\Actions\MakeBankFilesAction;
 use App\Filament\Staff\Actions\MarkPaidAction;
 use App\Filament\Staff\Actions\PaidHowFields;
 use App\Filament\Staff\Actions\PaySettingsAction;
@@ -121,7 +123,7 @@ class StaffPay extends Page implements HasTable
      */
     public static function getNavigationItemActiveRoutePattern(): array
     {
-        return [self::getRouteName(), StaffPayMonth::getRouteName(), PayAccounts::getRouteName()];
+        return [self::getRouteName(), StaffPayMonth::getRouteName(), PayAccounts::getRouteName(), BankFiles::getRouteName()];
     }
 
     public function content(Schema $schema): Schema
@@ -166,6 +168,14 @@ class StaffPay extends Page implements HasTable
                 ->icon(Heroicon::OutlinedArrowDownTray)
                 ->color('gray')
                 ->action(fn (): StreamedResponse => Csv::download(new StaffPayReport(app(CurrentOrganization::class)->get(), $this->month(), app(CurrentStaff::class)->get()))),
+            MakeBankFilesAction::make()
+                ->inMonth(fn (): CarbonImmutable => $this->month())
+                ->visible(fn (): bool => $this->countOf(MonthPayStatus::Approved) > 0 && Gate::allows('makeBankFile', BankFile::class)),
+            Action::make('bankFiles')->label(__('Bank files'))
+                ->icon(Heroicon::OutlinedDocumentText)
+                ->color('gray')
+                ->visible(fn (): bool => BankFiles::exist())
+                ->url(fn (): string => BankFiles::getUrl()),
             Action::make('accounts')->label(__('Bank accounts'))
                 ->icon(Heroicon::OutlinedBuildingLibrary)
                 ->color('gray')
@@ -202,6 +212,7 @@ class StaffPay extends Page implements HasTable
                     ->placeholder('–'),
                 Tables::badge('status', __('Status'))
                     ->state(fn (Staff $record): ?MonthPayStatus => $this->sheetOf($record)?->status)
+                    ->description(fn (Staff $record): ?string => $this->isInABankFile($record) ? __('In a bank file') : null)
                     ->placeholder('–'),
             ])
             ->filters([
@@ -464,9 +475,17 @@ class StaffPay extends Page implements HasTable
         return ($status === MonthPayStatus::Preparing || $status === MonthPayStatus::Waiting) && Gate::allows('approvePay', MonthPay::class);
     }
 
+    /**
+     * Whether their pay is paid with a bank file, not on its own (ADR 0086).
+     */
+    private function isInABankFile(Staff $person): bool
+    {
+        return in_array($person->id, $this->shown()->inBankFiles, true);
+    }
+
     private function isToPay(Staff $person): bool
     {
-        return $this->sheetOf($person)?->status === MonthPayStatus::Approved && Gate::allows('payPerson', [MonthPay::class, $person]);
+        return $this->sheetOf($person)?->status === MonthPayStatus::Approved && ! $this->isInABankFile($person) && Gate::allows('payPerson', [MonthPay::class, $person]);
     }
 
     private function payOf(Staff $person): string

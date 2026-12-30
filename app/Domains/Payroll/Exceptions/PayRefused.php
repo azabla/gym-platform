@@ -121,6 +121,21 @@ final class PayRefused extends DomainException
         return new self(__('This account no longer waits: it was changed or answered since. Look again.'), 'account');
     }
 
+    public static function nobodyForABankFile(): self
+    {
+        return new self(__('Nobody\'s approved pay can go in a bank file now.'), 'month');
+    }
+
+    public static function inABankFile(): self
+    {
+        return new self(__('This pay is in a bank file. Mark the file paid, or cancel it if it wasn\'t sent.'), 'month');
+    }
+
+    public static function bankFileOver(): self
+    {
+        return new self(__('This bank file is already marked paid or cancelled.'), 'bank_file');
+    }
+
     public static function notPaidHere(): self
     {
         return new self(__('This person isn\'t paid here that month. Set their pay first.'), 'staff_id');

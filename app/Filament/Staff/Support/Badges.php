@@ -25,6 +25,7 @@ use App\Domains\Memberships\Enums\LeadStatus;
 use App\Domains\Memberships\Enums\MembershipStatus;
 use App\Domains\Memberships\Enums\ScheduledOfferStatus;
 use App\Domains\Organizations\Enums\StaffRole;
+use App\Domains\Payroll\Enums\BankFileStatus;
 use App\Domains\Payroll\Enums\MonthPayStatus;
 use App\Domains\Payroll\Enums\PayAccountStatus;
 use App\Domains\Shifts\Enums\RequestStatus;
@@ -71,6 +72,7 @@ final class Badges
             $value instanceof AgreedPartStatus => $value->label(),
             $value instanceof MonthPayStatus => $value->label(),
             $value instanceof PayAccountStatus => $value->label(),
+            $value instanceof BankFileStatus => $value->label(),
             $value instanceof SwapStatus => $value->label(),
             $value === RequestStatus::Withdrawn => 'Taken back',
             $value instanceof StaffRole => Str::headline($value->value),
@@ -109,6 +111,11 @@ final class Badges
                 AgreedPartStatus::DueToday => 'warning',
                 AgreedPartStatus::Paid => 'success',
                 AgreedPartStatus::Upcoming, AgreedPartStatus::Ended => 'gray',
+            },
+            $value instanceof BankFileStatus => match ($value) {
+                BankFileStatus::Open => 'warning',
+                BankFileStatus::Paid => 'success',
+                BankFileStatus::Cancelled => 'gray',
             },
             $value instanceof PayAccountStatus => match ($value) {
                 PayAccountStatus::Waiting => 'warning',
@@ -250,6 +257,11 @@ final class Badges
                 AgreedPartStatus::DueToday, AgreedPartStatus::Upcoming => Heroicon::OutlinedClock,
                 AgreedPartStatus::Paid => Heroicon::OutlinedCheckCircle,
                 AgreedPartStatus::Ended => Heroicon::OutlinedXCircle,
+            },
+            $value instanceof BankFileStatus => match ($value) {
+                BankFileStatus::Open => Heroicon::OutlinedClock,
+                BankFileStatus::Paid => Heroicon::OutlinedCheckCircle,
+                BankFileStatus::Cancelled => Heroicon::OutlinedXCircle,
             },
             $value instanceof PayAccountStatus => match ($value) {
                 PayAccountStatus::Waiting => Heroicon::OutlinedClock,

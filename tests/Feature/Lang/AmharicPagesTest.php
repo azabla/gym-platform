@@ -23,6 +23,7 @@ use App\Domains\Organizations\Models\Staff;
 use App\Domains\Payroll\Enums\Bank;
 use App\Domains\Payroll\Enums\PayBasis;
 use App\Domains\Payroll\Enums\PayLineKind;
+use App\Domains\Payroll\Models\BankFile;
 use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Models\PayAccount;
 use App\Domains\Payroll\Models\PaySettings;
@@ -37,6 +38,7 @@ use App\Domains\Shared\Money\Money;
 use App\Domains\Shifts\Models\ClockIn;
 use App\Domains\Shifts\Models\ClockInScreen;
 use App\Domains\Shifts\Models\Shift;
+use App\Filament\Staff\Pages\BankFiles;
 use App\Filament\Staff\Pages\MyEarnings;
 use App\Filament\Staff\Pages\MyPay;
 use App\Filament\Staff\Pages\PayAccounts;
@@ -217,6 +219,27 @@ it('shows the bank accounts staff are paid to in Amharic', function () {
     }
 
     expect(latinWordsShownIn(Livewire::test(MyPay::class)->html()))->toBe([]);
+});
+
+it('shows the files to pay staff through a bank in Amharic', function () {
+    $month = CarbonImmutable::parse('2026-11-01');
+    PayTerms::setFor($this->staff, PayBasis::Monthly, Money::of('20,000'), $month, false, false, $this->staff);
+    PayAccount::enter($this->staff, Bank::Awash, null, 'ሐና', '1111111111', $this->staff);
+    MonthPay::approve($this->staff, $month, Money::of('20,000'), false, $this->staff);
+
+    $page = Livewire::withQueryParams(['filters' => ['month' => ['value' => '2026-11']]])->test(StaffPay::class);
+    expect(latinWordsShownIn($page->mountAction('makeBankFiles')->getMountedActionModalHtml()))->toBe([]);
+    $file = BankFile::makeAll($this->gym, $month, $this->staff)[0];
+
+    $files = Livewire::test(BankFiles::class);
+    expect($files->html())->toContain('አዋሽ ባንክ')->and(latinWordsShownIn($files->html()))->toBe([]);
+
+    foreach (['people', 'csv', 'cancelFile'] as $action) {
+        expect(latinWordsShownIn($files->mountTableAction($action, $file)->getMountedActionModalHtml()))->toBe([]);
+        $files->unmountAction();
+    }
+
+    expect(latinWordsShownIn(Livewire::withQueryParams(['person' => $this->staff->id, 'month' => '2026-11'])->test(StaffPayMonth::class)->html()))->toBe([]);
 });
 
 it('shows every custom page and widget in Amharic', function () {

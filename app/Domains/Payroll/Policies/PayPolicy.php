@@ -8,6 +8,7 @@ use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Domains\Payroll\Models\BankFile;
 use App\Domains\Payroll\Models\MonthPay;
 
 /**
@@ -131,6 +132,26 @@ final class PayPolicy
     public function removePayAccount(User $user, Staff $person): bool
     {
         return $this->isThemselves($user, $person) || $this->confirmPayAccount($user);
+    }
+
+    /**
+     * Make files to pay staff through a bank, of the people whose pay they
+     * see.
+     */
+    public function makeBankFile(User $user): bool
+    {
+        return $this->seePay($user);
+    }
+
+    /**
+     * Download a file, mark it paid or cancel it, when they see the pay of
+     * everyone in it.
+     */
+    public function useBankFile(User $user, BankFile $file): bool
+    {
+        $staff = $this->staffFor($user);
+
+        return $staff !== null && $this->seePay($user) && BankFile::query()->seenBy($staff)->whereKey($file->id)->exists();
     }
 
     private function isThemselves(User $user, Staff $person): bool

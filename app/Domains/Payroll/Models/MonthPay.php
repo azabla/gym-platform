@@ -299,6 +299,7 @@ class MonthPay extends Model
                 throw PayRefused::alreadyPaid();
             }
 
+            $pay->refuseInABankFile();
             $net = $pay->sheet()->net();
             $pay->forceFill([
                 'paid_at' => CarbonImmutable::now(),
@@ -352,6 +353,8 @@ class MonthPay extends Model
                 'reason' => trim($reason),
             ]);
 
+            // It may go in another bank file, when it was paid by one.
+            BankFileLine::query()->held()->where('month_pay_id', $pay->id)->update(['released_at' => CarbonImmutable::now()]);
             $pay->forceFill(['paid_at' => null, 'paid_by_staff_id' => null, 'paid_on' => null, 'paid_method' => null, 'paid_reference' => null, 'expense_id' => null])->save();
             StaffPaymentUndone::dispatch($pay, $by);
         });
@@ -381,6 +384,8 @@ class MonthPay extends Model
             if ($pay->approved_at === null && $pay->sent_at === null) {
                 throw PayRefused::notSentYet();
             }
+
+            $pay->refuseInABankFile();
 
             if ($pay->approved_at !== null) {
                 Activity::record(ActivityAction::PaySentBack, $pay, $by, null, [
@@ -503,6 +508,19 @@ class MonthPay extends Model
         }
 
         return $pay;
+    }
+
+    /**
+     * Pay in a bank file is paid with the file, so nobody is paid twice
+     * (ADR 0086).
+     *
+     * @throws PayRefused
+     */
+    private function refuseInABankFile(): void
+    {
+        if (BankFileLine::holding([$this->id]) !== []) {
+            throw PayRefused::inABankFile();
+        }
     }
 
     private static function lock(self $pay): self

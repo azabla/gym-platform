@@ -10,6 +10,7 @@ use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Payroll\Enums\MonthPayStatus;
 use App\Domains\Payroll\Enums\PayLineKind;
 use App\Domains\Payroll\Exceptions\PayRefused;
+use App\Domains\Payroll\Models\BankFileLine;
 use App\Domains\Payroll\Models\MonthPay;
 use App\Domains\Payroll\Models\MonthPayLine;
 use App\Domains\Payroll\Models\PaySettings;
@@ -125,6 +126,13 @@ class StaffPayMonth extends Page implements HasTable
     {
         return $schema->components(fn (): array => [
             ...array_map(fn (string $warning): Callout => Callout::make($warning)->warning(), $this->warnings()),
+            Callout::make(__('In a bank file'))
+                ->description(__('Mark the file paid once the bank sent it, or cancel it to pay another way or send this back.'))
+                ->info()
+                ->visible(fn (): bool => $this->isInABankFile())
+                ->footer([
+                    Action::make('bankFiles')->label(__('Bank files'))->link()->url(fn (): string => BankFiles::getUrl()),
+                ]),
             Section::make(__('At a glance'))
                 ->icon(Heroicon::OutlinedSparkles)
                 ->schema([
@@ -249,7 +257,7 @@ class StaffPayMonth extends Page implements HasTable
             MarkPaidAction::make()
                 ->record(fn (): ?Staff => $this->staff())
                 ->inMonth(fn (): CarbonImmutable => $this->monthShown())
-                ->visible(fn (): bool => $this->sheetOrNull()?->status === MonthPayStatus::Approved && Gate::allows('payPerson', [MonthPay::class, $this->staffOrFail()]))
+                ->visible(fn (): bool => $this->sheetOrNull()?->status === MonthPayStatus::Approved && ! $this->isInABankFile() && Gate::allows('payPerson', [MonthPay::class, $this->staffOrFail()]))
                 ->after(fn () => $this->forget()),
             Action::make('payslip')->label(__('Payslip'))
                 ->icon(Heroicon::OutlinedPrinter)
@@ -376,7 +384,7 @@ class StaffPayMonth extends Page implements HasTable
             ->modalIcon(Heroicon::OutlinedArrowUturnLeft)
             ->modalWidth(Width::Medium)
             ->modalDescription(__('It can be changed again, and its amounts are worked out afresh. What was decided and typed stays.'))
-            ->visible(fn (): bool => in_array($this->sheetOrNull()?->status, [MonthPayStatus::Waiting, MonthPayStatus::Approved], true) && Gate::allows('approvePay', MonthPay::class))
+            ->visible(fn (): bool => in_array($this->sheetOrNull()?->status, [MonthPayStatus::Waiting, MonthPayStatus::Approved], true) && ! $this->isInABankFile() && Gate::allows('approvePay', MonthPay::class))
             ->schema([
                 Textarea::make('reason')->label(__('Reason'))->required()->maxLength(200)->rows(2)->placeholder(__('The bonus is missing')),
             ])
@@ -637,6 +645,11 @@ class StaffPayMonth extends Page implements HasTable
             $pay->sent_at !== null => __('Sent by :name, :when', ['name' => (string) $pay->sentBy?->user?->name, 'when' => Dates::asDateTime($timezone)($pay->sent_at)]),
             default => null,
         };
+    }
+
+    private function isInABankFile(): bool
+    {
+        return $this->sheetOrNull()?->status === MonthPayStatus::Approved && in_array($this->staffOrFail()->id, BankFileLine::staffWaitingIn($this->monthShown()), true);
     }
 
     private function gymsPension(): ?string
