@@ -17,7 +17,7 @@ app/Domains/Members/       Gym customers: registering, finding, editing and arch
 app/Domains/Memberships/   Plans a gym sells, and the memberships staff sell from them; promo codes, discount groups and offers, now or scheduled; leads and their free trials
 app/Domains/Classes/       Group classes: class types and the plans they are in, the weekly timetable and its classes, bookings with a waiting list, and attendance
 app/Domains/Training/      Personal training: packages a gym sells, members' training with a trainer, sessions booked and marked, and trainers' pay a session; members' body measurements and goals
-app/Domains/Shifts/        Staff shifts: each person's week and the rota made from it, time off, clocking in with the code a branch's screen shows, and hours worked
+app/Domains/Shifts/        Staff shifts: each person's week and the rota made from it, time off and asking for it, days of leave, swaps, clocking in with the code a branch's screen shows, and hours worked
 app/Domains/Payroll/       Staff pay: what each person is paid, their month worked out, approved and paid, advances, and income tax and pension
 app/Domains/Billing/       Payments and refunds for memberships, training, class passes, invoices (with the price list of charges and repeating invoices) and shop sales, receipts and balances; the desk shop's products and stock; what the gym spends (expenses, categories, repeating expenses); Chapa/ talks to each gym's Chapa account
 app/Domains/Notifications/ Sending messages: SMS through AfroMessage, or to the log in development
@@ -136,6 +136,10 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Clock-in | When a staff member came and went, with the code at the branch or recorded by a manager. Not a check-in, which is a member's (ADR 0079). |
 | Clock-in screen | A browser at a branch that an owner or manager set up to show the clock-in code, on the door screen (ADR 0079). |
 | Extra (time) | Time clocked in for no shift. It counts as hours worked (ADR 0079). |
+| Day of leave | A day off someone would have worked, of a kind (annual, sick, unpaid, other), with the minutes it took. What is left of the annual days is worked out from them (ADR 0085). |
+| Leave year | The twelve months annual days are for; each gym chooses its start (ADR 0085). |
+| Request (for time off) | Days off a staff member asks for. Nothing changes until an owner or manager approves (ADR 0085). |
+| Swap | A shift a colleague takes, or exchanges for one of theirs: the colleague agrees, then an owner or manager approves (ADR 0085). |
 | To check | A clock-in closed for someone who forgot to clock out, until an owner or manager corrects it (ADR 0079). |
 | Staff pay | What each staff member is paid for a month: a salary or an hourly rate, their sessions, and what is added or taken off. An accountant prepares it, an owner approves it, then it is marked paid (ADR 0080). |
 | Suggested (pay) | An amount the month's hours or an advance suggest for someone's pay, such as a missed shift. It counts only once a person accepts or changes it (ADR 0080). |
@@ -272,6 +276,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0082](adr/0082-gym-settings.md) | Gym settings: owners set the gym's own numbers for cancelling, reminders, codes and the door, and switch off the features the gym doesn't use |
 | [0083](adr/0083-admin-control.md) | Admin control: extras for one gym and their charge, full and support admins, the admin log, the platform's details, and figures for income, use and health |
 | [0084](adr/0084-admin-alerts-and-sms-limits.md) | Alerts to admins when something breaks, trying failed jobs again, and how many SMS each gym may send a month |
+| [0085](adr/0085-time-off-requests-and-shift-swaps.md) | Staff ask for time off and swap shifts, a manager approves, annual days left are counted, and unpaid leave is suggested in Staff pay |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 

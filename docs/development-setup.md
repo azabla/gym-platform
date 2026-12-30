@@ -705,6 +705,13 @@ Alerts, failed jobs and SMS limits (ADR 0084): `make demo` lets gyms on Starter 
 - **Failed jobs** are on **Health**, with **Try again** and **Remove** for full admins.
 - **`http://localhost:8080/health`** says `ok` or `not ok`, for the service that watches the server from outside (see Going live).
 
+Time off and swaps (ADR 0085): `make demo` gives the receptionist (`0911000002`) annual leave in about two weeks with an unpaid day after it, a request of Marta's (`0911000008`) to answer, and three swaps between them.
+- **As the owner** (`0911000001`): **Shifts > Requests** has a count in the menu. **Approve** shows what the time off takes, the days left and who else is off. The exchange waiting there changes both people's day on **Rota** once approved. **Leave** has everyone's days, and **Set days** gives one person more. **Gym setup > Gym settings** has the days a year and when the leave year starts.
+- **As the receptionist:** **My shifts** has **Ask for time off** and the annual days left, and each shift to come has **Swap**. **Requests** has the shift Marta asks them to take.
+- **As Marta:** **Requests** has the shift offered to everyone, with **Take it**.
+- **As a trainer** (Abebe): **My hours** has **Ask for time off**; their sessions stay until it is approved.
+- **Unpaid leave** shows in **Staff pay** as a suggestion for that month, for someone with a monthly salary.
+
 Importing members (ADR 0044): as the owner, open **Members** and choose **Import members**. **Download template**, add a few rows (try a duplicate phone, an unknown plan and a membership with an amount paid) and save it as CSV UTF-8, then **Upload file**. Each row shows its result and why; **Import N members** brings in the ready ones through the queue (run `make workers` first), and **Download rows not imported** gives the others back to fix. The amount paid shows on the member's membership as brought in, and the dashboard's money taken doesn't change.
 
 Insights (ADR 0040): with the demo data loaded (`make demo`, which adds two months of activity), sign in as the owner and open **Reports > Insights**. Choose the last 3, 6 or 12 months and a branch; each chart has its figures beneath and a **Download CSV** button. The same figures are at `GET /api/v1/organizations/demo-gym/insights/revenue` (also `renewals`, `busy-hours`, `members`) with `?months=` and `?branch_id=`.
