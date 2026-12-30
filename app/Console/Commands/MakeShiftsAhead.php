@@ -2,9 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RunsForEachGym;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
-use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shifts\Rota;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
@@ -15,6 +15,8 @@ use Illuminate\Console\Command;
  */
 class MakeShiftsAhead extends Command
 {
+    use RunsForEachGym;
+
     /**
      * The name and signature of the console command.
      *
@@ -29,18 +31,14 @@ class MakeShiftsAhead extends Command
      */
     protected $description = 'Make everyone\'s shifts four weeks ahead from their week';
 
-    public function handle(CurrentOrganization $currentOrganization): int
+    public function handle(): int
     {
         $now = CarbonImmutable::now();
-        $made = 0;
-
-        foreach (Organization::query()->active()->get() as $gym) {
-            $made += $currentOrganization->run($gym, fn (): int => (int) Staff::query()->get()
-                ->sum(fn (Staff $staff): int => Rota::make($staff, $now)));
-        }
+        $made = $this->forEachGym(Organization::query()->active()->orderBy('id')->get(), fn (Organization $gym): int => (int) Staff::query()->get()
+            ->sum(fn (Staff $staff): int => Rota::make($staff, $now)));
 
         $this->info("Made {$made} shifts.");
 
-        return self::SUCCESS;
+        return $this->outcome();
     }
 }

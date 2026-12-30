@@ -2,10 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RunsForEachGym;
 use App\Dashboards\StaffDashboard;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
-use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Notifications\MembersToCall;
 use App\Notifications\StaffRecipients;
 use Carbon\CarbonImmutable;
@@ -14,6 +14,8 @@ use Illuminate\Support\Str;
 
 class SendStaffMorningList extends Command
 {
+    use RunsForEachGym;
+
     /**
      * The hour, in each gym's time zone, from which the day's list goes out.
      */
@@ -41,21 +43,15 @@ class SendStaffMorningList extends Command
      * Nobody gets it when there are none, or twice in a day, however often
      * it runs. See ADR 0027.
      */
-    public function handle(CurrentOrganization $currentOrganization, StaffDashboard $dashboard): int
+    public function handle(StaffDashboard $dashboard): int
     {
-        $sent = 0;
-
-        foreach (Organization::query()->active()->orderBy('id')->get() as $organization) {
-            if (CarbonImmutable::now($organization->timezone)->hour < self::SEND_FROM_HOUR) {
-                continue;
-            }
-
-            $sent += (int) $currentOrganization->run($organization, fn (): int => $this->sendAt($organization, $dashboard));
-        }
+        $sent = $this->forEachGym(Organization::query()->active()->orderBy('id')->get(), fn (Organization $organization): int => CarbonImmutable::now($organization->timezone)->hour < self::SEND_FROM_HOUR
+            ? 0
+            : $this->sendAt($organization, $dashboard));
 
         $this->info("Sent {$sent} morning ".Str::plural('list', $sent).'.');
 
-        return self::SUCCESS;
+        return $this->outcome();
     }
 
     private function sendAt(Organization $organization, StaffDashboard $dashboard): int

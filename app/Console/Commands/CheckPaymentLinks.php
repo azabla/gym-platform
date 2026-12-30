@@ -2,16 +2,18 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RunsForEachGym;
 use App\Domains\Billing\Chapa\Exceptions\ChapaRequestFailed;
 use App\Domains\Billing\Models\ChapaAccount;
 use App\Domains\Billing\Models\PaymentLink;
-use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
 class CheckPaymentLinks extends Command
 {
+    use RunsForEachGym;
+
     /**
      * Open links older than this are no longer checked on a schedule; staff
      * can still check them by hand.
@@ -37,7 +39,7 @@ class CheckPaymentLinks extends Command
      * arrive, so the open links are checked one by one, each acting as its
      * gym and asking with that gym's own key. See ADR 0009.
      */
-    public function handle(CurrentOrganization $currentOrganization): int
+    public function handle(): int
     {
         $paymentLinks = PaymentLink::query()
             ->acrossOrganizations()
@@ -50,14 +52,12 @@ class CheckPaymentLinks extends Command
         $checked = 0;
 
         foreach ($paymentLinks as $paymentLink) {
-            if ($currentOrganization->run($paymentLink->organization, fn (): bool => $this->checkWithChapa($paymentLink))) {
-                $checked++;
-            }
+            $checked += $this->runAt($paymentLink->organization, fn (): int => $this->checkWithChapa($paymentLink) ? 1 : 0);
         }
 
         $this->info("Checked {$checked} open payment ".Str::plural('link', $checked).' with Chapa.');
 
-        return self::SUCCESS;
+        return $this->outcome();
     }
 
     /**

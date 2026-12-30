@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RunsForEachGym;
 use App\Domains\Billing\Models\AgreedPart;
 use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\Payment;
@@ -11,7 +12,6 @@ use App\Domains\Classes\Models\ClassPass;
 use App\Domains\Members\Models\Member;
 use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Models\Organization;
-use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Training\Enums\TrainingSessionStatus;
 use App\Domains\Training\Models\TrainingPack;
 use App\Notifications\AgreedPartReminder;
@@ -29,6 +29,8 @@ use Illuminate\Support\Str;
 
 class SendPackReminders extends Command
 {
+    use RunsForEachGym;
+
     /**
      * How recently the last session or class must have been used for "used
      * up" to be sent, so packs used up long ago aren't messaged.
@@ -59,21 +61,15 @@ class SendPackReminders extends Command
      * reminded of on the days the gym chose (ADR 0072, 0082), and so are the
      * parts members agreed to pay (ADR 0077).
      */
-    public function handle(CurrentOrganization $currentOrganization): int
+    public function handle(): int
     {
-        $sent = 0;
-
-        foreach (Organization::query()->active()->orderBy('id')->get() as $organization) {
-            if (! GymRules::remindersHaveStarted($organization)) {
-                continue;
-            }
-
-            $sent += (int) $currentOrganization->run($organization, fn (): int => $this->remindAboutTraining($organization) + $this->remindAboutClassPasses($organization) + $this->remindAboutInvoices($organization) + $this->remindAboutAgreedParts($organization));
-        }
+        $sent = $this->forEachGym(Organization::query()->active()->orderBy('id')->get(), fn (Organization $organization): int => GymRules::remindersHaveStarted($organization)
+            ? $this->remindAboutTraining($organization) + $this->remindAboutClassPasses($organization) + $this->remindAboutInvoices($organization) + $this->remindAboutAgreedParts($organization)
+            : 0);
 
         $this->info("Sent {$sent} pack ".Str::plural('reminder', $sent).'.');
 
-        return self::SUCCESS;
+        return $this->outcome();
     }
 
     private function remindAboutTraining(Organization $organization): int

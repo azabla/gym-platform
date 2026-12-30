@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RunsForEachGym;
 use App\Domains\Organizations\Models\Organization;
-use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\PlatformBilling\Models\GymExtra;
 use App\Domains\PlatformBilling\Models\GymInvoice;
 use App\Domains\PlatformBilling\Models\GymSubscription;
@@ -12,6 +12,8 @@ use Illuminate\Support\Str;
 
 class RunPlatformBilling extends Command
 {
+    use RunsForEachGym;
+
     /**
      * The name and signature of the console command.
      *
@@ -36,22 +38,23 @@ class RunPlatformBilling extends Command
      * unpaid on its pause day. A missed
      * run is caught up on the next. See ADR 0045.
      */
-    public function handle(CurrentOrganization $currentOrganization): int
+    public function handle(): int
     {
-        $issued = 0;
         $paused = 0;
         $billedGymIds = GymSubscription::query()->acrossOrganizations()->pluck('organization_id')->map(fn (mixed $id): int => (int) $id)->all();
 
-        foreach (Organization::query()->whereKey($billedGymIds)->notClosed()->orderBy('id')->get() as $gym) {
-            $issued += (int) $currentOrganization->run($gym, fn (): int => count(GymInvoice::issueDue($gym)));
-            $currentOrganization->run($gym, fn (): int => GymInvoice::remindOwnersOf($gym));
-            $currentOrganization->run($gym, fn (): bool => GymSubscription::remindOfTrialEnd($gym));
-            $currentOrganization->run($gym, fn (): int => GymExtra::remindOfEnds($gym));
-            $paused += (int) $currentOrganization->run($gym, fn (): bool => GymInvoice::pauseGymIfUnpaid($gym) !== null);
-        }
+        $issued = $this->forEachGym(Organization::query()->whereKey($billedGymIds)->notClosed()->orderBy('id')->get(), function (Organization $gym) use (&$paused): int {
+            $issuedNow = count(GymInvoice::issueDue($gym));
+            GymInvoice::remindOwnersOf($gym);
+            GymSubscription::remindOfTrialEnd($gym);
+            GymExtra::remindOfEnds($gym);
+            $paused += GymInvoice::pauseGymIfUnpaid($gym) !== null ? 1 : 0;
+
+            return $issuedNow;
+        });
 
         $this->info("Issued {$issued} ".Str::plural('invoice', $issued).", paused {$paused} ".Str::plural('gym', $paused).' for unpaid bills.');
 
-        return self::SUCCESS;
+        return $this->outcome();
     }
 }

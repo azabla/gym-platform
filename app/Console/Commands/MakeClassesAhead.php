@@ -2,11 +2,11 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RunsForEachGym;
 use App\Domains\Classes\Models\ClassSchedule;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Packages\Packages;
-use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 
@@ -16,6 +16,8 @@ use Illuminate\Console\Command;
  */
 class MakeClassesAhead extends Command
 {
+    use RunsForEachGym;
+
     /**
      * The name and signature of the console command.
      *
@@ -30,18 +32,14 @@ class MakeClassesAhead extends Command
      */
     protected $description = 'Put each weekly class on the timetable two weeks ahead';
 
-    public function handle(CurrentOrganization $currentOrganization): int
+    public function handle(): int
     {
         $now = CarbonImmutable::now();
-        $made = 0;
-
-        foreach (Organization::query()->active()->get() as $gym) {
-            $made += $currentOrganization->run($gym, fn (): int => $this->makeAt($gym, $now));
-        }
+        $made = $this->forEachGym(Organization::query()->active()->orderBy('id')->get(), fn (Organization $gym): int => $this->makeAt($gym, $now));
 
         $this->info("Made {$made} classes.");
 
-        return self::SUCCESS;
+        return $this->outcome();
     }
 
     /**

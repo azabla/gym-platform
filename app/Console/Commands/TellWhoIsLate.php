@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RunsForEachGym;
 use App\Domains\Organizations\Models\Organization;
-use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shifts\Enums\ShiftState;
 use App\Domains\Shifts\Models\Shift;
 use App\Domains\Shifts\Standings\ShiftStandings;
@@ -20,6 +20,8 @@ use Illuminate\Support\Facades\Notification;
  */
 class TellWhoIsLate extends Command
 {
+    use RunsForEachGym;
+
     /**
      * The name and signature of the console command.
      *
@@ -34,18 +36,14 @@ class TellWhoIsLate extends Command
      */
     protected $description = 'Tell owners and managers who hasn\'t come for their shift';
 
-    public function handle(CurrentOrganization $currentOrganization): int
+    public function handle(): int
     {
         $now = CarbonImmutable::now();
-        $told = 0;
-
-        foreach (Organization::query()->active()->get() as $gym) {
-            $told += $currentOrganization->run($gym, fn (): int => $this->tellAt($gym, $now));
-        }
+        $told = $this->forEachGym(Organization::query()->active()->orderBy('id')->get(), fn (Organization $gym): int => $this->tellAt($gym, $now));
 
         $this->info("Told of {$told} late.");
 
-        return self::SUCCESS;
+        return $this->outcome();
     }
 
     private function tellAt(Organization $gym, CarbonImmutable $now): int

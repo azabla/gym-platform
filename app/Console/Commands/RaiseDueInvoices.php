@@ -2,14 +2,16 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RunsForEachGym;
 use App\Domains\Billing\Models\RepeatingInvoice;
 use App\Domains\Organizations\Models\Organization;
-use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
 class RaiseDueInvoices extends Command
 {
+    use RunsForEachGym;
+
     /**
      * The name and signature of the console command.
      *
@@ -28,16 +30,12 @@ class RaiseDueInvoices extends Command
      * Execute the console command. It runs hourly over the gyms that aren't
      * paused, raising each run once (ADR 0072).
      */
-    public function handle(CurrentOrganization $currentOrganization): int
+    public function handle(): int
     {
-        $raised = 0;
-
-        Organization::query()->active()->orderBy('id')->each(function (Organization $gym) use ($currentOrganization, &$raised): void {
-            $raised += $currentOrganization->run($gym, fn (): int => RepeatingInvoice::raiseDue($gym));
-        });
+        $raised = $this->forEachGym(Organization::query()->active()->orderBy('id')->get(), fn (Organization $gym): int => RepeatingInvoice::raiseDue($gym));
 
         $this->info("Raised {$raised} ".Str::plural('invoice', $raised).'.');
 
-        return self::SUCCESS;
+        return $this->outcome();
     }
 }

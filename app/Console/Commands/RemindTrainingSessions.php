@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RunsForEachGym;
 use App\Domains\Organizations\Models\Organization;
-use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Training\Models\TrainingSession;
 use App\Notifications\TrainingSessionSoon;
 use Carbon\CarbonImmutable;
@@ -16,6 +16,8 @@ use Illuminate\Console\Command;
  */
 class RemindTrainingSessions extends Command
 {
+    use RunsForEachGym;
+
     /**
      * The name and signature of the console command.
      *
@@ -30,26 +32,22 @@ class RemindTrainingSessions extends Command
      */
     protected $description = 'Remind members of training sessions starting soon';
 
-    public function handle(CurrentOrganization $currentOrganization): int
+    public function handle(): int
     {
         $now = CarbonImmutable::now();
-        $reminded = 0;
+        $reminded = $this->forEachGym(Organization::query()->active()->orderBy('id')->get(), function (Organization $gym) use ($now): int {
+            $sessions = TrainingSession::remindersDue($gym, $now);
 
-        foreach (Organization::query()->active()->get() as $gym) {
-            $reminded += $currentOrganization->run($gym, function () use ($gym, $now): int {
-                $sessions = TrainingSession::remindersDue($gym, $now);
+            foreach ($sessions as $session) {
+                $session->member()->firstOrFail()->notify(TrainingSessionSoon::for($session));
+                $session->markReminded($now);
+            }
 
-                foreach ($sessions as $session) {
-                    $session->member()->firstOrFail()->notify(TrainingSessionSoon::for($session));
-                    $session->markReminded($now);
-                }
-
-                return $sessions->count();
-            });
-        }
+            return $sessions->count();
+        });
 
         $this->info("Reminded {$reminded} training sessions.");
 
-        return self::SUCCESS;
+        return $this->outcome();
     }
 }
