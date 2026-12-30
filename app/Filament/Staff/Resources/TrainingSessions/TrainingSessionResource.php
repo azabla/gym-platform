@@ -199,7 +199,10 @@ class TrainingSessionResource extends Resource
                     Refusals::halt($action, $refusal);
                 }
 
-                Notification::make()->success()->title($status === TrainingSessionStatus::Done ? __('Marked done.') : __('Marked no-show.'))->send();
+                Notification::make()->success()
+                    ->title($status === TrainingSessionStatus::Done ? __('Marked done.') : __('Marked no-show.'))
+                    ->body($status === TrainingSessionStatus::NoShow ? LateFeeField::noteOnNoShow($record) : null)
+                    ->send();
             });
     }
 

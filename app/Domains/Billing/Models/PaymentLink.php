@@ -498,13 +498,12 @@ class PaymentLink extends Model
      * If the member still pays on Chapa's page, the payment is recorded when
      * the membership still owes it (see settle()).
      */
-    public function cancel(Staff $cancelledBy): void
+    public function cancel(?Staff $cancelledBy): void
     {
         DB::transaction(function () use ($cancelledBy): void {
             $this->status = PaymentLinkStatus::Cancelled;
             $this->cancelled_at = CarbonImmutable::now();
-            $this->cancelledBy()->associate($cancelledBy);
-            $this->save();
+            $this->forceFill(['cancelled_by_staff_id' => $cancelledBy?->id])->save();
 
             Activity::record(ActivityAction::PaymentLinkCancelled, $this, $cancelledBy, $this->branch_id, ['amount' => $this->amount]);
         });

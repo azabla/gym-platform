@@ -27,6 +27,21 @@ final class LateFeeField
     }
 
     /**
+     * What staff are told after marking a no-show that costs the member, or
+     * null when it costs nothing.
+     */
+    public static function noteOnNoShow(ClassBooking|TrainingSession $booked): ?string
+    {
+        $fee = $booked->noShowFee();
+
+        return match (true) {
+            $fee === null => null,
+            $booked instanceof ClassBooking => __('The member is charged :fee in about an hour, unless you mark that they came.', ['fee' => $fee->format()]),
+            default => __('The member is charged :fee in about an hour.', ['fee' => $fee->format()]),
+        };
+    }
+
+    /**
      * Whether to charge it. Not asked, because there was none when the form
      * opened, it isn't charged either.
      *

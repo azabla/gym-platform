@@ -8,19 +8,26 @@ use App\Domains\Activity\Activity;
 use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Billing\Enums\MissedFeeKind;
 use App\Domains\Billing\Exceptions\FeeRefused;
+use App\Domains\Billing\Exceptions\InvoiceRefused;
 use App\Domains\Billing\Models\Invoice;
 use App\Domains\Billing\Models\MissedFee;
+use App\Domains\Classes\Enums\ClassBookingStatus;
 use App\Domains\Classes\Models\ClassBooking;
 use App\Domains\Classes\Models\GroupClass;
 use App\Domains\Members\Models\Member;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Shared\Dates\ReadableDate;
 use App\Domains\Shared\Money\Money;
+use App\Domains\Training\Enums\TrainingSessionStatus;
 use App\Domains\Training\Models\TrainingSession;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Charges members for cancelling late and not coming (ADR 0087), each with
@@ -31,6 +38,12 @@ final class MissedFees
 {
     /** Days to pay the invoice in. */
     public const DUE_AFTER_DAYS = 7;
+
+    /** Minutes staff have to put a no-show right before it is charged. */
+    public const CHARGED_AFTER_MINUTES = 60;
+
+    /** Days after which a no-show not charged yet, as at a paused gym, never is. */
+    public const CHARGED_WITHIN_DAYS = 7;
 
     /**
      * Cancel a place or a session as the member, free while there is time,
@@ -77,14 +90,106 @@ final class MissedFees
     }
 
     /**
-     * Raise the invoice of a fee, unless the member was archived since.
+     * Charge the members marked a no-show an hour ago or more, at the gym,
+     * each place and session once. One that fails doesn't hold up the rest.
+     *
+     * @return array{charged: int, failed: int}
      */
-    private static function charge(ClassBooking|TrainingSession $booked, MissedFeeKind $kind, Money $fee): void
+    public static function chargeNoShows(Organization $gym, CarbonImmutable $now): array
+    {
+        $done = ['charged' => 0, 'failed' => 0];
+
+        if (! app(Packages::class)->includes(Feature::Invoices, $gym)) {
+            return $done;
+        }
+
+        $due = [
+            ...self::notChargedYet(ClassBooking::query()->where('status', ClassBookingStatus::NoShow), 'class_booking_id', $now),
+            ...self::notChargedYet(TrainingSession::query()->where('status', TrainingSessionStatus::NoShow), 'training_session_id', $now),
+        ];
+
+        foreach ($due as $booked) {
+            try {
+                $done['charged'] += self::chargeNoShow($booked, $now) ? 1 : 0;
+            } catch (Throwable $exception) {
+                report($exception);
+                $done['failed']++;
+            }
+        }
+
+        return $done;
+    }
+
+    /**
+     * The member owes no fee after all, as they came or the gym cancelled the
+     * class: cancel its invoice. One something is paid on, or that staff
+     * cancelled already, is left to them.
+     */
+    public static function takeBack(ClassBooking $booking, string $reason): void
+    {
+        $invoice = MissedFee::query()->where('class_booking_id', $booking->id)->whereNotNull('invoice_id')->with('invoice')->first()?->invoice;
+
+        try {
+            $invoice?->cancel(null, $reason);
+        } catch (InvoiceRefused) {
+            return;
+        }
+    }
+
+    /**
+     * Take back the fees of everyone who cancelled late a class the gym then
+     * cancelled itself.
+     */
+    public static function takeBackAllOf(GroupClass $groupClass, string $reason): void
+    {
+        $groupClass->bookings()
+            ->whereIn('id', MissedFee::query()->select('class_booking_id')->whereNotNull('class_booking_id')->whereNotNull('invoice_id'))
+            ->get()
+            ->each(fn (ClassBooking $booking) => self::takeBack($booking, $reason));
+    }
+
+    /**
+     * @template T of ClassBooking|TrainingSession
+     *
+     * @param  Builder<T>  $noShows
+     * @return list<T>
+     */
+    private static function notChargedYet(Builder $noShows, string $column, CarbonImmutable $now): array
+    {
+        return $noShows
+            ->whereNotNull('no_show_fee_minor')
+            ->whereBetween('marked_at', [$now->subDays(self::CHARGED_WITHIN_DAYS)->utc(), $now->subMinutes(self::CHARGED_AFTER_MINUTES)->utc()])
+            ->whereHas('member')
+            ->whereNotIn('id', MissedFee::query()->select($column)->whereNotNull($column))
+            ->orderBy('id')
+            ->get()
+            ->values()
+            ->all();
+    }
+
+    private static function chargeNoShow(ClassBooking|TrainingSession $booked, CarbonImmutable $now): bool
+    {
+        return DB::transaction(function () use ($booked, $now): bool {
+            self::lock($booked);
+            $fee = $booked->noShowFee();
+            $stillDue = in_array($booked->status, [ClassBookingStatus::NoShow, TrainingSessionStatus::NoShow], true)
+                && $booked->marked_at?->lessThanOrEqualTo($now->subMinutes(self::CHARGED_AFTER_MINUTES)) === true
+                && MissedFee::query()->where($booked instanceof ClassBooking ? 'class_booking_id' : 'training_session_id', $booked->id)->doesntExist();
+
+            return $fee !== null && $stillDue && self::charge($booked, MissedFeeKind::NoShow, $fee);
+        });
+    }
+
+    /**
+     * Raise the invoice of a fee, unless the member is archived or being
+     * erased by then. Returns whether it was raised.
+     */
+    private static function charge(ClassBooking|TrainingSession $booked, MissedFeeKind $kind, Money $fee): bool
     {
         $member = Member::query()->withTrashed()->findOrFail($booked->member_id);
 
-        if ($member->trashed()) {
-            return;
+        if ($member->trashed() || $member->isBeingErased()) {
+            return false;
         }
 
         $today = Organization::query()->findOrFail($booked->organization_id)->today();
@@ -93,6 +198,8 @@ final class MissedFees
         ], $today->addDays(self::DUE_AFTER_DAYS));
 
         self::keep($booked, $kind, $fee, ['invoice_id' => $invoice->id]);
+
+        return true;
     }
 
     private static function leaveOff(ClassBooking|TrainingSession $booked, Money $fee, Staff $by): void
@@ -149,13 +256,16 @@ final class MissedFees
     }
 
     /**
-     * As cancelling and marking lock it, so nothing changes in between.
+     * So that it isn't cancelled or marked in between: the class first, as
+     * cancelling a place locks it.
      */
     private static function lock(ClassBooking|TrainingSession $booked): void
     {
-        $booked instanceof ClassBooking
-            ? GroupClass::query()->whereKey($booked->group_class_id)->lockForUpdate()->firstOrFail()
-            : TrainingSession::query()->whereKey($booked->id)->lockForUpdate()->firstOrFail();
+        if ($booked instanceof ClassBooking) {
+            GroupClass::query()->whereKey($booked->group_class_id)->lockForUpdate()->firstOrFail();
+        }
+
+        $booked->newQuery()->whereKey($booked->id)->lockForUpdate()->firstOrFail();
 
         $booked->refresh();
     }

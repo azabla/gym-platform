@@ -147,6 +147,12 @@ class BookingsRelationManager extends RelationManager
                 } catch (ClassRefused $refusal) {
                     Refusals::halt($action, $refusal);
                 }
+
+                $note = $status === ClassBookingStatus::NoShow ? LateFeeField::noteOnNoShow($record) : null;
+
+                if ($note !== null) {
+                    Notification::make()->warning()->title(__('Marked no-show.'))->body($note)->send();
+                }
             });
     }
 

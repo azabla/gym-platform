@@ -3173,5 +3173,9 @@
     "Late cancel fee left off": "ዘግይቶ የመሰረዝ ክፍያ ቀርቷል",
     ":fee not charged to :member (:for)": ":member :fee አልተጠየቁም (:for)",
     "Charge the late cancel fee: :fee": "ዘግይቶ የመሰረዝ ክፍያውን ጠይቅ፦ :fee",
-    "It is too late for the member to cancel free. They get an invoice for it. Leaving it off is written in the money log.": "አባሉ በነፃ ለመሰረዝ ጊዜው አልፏል። የክፍያ መጠየቂያ ይላክላቸዋል። ክፍያው ከቀረ በገንዘብ መዝገቡ ውስጥ ይጻፋል።"
+    "It is too late for the member to cancel free. They get an invoice for it. Leaving it off is written in the money log.": "አባሉ በነፃ ለመሰረዝ ጊዜው አልፏል። የክፍያ መጠየቂያ ይላክላቸዋል። ክፍያው ከቀረ በገንዘብ መዝገቡ ውስጥ ይጻፋል።",
+    "The member came to the class.": "አባሉ የቡድን ስልጠናው ላይ ተገኝቷል።",
+    "The gym cancelled the class.": "ጂሙ የቡድን ስልጠናውን ሰርዟል።",
+    "The member is charged :fee in about an hour, unless you mark that they came.": "እንደመጡ ካልመዘገቡ በቀር አባሉ ከአንድ ሰዓት ገደማ በኋላ :fee ይጠየቃሉ።",
+    "The member is charged :fee in about an hour.": "አባሉ ከአንድ ሰዓት ገደማ በኋላ :fee ይጠየቃሉ።"
 }

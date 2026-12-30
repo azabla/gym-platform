@@ -69,6 +69,9 @@ Schedule::command('offers:give-due')->everyMinute()->withoutOverlapping();
 Schedule::command('repeats:make-due')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('invoices:raise-due')->hourly()->withoutOverlapping();
 
+// Members marked a no-show an hour ago are charged the gym's fee, if it has one (ADR 0087).
+Schedule::command('fees:charge-no-shows')->everyFifteenMinutes()->withoutOverlapping();
+
 // Cash handed to someone and not confirmed within a day is flagged (ADR 0070).
 Schedule::command('cash-handovers:flag-unconfirmed')->hourly()->withoutOverlapping();
 

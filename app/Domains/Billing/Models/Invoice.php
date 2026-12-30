@@ -136,11 +136,12 @@ class Invoice extends Model
     /**
      * Cancel it, raised by mistake, while nothing is paid on it. Its open
      * payment link is cancelled too; if the member still pays it on Chapa's
-     * page, the link then needs a refund.
+     * page, the link then needs a refund. A fee that turns out not to be
+     * owed is cancelled by nobody (ADR 0087).
      *
      * @throws InvoiceRefused
      */
-    public function cancel(Staff $by, string $reason): void
+    public function cancel(?Staff $by, string $reason): void
     {
         if (trim($reason) === '') {
             throw InvoiceRefused::noReason();
@@ -163,7 +164,7 @@ class Invoice extends Model
                 throw InvoiceRefused::voidTheSale($sale->label());
             }
 
-            $this->forceFill(['cancelled_at' => CarbonImmutable::now(), 'cancelled_by_staff_id' => $by->getKey(), 'cancel_reason' => trim($reason)])->save();
+            $this->forceFill(['cancelled_at' => CarbonImmutable::now(), 'cancelled_by_staff_id' => $by?->getKey(), 'cancel_reason' => trim($reason)])->save();
 
             PaymentLink::query()->whereBelongsTo($this)->pending()->get()->each(fn (PaymentLink $link) => $link->cancel($by));
 
