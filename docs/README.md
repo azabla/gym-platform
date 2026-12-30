@@ -92,6 +92,8 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Platform plan | What the platform charges a gym each month: a price for the first branch, one for each extra branch and discounts for paying 3, 6 or 12 months at once, VAT included (ADR 0045); and which features its gyms have and the most members, branches and staff (ADR 0081). |
 | Included, finishing, not included | Where a gym stands with a feature a platform plan may leave out: it has it; its plan lacks it but it has records to see and finish, with nothing new started; or it is hidden (ADR 0081). |
 | Gym's numbers (rules) | What owners set for the whole gym: how late members may cancel, when reminders go out, how long codes last, and how the door counts (ADR 0082). |
+| Branch's own numbers | Cancel times, fees and door numbers a branch has instead of the gym's; without its own it uses the gym's (ADR 0087). |
+| Late cancel fee, fee for not coming | What a member pays for giving up a class or a training session too late, or not coming to it, on an ordinary invoice (ADR 0087). |
 | Switched off by the gym | A feature the plan includes but the owners don't use: finished while something in it is open, then hidden, until they switch it on again (ADR 0082). |
 | Extra | A feature its plan lacks, or room for more members, branches or staff, that the platform gives one gym on top of its plan, until a day or with no end, free or for a price a month on its invoices (ADR 0083). |
 | SMS a month | How many texts a gym may send in a month on its platform plan, counted as providers charge (a long text is more than one). Past it they are held for good, except payment links and what a member must be told (ADR 0084). |
@@ -282,6 +284,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0084](adr/0084-admin-alerts-and-sms-limits.md) | Alerts to admins when something breaks, trying failed jobs again, and how many SMS each gym may send a month |
 | [0085](adr/0085-time-off-requests-and-shift-swaps.md) | Staff ask for time off and swap shifts, a manager approves, annual days left are counted, and unpaid leave is suggested in Staff pay |
 | [0086](adr/0086-pay-extras.md) | Pay amounts that repeat every month, bank accounts an owner confirms, and a file for each bank to pay staff with, so nobody is paid twice |
+| [0087](adr/0087-late-cancel-fees-and-branch-numbers.md) | Fees for cancelling late and not coming, charged on an invoice raised by itself, and cancel times, fees and door numbers for each branch |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 

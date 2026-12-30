@@ -186,9 +186,9 @@ class ClassBooking extends Model
         return $this->groupClass?->cancelUntil() ?? CarbonImmutable::now();
     }
 
-    protected function isBooked(): bool
+    protected function isBookedAt(CarbonImmutable $now): bool
     {
-        return $this->status === ClassBookingStatus::Booked && $this->groupClass?->starts_at->isFuture() === true;
+        return $this->status === ClassBookingStatus::Booked && $this->groupClass?->starts_at->greaterThan($now) === true;
     }
 
     protected function feesBranchId(): int

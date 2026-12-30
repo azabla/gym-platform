@@ -223,9 +223,9 @@ class TrainingSession extends Model
         return $this->cancelUntil();
     }
 
-    protected function isBooked(): bool
+    protected function isBookedAt(CarbonImmutable $now): bool
     {
-        return $this->status === TrainingSessionStatus::Booked && $this->starts_at->isFuture();
+        return $this->status === TrainingSessionStatus::Booked && $this->starts_at->greaterThan($now);
     }
 
     protected function feesBranchId(): int

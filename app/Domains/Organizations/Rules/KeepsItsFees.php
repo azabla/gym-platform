@@ -31,8 +31,8 @@ trait KeepsItsFees
     /** Until when the member may give it up free. */
     abstract public function freeToCancelUntil(): CarbonImmutable;
 
-    /** Whether the member has it: booked, and neither marked nor cancelled. */
-    abstract protected function isBooked(): bool;
+    /** Whether the member has it at the moment: booked, and not started. */
+    abstract protected function isBookedAt(CarbonImmutable $now): bool;
 
     /**
      * What cancelling it at the moment costs the member, or null when it is
@@ -40,7 +40,7 @@ trait KeepsItsFees
      */
     public function feeToCancelAt(CarbonImmutable $now): ?Money
     {
-        return $this->isBooked() && $now->greaterThan($this->freeToCancelUntil()) ? $this->lateCancelFee() : null;
+        return $this->isBookedAt($now) && $now->greaterThan($this->freeToCancelUntil()) ? $this->lateCancelFee() : null;
     }
 
     /**
