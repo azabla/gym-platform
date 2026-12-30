@@ -234,7 +234,7 @@ it('shows the files to pay staff through a bank in Amharic', function () {
     $files = Livewire::test(BankFiles::class);
     expect($files->html())->toContain('አዋሽ ባንክ')->and(latinWordsShownIn($files->html()))->toBe([]);
 
-    foreach (['people', 'csv', 'cancelFile'] as $action) {
+    foreach (['people', 'csv', 'markFilePaid', 'cancelFile'] as $action) {
         expect(latinWordsShownIn($files->mountTableAction($action, $file)->getMountedActionModalHtml()))->toBe([]);
         $files->unmountAction();
     }

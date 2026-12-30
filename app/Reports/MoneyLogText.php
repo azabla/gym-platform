@@ -189,6 +189,8 @@ final class MoneyLogText
             ActivityAction::PayAccountRemoved => __(':person\'s account at :bank ending :last_four removed', ['person' => $text('person'), 'bank' => self::bank($text('bank')), 'last_four' => $text('last_four')]),
             ActivityAction::BankFileMade => trans_choice('{1} File for :bank with the pay of 1 person for :month: :total|[2,*] File for :bank with the pay of :count people for :month: :total', (int) $text('people'), ['bank' => self::bank($text('bank')), 'month' => $month(), 'total' => $text('total')]),
             ActivityAction::BankFileDownloaded => __('File for :bank with pay for :month downloaded: :total', ['bank' => self::bank($text('bank')), 'month' => $month(), 'total' => $text('total')]),
+            ActivityAction::BankFilePaid => trans_choice('{1} File for :bank with pay for :month marked paid, 1 person: :total|[2,*] File for :bank with pay for :month marked paid, :count people: :total', (int) $text('people'), ['bank' => self::bank($text('bank')), 'month' => $month(), 'total' => $text('total')])
+                .((int) $text('failed') > 0 ? ' · '.trans_choice('{1} 1 transfer failed|[2,*] :count transfers failed', (int) $text('failed')) : ''),
             ActivityAction::BankFileCancelled => __('File for :bank with pay for :month cancelled: :total', ['bank' => self::bank($text('bank')), 'month' => $month(), 'total' => $text('total')]),
         };
 

@@ -131,6 +131,11 @@ final class PayRefused extends DomainException
         return new self(__('This pay is in a bank file. Mark the file paid, or cancel it if it wasn\'t sent.'), 'month');
     }
 
+    public static function everyTransferFailed(): self
+    {
+        return new self(__('Nobody is ticked. If the bank paid nobody, cancel the file instead.'), 'paid');
+    }
+
     public static function bankFileOver(): self
     {
         return new self(__('This bank file is already marked paid or cancelled.'), 'bank_file');

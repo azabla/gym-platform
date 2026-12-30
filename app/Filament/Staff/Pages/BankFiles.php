@@ -15,15 +15,19 @@ use App\Domains\Shared\Money\Money;
 use App\Filament\Staff\Actions\Refusals;
 use App\Filament\Staff\Support\Badges;
 use App\Filament\Staff\Support\Dates;
+use App\Filament\Staff\Support\Forms\DatePicker;
 use App\Filament\Staff\Support\Months;
 use App\Filament\Staff\Support\Tables;
 use App\Filament\Staff\Support\TranslatesItsTitle;
 use App\Reports\BankFileReport;
 use App\Reports\Csv;
 use App\Reports\Excel;
+use Carbon\CarbonImmutable;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -96,6 +100,11 @@ class BankFiles extends Page implements HasTable
                     ->description(fn (BankFile $record): string => Dates::month($record->month)),
                 TextColumn::make('people')->label(__('People'))
                     ->state(fn (BankFile $record): int => $record->lines->count())
+                    ->description(function (BankFile $record): ?string {
+                        $notPaid = $record->status() === BankFileStatus::Paid ? $record->lines->whereNotNull('released_at')->count() : 0;
+
+                        return $notPaid > 0 ? trans_choice('{1} 1 not paid by it|[2,*] :count not paid by it', $notPaid) : null;
+                    })
                     ->alignEnd(),
                 Tables::money('total', fn (BankFile $record): Money => $record->total(), __('Total'))
                     ->weight(FontWeight::Bold),
@@ -124,6 +133,7 @@ class BankFiles extends Page implements HasTable
                     ->options(collect(Bank::cases())->mapWithKeys(fn (Bank $bank): array => [$bank->value => __($bank->label())])->all()),
             ])
             ->recordActions([
+                $this->markPaidAction(),
                 Action::make('excel')->label(__('Download Excel'))
                     ->icon(Heroicon::OutlinedArrowDownTray)
                     ->visible(fn (BankFile $record): bool => $record->status() === BankFileStatus::Open)
@@ -144,6 +154,49 @@ class BankFiles extends Page implements HasTable
     }
 
     /**
+     * Once the bank paid it: one date and transaction number for everyone,
+     * leaving out whoever's transfer failed.
+     */
+    private function markPaidAction(): Action
+    {
+        return Action::make('markFilePaid')->label(__('Mark file paid'))
+            ->icon(Heroicon::OutlinedBanknotes)
+            ->color('success')
+            ->modalIcon(Heroicon::OutlinedBanknotes)
+            ->modalWidth(Width::Large)
+            ->modalHeading(fn (BankFile $record): string => $record->bankName().', '.Dates::month($record->month))
+            ->modalDescription(__('Once the bank paid it. Everyone ticked is marked paid by bank transfer and told, and their pay is recorded as Salaries expenses without their names.'))
+            ->visible(fn (BankFile $record): bool => $record->status() === BankFileStatus::Open)
+            ->fillForm(fn (BankFile $record): array => [
+                'paid' => $record->lines->modelKeys(),
+                'paid_on' => app(CurrentOrganization::class)->get()->today()->toDateString(),
+            ])
+            ->schema(fn (BankFile $record): array => [
+                DatePicker::make('paid_on')->hint(Dates::otherCalendarHint())->live()
+                    ->label(__('Paid on'))
+                    ->required()
+                    ->native(false)
+                    ->displayFormat('j M Y')
+                    ->maxDate(app(CurrentOrganization::class)->get()->today()->toDateString()),
+                TextInput::make('reference')->label(__('Transaction number'))
+                    ->placeholder(__('From the SMS or the bank slip, such as CJ12ABC34D'))
+                    ->prefixIcon(Heroicon::OutlinedHashtag)
+                    ->maxLength(100),
+                CheckboxList::make('paid')->label(__('Who the bank paid'))
+                    ->helperText(__('Untick anyone whose transfer failed. They stay unpaid, and can go in the next file.'))
+                    ->options($record->lines()->with(['pay.staff.user', 'file'])->get()->mapWithKeys(fn (BankFileLine $line): array => [$line->id => self::describe($line)])->all())
+                    ->bulkToggleable(),
+            ])
+            ->modalSubmitActionLabel(__('Mark paid'))
+            ->action(function (array $data, BankFile $record, Action $action): void {
+                $paid = array_map(intval(...), (array) ($data['paid'] ?? []));
+                $failed = array_values(array_map(intval(...), array_diff($record->lines->modelKeys(), $paid)));
+                $this->try($action, $record, fn () => $record->markPaid(CarbonImmutable::parse((string) $data['paid_on']), filled($data['reference'] ?? null) ? (string) $data['reference'] : null, $failed, app(CurrentStaff::class)->get()));
+                Notification::make()->success()->title(trans_choice('{1} Marked paid: 1 person.|[2,*] Marked paid: :count people.', count($paid)))->send();
+            });
+    }
+
+    /**
      * Who is in the file, with the last digits of each account.
      */
     private function peopleAction(): Action
@@ -158,18 +211,21 @@ class BankFiles extends Page implements HasTable
             ->modalCancelActionLabel(__('Close'))
             ->schema(fn (BankFile $record): array => [
                 TextEntry::make('people')->label(__('People'))
-                    ->state($record->lines()->with('pay.staff.user')->get()->map(self::describe(...))->all())
+                    ->state($record->lines()->with(['pay.staff.user', 'file'])->get()->map(self::describe(...))->all())
                     ->listWithLineBreaks()
                     ->bulleted(),
             ]);
     }
 
     /**
-     * "Hana Girma: 8,000.00 ETB to the account ending 6789".
+     * "Hana Girma: 8,000.00 ETB to the account ending 6789", and whether the
+     * file didn't pay them after all.
      */
     private static function describe(BankFileLine $line): string
     {
-        return __(':name: :amount to the account ending :last_four', ['name' => (string) $line->pay->staff->user?->name, 'amount' => $line->amount->format(), 'last_four' => $line->last_four]);
+        $notPaid = $line->released_at !== null && $line->file->status() === BankFileStatus::Paid;
+
+        return __(':name: :amount to the account ending :last_four', ['name' => (string) $line->pay->staff->user?->name, 'amount' => $line->amount->format(), 'last_four' => $line->last_four]).($notPaid ? ' · '.__('not paid by it') : '');
     }
 
     private function cancelAction(): Action

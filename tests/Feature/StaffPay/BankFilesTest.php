@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domains\Activity\Enums\ActivityAction;
 use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Billing\Enums\PaymentMethod;
+use App\Domains\Billing\Models\Expense;
 use App\Domains\Billing\Models\ExpenseCategory;
 use App\Domains\Identity\Models\User;
 use App\Domains\Organizations\Enums\StaffRole;
@@ -16,6 +17,7 @@ use App\Domains\Payroll\Banks\PayToSend;
 use App\Domains\Payroll\Enums\Bank;
 use App\Domains\Payroll\Enums\BankFileStatus;
 use App\Domains\Payroll\Enums\PayBasis;
+use App\Domains\Payroll\Events\StaffPaid;
 use App\Domains\Payroll\Exceptions\PayRefused;
 use App\Domains\Payroll\Models\BankFile;
 use App\Domains\Payroll\Models\BankFileLine;
@@ -31,6 +33,7 @@ use App\Reports\MoneyLogText;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 
 /*
  * Files to pay staff through their banks (ADR 0086). Hana and Dawit are paid
@@ -158,6 +161,37 @@ it('lets everyone go when it is cancelled, and forgets the numbers', function ()
     ($this->payOf)($this->hana)->markPaid(($this->transfer)(), $this->owner);
     [$next] = ($this->makeAll)();
     expect($next->lines->pluck('holder_name')->all())->toBe(['Dawit Bekele']);
+});
+
+it('marks everyone paid by bank transfer once the bank paid, except failed transfers', function () {
+    Event::fake([StaffPaid::class]);
+    [$cbe] = ($this->makeAll)();
+    $failed = $cbe->lines->firstWhere('holder_name', 'Dawit Bekele');
+    $today = $this->gym->today();
+
+    expect(($this->refusal)(fn () => $cbe->markPaid($today, null, $cbe->lines->modelKeys(), $this->owner)))->toBe('Nobody is ticked. If the bank paid nobody, cancel the file instead.')
+        ->and(($this->refusal)(fn () => $cbe->markPaid($today->addDay(), null, [], $this->owner)))->not->toBe('not refused')
+        ->and($cbe->refresh()->status())->toBe(BankFileStatus::Open);
+
+    $cbe->markPaid($today->subDay(), 'FT-77', [$failed->id], $this->owner);
+    $hana = ($this->payOf)($this->hana);
+    expect($cbe->status())->toBe(BankFileStatus::Paid)
+        ->and($cbe->lines->pluck('number')->all())->toBe([null, null])
+        ->and([$hana->paid_method, $hana->paid_reference, $hana->paid_on?->toDateString()])->toBe([PaymentMethod::BankTransfer, 'FT-77', '2026-12-01'])
+        ->and(Expense::query()->whereKey($hana->expense_id)->sole()->amount->toDecimal())->toBe('8000.00')
+        ->and(($this->payOf)($this->dawit)->paid_at)->toBeNull()
+        ->and(MoneyLogText::of(ActivityRecord::query()->where('action', ActivityAction::BankFilePaid)->sole()))
+        ->toBe('File for Commercial Bank of Ethiopia with pay for Nov 2026 marked paid, 1 person: 8,000.00 ETB · 1 transfer failed')
+        ->and(($this->refusal)(fn () => $cbe->markPaid($today, null, [], $this->owner)))->toBe('This bank file is already marked paid or cancelled.')
+        ->and(($this->refusal)(fn () => $cbe->cancel($this->owner)))->toBe('This bank file is already marked paid or cancelled.');
+    Event::assertDispatchedTimes(StaffPaid::class, 1);
+
+    // The failed one goes in the next file, and so does a payment undone.
+    [$next] = ($this->makeAll)();
+    expect($next->lines->pluck('holder_name')->all())->toBe(['Dawit Bekele']);
+    $hana->undoPayment($this->owner, 'It bounced');
+    [$last] = ($this->makeAll)();
+    expect($last->lines->pluck('holder_name')->all())->toBe(['Hana Girma']);
 });
 
 it('has only the people whose pay the accountant sees, and shows them only such files', function () {

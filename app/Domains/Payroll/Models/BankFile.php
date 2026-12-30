@@ -6,6 +6,7 @@ namespace App\Domains\Payroll\Models;
 
 use App\Domains\Activity\Activity;
 use App\Domains\Activity\Enums\ActivityAction;
+use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\BelongsToOrganization;
@@ -13,6 +14,7 @@ use App\Domains\Payroll\Banks\PayToSend;
 use App\Domains\Payroll\Enums\Bank;
 use App\Domains\Payroll\Enums\BankFileStatus;
 use App\Domains\Payroll\Exceptions\PayRefused;
+use App\Domains\Payroll\PaidHow;
 use App\Domains\Payroll\Policies\PayPolicy;
 use App\Domains\Shared\Money\Money;
 use Carbon\CarbonImmutable;
@@ -106,6 +108,43 @@ class BankFile extends Model
 
             return $files === [] ? throw PayRefused::nobodyForABankFile() : $files;
         });
+    }
+
+    /**
+     * Mark everyone in it paid by bank transfer, once the bank paid them.
+     * Whoever's transfer failed stays unpaid, and can go in the next file.
+     *
+     * @param  list<int>  $failedLineIds
+     *
+     * @throws PayRefused when it is over already, or every transfer failed
+     */
+    public function markPaid(CarbonImmutable $on, ?string $reference, array $failedLineIds, Staff $by): void
+    {
+        DB::transaction(function () use ($on, $reference, $failedLineIds, $by): void {
+            $this->lockOpen();
+            $how = PaidHow::of($this->organization, $on, PaymentMethod::BankTransfer, $reference);
+            [$failed, $sent] = $this->lines()->with('pay')->get()->partition(fn (BankFileLine $line): bool => in_array($line->id, $failedLineIds, true));
+
+            if ($sent->isEmpty()) {
+                throw PayRefused::everyTransferFailed();
+            }
+
+            foreach ($sent as $line) {
+                $line->pay->markPaid($how, $by, $this);
+            }
+
+            $this->lines()->whereKey($failed->modelKeys())->update(['released_at' => CarbonImmutable::now()]);
+            $this->lines()->update(['number' => null]);
+            $this->forceFill(['paid_at' => CarbonImmutable::now(), 'paid_by_staff_id' => $by->id])->save();
+            $this->log(ActivityAction::BankFilePaid, $by, [
+                'people' => $sent->count(),
+                'failed' => $failed->count(),
+                'total' => $sent->reduce(fn (Money $sum, BankFileLine $line): Money => $sum->add($line->amount), Money::zero()),
+                'paid_on' => $how->on,
+            ]);
+        });
+
+        $this->unsetRelation('lines');
     }
 
     /**

@@ -7,8 +7,10 @@ use App\Domains\Activity\Models\ActivityRecord;
 use App\Domains\Billing\Models\ExpenseCategory;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
+use App\Domains\Organizations\Models\HiddenFeature;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
+use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Payroll\Enums\Bank;
 use App\Domains\Payroll\Enums\BankFileStatus;
@@ -100,6 +102,35 @@ it('shows who is in a file with only the last digits, and cancels it', function 
         ->filterTable('status', 'open')
         ->assertCanNotSeeTableRecords([$file]);
     expect($file->refresh()->status())->toBe(BankFileStatus::Cancelled);
+});
+
+it('marks a file paid, leaving out whoever\'s transfer failed', function () {
+    $file = ($this->file)();
+    $hanas = $file->lines->firstWhere('holder_name', 'Hana Girma');
+
+    Livewire::test(BankFiles::class)
+        ->callTableAction('markFilePaid', $file, ['paid' => [], 'paid_on' => '2026-12-02'])
+        ->assertNotified('Nobody is ticked. If the bank paid nobody, cancel the file instead.')
+        ->unmountAction()
+        ->callTableAction('markFilePaid', $file, ['paid' => [$hanas->id], 'paid_on' => '2026-12-01', 'reference' => 'FT-1'])
+        ->assertHasNoFormErrors()
+        ->assertNotified('Marked paid: 1 person.')
+        ->assertTableActionHidden('markFilePaid', $file)
+        ->assertSee('1 not paid by it')
+        ->mountTableAction('people', $file)
+        ->assertMountedActionModalSee('Dawit Bekele: 8,000.00 ETB to the account ending 4321 · not paid by it');
+
+    ($this->list)()->assertTableActionVisible('markPaid', $this->dawit)->assertTableActionHidden('markPaid', $this->hana);
+});
+
+it('can still be finished long after the gym stopped using staff pay', function () {
+    $file = ($this->file)();
+    HiddenFeature::setTo($this->gym, [Feature::StaffPay], $this->owner);
+    $this->travelTo(CarbonImmutable::parse('2027-03-02 10:00', 'Africa/Addis_Ababa'));
+
+    Livewire::test(BankFiles::class)
+        ->callTableAction('markFilePaid', $file, ['paid' => $file->lines->modelKeys(), 'paid_on' => '2027-03-02'])
+        ->assertNotified('Marked paid: 2 people.');
 });
 
 it('is closed to managers, and to an accountant for people they don\'t cover', function () {

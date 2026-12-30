@@ -3133,5 +3133,16 @@
     "Only if the bank didn't get it. The people in it can then be paid another way, or go in a new file.": "ባንኩ ካልተቀበለው ብቻ። በውስጡ ያሉ ሰዎች ከዚያ በሌላ መንገድ ሊከፈላቸው ወይም በአዲስ ፋይል ሊገቡ ይችላሉ።",
     "In a bank file": "በባንክ ፋይል ውስጥ",
     "Mark the file paid once the bank sent it, or cancel it to pay another way or send this back.": "ባንኩ ከላከው በኋላ ፋይሉ እንደተከፈለ ይመዝግቡ፣ ወይም በሌላ መንገድ ለመክፈል ወይም ይህን ለመመለስ ይሰርዙት።",
-    "Cancelled.": "ተሰርዟል።"
+    "Cancelled.": "ተሰርዟል።",
+    "Nobody is ticked. If the bank paid nobody, cancel the file instead.": "ማንም አልተመረጠም። ባንኩ ለማንም ካልከፈለ በምትኩ ፋይሉን ይሰርዙ።",
+    "Bank file marked paid": "የባንክ ፋይል እንደተከፈለ ተመዝግቧል",
+    "{1} File for :bank with pay for :month marked paid, 1 person: :total|[2,*] File for :bank with pay for :month marked paid, :count people: :total": "{1} የ:month ክፍያ ያለበት የ:bank ፋይል እንደተከፈለ ተመዝግቧል፣ 1 ሰው፦ :total|[2,*] የ:month ክፍያ ያለበት የ:bank ፋይል እንደተከፈለ ተመዝግቧል፣ :count ሰዎች፦ :total",
+    "{1} 1 transfer failed|[2,*] :count transfers failed": "{1} 1 ዝውውር አልተሳካም|[2,*] :count ዝውውሮች አልተሳኩም",
+    "{1} 1 not paid by it|[2,*] :count not paid by it": "{1} 1 ሰው በዚህ አልተከፈለም|[2,*] :count ሰዎች በዚህ አልተከፈሉም",
+    "not paid by it": "በዚህ አልተከፈለም",
+    "Mark file paid": "ፋይሉ እንደተከፈለ መዝግብ",
+    "Once the bank paid it. Everyone ticked is marked paid by bank transfer and told, and their pay is recorded as Salaries expenses without their names.": "ባንኩ ከከፈለ በኋላ። የተመረጡት ሁሉ በባንክ ዝውውር እንደተከፈላቸው ይመዘገባል፣ መልእክትም ይደርሳቸዋል፤ ክፍያቸውም ያለ ስማቸው እንደ ደመወዝ ወጪ ይመዘገባል።",
+    "Who the bank paid": "ባንኩ የከፈላቸው",
+    "Untick anyone whose transfer failed. They stay unpaid, and can go in the next file.": "ዝውውሩ ያልተሳካለትን ሰው ምልክት ያንሱ። ሳይከፈለው ይቆያል፣ በሚቀጥለው ፋይልም ሊገባ ይችላል።",
+    "{1} Marked paid: 1 person.|[2,*] Marked paid: :count people.": "{1} እንደተከፈለ ተመዝግቧል፦ 1 ሰው።|[2,*] እንደተከፈለ ተመዝግቧል፦ :count ሰዎች።"
 }

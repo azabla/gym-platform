@@ -284,11 +284,13 @@ class MonthPay extends Model
      * whole gym. Pay an advance took all of has nothing to pay out, and no
      * expense.
      *
-     * @throws PayRefused when it isn't approved, or was paid already
+     * @param  BankFile|null  $through  the file it was sent in, given only by BankFile::markPaid()
+     *
+     * @throws PayRefused when it isn't approved, was paid already or waits in a bank file
      */
-    public function markPaid(PaidHow $how, Staff $by): void
+    public function markPaid(PaidHow $how, Staff $by, ?BankFile $through = null): void
     {
-        DB::transaction(function () use ($how, $by): void {
+        DB::transaction(function () use ($how, $by, $through): void {
             $pay = self::lock($this);
 
             if ($pay->approved_at === null) {
@@ -299,7 +301,7 @@ class MonthPay extends Model
                 throw PayRefused::alreadyPaid();
             }
 
-            $pay->refuseInABankFile();
+            $pay->refuseInABankFile($through);
             $net = $pay->sheet()->net();
             $pay->forceFill([
                 'paid_at' => CarbonImmutable::now(),
@@ -516,9 +518,11 @@ class MonthPay extends Model
      *
      * @throws PayRefused
      */
-    private function refuseInABankFile(): void
+    private function refuseInABankFile(?BankFile $exceptThis = null): void
     {
-        if (BankFileLine::holding([$this->id]) !== []) {
+        $holding = BankFileLine::query()->held()->where('month_pay_id', $this->id)->first();
+
+        if ($holding !== null && $holding->bank_file_id !== $exceptThis?->id) {
             throw PayRefused::inABankFile();
         }
     }
