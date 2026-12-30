@@ -16,6 +16,7 @@ use App\Domains\Shifts\Models\Shift;
 use App\Domains\Shifts\Models\StaffHour;
 use App\Domains\Shifts\Models\StaffTimeOff;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -48,7 +49,7 @@ final class Rota
                 return 0;
             }
 
-            $planned = $staff->trashed() ? [] : self::planFor($staff, $gym->today(), self::lastDay($gym), $gym->timezone);
+            $planned = $staff->trashed() ? [] : self::planFor($staff, $gym->today(), self::lastDay($gym), $gym->timezone, self::daysOffOf($staff, $gym->today(), self::lastDay($gym)));
 
             $theirs = Shift::query()->where('staff_id', $staff->id)->where('ends_at', '>', $now->utc())->orderBy('starts_at')->get();
             $changedDays = Shift::query()->where('staff_id', $staff->id)->where('day', '>=', $gym->today()->toDateString())->whereNotNull('changed_at')->get()
@@ -113,6 +114,50 @@ final class Rota
     }
 
     /**
+     * The days the staff member works from the first to the last, leaving out
+     * days off, with how many minutes: what a day of leave takes (ADR 0085).
+     * A day changed by hand counts as it was set. Someone with no week set
+     * works every day but Sunday, for no known minutes.
+     *
+     * @return array<string, int>
+     */
+    public static function minutesPlanned(Staff $staff, CarbonImmutable $firstDay, CarbonImmutable $lastDay): array
+    {
+        $minutes = [];
+
+        if (self::weekOf($staff) === []) {
+            for ($day = $firstDay; $day->lessThanOrEqualTo($lastDay); $day = $day->addDay()) {
+                if (! $day->isSunday()) {
+                    $minutes[$day->toDateString()] = 0;
+                }
+            }
+        }
+
+        $timezone = Organization::query()->findOrFail($staff->organization_id)->timezone;
+
+        foreach (self::planFor($staff, $firstDay, $lastDay, $timezone, []) as $plan) {
+            $minutes[$plan['day']] = ($minutes[$plan['day']] ?? 0) + (int) $plan['starts_at']->diffInMinutes($plan['ends_at']);
+        }
+
+        $changedDays = Shift::query()->where('staff_id', $staff->id)->onDays($firstDay, $lastDay)->get()
+            ->groupBy(fn (Shift $shift): string => $shift->day->toDateString())
+            ->filter(fn (Collection $shifts): bool => $shifts->contains(fn (Shift $shift): bool => $shift->changed_at !== null));
+
+        foreach ($changedDays as $day => $shifts) {
+            unset($minutes[$day]);
+            $worked = $shifts->filter(fn (Shift $shift): bool => $shift->taken_off_at === null || $shift->staff_time_off_id !== null);
+
+            if ($worked->isNotEmpty()) {
+                $minutes[$day] = (int) $worked->sum(fn (Shift $shift): int => $shift->minutes());
+            }
+        }
+
+        ksort($minutes);
+
+        return $minutes;
+    }
+
+    /**
      * When a shift from and until the times on the day starts and ends, in
      * UTC. Until earlier than from means the next morning.
      *
@@ -127,11 +172,13 @@ final class Rota
     }
 
     /**
-     * The shifts the staff member's week gives them on the days, by key.
+     * The shifts the staff member's week gives them on the days, by key,
+     * but for the days off.
      *
+     * @param  list<string>  $daysOff
      * @return array<string, array{branch_id: int, day: string, starts_at: CarbonImmutable, ends_at: CarbonImmutable}>
      */
-    private static function planFor(Staff $staff, CarbonImmutable $firstDay, CarbonImmutable $lastDay, string $timezone): array
+    private static function planFor(Staff $staff, CarbonImmutable $firstDay, CarbonImmutable $lastDay, string $timezone, array $daysOff): array
     {
         $theirBranches = $staff->branchesWorkedAt()->modelKeys();
         $week = array_filter(self::weekOf($staff), fn (array $window): bool => in_array($window['branch_id'], $theirBranches, true));
@@ -140,7 +187,6 @@ final class Rota
             return [];
         }
 
-        $daysOff = self::daysOffOf($staff, $firstDay, $lastDay);
         $closures = BranchClosure::query()->whereIn('branch_id', array_column($week, 'branch_id'))->overlapping($firstDay, $lastDay)->get()
             ->filter(fn (BranchClosure $closure): bool => $closure->isClosedAllDay());
         $planned = [];

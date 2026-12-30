@@ -75,7 +75,7 @@ it('lets a trainer add their own time off, cancelling the sessions on it, but no
         ->assertCanSeeTableRecords([$this->abebe])
         ->assertTableActionHidden('setHours', $this->abebe)
         ->mountTableAction('addTimeOff', $this->abebe)
-        ->setTableActionData(['starts_on' => '2026-12-03', 'ends_on' => '2026-12-04', 'reason' => 'Sick'])
+        ->setTableActionData(['kind' => 'sick', 'starts_on' => '2026-12-03', 'ends_on' => '2026-12-04', 'reason' => 'Sick'])
         ->callMountedTableAction()
         ->assertHasNoTableActionErrors()
         ->assertSee('Sick');

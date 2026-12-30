@@ -99,7 +99,7 @@ it('gives days off, and takes them back', function () {
     ($this->shift)('2026-12-10', '06:00', '14:00');
 
     Livewire::test(WeeklyRota::class)
-        ->callTableAction('addTimeOff', $this->hana, ['starts_on' => '2026-12-10', 'ends_on' => '2026-12-11', 'reason' => 'Sick'])
+        ->callTableAction('addTimeOff', $this->hana, ['kind' => 'sick', 'starts_on' => '2026-12-10', 'ends_on' => '2026-12-11', 'reason' => 'Sick'])
         ->assertHasNoTableActionErrors()
         ->assertSee('Time off')
         ->assertDontSee('06:00–14:00');
@@ -183,7 +183,7 @@ it('lets a manager change only the staff they manage at their branches, and noth
         ->assertTableActionHidden('setWeek', $this->hana)
         ->assertTableActionHidden('setWeek', $trainer)
         ->assertTableActionVisible('trainerHours', $trainer)
-        ->callTableAction('addTimeOff', $manager, ['starts_on' => '2026-12-08', 'ends_on' => '2026-12-08'])
+        ->callTableAction('addTimeOff', $manager, ['kind' => 'sick', 'starts_on' => '2026-12-08', 'ends_on' => '2026-12-08'])
         ->assertHasTableActionErrors(['starts_on']);
 });
 

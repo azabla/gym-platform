@@ -13,6 +13,7 @@ use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shifts\Models\ClockIn;
+use App\Domains\Shifts\Models\LeaveDay;
 use App\Domains\Shifts\Rota;
 use App\Domains\Training\Events\TrainerHoursSet;
 use App\Domains\Training\Events\TrainerTimeOffAdded;
@@ -36,12 +37,20 @@ final class KeepTheRota
 
     public function handleTrainerTimeOffAdded(TrainerTimeOffAdded $event): void
     {
-        $this->atTheGym($event->timeOff->organization_id, fn (): int => Rota::make($event->timeOff->trainer()->firstOrFail(), CarbonImmutable::now()));
+        $this->atTheGym($event->timeOff->organization_id, function () use ($event): void {
+            $timeOff = $event->timeOff;
+            $trainer = $timeOff->trainer()->firstOrFail();
+            LeaveDay::follow($trainer, $timeOff->starts_on, $timeOff->ends_on, Rota::minutesPlanned($trainer, $timeOff->starts_on, $timeOff->ends_on));
+            Rota::make($trainer, CarbonImmutable::now());
+        });
     }
 
     public function handleTrainerTimeOffRemoved(TrainerTimeOffRemoved $event): void
     {
-        $this->makeFor($event->trainer);
+        $this->atTheGym($event->trainer->organization_id, function () use ($event): void {
+            LeaveDay::follow($event->trainer, $event->startsOn, $event->endsOn, []);
+            Rota::make($event->trainer, CarbonImmutable::now());
+        });
     }
 
     public function handleBranchClosureScheduled(BranchClosureScheduled $event): void

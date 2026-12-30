@@ -83,6 +83,11 @@ final class ShiftRefused extends DomainException
         return new self(__('The last day can\'t be before the first.'), 'ends_on');
     }
 
+    public static function timeOffTooLong(int $days): self
+    {
+        return new self(__('Time off can last up to :days days. Add the rest after it.', ['days' => $days]), 'ends_on');
+    }
+
     public static function timeOffTooLongAgo(int $days): self
     {
         return new self(__('Time off can be recorded up to :days days back.', ['days' => $days]), 'starts_on');

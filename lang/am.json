@@ -2866,5 +2866,10 @@
     "{1} 1 was held at the limit and isn't sent later.|[2,*] :count were held at the limit and aren't sent later.": "{1} 1 ኤስኤምኤስ ገደቡ ስለሞላ አልተላከም፤ በኋላም አይላክም።|[2,*] :count ኤስኤምኤስ ገደቡ ስለሞላ አልተላኩም፤ በኋላም አይላኩም።",
     "SMS: you sent :now this month and the plan allows :most. Past that, texts are held until the next month.": "ኤስኤምኤስ፦ በዚህ ወር :now ልከዋል፤ ጥቅሉ :most ይፈቅዳል። ከዚያ በላይ ያሉት እስከሚቀጥለው ወር አይላኩም።",
     "The gym is on its free trial, so it has everything until :date, but the plan's number of SMS.": "ጂሙ በነፃ ሙከራ ላይ ስለሆነ እስከ :date ሁሉም አለው፤ ኤስኤምኤስ ግን በጥቅሉ መጠን ነው።",
-    "From :date: :most SMS a month.": "ከ:date ጀምሮ፦ በወር :most ኤስኤምኤስ።"
+    "From :date: :most SMS a month.": "ከ:date ጀምሮ፦ በወር :most ኤስኤምኤስ።",
+    "Annual leave": "ዓመታዊ ፈቃድ",
+    "Sick leave": "የህመም ፈቃድ",
+    "Unpaid leave": "ያለ ክፍያ ፈቃድ",
+    "Annual leave comes out of their days for the year. Only days they would have worked count.": "ዓመታዊ ፈቃድ ከዓመቱ የፈቃድ ቀናቸው ላይ ይቀነሳል። የሚቆጠሩት ሊሰሩባቸው የነበሩ ቀናት ብቻ ናቸው።",
+    "Time off can last up to :days days. Add the rest after it.": "እረፍት እስከ :days ቀን ብቻ ሊሆን ይችላል። የቀረውን ከዚያ በኋላ ያክሉ።"
 }

@@ -73,7 +73,12 @@ it('lets a trainer add time off, cancelling their sessions on it, and remove it'
         ->assertJsonPath('data.cancelled_sessions', 1)
         ->json('data.id');
 
-    $this->getJson('/api/v1/organizations/demo-gym/trainer-time-off')->assertOk()->assertJsonPath('data.0.reason', 'Sick');
+    $this->getJson('/api/v1/organizations/demo-gym/trainer-time-off')->assertOk()->assertJsonPath('data.0.reason', 'Sick')->assertJsonPath('data.0.kind', 'other');
+
+    // Why someone is off is not for everyone.
+    actingAsStaff($this->gym, StaffRole::Receptionist);
+    $this->getJson('/api/v1/organizations/demo-gym/trainer-time-off')->assertOk()->assertJsonPath('data.0.starts_on', '2026-12-03')->assertJsonPath('data.0.reason', null)->assertJsonPath('data.0.kind', null);
+    Sanctum::actingAs($this->trainer->user);
 
     $other = Staff::factory()->for($this->gym)->create(['role' => StaffRole::Trainer]);
     $this->postJson('/api/v1/organizations/demo-gym/trainer-time-off', ['trainer_staff_id' => $other->id, 'starts_on' => '2026-12-03', 'ends_on' => '2026-12-03'])->assertForbidden();
