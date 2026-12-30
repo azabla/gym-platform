@@ -137,7 +137,7 @@ class MyPay extends Page implements HasTable
             ])
             ->schema([
                 Grid::make(['default' => 1, 'lg' => 3])->schema([
-                    $entry('in_use', __('Paid to'), PayAccountStatus::InUse)->placeholder(__('None yet')),
+                    $entry('in_use', __('Pay goes to'), PayAccountStatus::InUse)->placeholder(__('None yet')),
                     $entry('waiting', __('Waiting for an owner to confirm'), PayAccountStatus::Waiting)->color('warning')
                         ->visible(fn (): bool => $this->account(PayAccountStatus::Waiting) !== null),
                     $entry('refused', __('Refused'), PayAccountStatus::Refused)->color('danger')

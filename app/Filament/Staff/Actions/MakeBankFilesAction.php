@@ -58,6 +58,7 @@ class MakeBankFilesAction extends Action
             ->modalHeading(fn (): string => __('Bank files for :month', ['month' => Dates::month($this->monthShown())]))
             ->modalDescription(__('One file for each bank, with everyone approved and not paid yet. The money isn\'t sent from here: you give the file to the bank.'))
             ->modalSubmitActionLabel(__('Make them'))
+            ->modalSubmitAction(fn (Action $action): Action|false => $this->toSend()->banks === [] ? false : $action)
             ->schema(fn (): array => $this->whatGoesWhere())
             ->action(function (Action $action): void {
                 Gate::authorize('makeBankFile', BankFile::class);
@@ -78,7 +79,7 @@ class MakeBankFilesAction extends Action
      */
     private function whatGoesWhere(): array
     {
-        $toSend = PayToSend::in(app(CurrentOrganization::class)->get(), $this->monthShown(), app(CurrentStaff::class)->get());
+        $toSend = $this->toSend();
 
         return [
             ...($toSend->banks === [] ? [Callout::make(__('Nobody\'s approved pay can go in a bank file now.'))->warning()] : []),
@@ -93,6 +94,11 @@ class MakeBankFilesAction extends Action
                 ->listWithLineBreaks()
                 ->bulleted(),
         ];
+    }
+
+    private function toSend(): PayToSend
+    {
+        return PayToSend::in(app(CurrentOrganization::class)->get(), $this->monthShown(), app(CurrentStaff::class)->get());
     }
 
     private function monthShown(): CarbonImmutable

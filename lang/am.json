@@ -3140,9 +3140,11 @@
     "{1} 1 transfer failed|[2,*] :count transfers failed": "{1} 1 ዝውውር አልተሳካም|[2,*] :count ዝውውሮች አልተሳኩም",
     "{1} 1 not paid by it|[2,*] :count not paid by it": "{1} 1 ሰው በዚህ አልተከፈለም|[2,*] :count ሰዎች በዚህ አልተከፈሉም",
     "not paid by it": "በዚህ አልተከፈለም",
-    "Mark file paid": "ፋይሉ እንደተከፈለ መዝግብ",
+    "Mark file paid": "ፋይሉ እንደተከፈለ ምልክት አድርግ",
     "Once the bank paid it. Everyone ticked is marked paid by bank transfer and told, and their pay is recorded as Salaries expenses without their names.": "ባንኩ ከከፈለ በኋላ። የተመረጡት ሁሉ በባንክ ዝውውር እንደተከፈላቸው ይመዘገባል፣ መልእክትም ይደርሳቸዋል፤ ክፍያቸውም ያለ ስማቸው እንደ ደመወዝ ወጪ ይመዘገባል።",
     "Who the bank paid": "ባንኩ የከፈላቸው",
     "Untick anyone whose transfer failed. They stay unpaid, and can go in the next file.": "ዝውውሩ ያልተሳካለትን ሰው ምልክት ያንሱ። ሳይከፈለው ይቆያል፣ በሚቀጥለው ፋይልም ሊገባ ይችላል።",
-    "{1} Marked paid: 1 person.|[2,*] Marked paid: :count people.": "{1} እንደተከፈለ ተመዝግቧል፦ 1 ሰው።|[2,*] እንደተከፈለ ተመዝግቧል፦ :count ሰዎች።"
+    "{1} Marked paid: 1 person.|[2,*] Marked paid: :count people.": "{1} እንደተከፈለ ተመዝግቧል፦ 1 ሰው።|[2,*] እንደተከፈለ ተመዝግቧል፦ :count ሰዎች።",
+    ":bank, :month": ":bank፣ :month",
+    "Pay goes to": "ደመወዝ የሚገባበት"
 }

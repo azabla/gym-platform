@@ -164,7 +164,7 @@ class BankFiles extends Page implements HasTable
             ->color('success')
             ->modalIcon(Heroicon::OutlinedBanknotes)
             ->modalWidth(Width::Large)
-            ->modalHeading(fn (BankFile $record): string => $record->bankName().', '.Dates::month($record->month))
+            ->modalHeading(fn (BankFile $record): string => __(':bank, :month', ['bank' => $record->bankName(), 'month' => Dates::month($record->month)]))
             ->modalDescription(__('Once the bank paid it. Everyone ticked is marked paid by bank transfer and told, and their pay is recorded as Salaries expenses without their names.'))
             ->visible(fn (BankFile $record): bool => $record->status() === BankFileStatus::Open)
             ->fillForm(fn (BankFile $record): array => [
@@ -206,7 +206,7 @@ class BankFiles extends Page implements HasTable
             ->color('gray')
             ->modalIcon(Heroicon::OutlinedUsers)
             ->modalWidth(Width::Large)
-            ->modalHeading(fn (BankFile $record): string => $record->bankName().', '.Dates::month($record->month))
+            ->modalHeading(fn (BankFile $record): string => __(':bank, :month', ['bank' => $record->bankName(), 'month' => Dates::month($record->month)]))
             ->modalSubmitAction(false)
             ->modalCancelActionLabel(__('Close'))
             ->schema(fn (BankFile $record): array => [

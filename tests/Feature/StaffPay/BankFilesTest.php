@@ -133,6 +133,8 @@ it('writes long numbers and those starting with zeros whole, for Excel and as CS
     // Text is written as text, and only the amount as a number.
     expect($sheet)->toMatch('/<c [^>]*t="inlineStr"[^>]*><is><t>0012345678901<\/t>/')
         ->toMatch('/<c (?![^>]*t="inlineStr")[^>]*><v>8000<\/v>/')
+        // Wide enough to see a whole account number.
+        ->toMatch('/<col min="4" max="4" width="1[5-9]/')
         ->not->toContain('<f>');
 });
 

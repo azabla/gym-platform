@@ -66,6 +66,10 @@ it('shows what goes in each file before making them', function () {
 
     expect(BankFile::query()->sole()->lines)->toHaveCount(2);
 
+    ($this->list)()->mountAction('makeBankFiles')
+        ->assertMountedActionModalSee('Nobody\'s approved pay can go in a bank file now.')
+        ->assertMountedActionModalDontSee('Make them');
+
     // Only Sara can still be paid on their own.
     ($this->list)()
         ->assertSee('In a bank file')

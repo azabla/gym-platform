@@ -109,7 +109,7 @@ class PayAccounts extends Page implements HasTable
                     ->weight(FontWeight::SemiBold)
                     ->searchable()
                     ->description(fn (Staff $record): string => $record->trashed() ? __('Archived') : Badges::label($record->role)),
-                $this->accountColumn('in_use', __('Paid to'), PayAccountStatus::InUse),
+                $this->accountColumn('in_use', __('Pay goes to'), PayAccountStatus::InUse),
                 $this->accountColumn('waiting', __('Waiting to be confirmed'), PayAccountStatus::Waiting)->color('warning'),
                 TextColumn::make('entered')->label(__('Entered'))
                     ->state(fn (Staff $record): ?string => ($account = $this->accountOf($record, PayAccountStatus::Waiting)) === null ? null : __('By :name, :when', [

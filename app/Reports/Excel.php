@@ -9,6 +9,7 @@ use OpenSpout\Common\Entity\Cell\NumericCell;
 use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Writer\XLSX\Options;
 use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -20,6 +21,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class Excel
 {
+    /** The widest a column gets, in characters. */
+    private const WIDEST = 60;
+
     /**
      * @param  list<string>  $amounts  the headings of the columns that are amounts
      */
@@ -42,13 +46,21 @@ final class Excel
      */
     public static function write(Report $report, string $path, array $amounts = []): void
     {
-        $writer = new Writer;
+        $options = new Options;
+        $writer = new Writer($options);
+        $widths = array_map(mb_strlen(...), $report->headings());
         $writer->openToFile($path);
         $writer->addRow(self::row($report->headings(), []));
         $areAmounts = array_map(fn (string $heading): bool => in_array($heading, $amounts, true), $report->headings());
 
         foreach ($report->rows() as $row) {
             $writer->addRow(self::row($row, $areAmounts));
+            $widths = array_map(fn (int $width, string $cell): int => max($width, mb_strlen($cell)), $widths, $row);
+        }
+
+        // Known only now, and written with the rest of the sheet on closing.
+        foreach ($widths as $column => $width) {
+            $options->setColumnWidth(min($width, self::WIDEST) + 2, $column + 1);
         }
 
         $writer->close();
