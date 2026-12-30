@@ -341,6 +341,37 @@ return [
         'sms' => ':gym: you were given an advance on your salary. It comes off your pay from :pay_month.',
     ],
 
+    // The bank account pay goes to (ADR 0086): in the inbox and by push only, so no SMS.
+    'staff_pay_account_to_confirm' => [
+        'title' => 'Bank account to confirm',
+        'body' => ':name\'s bank account ending :last_four waits for you to confirm it, before pay goes to it.',
+    ],
+
+    'staff_pay_account_entered' => [
+        'title' => 'Your bank account for pay',
+        'body' => ':by entered an account ending :last_four for your pay. An owner has to confirm it. If it isn\'t yours, tell them.',
+    ],
+
+    'staff_pay_account_set' => [
+        'title' => 'Your bank account for pay',
+        'body' => ':by changed the account your pay goes to: it ends :last_four. If it isn\'t yours, tell them.',
+    ],
+
+    'staff_pay_account_confirmed' => [
+        'title' => 'Bank account confirmed',
+        'body' => ':by confirmed your account ending :last_four. Your pay goes to it from now on.',
+    ],
+
+    'staff_pay_account_refused' => [
+        'title' => 'Bank account refused',
+        'body' => ':by refused your account ending :last_four. See why under My pay, and enter it again.',
+    ],
+
+    'staff_pay_account_removed' => [
+        'title' => 'Bank account removed',
+        'body' => ':by removed your account ending :last_four. Enter another one under My pay.',
+    ],
+
     // Repeats whose audience was archived (ADR 0066): to who made them.
     'staff_repeat_stopped' => [
         'title' => 'Repeat stopped: :name',

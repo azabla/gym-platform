@@ -26,6 +26,7 @@ use App\Domains\Memberships\Enums\MembershipStatus;
 use App\Domains\Memberships\Enums\ScheduledOfferStatus;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Payroll\Enums\MonthPayStatus;
+use App\Domains\Payroll\Enums\PayAccountStatus;
 use App\Domains\Shifts\Enums\RequestStatus;
 use App\Domains\Shifts\Enums\SwapStatus;
 use App\Domains\Training\Enums\TrainingPackStatus;
@@ -69,6 +70,7 @@ final class Badges
             $value instanceof AgreementStatus => $value->label(),
             $value instanceof AgreedPartStatus => $value->label(),
             $value instanceof MonthPayStatus => $value->label(),
+            $value instanceof PayAccountStatus => $value->label(),
             $value instanceof SwapStatus => $value->label(),
             $value === RequestStatus::Withdrawn => 'Taken back',
             $value instanceof StaffRole => Str::headline($value->value),
@@ -107,6 +109,11 @@ final class Badges
                 AgreedPartStatus::DueToday => 'warning',
                 AgreedPartStatus::Paid => 'success',
                 AgreedPartStatus::Upcoming, AgreedPartStatus::Ended => 'gray',
+            },
+            $value instanceof PayAccountStatus => match ($value) {
+                PayAccountStatus::Waiting => 'warning',
+                PayAccountStatus::InUse => 'success',
+                PayAccountStatus::Refused => 'danger',
             },
             $value instanceof MonthPayStatus => match ($value) {
                 MonthPayStatus::Preparing => 'gray',
@@ -243,6 +250,11 @@ final class Badges
                 AgreedPartStatus::DueToday, AgreedPartStatus::Upcoming => Heroicon::OutlinedClock,
                 AgreedPartStatus::Paid => Heroicon::OutlinedCheckCircle,
                 AgreedPartStatus::Ended => Heroicon::OutlinedXCircle,
+            },
+            $value instanceof PayAccountStatus => match ($value) {
+                PayAccountStatus::Waiting => Heroicon::OutlinedClock,
+                PayAccountStatus::InUse => Heroicon::OutlinedCheckCircle,
+                PayAccountStatus::Refused => Heroicon::OutlinedXCircle,
             },
             $value instanceof MonthPayStatus => match ($value) {
                 MonthPayStatus::Preparing => Heroicon::OutlinedPencilSquare,

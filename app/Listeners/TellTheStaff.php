@@ -18,7 +18,9 @@ use App\Domains\Memberships\Events\ScheduledOfferNotGiven;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
+use App\Domains\Payroll\Enums\PayAccountNews;
 use App\Domains\Payroll\Events\AdvanceGiven;
+use App\Domains\Payroll\Events\PayAccountChanged;
 use App\Domains\Payroll\Events\PaySentForApproval;
 use App\Domains\Payroll\Events\StaffPaid;
 use App\Domains\Payroll\Events\StaffPaymentUndone;
@@ -45,6 +47,7 @@ use App\Notifications\NewTrainingClient;
 use App\Notifications\OfferGivenToMembers;
 use App\Notifications\OfferNotGiven;
 use App\Notifications\OnlinePaymentReceived;
+use App\Notifications\PayAccountToConfirm;
 use App\Notifications\PayWaitsForYou;
 use App\Notifications\RefundNeeded;
 use App\Notifications\RepeatStopped;
@@ -54,6 +57,7 @@ use App\Notifications\TimeOffAnswered;
 use App\Notifications\TimeOffAsked;
 use App\Notifications\TurnedAwayAtTheDoor;
 use App\Notifications\WeekChangedForYou;
+use App\Notifications\YourPayAccountChanged;
 use App\Notifications\YourPaymentWasUndone;
 use App\Notifications\YouWerePaid;
 use Carbon\CarbonImmutable;
@@ -424,6 +428,23 @@ final class TellTheStaff
         }
 
         $this->atTheGym($event->advance->organization_id, fn () => Staff::query()->find($event->advance->staff_id)?->notify(AdvanceGivenToYou::for($event->advance)));
+    }
+
+    /**
+     * Someone's bank account waits for the owners, or someone else changed it
+     * (ADR 0086). The owners hear once until it is answered.
+     */
+    public function handlePayAccountChanged(PayAccountChanged $event): void
+    {
+        $this->atTheGym($event->person->organization_id, function () use ($event): void {
+            if ($event->news === PayAccountNews::Entered && ! $event->ownersKnow) {
+                Notification::send(StaffRecipients::forPayToApprove(), PayAccountToConfirm::for($event->person, $event->lastFour));
+            }
+
+            if (! $event->person->is($event->by)) {
+                Staff::query()->find($event->person->id)?->notify(YourPayAccountChanged::for($event->news, $event->lastFour, $event->by));
+            }
+        });
     }
 
     /**

@@ -121,7 +121,7 @@ class StaffPay extends Page implements HasTable
      */
     public static function getNavigationItemActiveRoutePattern(): array
     {
-        return [self::getRouteName(), StaffPayMonth::getRouteName()];
+        return [self::getRouteName(), StaffPayMonth::getRouteName(), PayAccounts::getRouteName()];
     }
 
     public function content(Schema $schema): Schema
@@ -166,6 +166,12 @@ class StaffPay extends Page implements HasTable
                 ->icon(Heroicon::OutlinedArrowDownTray)
                 ->color('gray')
                 ->action(fn (): StreamedResponse => Csv::download(new StaffPayReport(app(CurrentOrganization::class)->get(), $this->month(), app(CurrentStaff::class)->get()))),
+            Action::make('accounts')->label(__('Bank accounts'))
+                ->icon(Heroicon::OutlinedBuildingLibrary)
+                ->color('gray')
+                ->badge(fn (): ?int => PayAccounts::waiting() ?: null)
+                ->badgeColor('warning')
+                ->url(fn (): string => PayAccounts::getUrl()),
             PaySettingsAction::make()->after(fn () => $this->forget()),
         ];
     }

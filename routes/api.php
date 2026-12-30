@@ -68,6 +68,7 @@ use App\Http\Controllers\Api\V1\Organizations\MembershipFreezeController;
 use App\Http\Controllers\Api\V1\Organizations\MoneyLogController;
 use App\Http\Controllers\Api\V1\Organizations\OfflineCheckInController;
 use App\Http\Controllers\Api\V1\Organizations\OrganizationSettingsController;
+use App\Http\Controllers\Api\V1\Organizations\PayAccountController;
 use App\Http\Controllers\Api\V1\Organizations\PaymentAgreementController;
 use App\Http\Controllers\Api\V1\Organizations\PaymentController;
 use App\Http\Controllers\Api\V1\Organizations\PaymentLinkController;
@@ -524,6 +525,13 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::post('staff-pay/{staff}/approve', [StaffPayController::class, 'approve'])->withTrashed()->name('staff-pay.approve');
                 Route::post('staff-pay/{staff}/mark-paid', [StaffPayController::class, 'markPaid'])->withTrashed()->name('staff-pay.mark-paid');
                 Route::get('my-pay', [StaffPayController::class, 'mine'])->name('my-pay.index');
+                // The bank account pay goes to (ADR 0086).
+                Route::get('my-pay/account', [PayAccountController::class, 'mine'])->name('my-pay.account.show');
+                Route::put('my-pay/account', [PayAccountController::class, 'enter'])->middleware('throttle:10,1')->name('my-pay.account.update');
+                Route::delete('my-pay/account', [PayAccountController::class, 'remove'])->name('my-pay.account.destroy');
+                Route::get('pay-accounts', [PayAccountController::class, 'index'])->name('pay-accounts.index');
+                Route::post('pay-accounts/{pay_account}/confirm', [PayAccountController::class, 'confirm'])->name('pay-accounts.confirm');
+                Route::post('pay-accounts/{pay_account}/refuse', [PayAccountController::class, 'refuse'])->name('pay-accounts.refuse');
                 foreach (['done' => 'done', 'no-show' => 'noShow', 'confirm' => 'confirm', 'decline' => 'decline', 'cancel' => 'cancel'] as $path => $method) {
                     Route::post("training-sessions/{training_session}/{$path}", [TrainingSessionController::class, $method])->name("training-sessions.{$path}");
                 }

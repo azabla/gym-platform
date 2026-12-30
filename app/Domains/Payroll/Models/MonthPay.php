@@ -540,9 +540,12 @@ class MonthPay extends Model
     }
 
     /**
+     * Everyone who works here in the month, or did until some day of it, paid
+     * or not, by name: those whose pay the reader sees.
+     *
      * @return Builder<Staff>
      */
-    private static function staffIn(Organization $gym, CarbonImmutable $month, Staff $reader): Builder
+    public static function staffIn(Organization $gym, CarbonImmutable $month, Staff $reader): Builder
     {
         $branchIds = $reader->limitedToBranchIds();
         $firstMoment = CarbonImmutable::parse($month->startOfMonth()->toDateString(), $gym->timezone)->utc();

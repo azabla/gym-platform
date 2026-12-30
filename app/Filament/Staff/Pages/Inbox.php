@@ -152,7 +152,8 @@ class Inbox extends Page implements HasTable
             isset($data['shift_id']) => WeeklyRota::getUrl(['week' => Shift::query()->find($data['shift_id'])?->day->toDateString()]),
             isset($data['leave_request_id']), isset($data['shift_swap_id']) => ShiftRequests::getUrl(),
             isset($data['pay_to_approve']) => StaffPay::getUrl(['filters' => ['month' => ['value' => $data['pay_to_approve']]]]),
-            isset($data['month_pay_id']), isset($data['salary_advance_id']) => MyPay::getUrl(),
+            isset($data['pay_account_to_confirm']) => PayAccounts::getUrl(['filters' => ['account' => ['value' => 'waiting']]]),
+            isset($data['my_pay_account']), isset($data['month_pay_id']), isset($data['salary_advance_id']) => MyPay::getUrl(),
             default => Dashboard::getUrl(),
         };
     }

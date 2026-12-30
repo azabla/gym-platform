@@ -8,6 +8,7 @@ use App\Domains\Billing\Enums\PaymentMethod;
 use App\Domains\Billing\Enums\StaffPayExpense;
 use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Rules\GymRule;
+use App\Domains\Payroll\Enums\Bank;
 use App\Domains\Payroll\Enums\PayBasis;
 use App\Domains\Payroll\Enums\PayLineKind;
 use App\Domains\Shared\Dates\ReadableDate;
@@ -53,6 +54,7 @@ final class MoneyLogText
         $aMonth = fn (string $key): string => ReadableDate::month(CarbonImmutable::parse($text($key)), app()->getLocale());
         $way = fn (): string => $text('kind') === PayLineKind::Allowance->value ? __('added') : __('taken off');
         $untaxed = fn (): string => $text('untaxed') === '' ? '' : ' '.__('(:amount of it untaxed)', ['amount' => $text('untaxed')]);
+        $instead = fn (): string => $text('was_last_four') === '' ? '' : ' '.__('(instead of the one ending :last_four)', ['last_four' => $text('was_last_four')]);
         $method = fn (): string => self::methodName($text('method'));
         $repeats = fn (): string => $text('frequency') === 'weekly'
             ? __('every :weekday', ['weekday' => ReadableDate::weekday((int) $text('day'), app()->getLocale())])
@@ -179,6 +181,12 @@ final class MoneyLogText
                 $text('last_month') === '' => __(':person: :name of :amount carries on every month', ['person' => $text('person'), 'name' => $text('name'), 'amount' => $text('amount')]),
                 default => __(':person: :name of :amount stops after :month', ['person' => $text('person'), 'name' => $text('name'), 'amount' => $text('amount'), 'month' => $aMonth('last_month')]),
             },
+            ActivityAction::PayAccountEntered => __(($details['in_use'] ?? false) === true
+                ? ':person is paid to :bank, account ending :last_four'
+                : ':person\'s account at :bank ending :last_four waits to be confirmed', ['person' => $text('person'), 'bank' => self::bank($text('bank')), 'last_four' => $text('last_four')]).$instead(),
+            ActivityAction::PayAccountConfirmed => __(':person\'s account at :bank ending :last_four confirmed', ['person' => $text('person'), 'bank' => self::bank($text('bank')), 'last_four' => $text('last_four')]).$instead(),
+            ActivityAction::PayAccountRefused => __(':person\'s account at :bank ending :last_four refused: :reason', ['person' => $text('person'), 'bank' => self::bank($text('bank')), 'last_four' => $text('last_four'), 'reason' => $text('reason')]),
+            ActivityAction::PayAccountRemoved => __(':person\'s account at :bank ending :last_four removed', ['person' => $text('person'), 'bank' => self::bank($text('bank')), 'last_four' => $text('last_four')]),
         };
 
         return ($details['backdated'] ?? false) === true ? $line.' · '.__('backdated') : $line;
@@ -225,6 +233,16 @@ final class MoneyLogText
             PayBasis::Sessions => __('for sessions only'),
             PayBasis::None, null => __('not paid here'),
         };
+    }
+
+    /**
+     * A bank's name in the reader's language, or as it was typed.
+     */
+    private static function bank(string $bank): string
+    {
+        $known = Bank::tryFrom($bank);
+
+        return $known === null ? $bank : __($known->label());
     }
 
     private static function methodName(string $method): string

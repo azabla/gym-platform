@@ -19,9 +19,12 @@ use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\BranchClosure;
 use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Models\Staff;
+use App\Domains\Payroll\Enums\Bank;
 use App\Domains\Payroll\Enums\PayBasis;
 use App\Domains\Payroll\Enums\PayLineKind;
 use App\Domains\Payroll\Models\MonthPay;
+use App\Domains\Payroll\Models\PayAccount;
 use App\Domains\Payroll\Models\PaySettings;
 use App\Domains\Payroll\Models\PayTerms;
 use App\Domains\Payroll\Models\RepeatingAmount;
@@ -36,6 +39,7 @@ use App\Domains\Shifts\Models\ClockInScreen;
 use App\Domains\Shifts\Models\Shift;
 use App\Filament\Staff\Pages\MyEarnings;
 use App\Filament\Staff\Pages\MyPay;
+use App\Filament\Staff\Pages\PayAccounts;
 use App\Filament\Staff\Pages\StaffPay;
 use App\Filament\Staff\Pages\StaffPayMonth;
 use Carbon\CarbonImmutable;
@@ -197,6 +201,22 @@ it('shows one person\'s pay for a month in Amharic', function () {
     expect($payslip)->toContain('የገቢ ግብር')
         ->and(latinWordsShownIn($payslip))->toBe([])
         ->and(latinWordsShownIn(Livewire::test(StaffPay::class)->html()))->toBe([]);
+});
+
+it('shows the bank accounts staff are paid to in Amharic', function () {
+    PayAccount::enter($this->staff, Bank::Awash, null, 'ሐና', '1111111111', $this->staff);
+    $accountant = Staff::factory()->for($this->gym)->create(['role' => StaffRole::Accountant, 'works_at_all_branches' => true]);
+    PayAccount::enter($accountant, Bank::Dashen, null, 'ሐና', '2222222222', $accountant);
+
+    $page = Livewire::test(PayAccounts::class);
+    expect($page->html())->toContain('አዋሽ ባንክ')->and(latinWordsShownIn($page->html()))->toBe([]);
+
+    foreach (['confirm', 'refuse', 'enterPayAccount'] as $action) {
+        expect(latinWordsShownIn($page->mountTableAction($action, $accountant)->getMountedActionModalHtml()))->toBe([]);
+        $page->unmountAction();
+    }
+
+    expect(latinWordsShownIn(Livewire::test(MyPay::class)->html()))->toBe([]);
 });
 
 it('shows every custom page and widget in Amharic', function () {

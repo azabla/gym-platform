@@ -96,6 +96,31 @@ final class PayRefused extends DomainException
         return new self(__('It doesn\'t count in that month.'), 'month');
     }
 
+    public static function noBankName(): self
+    {
+        return new self(__('Type the bank\'s name.'), 'other_bank');
+    }
+
+    public static function noHolderName(): self
+    {
+        return new self(__('Type the name on the account.'), 'holder_name');
+    }
+
+    public static function notAnAccountNumber(int $fewest, int $most): self
+    {
+        return new self(__('An account number has :fewest to :most digits and nothing else.', ['fewest' => $fewest, 'most' => $most]), 'number');
+    }
+
+    public static function accountAlreadyInUse(): self
+    {
+        return new self(__('Their pay goes to this account already.'), 'number');
+    }
+
+    public static function accountChanged(): self
+    {
+        return new self(__('This account no longer waits: it was changed or answered since. Look again.'), 'account');
+    }
+
     public static function notPaidHere(): self
     {
         return new self(__('This person isn\'t paid here that month. Set their pay first.'), 'staff_id');
