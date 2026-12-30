@@ -69,7 +69,7 @@ class ClassBooking extends Model
         return match (true) {
             ! in_array($this->status, [ClassBookingStatus::Booked, ClassBookingStatus::Waiting], true) => ClassRefused::notBooked(),
             $groupClass->starts_at->lessThanOrEqualTo($now) => ClassRefused::alreadyStarted(),
-            $byTheMember && $this->status === ClassBookingStatus::Booked && $now->greaterThan($groupClass->cancelUntil()) => ClassRefused::tooLateToCancel(GymRules::of($this->organization_id)->class_cancel_hours),
+            $byTheMember && $this->status === ClassBookingStatus::Booked && $now->greaterThan($groupClass->cancelUntil()) => ClassRefused::tooLateToCancel(GymRules::at($groupClass->branch_id, $this->organization_id)->class_cancel_hours),
             default => null,
         };
     }

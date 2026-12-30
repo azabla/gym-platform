@@ -28,6 +28,7 @@ enum ActivityAction: string
     case ReferralTermsSet = 'referral_terms_set';
     case AgreementLimitsSet = 'agreement_limits_set';
     case GymRulesSet = 'gym_rules_set';
+    case BranchRulesSet = 'branch_rules_set';
     case FeatureHidden = 'feature_hidden';
     case FeatureShown = 'feature_shown';
     case PartsAgreed = 'parts_agreed';
@@ -105,6 +106,7 @@ enum ActivityAction: string
             self::DiscountGroupSaved => 'Discount group saved',
             self::ReferralTermsSet => 'Refer a friend changed',
             self::AgreementLimitsSet => 'Limits for paying in parts changed',
+            self::BranchRulesSet => 'Branch\'s numbers changed',
             self::GymRulesSet => 'Gym\'s numbers changed',
             self::FeatureHidden => 'Part of the system switched off',
             self::FeatureShown => 'Part of the system switched on',

@@ -82,6 +82,7 @@ final class DoorList
             'branches' => $branches->map(fn (Branch $branch): array => [
                 'id' => $branch->id,
                 'name' => $branch->name,
+                'check_in_again_minutes' => GymRules::at($branch->id, $gym)->check_in_again_minutes,
                 'hours' => self::hoursOf($branch, $dates),
             ])->values()->all(),
             'credentials' => $credentials->map(fn (AccessCredential $credential): array => [

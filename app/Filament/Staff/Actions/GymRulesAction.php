@@ -115,7 +115,7 @@ class GymRulesAction extends Action
         return array_combine($days, array_map(GymRule::dayInWords(...), $days));
     }
 
-    private static function unitOf(GymRule $rule): string
+    public static function unitOf(GymRule $rule): string
     {
         return match ($rule) {
             GymRule::PromoCodeDays, GymRule::WelcomeCodeDays, GymRule::RewardCodeDays, GymRule::AnnualLeaveDays => __('days'),

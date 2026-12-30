@@ -95,11 +95,7 @@ class OrganizationSettingsController extends Controller
     private function setRules(Organization $organization, array $values, Staff $by): void
     {
         foreach (array_keys($values) as $name) {
-            $rule = GymRule::from($name);
-
-            if (! $rule->isOfUse()) {
-                throw $this->packages->refusalOf($rule->features()[0]);
-            }
+            GymRule::from($name)->requireItsUse();
         }
 
         GymRules::of($organization)->set($values, $by);

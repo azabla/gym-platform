@@ -37,6 +37,7 @@ use App\Http\Controllers\Api\V1\Organizations\AudienceController;
 use App\Http\Controllers\Api\V1\Organizations\BranchClosureController;
 use App\Http\Controllers\Api\V1\Organizations\BranchController;
 use App\Http\Controllers\Api\V1\Organizations\BranchOpeningHoursController;
+use App\Http\Controllers\Api\V1\Organizations\BranchRulesController;
 use App\Http\Controllers\Api\V1\Organizations\CashCountController;
 use App\Http\Controllers\Api\V1\Organizations\CashHandoverController;
 use App\Http\Controllers\Api\V1\Organizations\ChapaAccountController;
@@ -310,6 +311,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
                 Route::apiResource('branches', BranchController::class)->only(['index', 'store', 'show', 'update']);
                 Route::get('branches/{branch}/opening-hours', [BranchOpeningHoursController::class, 'show'])
                     ->name('branches.opening-hours.show');
+                // Numbers of a branch's own (ADR 0087).
+                Route::get('branches/{branch}/rules', [BranchRulesController::class, 'show'])->name('branches.rules.show');
+                Route::patch('branches/{branch}/rules', [BranchRulesController::class, 'update'])->name('branches.rules.update');
                 Route::apiResource('branch-closures', BranchClosureController::class)->only(['index', 'store', 'destroy']);
                 // Ethiopia's public holidays (ADR 0051).
                 Route::get('holidays', [HolidayController::class, 'index'])->name('holidays.index');

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Organizations\Rules;
 
+use App\Domains\Organizations\Packages\Exceptions\NotInPackage;
 use App\Domains\Organizations\Packages\Feature;
 use App\Domains\Organizations\Packages\Packages;
 
@@ -95,6 +96,29 @@ enum GymRule: string
         }
 
         return $features === [];
+    }
+
+    /**
+     * The numbers a branch may have of its own (ADR 0087): what happens at
+     * one branch. The rest are the same for the whole gym.
+     *
+     * @return list<self>
+     */
+    public static function perBranch(): array
+    {
+        return [self::ClassCancelHours, self::SessionCancelHours, self::CheckInAgainMinutes, self::InsideMinutes];
+    }
+
+    /**
+     * Refuse to set it at a gym that doesn't have what it is about.
+     *
+     * @throws NotInPackage
+     */
+    public function requireItsUse(): void
+    {
+        if (! $this->isOfUse()) {
+            throw app(Packages::class)->refusalOf($this->features()[0]);
+        }
     }
 
     public function least(): int

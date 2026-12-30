@@ -460,7 +460,7 @@ class TrainingPack extends Model
     /** @return HasMany<TrainingSession, $this> */
     public function sessions(): HasMany
     {
-        return $this->hasMany(TrainingSession::class);
+        return $this->hasMany(TrainingSession::class)->chaperone('pack');
     }
 
     /**

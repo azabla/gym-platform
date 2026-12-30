@@ -209,7 +209,12 @@ class TrainingSession extends Model
      */
     public function cancelUntil(): CarbonImmutable
     {
-        return $this->starts_at->subHours(GymRules::of($this->organization_id)->session_cancel_hours);
+        return $this->starts_at->subHours($this->cancelHours());
+    }
+
+    private function cancelHours(): int
+    {
+        return GymRules::at((int) $this->pack?->branch_id, $this->organization_id)->session_cancel_hours;
     }
 
     /**
@@ -219,7 +224,7 @@ class TrainingSession extends Model
     {
         return match (true) {
             ! $this->status->holdsASession() => TrainingRefused::sessionNotBooked(),
-            $byTheMember && $this->status === TrainingSessionStatus::Booked && $now->greaterThan($this->cancelUntil()) => TrainingRefused::tooLateToCancel(GymRules::of($this->organization_id)->session_cancel_hours),
+            $byTheMember && $this->status === TrainingSessionStatus::Booked && $now->greaterThan($this->cancelUntil()) => TrainingRefused::tooLateToCancel($this->cancelHours()),
             default => null,
         };
     }

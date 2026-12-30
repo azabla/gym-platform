@@ -280,7 +280,7 @@ class GroupClass extends Model
      */
     public function cancelUntil(): CarbonImmutable
     {
-        return $this->starts_at->subHours(GymRules::of($this->organization_id)->class_cancel_hours);
+        return $this->starts_at->subHours(GymRules::at($this->branch_id, $this->organization_id)->class_cancel_hours);
     }
 
     /**

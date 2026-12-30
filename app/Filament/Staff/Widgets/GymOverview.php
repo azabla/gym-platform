@@ -8,6 +8,7 @@ use App\Dashboards\StaffDashboard;
 use App\Domains\Attendance\Models\CheckIn;
 use App\Domains\Classes\Models\ClassPassType;
 use App\Domains\Memberships\Models\Lead;
+use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Training\Models\TrainingPackage;
 use App\Filament\Staff\Resources\CheckIns\CheckInResource;
@@ -18,6 +19,7 @@ use App\Filament\Staff\Widgets\Concerns\ReadsDashboardFilters;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -49,7 +51,7 @@ class GymOverview extends StatsOverviewWidget
                 ->color($checkIns['denied'] > 0 ? 'warning' : 'success')
                 ->chart($this->checkInsOfTheLastWeek()),
             Stat::make(__('In now, about'), (string) $inside['total'])
-                ->description(__('Let in during the last :minutes minutes', ['minutes' => GymRules::of($this->gym())->inside_minutes]))
+                ->description($this->insideMeans())
                 ->descriptionIcon(Heroicon::OutlinedUserGroup)
                 ->color('info'),
             Stat::make(__('Members with a valid membership today'), (string) $members['active'])
@@ -118,5 +120,20 @@ class GymOverview extends StatsOverviewWidget
         $trends = app(StaffDashboard::class)->trends($this->gym(), $this->to()->subDays(6), $this->to(), $this->branchIds(), seesMoney: false);
 
         return array_map(fn (array $day): float => (float) $day['allowed'], $trends['check_ins_by_day']);
+    }
+
+    /**
+     * How long ago members in now were let in, which branches may set
+     * differently (ADR 0087).
+     */
+    private function insideMeans(): string
+    {
+        $minutes = Branch::query()->when($this->branchIds() !== null, fn (Builder $query) => $query->whereKey($this->branchIds()))->pluck('id')
+            ->map(fn (mixed $id): int => GymRules::at((int) $id, $this->gym())->inside_minutes);
+        [$least, $most] = [(int) $minutes->min(), (int) $minutes->max()];
+
+        return $least === $most
+            ? __('Let in during the last :minutes minutes', ['minutes' => $most])
+            : __('Let in during the last :least to :most minutes, by branch', ['least' => $least, 'most' => $most]);
     }
 }

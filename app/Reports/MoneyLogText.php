@@ -26,17 +26,19 @@ final class MoneyLogText
      * Each rule changed, what it was and what it is now (ADR 0082).
      *
      * @param  array<string, mixed>  $details
+     * @param  string|null  $whenNull  what no number reads as, for a branch
      */
-    private static function rulesSet(array $details): string
+    private static function rulesSet(array $details, ?string $whenNull = null): string
     {
         $changes = [];
+        $inWords = fn (GymRule $rule, mixed $value): string => $value === null && $whenNull !== null ? $whenNull : $rule->inWords($value);
 
         foreach (GymRule::cases() as $rule) {
             if (array_key_exists($rule->value, $details)) {
                 $changes[] = __(':setting: :to (was :from)', [
                     'setting' => __($rule->label()),
-                    'to' => $rule->inWords($details[$rule->value]),
-                    'from' => $rule->inWords($details[$rule->value.'_was'] ?? null),
+                    'to' => $inWords($rule, $details[$rule->value]),
+                    'from' => $inWords($rule, $details[$rule->value.'_was'] ?? null),
                 ]);
             }
         }
@@ -105,6 +107,7 @@ final class MoneyLogText
             ActivityAction::AgreementLimitsSet => (int) $text('most_parts') === 0
                 ? __('Paying in parts: only owners and managers agree parts')
                 : trans_choice('{1} Paying in parts: receptionists agree 1 part at most, within :days days|[2,*] Paying in parts: receptionists agree :count parts at most, within :days days', (int) $text('most_parts'), ['days' => $text('most_days')]),
+            ActivityAction::BranchRulesSet => $text('branch').': '.self::rulesSet($details, __('the gym\'s')),
             ActivityAction::GymRulesSet => self::rulesSet($details),
             ActivityAction::FeatureHidden => __(':feature switched off for the gym', ['feature' => __(Feature::tryFrom($text('feature'))?->label() ?? '')]),
             ActivityAction::FeatureShown => __(':feature switched on again for the gym', ['feature' => __(Feature::tryFrom($text('feature'))?->label() ?? '')]),

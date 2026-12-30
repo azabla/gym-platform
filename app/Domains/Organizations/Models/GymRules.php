@@ -14,6 +14,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use LogicException;
 
 /**
  * The numbers a gym's owners set for the whole gym (ADR 0082): how late
@@ -57,6 +58,8 @@ class GymRules extends Model
 
     protected $table = 'gym_rules';
 
+    private bool $areOfABranch = false;
+
     /**
      * What every gym starts with.
      *
@@ -95,6 +98,26 @@ class GymRules extends Model
     public static function of(Organization|int $gym): self
     {
         return app(RulesInForce::class)->of($gym instanceof Organization ? $gym->id : $gym);
+    }
+
+    /**
+     * The rules in force at the branch (ADR 0087): its own numbers, and the
+     * gym's for the rest. To read only; a branch's are set in BranchRules.
+     */
+    public static function at(int $branchId, Organization|int $gym): self
+    {
+        return app(RulesInForce::class)->atBranches($gym instanceof Organization ? $gym->id : $gym)[$branchId] ?? self::of($gym);
+    }
+
+    /**
+     * These rules with a branch's own numbers in their place.
+     */
+    public function withThoseOf(BranchRules $own): self
+    {
+        $rules = clone $this;
+        $rules->areOfABranch = true;
+
+        return $rules->forceFill(array_filter($own->only(array_column(GymRule::perBranch(), 'value')), fn (mixed $value): bool => $value !== null));
     }
 
     /**
@@ -158,6 +181,10 @@ class GymRules extends Model
      */
     public function set(array $values, ?Staff $by): void
     {
+        if ($this->areOfABranch) {
+            throw new LogicException('Set a branch\'s numbers with BranchRules::set().');
+        }
+
         $problems = $this->problemsWith($values);
 
         if ($problems !== []) {

@@ -3146,5 +3146,14 @@
     "Untick anyone whose transfer failed. They stay unpaid, and can go in the next file.": "ዝውውሩ ያልተሳካለትን ሰው ምልክት ያንሱ። ሳይከፈለው ይቆያል፣ በሚቀጥለው ፋይልም ሊገባ ይችላል።",
     "{1} Marked paid: 1 person.|[2,*] Marked paid: :count people.": "{1} እንደተከፈለ ተመዝግቧል፦ 1 ሰው።|[2,*] እንደተከፈለ ተመዝግቧል፦ :count ሰዎች።",
     ":bank, :month": ":bank፣ :month",
-    "Pay goes to": "ደመወዝ የሚገባበት"
+    "Pay goes to": "ደመወዝ የሚገባበት",
+    "This is the same for the whole gym.": "ይህ ለመላው ጂም አንድ ነው።",
+    "Same as the gym: :value": "እንደ ጂሙ፦ :value",
+    "Numbers of :branch": "የ:branch ቁጥሮች",
+    "Leave one empty to use the gym's.": "የጂሙን ለመጠቀም ባዶ ይተዉት።",
+    "Numbers of its own": "የራሱ ቁጥሮች",
+    "What this branch does differently from the rest of the gym. The others are under Gym settings.": "ይህ ቅርንጫፍ ከሌላው ጂም በተለየ የሚያደርገው። ሌሎቹ በጂም ቅንብሮች ስር ናቸው።",
+    "Let in during the last :least to :most minutes, by branch": "እንደ ቅርንጫፉ ባለፉት :least እስከ :most ደቂቃዎች የገቡ",
+    "Branch's numbers changed": "የቅርንጫፍ ቁጥሮች ተቀይረዋል",
+    "the gym's": "የጂሙ"
 }

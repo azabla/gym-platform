@@ -7,8 +7,11 @@ namespace App\Filament\Staff\Resources\Branches;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\BranchOpeningHour;
+use App\Domains\Organizations\Models\BranchRules;
+use App\Domains\Organizations\Rules\GymRule;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\Money\Money;
+use App\Filament\Staff\Actions\BranchRulesAction;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Resources\BranchClosures\BranchClosureResource;
 use App\Filament\Staff\Resources\Branches\Pages\CreateBranch;
@@ -24,6 +27,7 @@ use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -94,6 +98,18 @@ class BranchResource extends Resource
                             ->rules(fn (): array => [new ValidMoneyAmount])
                             ->visible(fn (?Branch $record): bool => app(CurrentStaff::class)->get()->role === StaffRole::Owner),
                     ]),
+                Section::make(__('Numbers of its own'))
+                    ->key('rules')
+                    ->description(__('What this branch does differently from the rest of the gym. The others are under Gym settings.'))
+                    ->icon(Heroicon::OutlinedAdjustmentsHorizontal)
+                    ->visible(fn (?Branch $record): bool => $record !== null)
+                    ->headerActions([BranchRulesAction::make()])
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema(fn (?Branch $record): array => $record === null ? [] : array_map(fn (GymRule $rule): TextEntry => TextEntry::make('own_'.$rule->value)
+                        ->label(__($rule->label()))
+                        ->state(fn (): ?string => ($own = BranchRules::of($record)->getAttribute($rule->value)) === null ? null : $rule->inWords($own))
+                        ->weight(FontWeight::SemiBold)
+                        ->placeholder(fn (): string => BranchRulesAction::sameAsTheGym($rule, $record)), BranchRulesAction::rules())),
                 Section::make(__('Opening hours'))
                     ->description(__('In the gym\'s time zone. With no hours the branch is always open; once it has some, a day without hours is closed, and check-ins outside them are turned away. Holidays go under Closures.'))
                     ->icon(Heroicon::OutlinedClock)
