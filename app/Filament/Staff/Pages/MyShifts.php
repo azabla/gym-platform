@@ -8,14 +8,17 @@ use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shifts\Leave\LeaveBalances;
 use App\Domains\Shifts\Models\Shift;
+use App\Domains\Shifts\Models\ShiftSwap;
 use App\Domains\Shifts\Standings\HoursWorked;
 use App\Domains\Shifts\Standings\ShiftStanding;
 use App\Domains\Shifts\Standings\ShiftStandings;
 use App\Domains\Shifts\Standings\StaffHours;
 use App\Filament\Staff\Actions\AskForTimeOffAction;
+use App\Filament\Staff\Actions\SwapShiftAction;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Support\Dates;
 use App\Filament\Staff\Support\ShiftTexts;
+use App\Filament\Staff\Support\SwapTexts;
 use App\Filament\Staff\Support\Tables;
 use App\Filament\Staff\Support\TranslatesItsTitle;
 use BackedEnum;
@@ -63,6 +66,9 @@ class MyShifts extends Page implements HasTable
      */
     private ?array $standings = null;
 
+    /** @var array<int, ShiftSwap>|null */
+    private ?array $openSwaps = null;
+
     public static function canAccess(): bool
     {
         return Gate::allows('viewOwn', Shift::class);
@@ -87,7 +93,7 @@ class MyShifts extends Page implements HasTable
                 ->where('staff_id', app(CurrentStaff::class)->get()->id)
                 ->onTheRota())
             ->description(fn (): string => self::thisMonth())
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('branch')->orderBy('starts_at', $this->isShowingPast() ? 'desc' : 'asc'))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['branch', 'swappedWith.user'])->orderBy('starts_at', $this->isShowingPast() ? 'desc' : 'asc'))
             ->columns([
                 TextColumn::make('day')->label(__('Day'))
                     ->weight(FontWeight::SemiBold)
@@ -101,7 +107,18 @@ class MyShifts extends Page implements HasTable
                     ->state(fn (Shift $record): ?string => ShiftTexts::standing($this->standingOf($record)))
                     ->color(fn (Shift $record): string => ShiftTexts::color($this->standingOf($record)))
                     ->placeholder('–'),
-                TextColumn::make('note')->label(__('Note'))->placeholder('–')->wrap(),
+                TextColumn::make('note')->label(__('Note'))
+                    ->state(fn (Shift $record): array => $this->notesOf($record))
+                    ->listWithLineBreaks()
+                    ->placeholder('–')
+                    ->wrap(),
+            ])
+            ->recordActions([
+                SwapShiftAction::make()
+                    ->after(function (): void {
+                        $this->openSwaps = null;
+                    })
+                    ->visible(fn (Shift $record): bool => ! $record->hasStarted(CarbonImmutable::now()) && ! isset($this->openSwaps()[$record->id]) && Gate::allows('askToSwap', [ShiftSwap::class, $record])),
             ])
             ->filters([
                 SelectFilter::make('when')->label(__('When'))
@@ -143,6 +160,45 @@ class MyShifts extends Page implements HasTable
         $balance = LeaveBalances::ofOne($gym, app(CurrentStaff::class)->get(), $gym->today());
 
         return ['left' => $balance->left(), 'allowed' => $balance->allowed()];
+    }
+
+    /**
+     * Whose the shift was, the swap it waits in, and what was noted.
+     *
+     * @return list<string>
+     */
+    private function notesOf(Shift $shift): array
+    {
+        $swap = $this->openSwaps()[$shift->id] ?? null;
+
+        return array_values(array_filter([
+            $shift->swapped_with_staff_id === null ? null : __('Swapped with :name', ['name' => (string) $shift->swappedWith?->user?->name]),
+            $swap === null ? null : SwapTexts::waiting($swap),
+            $shift->note,
+        ]));
+    }
+
+    /**
+     * The open swaps their shifts are in, by shift, looked up afresh on each
+     * request.
+     *
+     * @return array<int, ShiftSwap>
+     */
+    private function openSwaps(): array
+    {
+        if ($this->openSwaps !== null) {
+            return $this->openSwaps;
+        }
+
+        $this->openSwaps = [];
+
+        foreach (ShiftSwap::query()->with(['staff.user', 'colleague.user'])->seenBy(app(CurrentStaff::class)->get())->open(CarbonImmutable::now())->get() as $swap) {
+            foreach (array_filter([$swap->shift_id, $swap->back_shift_id]) as $shiftId) {
+                $this->openSwaps[$shiftId] = $swap;
+            }
+        }
+
+        return $this->openSwaps;
     }
 
     private function isShowingPast(): bool

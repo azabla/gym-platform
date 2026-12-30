@@ -256,6 +256,54 @@ return [
         'body' => '{1} :by refused your time off on :starts_on. Your shifts stay as they are.|[2,*] :by refused your time off from :starts_on to :ends_on. Your shifts stay as they are.',
     ],
 
+    // Swapping shifts (ADR 0085): in the inbox and by push only, so no SMS.
+    'one_shift' => ':starts_on, :from–:until at :branch',
+
+    'staff_swap_asked' => [
+        'title' => 'Take a shift?',
+        'body' => ':name asks you to take their shift: :shift.',
+    ],
+
+    'staff_exchange_asked' => [
+        'title' => 'Exchange shifts?',
+        'body' => ':name asks to exchange shifts: you work :shift, and they work :back.',
+    ],
+
+    'staff_swap_accepted' => [
+        'title' => ':colleague agreed',
+        'body' => ':colleague agreed to swap :shift with you. It waits for an owner or manager now.',
+    ],
+
+    'staff_swap_declined' => [
+        'title' => ':colleague can\'t swap',
+        'body' => ':colleague can\'t swap :shift with you. Your shifts stay as they are.',
+    ],
+
+    'staff_swap_withdrawn' => [
+        'title' => 'Swap taken back',
+        'body' => ':name took back the swap of :shift. Your shifts stay as they are.',
+    ],
+
+    'staff_swap_to_approve' => [
+        'title' => 'A swap to approve',
+        'body' => ':name and :colleague agreed to swap :shift. It waits for your approval.',
+    ],
+
+    'staff_swap_approved' => [
+        'title' => 'Swap approved',
+        'body' => ':by approved the swap. :colleague works :shift instead of :name.',
+    ],
+
+    'staff_exchange_approved' => [
+        'title' => 'Swap approved',
+        'body' => ':by approved the swap. :colleague works :shift, and :name works :back.',
+    ],
+
+    'staff_swap_refused' => [
+        'title' => 'Swap refused',
+        'body' => ':by refused the swap of :shift. Your shifts stay as they are.',
+    ],
+
     // To owners and managers of the branch, once a shift.
     'staff_late' => [
         'title' => ':name is late',

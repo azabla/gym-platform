@@ -9,6 +9,7 @@ use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shifts\Enums\RequestStatus;
 use App\Domains\Shifts\Models\LeaveRequest;
 use App\Domains\Shifts\Models\Shift;
+use App\Domains\Shifts\Models\ShiftSwap;
 use App\Filament\Staff\Actions\AskForTimeOffAction;
 use App\Filament\Staff\Actions\Refusals;
 use App\Filament\Staff\NavigationGroup;
@@ -17,6 +18,7 @@ use App\Filament\Staff\Support\Dates;
 use App\Filament\Staff\Support\LeaveTexts;
 use App\Filament\Staff\Support\Tables;
 use App\Filament\Staff\Support\TranslatesItsTitle;
+use App\Filament\Staff\Widgets\Shifts\SwapsTable;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use DomainException;
@@ -26,6 +28,7 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\Livewire;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\Width;
@@ -58,7 +61,7 @@ class ShiftRequests extends Page implements HasTable
 
     protected static ?string $slug = 'shift-requests';
 
-    protected ?string $subheading = 'Time off staff asked for. The rota changes only once an owner or manager approves.';
+    protected ?string $subheading = 'Time off and swaps staff asked for. The rota changes only once an owner or manager approves.';
 
     public static function canAccess(): bool
     {
@@ -71,7 +74,9 @@ class ShiftRequests extends Page implements HasTable
             return null;
         }
 
-        $waiting = LeaveRequest::query()->waiting()->toAnswerBy(app(CurrentStaff::class)->get())->count();
+        $staff = app(CurrentStaff::class)->get();
+        $waiting = LeaveRequest::query()->waiting()->toAnswerBy($staff)->count()
+            + ShiftSwap::query()->waitingFor($staff, CarbonImmutable::now())->count();
 
         return $waiting === 0 ? null : (string) $waiting;
     }
@@ -85,6 +90,7 @@ class ShiftRequests extends Page implements HasTable
     {
         return $schema->components([
             EmbeddedTable::make(),
+            Livewire::make(SwapsTable::class)->visible(fn (): bool => SwapsTable::canView()),
         ]);
     }
 

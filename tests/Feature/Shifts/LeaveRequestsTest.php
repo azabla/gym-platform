@@ -22,7 +22,7 @@ use App\Domains\Training\Models\TrainingPack;
 use App\Domains\Training\Models\TrainingSession;
 use App\Filament\Staff\Pages\MyShifts;
 use App\Filament\Staff\Pages\ShiftRequests;
-use App\Notifications\ShiftsChanged;
+use App\Notifications\DaysChangedForYou;
 use App\Notifications\TimeOffAnswered;
 use App\Notifications\TimeOffAsked;
 use Carbon\CarbonImmutable;
@@ -73,7 +73,7 @@ it('changes nothing until it is approved, and tells who can answer', function ()
         ->and($request->refresh()->answered_by_staff_id)->toBe($this->manager->id);
     // Told once, of the answer.
     Notification::assertSentToTimes($this->hana, TimeOffAnswered::class, 1);
-    Notification::assertNotSentTo($this->hana, ShiftsChanged::class);
+    Notification::assertNotSentTo($this->hana, DaysChangedForYou::class);
 });
 
 it('is answered once', function (Closure $first) {

@@ -27,6 +27,7 @@ use App\Domains\Memberships\Enums\ScheduledOfferStatus;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Payroll\Enums\MonthPayStatus;
 use App\Domains\Shifts\Enums\RequestStatus;
+use App\Domains\Shifts\Enums\SwapStatus;
 use App\Domains\Training\Enums\TrainingPackStatus;
 use App\Domains\Training\Enums\TrainingSessionStatus;
 use BackedEnum;
@@ -68,6 +69,7 @@ final class Badges
             $value instanceof AgreementStatus => $value->label(),
             $value instanceof AgreedPartStatus => $value->label(),
             $value instanceof MonthPayStatus => $value->label(),
+            $value instanceof SwapStatus => $value->label(),
             $value === RequestStatus::Withdrawn => 'Taken back',
             $value instanceof StaffRole => Str::headline($value->value),
             $value instanceof TrainingSessionStatus && $value === TrainingSessionStatus::NoShow => 'No-show',
@@ -111,6 +113,12 @@ final class Badges
                 MonthPayStatus::Waiting => 'warning',
                 MonthPayStatus::Approved => 'info',
                 MonthPayStatus::Paid => 'success',
+            },
+            $value instanceof SwapStatus => match ($value) {
+                SwapStatus::Asked, SwapStatus::Accepted => 'warning',
+                SwapStatus::Approved => 'success',
+                SwapStatus::Declined, SwapStatus::Refused => 'danger',
+                SwapStatus::Withdrawn, SwapStatus::Lapsed => 'gray',
             },
             $value instanceof RequestStatus => match ($value) {
                 RequestStatus::Waiting => 'warning',

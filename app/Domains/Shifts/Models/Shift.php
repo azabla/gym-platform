@@ -42,6 +42,7 @@ use Illuminate\Support\Facades\DB;
  * @property CarbonImmutable|null $taken_off_at
  * @property int|null $staff_time_off_id
  * @property CarbonImmutable|null $late_told_at
+ * @property int|null $swapped_with_staff_id who took it, or whose it was (ADR 0085)
  */
 #[UseFactory(ShiftFactory::class)]
 #[UsePolicy(ShiftPolicy::class)]
@@ -177,6 +178,34 @@ class Shift extends Model
     }
 
     /**
+     * Give each shift to the person beside it (ADR 0085): it goes off the
+     * rota of whoever had it and onto theirs, both as changed by hand.
+     *
+     * @param  list<array{self, Staff}>  $shifts
+     */
+    public static function handOver(array $shifts, Staff $by, CarbonImmutable $now): void
+    {
+        $notes = array_map(fn (array $one): ?string => $one[0]->note, $shifts);
+
+        // All go before any comes, as an exchange may be for the same hours.
+        foreach ($shifts as [$shift, $to]) {
+            $shift->changeByHand(['taken_off_at' => $now->utc(), 'swapped_with_staff_id' => $to->id], null, $by, $now);
+        }
+
+        foreach ($shifts as $index => [$shift, $to]) {
+            (new self)->changeByHand([
+                'organization_id' => $shift->organization_id,
+                'staff_id' => $to->id,
+                'branch_id' => $shift->branch_id,
+                'day' => $shift->day->toDateString(),
+                'starts_at' => $shift->starts_at,
+                'ends_at' => $shift->ends_at,
+                'swapped_with_staff_id' => $shift->staff_id,
+            ], $notes[$index], $by, $now);
+        }
+    }
+
+    /**
      * Undo what was changed by hand. A day still to come follows the week
      * again, so the shift itself may go; one that has started and was taken
      * off is put back.
@@ -226,6 +255,7 @@ class Shift extends Model
             'changed_at' => null,
             'changed_by_staff_id' => null,
             'note' => null,
+            'swapped_with_staff_id' => null,
         ])->save();
     }
 
@@ -322,6 +352,7 @@ class Shift extends Model
     private function changeByHand(array $attributes, ?string $note, Staff $by, CarbonImmutable $now): void
     {
         $this->forceFill([
+            'swapped_with_staff_id' => null,
             ...$attributes,
             'changed_at' => $now->utc(),
             'changed_by_staff_id' => $by->id,
@@ -374,6 +405,12 @@ class Shift extends Model
         return $this->belongsTo(Staff::class, 'changed_by_staff_id')->withTrashed();
     }
 
+    /** @return BelongsTo<Staff, $this> */
+    public function swappedWith(): BelongsTo
+    {
+        return $this->belongsTo(Staff::class, 'swapped_with_staff_id')->withTrashed();
+    }
+
     /** @return BelongsTo<StaffTimeOff, $this> */
     public function timeOff(): BelongsTo
     {
@@ -395,6 +432,7 @@ class Shift extends Model
             'taken_off_at' => 'immutable_datetime',
             'staff_time_off_id' => 'integer',
             'late_told_at' => 'immutable_datetime',
+            'swapped_with_staff_id' => 'integer',
         ];
     }
 }

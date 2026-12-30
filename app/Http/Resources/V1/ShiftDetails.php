@@ -12,7 +12,7 @@ use App\Domains\Shifts\Standings\ShiftStanding;
 final class ShiftDetails
 {
     /**
-     * @return array{id: int, day: string, starts_at: string, ends_at: string, minutes: int, branch: array{id: int, name: string}, state: string, came_at: string|null, went_at: string|null, minutes_late: int, minutes_early: int, changed: bool, note: string|null}
+     * @return array{id: int, day: string, starts_at: string, ends_at: string, minutes: int, branch: array{id: int, name: string}, state: string, came_at: string|null, went_at: string|null, minutes_late: int, minutes_early: int, changed: bool, swapped_with: string|null, note: string|null}
      */
     public static function of(Shift $shift, ShiftStanding $standing, string $timezone): array
     {
@@ -29,6 +29,7 @@ final class ShiftDetails
             'minutes_late' => $standing->minutesLate,
             'minutes_early' => $standing->minutesEarly,
             'changed' => $shift->changed_at !== null,
+            'swapped_with' => $shift->swappedWith?->user?->name,
             'note' => $shift->note,
         ];
     }

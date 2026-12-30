@@ -233,7 +233,7 @@ final class Rota
      *
      * @return list<string>
      */
-    private static function daysOffOf(Staff $staff, CarbonImmutable $firstDay, CarbonImmutable $lastDay): array
+    public static function daysOffOf(Staff $staff, CarbonImmutable $firstDay, CarbonImmutable $lastDay): array
     {
         $days = app(TrainerCalendar::class)->daysOffBetween($staff->id, $firstDay, $lastDay);
 

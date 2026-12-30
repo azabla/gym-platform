@@ -541,7 +541,7 @@ class WeeklyRota extends Page implements HasTable
 
         [$monday, $sunday] = [$this->monday(), $this->monday()->addDays(6)];
         $shifts = Shift::query()
-            ->with(['branch', 'changedBy.user'])
+            ->with(['branch', 'changedBy.user', 'swappedWith.user'])
             ->onDays($monday, $sunday)
             ->whereIn('branch_id', $this->branchIdsShown())
             ->orderBy('starts_at')
@@ -618,7 +618,9 @@ class WeeklyRota extends Page implements HasTable
     {
         $changes = $this->shiftsOf($staff, $offset)
             ->filter(fn (Shift $shift): bool => $shift->changed_at !== null)
-            ->map(fn (Shift $shift): string => __('Changed by :name', ['name' => (string) $shift->changedBy?->user?->name]).($shift->note === null ? '' : ": {$shift->note}"))
+            ->map(fn (Shift $shift): string => ($shift->swapped_with_staff_id === null
+                ? __('Changed by :name', ['name' => (string) $shift->changedBy?->user?->name])
+                : __('Swapped with :name, approved by :by', ['name' => (string) $shift->swappedWith?->user?->name, 'by' => (string) $shift->changedBy?->user?->name])).($shift->note === null ? '' : ": {$shift->note}"))
             ->unique();
 
         return $changes->isEmpty() ? null : $changes->implode("\n");

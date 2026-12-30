@@ -63,7 +63,7 @@ class RotaController extends Controller
             ->with('user')
             ->orderBy(User::query()->select('name')->whereColumn('users.id', 'staff.user_id'))
             ->get();
-        $shifts = Shift::query()->with('branch')
+        $shifts = Shift::query()->with(['branch', 'swappedWith.user'])
             ->onDays($monday, $sunday)
             ->whereIn('branch_id', $chosen ?? $theirBranchIds)
             ->orderBy('starts_at')
@@ -101,7 +101,7 @@ class RotaController extends Controller
             'to' => ['nullable', 'date_format:Y-m-d', Rule::when($request->filled('from'), 'after_or_equal:from')],
         ]);
 
-        $shifts = Shift::query()->with('branch')
+        $shifts = Shift::query()->with(['branch', 'swappedWith.user'])
             ->where('staff_id', $this->currentStaff->get()->id)
             ->onTheRota()
             ->onDays($this->dayIn($request, 'from') ?? $gym->today(), $this->dayIn($request, 'to') ?? Rota::lastDay($gym))
@@ -173,7 +173,7 @@ class RotaController extends Controller
         $windows = array_map(self::windowIn(...), array_values((array) $request->input('shifts')));
         Shift::setDay($staff, $day, $windows, $request->input('note'), $this->currentStaff->get(), CarbonImmutable::now());
 
-        $shifts = Shift::query()->with('branch')->where('staff_id', $staff->id)->onTheRota()->onDays($day, $day)->orderBy('starts_at')->get()->toBase();
+        $shifts = Shift::query()->with(['branch', 'swappedWith.user'])->where('staff_id', $staff->id)->onTheRota()->onDays($day, $day)->orderBy('starts_at')->get()->toBase();
         $standings = ShiftStandings::of($gym, $shifts, CarbonImmutable::now());
 
         return response()->json([
@@ -275,7 +275,7 @@ class RotaController extends Controller
     {
         $gym = $this->currentOrganization->get();
 
-        return response()->json(['data' => ShiftDetails::of($shift->load('branch'), ShiftStandings::on($gym, $shift, CarbonImmutable::now()), $gym->timezone)]);
+        return response()->json(['data' => ShiftDetails::of($shift->load(['branch', 'swappedWith.user']), ShiftStandings::on($gym, $shift, CarbonImmutable::now()), $gym->timezone)]);
     }
 
     /**

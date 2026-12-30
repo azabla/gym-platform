@@ -98,6 +98,36 @@ final class ShiftRefused extends DomainException
         return new self(__('You asked for time off on some of these days already. Take that back first.'), 'starts_on');
     }
 
+    public static function swapShiftGone(): self
+    {
+        return new self(__('One of these shifts has started, moved or gone, so it can\'t be swapped.'), 'shift_id');
+    }
+
+    public static function swapsAreBetweenColleagues(): self
+    {
+        return new self(__('Shifts are swapped between colleagues with the same role.'), 'colleague_staff_id');
+    }
+
+    public static function inAnotherSwap(): self
+    {
+        return new self(__('One of these shifts is in another swap already. That one is answered or taken back first.'), 'shift_id');
+    }
+
+    public static function doesNotWorkThere(string $name): self
+    {
+        return new self(__(':name doesn\'t work at that branch.', ['name' => $name]), 'colleague_staff_id');
+    }
+
+    public static function isOffThen(string $name): self
+    {
+        return new self(__(':name has time off that day.', ['name' => $name]), 'colleague_staff_id');
+    }
+
+    public static function worksThen(string $name): self
+    {
+        return new self(__(':name already works at that time.', ['name' => $name]), 'colleague_staff_id');
+    }
+
     public static function noLongerWaiting(): self
     {
         return new self(__('This was answered or taken back already.'), 'request');

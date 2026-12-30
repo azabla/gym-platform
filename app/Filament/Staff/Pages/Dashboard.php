@@ -14,6 +14,7 @@ use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
 use Filament\Schemas\Schema;
 use Filament\Widgets\WidgetConfiguration;
+use Illuminate\Support\Str;
 
 /**
  * The gym at a glance, as the API's dashboard shows it, for a period (today by
@@ -25,7 +26,8 @@ class Dashboard extends BaseDashboard
     use HasFiltersForm;
 
     /**
-     * The panel's widgets, without the Insights page's (ADR 0040).
+     * The panel's widgets, without those of the Insights (ADR 0040) and
+     * Requests pages (ADR 0085).
      *
      * @return array<class-string|WidgetConfiguration>
      */
@@ -33,7 +35,7 @@ class Dashboard extends BaseDashboard
     {
         return array_values(array_filter(
             parent::getWidgets(),
-            fn (string|WidgetConfiguration $widget): bool => ! str_starts_with(is_string($widget) ? $widget : $widget->widget, 'App\\Filament\\Staff\\Widgets\\Insights\\'),
+            fn (string|WidgetConfiguration $widget): bool => ! Str::startsWith(is_string($widget) ? $widget : $widget->widget, ['App\\Filament\\Staff\\Widgets\\Insights\\', 'App\\Filament\\Staff\\Widgets\\Shifts\\']),
         ));
     }
 
