@@ -190,6 +190,8 @@ The Redis queue reserves jobs for 120 seconds, longer than the worker's 90-secon
 
 Use the Docker/Make commands above for this setup. The scaffold's `composer run dev` and `composer run setup` commands assume PHP and Node tooling on the host and are not needed to run the default welcome page through Docker.
 
+When CI's **Package security** check fails, a package has a known security problem. See which with `docker compose exec app composer audit --locked` or `npm audit`, and update it in a pull request of its own (ADR 0088).
+
 ## Trying the API
 
 Every endpoint, with its fields and answers, is in the API docs at http://localhost:8080/docs/api, generated from the code (ADR 0021). Sign in to the staff panel first (below); the docs then open. To try a call there, get a token from **Sign in** (`POST /api/v1/auth/tokens`), choose **Authorize** and paste it. `/docs/api.json` is the OpenAPI document, for Postman or an app's client. `make artisan c=scramble:analyze` lists what Scramble couldn't work out from the code.

@@ -285,6 +285,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0085](adr/0085-time-off-requests-and-shift-swaps.md) | Staff ask for time off and swap shifts, a manager approves, annual days left are counted, and unpaid leave is suggested in Staff pay |
 | [0086](adr/0086-pay-extras.md) | Pay amounts that repeat every month, bank accounts an owner confirms, and a file for each bank to pay staff with, so nobody is paid twice |
 | [0087](adr/0087-late-cancel-fees-and-branch-numbers.md) | Fees for cancelling late and not coming, charged on an invoice raised by itself, and cancel times, fees and door numbers for each branch |
+| [0088](adr/0088-flaws-found-before-launch.md) | Flaws found before launch: one gym's error stopping the others' jobs, sign-ins outliving a password, names in the money log, and uploads waiting in public |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 
