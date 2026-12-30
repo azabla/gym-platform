@@ -646,7 +646,7 @@ class Membership extends Model
     /**
      * The membership it was changed from, if it was (ADR 0078).
      *
-     * @return HasOne<self, $this>
+     * @return HasOne<self, $this, self|null>
      */
     public function changedFrom(): HasOne
     {
