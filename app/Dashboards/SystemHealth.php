@@ -16,8 +16,8 @@ use Illuminate\Support\Facades\Queue;
 /**
  * How the system itself is doing, for every platform admin (ADR 0083): jobs
  * that failed or wait too long, and each scheduled command's last run and
- * whether it is late, the nightly backup included. It never shows what a job
- * was about, only its kind.
+ * whether it is late, the nightly backup included. Which jobs failed is in
+ * JobsThatFailed.
  *
  * @phpstan-type Command array{command: string, about: string, state: string, succeeded_at: CarbonImmutable|null, failed_at: CarbonImmutable|null, seconds: float|null, next_at: CarbonImmutable|null}
  */
@@ -54,31 +54,6 @@ final readonly class SystemHealth
             'waiting' => Queue::connection()->pendingSize(),
             'oldest_waiting_since' => $oldest === null ? null : CarbonImmutable::createFromTimestamp($oldest),
         ];
-    }
-
-    /**
-     * Kinds of job that failed, the latest first: which job, which error, how
-     * many times and when last. The error's own words are left out, as they
-     * can hold a member's phone or name. The payload is read as text: a queued
-     * message holds null characters, which PostgreSQL refuses to read as JSON.
-     *
-     * @return list<array{job: string, error: string, times: int, last_at: CarbonImmutable}>
-     */
-    public function failedJobs(int $most = 20): array
-    {
-        $rows = DB::table('failed_jobs')
-            ->selectRaw("substring(payload from '\"displayName\":\"([^\"]+)\"') AS job, substring(exception from '^[A-Za-z0-9_\\\\]+') AS error, COUNT(*) AS times, MAX(failed_at) AS last_at")
-            ->groupByRaw('1, 2')
-            ->orderByDesc('last_at')
-            ->limit($most)
-            ->get();
-
-        return array_values($rows->map(fn (object $row): array => [
-            'job' => class_basename((string) $row->job),
-            'error' => class_basename((string) $row->error),
-            'times' => (int) $row->times,
-            'last_at' => CarbonImmutable::parse((string) $row->last_at),
-        ])->all());
     }
 
     /**

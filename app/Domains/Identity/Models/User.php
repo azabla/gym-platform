@@ -29,6 +29,7 @@ use Laravel\Sanctum\PersonalAccessToken;
  *
  * @property bool $is_platform_admin
  * @property PlatformRole|null $platform_role
+ * @property bool $gets_alert_texts whether a full platform admin is texted when something is wrong with the system (ADR 0084)
  */
 #[Fillable(['name', 'email', 'phone', 'password', 'message_language'])]
 #[Hidden(['password', 'remember_token', 'app_authentication_secret', 'app_authentication_recovery_codes'])]
@@ -50,6 +51,7 @@ class User extends Authenticatable
         'message_language' => 'en',
         'is_platform_admin' => false,
         'platform_role' => null,
+        'gets_alert_texts' => true,
     ];
 
     /**
@@ -167,6 +169,7 @@ class User extends Authenticatable
             'message_language' => Language::class,
             'is_platform_admin' => 'boolean',
             'platform_role' => PlatformRole::class,
+            'gets_alert_texts' => 'boolean',
         ];
     }
 }

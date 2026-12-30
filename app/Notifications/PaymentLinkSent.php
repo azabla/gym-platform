@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Notifications\Sms\SendableBySms;
+use App\Domains\Notifications\Sms\SentPastTheLimit;
 use App\Domains\Notifications\Sms\SmsChannel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -15,7 +16,7 @@ use Illuminate\Notifications\Notification;
  * shows a membership's open link. Its details are worked out when it is
  * created, at the gym, so the queue worker queries nothing scoped to a gym.
  */
-final class PaymentLinkSent extends Notification implements SendableBySms, ShouldQueue
+final class PaymentLinkSent extends Notification implements SendableBySms, SentPastTheLimit, ShouldQueue
 {
     use HeldWhileTheGymIsPaused, Queueable;
 

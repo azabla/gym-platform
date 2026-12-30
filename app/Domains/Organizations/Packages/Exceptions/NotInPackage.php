@@ -53,6 +53,10 @@ final class NotInPackage extends DomainException
      */
     public static function limit(Limit $limit, int $most, int $room): self
     {
+        if ($limit === Limit::Sms) {
+            return new self(__('The gym has too few SMS left this month for this text. Its platform plan allows :count a month. An owner can ask for a bigger plan.', ['count' => number_format($most)]), self::CODE_LIMIT);
+        }
+
         $message = match ($limit) {
             Limit::Members => trans_choice('{1} The gym\'s platform plan allows 1 member with a running membership.|[2,*] The gym\'s platform plan allows :count members with a running membership.', $most),
             Limit::Branches => trans_choice('{1} The gym\'s platform plan allows 1 branch.|[2,*] The gym\'s platform plan allows :count branches.', $most),

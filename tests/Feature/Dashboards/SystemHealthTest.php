@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Dashboards\JobsThatFailed;
 use App\Dashboards\SystemHealth;
 use App\Domains\Identity\Enums\PlatformRole;
 use App\Domains\Notifications\Sms\Exceptions\SmsNotSent;
 use App\Domains\Notifications\Sms\SendableBySms;
+use App\Domains\Notifications\Sms\SmsAllowance;
 use App\Domains\Notifications\Sms\SmsChannel;
 use App\Domains\Notifications\Sms\SmsCounts;
 use App\Domains\Notifications\Sms\SmsSender;
@@ -110,7 +112,7 @@ it('counts SMS sent and failed by day, keeping no phone or text', function () {
             return 'Hello Hana';
         }
     };
-    $channel = new SmsChannel($sender);
+    $channel = new SmsChannel($sender, app(SmsAllowance::class));
     $to = (new AnonymousNotifiable)->route('sms', '+251911223344');
 
     $this->travelTo(CarbonImmutable::parse('2026-12-09 23:59', 'Africa/Addis_Ababa'));
@@ -154,8 +156,8 @@ it('shows a failed job whose payload holds a null character, as queued messages 
     ]);
     actingAsPlatformAdminInPanel(PlatformRole::Support);
 
-    expect(app(SystemHealth::class)->failedJobs())->toHaveCount(1)
-        ->and(app(SystemHealth::class)->failedJobs()[0])->toMatchArray(['job' => 'VisitDenied', 'error' => 'RuntimeException', 'times' => 1]);
+    expect(app(JobsThatFailed::class)->kinds())->toHaveCount(1)
+        ->and(app(JobsThatFailed::class)->kinds()[0])->toMatchArray(['job' => 'VisitDenied', 'error' => 'RuntimeException', 'times' => 1]);
     Livewire::test(FailedJobs::class)->assertSee('VisitDenied');
 });
 

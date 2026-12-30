@@ -187,7 +187,8 @@ class GymSubscription extends Model
         $over = [];
 
         foreach (Limit::cases() as $limit) {
-            $most = $plan->limitOf($limit);
+            // Its SMS were limited during the trial too.
+            $most = $limit->isMonthly() ? null : $plan->limitOf($limit);
             $most = $most === null ? null : $most + array_sum(array_map(fn (GymExtra $extra): int => $extra->limit === $limit ? (int) $extra->how_many : 0, $extras));
             $now = $most === null ? 0 : app(Packages::class)->countOf($limit, $gym);
 

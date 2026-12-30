@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\PlatformPlans\Pages;
 
+use App\Domains\Organizations\Packages\Limit;
 use App\Domains\PlatformBilling\Exceptions\BillingRefused;
 use App\Domains\PlatformBilling\Models\PlatformPlan;
 use App\Filament\Admin\Resources\PlatformPlans\PlatformPlanResource;
@@ -43,6 +44,7 @@ class EditPlatformPlan extends EditRecord
             ...$data,
             'monthly_price' => $plan->monthly_price->toDecimal(),
             'extra_branch_price' => $plan->extra_branch_price->toDecimal(),
+            'most_sms' => $plan->nextSmsLimit()['most'] ?? $plan->limitOf(Limit::Sms),
         ];
     }
 

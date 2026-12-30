@@ -30,6 +30,8 @@ it('adds a support admin and a gym with a free extra and a paid one, once, messa
         ->and(GymExtra::query()->acrossOrganizations()->count())->toBe(2)
         ->and(app(Packages::class)->includes(Feature::Insights, $gym))->toBeTrue()
         ->and(app(Packages::class)->of($gym)->limitOf(Limit::Members))->toBe(200)
-        ->and(GymSubscription::of($gym)->chargeNow()->total->toDecimal())->toBe('1800.00');
+        ->and(GymSubscription::of($gym)->chargeNow()->total->toDecimal())->toBe('1800.00')
+        ->and(app(Packages::class)->of($gym)->limitOf(Limit::Sms))->toBe(200)
+        ->and(app(Packages::class)->countOf(Limit::Sms, $gym))->toBe(172);
     Notification::assertNothingSent();
 });

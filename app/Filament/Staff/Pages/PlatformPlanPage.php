@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Pages;
 
+use App\Domains\Notifications\Sms\GymSmsCounts;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Packages\Feature;
@@ -22,6 +23,7 @@ use App\Domains\PlatformBilling\PlanMove;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Support\Dates;
 use App\Filament\Staff\Support\TranslatesItsTitle;
+use App\Notifications\GymSmsAllowance;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
@@ -121,7 +123,9 @@ class PlatformPlanPage extends Page
         return Section::make($subscription === null ? __('What the gym has') : __('What the gym has on :plan', ['plan' => $subscription->plan->name]))
             ->description(match (true) {
                 $subscription === null => __('The gym isn\'t billed by the platform yet, so it has everything.'),
-                $trialEndsOn !== null => __('The gym is on its free trial, so it has everything until :date.', ['date' => Dates::long($trialEndsOn)]),
+                $trialEndsOn !== null => app(Packages::class)->of($gym)->limitOf(Limit::Sms) === null
+                    ? __('The gym is on its free trial, so it has everything until :date.', ['date' => Dates::long($trialEndsOn)])
+                    : __('The gym is on its free trial, so it has everything until :date, but the plan\'s number of SMS.', ['date' => Dates::long($trialEndsOn)]),
                 default => __('Members, memberships, check-ins, payments, expenses, announcements and reports come with every plan. What isn\'t included is hidden from your staff; nothing you recorded is deleted.'),
             })
             ->icon(Heroicon::OutlinedPuzzlePiece)
@@ -162,7 +166,7 @@ class PlatformPlanPage extends Page
         return Section::make(__('How much of it you use'))
             ->description(__('At a limit nobody new can be added. Members you already have can always renew.'))
             ->icon(Heroicon::OutlinedUserGroup)
-            ->columns(['default' => 1, 'md' => 3])
+            ->columns(['default' => 1, 'md' => 2, 'xl' => 4])
             ->schema(array_map(function (Limit $limit) use ($packages): TextEntry {
                 $most = $packages->of()->limitOf($limit);
                 $now = number_format($packages->countOf($limit));
@@ -171,8 +175,25 @@ class PlatformPlanPage extends Page
                     ->label(__($limit->label()))
                     ->state($most === null ? __(':now, no limit', ['now' => $now]) : __(':now of :most', ['now' => $now, 'most' => number_format($most)]))
                     ->weight(FontWeight::SemiBold)
-                    ->color($packages->roomFor($limit) === 0 ? 'danger' : null);
+                    ->color($packages->roomFor($limit) === 0 ? 'danger' : null)
+                    ->helperText($limit->isMonthly() ? self::aboutSms() : null);
             }, Limit::cases()));
+    }
+
+    /**
+     * What counts, how many were held, and when the plan allows fewer.
+     */
+    private static function aboutSms(): string
+    {
+        $gym = self::gym();
+        $held = GymSmsCounts::of([(int) $gym->getKey() => GymSmsAllowance::monthOf($gym)])[(int) $gym->getKey()]['held'];
+        $next = GymSubscription::of($gym)?->plan->nextSmsLimit();
+
+        return implode(' ', array_filter([
+            __('This month. A long text counts as more than one. Sign-in codes don\'t count, and payment links always go.'),
+            $held === 0 ? null : trans_choice('{1} 1 was held at the limit and isn\'t sent later.|[2,*] :count were held at the limit and aren\'t sent later.', $held, ['count' => number_format($held)]),
+            $next === null ? null : __('From :date: :most SMS a month.', ['date' => Dates::long($next['from']), 'most' => number_format($next['most'])]),
+        ]));
     }
 
     /**
@@ -304,7 +325,9 @@ class PlatformPlanPage extends Page
             $now = $most === null ? 0 : app(Packages::class)->countOf($limit, $gym);
 
             if ($most !== null && $now > $most) {
-                $lines[] = __(':what: you have :now and the plan allows :most. You keep them, but can\'t add more.', ['what' => __($limit->label()), 'now' => number_format($now), 'most' => number_format($most)]);
+                $lines[] = $limit->isMonthly()
+                    ? __('SMS: you sent :now this month and the plan allows :most. Past that, texts are held until the next month.', ['now' => number_format($now), 'most' => number_format($most)])
+                    : __(':what: you have :now and the plan allows :most. You keep them, but can\'t add more.', ['what' => __($limit->label()), 'now' => number_format($now), 'most' => number_format($most)]);
             }
         }
 

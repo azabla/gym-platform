@@ -76,6 +76,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Platform admin | Someone who runs the platform itself, added by a full admin in the panel, or on the server with `php artisan platform:admins`. They open the admin panel at /admin to see every gym's figures, open gyms, pause and close them, but never see a gym's members or payments except on a read-only support visit. They sign in with a code from an authenticator app as well as their password (ADR 0042, ADR 0048). |
 | Full admin, support admin | The two kinds of platform admin: a full admin does everything; a support admin sees gyms, their use and the system's health, opens support visits and resends an owner's invite, but no prices, income or changes (ADR 0083). |
 | Admin log | What platform admins did, with what it was before, kept for good; full admins read it, also as History on a gym's page (ADR 0083). |
+| Problem (with the system) | What `health:check` finds wrong every five minutes: failed or waiting jobs, late scheduled jobs, SMS that don't go out. Admins see it across their panel, full admins are texted, and `/health` tells a service outside (ADR 0084). |
 | Member import | A CSV file of the members a gym had before joining, uploaded by an owner or manager: each row is checked and shown first, then the ready ones are imported with their memberships and what they paid; duplicates are skipped (ADR 0044). |
 | Money brought in | What a member paid before their gym joined, recorded by a member import as a payment of method `brought_in`. It counts towards what they owe, never as money taken (ADR 0044). |
 | Paused gym | A gym the platform has stopped for now, keeping everything: its staff can't sign in, its API and members app answer `403 GYM_PAUSED`, the door refuses and it sends nothing, until it is resumed (ADR 0043). An admin pauses it, or the platform does for an unpaid bill and reopens it once paid (ADR 0045). On resuming, every membership gets back the paused days it had (ADR 0048). |
@@ -93,6 +94,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | Gym's numbers (rules) | What owners set for the whole gym: how late members may cancel, when reminders go out, how long codes last, and how the door counts (ADR 0082). |
 | Switched off by the gym | A feature the plan includes but the owners don't use: finished while something in it is open, then hidden, until they switch it on again (ADR 0082). |
 | Extra | A feature its plan lacks, or room for more members, branches or staff, that the platform gives one gym on top of its plan, until a day or with no end, free or for a price a month on its invoices (ADR 0083). |
+| SMS a month | How many texts a gym may send in a month on its platform plan, counted as providers charge (a long text is more than one). Past it they are held for good, except payment links and what a member must be told (ADR 0084). |
 | Plan request | An owner asking the platform for another platform plan, until an admin accepts or declines it or the owner takes it back (ADR 0081). |
 | Money log | Who did what with a gym's money: payments, refunds and voids, sales and cancellations, discounts, payment links, plan prices, promo codes and cash counts, each with what changed. Flagged entries are the ones an owner checks first. Owners and managers read it on the Activity page and in each record's History (ADR 0046). |
 | Cash count | A staff member's count, at the end of a shift, of the cash they took at a branch since their last count: what they should have, what they counted, and a note when it is off. Owners and managers mark it checked (ADR 0046). |
@@ -269,6 +271,7 @@ Tests live under `tests/` (mirroring the domain folders) instead of inside each 
 | [0081](adr/0081-platform-packages.md) | What each platform plan includes: features and limits, new ones at once and lost ones when the paid time ends, finishing what is there, and owners asking for another plan |
 | [0082](adr/0082-gym-settings.md) | Gym settings: owners set the gym's own numbers for cancelling, reminders, codes and the door, and switch off the features the gym doesn't use |
 | [0083](adr/0083-admin-control.md) | Admin control: extras for one gym and their charge, full and support admins, the admin log, the platform's details, and figures for income, use and health |
+| [0084](adr/0084-admin-alerts-and-sms-limits.md) | Alerts to admins when something breaks, trying failed jobs again, and how many SMS each gym may send a month |
 
 Write a new ADR whenever a decision is expensive to reverse. Copy the structure of an existing one: Context, Decision, Consequences.
 

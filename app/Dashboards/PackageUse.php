@@ -20,6 +20,7 @@ use App\Domains\Memberships\Models\Lead;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Memberships\Models\PromoCode;
 use App\Domains\Memberships\Models\ScheduledOffer;
+use App\Domains\Notifications\Sms\GymSmsCounts;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
@@ -37,6 +38,7 @@ use App\Domains\Training\Models\Measurement;
 use App\Domains\Training\Models\ProgressGoal;
 use App\Domains\Training\Models\TrainingPack;
 use App\Domains\Training\Models\TrainingPackage;
+use App\Notifications\GymSmsAllowance;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -44,7 +46,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * What a gym uses of what platform plans include (ADR 0081): the records
  * each feature begins with, archived ones too, and its members with a
- * running membership, branches and staff.
+ * running membership, branches, staff and SMS this month.
  */
 final class PackageUse implements GymUse
 {
@@ -162,6 +164,7 @@ final class PackageUse implements GymUse
                 ->count('member_id'),
             Limit::Branches => Branch::query()->acrossOrganizations()->where('organization_id', $gym->getKey())->count(),
             Limit::Staff => Staff::query()->acrossOrganizations()->where('organization_id', $gym->getKey())->count(),
+            Limit::Sms => GymSmsCounts::of([(int) $gym->getKey() => GymSmsAllowance::monthOf($gym)])[(int) $gym->getKey()]['sent'],
         };
     }
 }

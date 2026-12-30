@@ -39,6 +39,7 @@ final class PlatformLogText
         'most_members' => 'most members',
         'most_branches' => 'most branches',
         'most_staff' => 'most staff',
+        'most_sms' => 'most SMS a month',
     ];
 
     public static function of(PlatformActivity $line): string
@@ -91,6 +92,7 @@ final class PlatformLogText
             PlatformAction::AdminAdded => $text('name').', '.lcfirst($role('role')),
             PlatformAction::AdminRoleChanged => $text('name').': '.lcfirst($role('role')).' (was '.lcfirst($role('role_was')).')',
             PlatformAction::AdminRemoved, PlatformAction::AdminAuthenticatorReset => $text('name'),
+            PlatformAction::FailedJobsTriedAgain, PlatformAction::FailedJobsRemoved => $text('job').', '.$text('error').': '.$text('times'),
         };
     }
 

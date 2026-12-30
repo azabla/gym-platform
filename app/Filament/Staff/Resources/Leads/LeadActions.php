@@ -11,9 +11,12 @@ use App\Domains\Memberships\Exceptions\LeadRefused;
 use App\Domains\Memberships\Exceptions\ReferralRefused;
 use App\Domains\Memberships\Models\Lead;
 use App\Domains\Memberships\Models\Plan;
+use App\Domains\Notifications\Sms\SmsParts;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Packages\Exceptions\NotInPackage;
+use App\Domains\Organizations\Packages\Limit;
+use App\Domains\Organizations\Packages\Packages;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Shared\PhoneNumber\PhoneNumber;
@@ -131,6 +134,7 @@ final class LeadActions
                 self::followUpField(),
             ])
             ->action(function (array $data, Lead $record, Action $action): void {
+                self::orRefuse($action, fn () => self::requireSmsFor($record, (string) $data['text']));
                 self::orRefuse($action, fn () => $record->logNote(LeadNoteKind::Sms, (string) $data['text'], self::staff(), self::dayIn($data)));
                 $record->notify(LeadText::to($record, (string) $data['text']));
 
@@ -413,6 +417,21 @@ final class LeadActions
     private static function staff(): Staff
     {
         return app(CurrentStaff::class)->get();
+    }
+
+    /**
+     * At the gym's limit a text would be held without a word (ADR 0084), so
+     * whoever writes one is told before it is kept as sent.
+     *
+     * @throws NotInPackage
+     */
+    private static function requireSmsFor(Lead $lead, string $text): void
+    {
+        $refusal = app(Packages::class)->refusalToAdd(Limit::Sms, SmsParts::of(LeadText::to($lead, $text)->toSms($lead)));
+
+        if ($refusal !== null) {
+            throw $refusal;
+        }
     }
 
     /**

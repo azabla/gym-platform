@@ -19,6 +19,20 @@ return [
 
     'platform_admin_added' => 'You were added as an admin of :app. Sign in at :url with your phone and password.',
 
+    // What is wrong with the system, for the platform's admins (ADR 0084).
+    'problems' => [
+        'failed_jobs' => '{1} 1 background job failed in the last 24 hours.|[2,*] :count background jobs failed in the last 24 hours.',
+        'jobs_waiting' => '{1} Background jobs have waited for 1 minute.|[2,*] Background jobs have waited for :count minutes.',
+        'queue_unreachable' => 'The queue of background jobs can\'t be reached.',
+        'scheduled_failed' => 'The scheduled job :command failed.',
+        'scheduled_late' => 'The scheduled job :command is late.',
+        'sms_failing' => 'SMS aren\'t going out: :count failed in the last hour.',
+    ],
+
+    'problem' => ':app: :problem See :url',
+
+    'problem_and_more' => ':app: :problem And :more more. See :url',
+
     'staff_added' => ':gym added you as staff on :app. Sign in at :url with your phone and password.',
 
 ];

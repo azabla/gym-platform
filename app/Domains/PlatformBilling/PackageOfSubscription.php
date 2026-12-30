@@ -18,7 +18,8 @@ use Illuminate\Database\Eloquent\Collection;
 
 /**
  * What a gym has from its subscription (ADR 0081): everything while it isn't
- * billed or is on its trial, and then what its plan includes, together with
+ * billed or is on its trial (but SMS, which a trial has its plan's number
+ * of), and then what its plan includes, together with
  * the plan each invoice covering today was issued on, and the extras the
  * platform gave it (ADR 0083). So a bigger plan's features open at once, and
  * a smaller one's gym keeps the rest until the end of the time it was
@@ -78,7 +79,10 @@ final class PackageOfSubscription implements IncludedInPlan
         }
 
         if ($trialEndsOn !== null) {
-            return new GymPackage($plan->name, Feature::cases(), endsOn: $endsOn, trialEndsOn: $trialEndsOn);
+            // Each SMS costs the platform, so its plan's number of them counts from the first day (ADR 0084).
+            $sms = array_intersect_key($this->limitsOf([$plan], $extras), [Limit::Sms->value => true]);
+
+            return new GymPackage($plan->name, Feature::cases(), $sms, $endsOn, $trialEndsOn);
         }
 
         /** @var list<PlatformPlan> $plans */

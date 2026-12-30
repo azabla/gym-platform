@@ -698,6 +698,13 @@ Admin control (ADR 0083): `make demo` adds Platform Helper, a support admin (`09
 - **Health** shows a scheduled job once the scheduler has run it: `make workers` starts it. `db:backup` runs only in production, so it says it is not on this server.
 - **The APIs:** `GET /api/v1/organizations/bole-fitness/settings` has `rules` and `hidden_features`, and owners `PATCH` them.
 
+Alerts, failed jobs and SMS limits (ADR 0084): `make demo` lets gyms on Starter send 200 SMS a month and gives Jimma Fitness 172 of them this month.
+- **As a full admin** (`0911000091`): **Use** shows each gym's SMS, with Jimma Fitness near its limit. **Plans** sets **SMS a month**; fewer for a plan with gyms on it wait for the 1st. **Give an extra** on a gym's page can add more.
+- **As Jimma Fitness's owner** (`0911000060`): **Platform plan** shows SMS sent of those allowed.
+- **To see an alert:** run `docker compose stop queue`, do something that sends a message, such as taking a payment, and wait about ten minutes. The admin panel shows a red bar and, by day, the SMS is in the log. `make up` starts the queue again and the bar goes at the next check. `php artisan health:check` looks at once.
+- **Failed jobs** are on **Health**, with **Try again** and **Remove** for full admins.
+- **`http://localhost:8080/health`** says `ok` or `not ok`, for the service that watches the server from outside (see Going live).
+
 Importing members (ADR 0044): as the owner, open **Members** and choose **Import members**. **Download template**, add a few rows (try a duplicate phone, an unknown plan and a membership with an amount paid) and save it as CSV UTF-8, then **Upload file**. Each row shows its result and why; **Import N members** brings in the ready ones through the queue (run `make workers` first), and **Download rows not imported** gives the others back to fix. The amount paid shows on the member's membership as brought in, and the dashboard's money taken doesn't change.
 
 Insights (ADR 0040): with the demo data loaded (`make demo`, which adds two months of activity), sign in as the owner and open **Reports > Insights**. Choose the last 3, 6 or 12 months and a branch; each chart has its figures beneath and a **Download CSV** button. The same figures are at `GET /api/v1/organizations/demo-gym/insights/revenue` (also `renewals`, `busy-hours`, `members`) with `?months=` and `?branch_id=`.
@@ -850,6 +857,10 @@ Everything below is built and switched off; each part is turned on from the serv
 ### Online payments (Chapa)
 
 Nothing changes on the platform: each gym connects its own Chapa account (ADR 0009). The owner replaces the test key with the live one under the panel's **Online payments**, **Replace key**, or with `PUT /api/v1/organizations/{gym}/chapa-account` (ADR 0029).
+
+### Watching from outside
+
+Nothing in the app can tell that all of it is down, so a free uptime service should open `https://<the app>/health` every five minutes and tell you when it doesn't answer `200`. The page says only `ok` or `not ok`: not ok while there is a problem the admin panel shows, or when nothing has checked for 15 minutes (ADR 0084). Leave the host's own health check on `/up`, or a failed job would restart the app.
 
 ### Error tracking (Sentry)
 

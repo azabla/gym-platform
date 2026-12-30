@@ -149,11 +149,12 @@ class PlatformPlanResource extends Resource
             Section::make('Limits')
                 ->description('The most a gym on this plan may have. Leave a box empty for no limit. A gym already over a limit keeps everything it has, but can\'t add more.')
                 ->icon(Heroicon::OutlinedArrowsPointingIn)
-                ->columns(['default' => 1, 'md' => 3])
+                ->columns(['default' => 1, 'md' => 2])
                 ->schema([
                     self::limitInput(Limit::Members, 'Members', '300')->helperText('Only members whose membership is running count. Renewing always works.'),
                     self::limitInput(Limit::Branches, 'Branches', '1'),
                     self::limitInput(Limit::Staff, 'Staff', '10')->helperText('Owners count too.'),
+                    self::limitInput(Limit::Sms, 'SMS a month', '500')->helperText(fn (?PlatformPlan $record): string => self::aboutSms($record)),
                 ]),
             Section::make('Paying ahead')
                 ->description('A discount for a gym that pays 3, 6 or 12 months in one invoice.')
@@ -261,6 +262,17 @@ class PlatformPlanResource extends Resource
             });
     }
 
+    /**
+     * What counts, and when fewer start.
+     */
+    private static function aboutSms(?PlatformPlan $plan): string
+    {
+        $next = $plan?->nextSmsLimit();
+        $waits = $next === null ? '' : sprintf('%s from %s; until then %s. ', number_format($next['most']), $next['from']->format('j M Y'), $plan->limitOf(Limit::Sms) === null ? 'no limit' : number_format((int) $plan->limitOf(Limit::Sms)));
+
+        return $waits.'Counts on a free trial too. A long text counts as more than one. More apply at once; fewer from the 1st of next month when gyms are on the plan. Past it, only payment links and texts the gym must send go out.';
+    }
+
     private static function limitInput(Limit $limit, string $label, string $example): TextInput
     {
         return TextInput::make('most_'.$limit->value)
@@ -339,6 +351,7 @@ class PlatformPlanResource extends Resource
                     Limit::Members => $most === 1 ? 'member' : 'members',
                     Limit::Branches => $most === 1 ? 'branch' : 'branches',
                     Limit::Staff => 'staff',
+                    Limit::Sms => 'SMS a month',
                 };
             }
         }

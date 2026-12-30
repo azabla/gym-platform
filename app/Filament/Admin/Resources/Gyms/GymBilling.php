@@ -412,7 +412,7 @@ final class GymBilling
         $lines[] = 'Limits: '.lcfirst(PlatformPlanResource::limitsLine($plan)).'.';
 
         foreach (Limit::cases() as $limit) {
-            $most = $plan->limitOf($limit);
+            $most = $limit->isMonthly() ? null : $plan->limitOf($limit);
             $now = $most === null ? 0 : app(Packages::class)->countOf($limit, $gym);
 
             if ($most !== null && $now > $most) {
@@ -439,11 +439,11 @@ final class GymBilling
         return Section::make('What it has')
             ->description(fn (Organization $record): string => match (true) {
                 GymSubscription::of($record) === null => 'It isn\'t billed, so it has every feature and no limits.',
-                app(Packages::class)->of($record)->trialEndsOn !== null => 'It is on its free trial, so it has every feature and no limits until the trial ends.',
+                app(Packages::class)->of($record)->trialEndsOn !== null => 'It is on its free trial, so it has every feature, and no limits but its plan\'s SMS, until the trial ends.',
                 default => 'From its plan and the extras below. What a smaller plan lacks stays until the time already invoiced ends.',
             })
             ->icon(Heroicon::OutlinedPuzzlePiece)
-            ->columns(['default' => 1, 'md' => 3])
+            ->columns(['default' => 1, 'md' => 2, 'xl' => 4])
             ->schema([
                 TextEntry::make('package_features')
                     ->label('Features')

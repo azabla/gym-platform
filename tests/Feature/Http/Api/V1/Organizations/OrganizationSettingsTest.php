@@ -34,7 +34,7 @@ it('shows every staff member the gym\'s settings', function () {
             'package' => [
                 'plan' => null,
                 'features' => array_fill_keys(array_column(Feature::cases(), 'value'), 'included'),
-                'limits' => ['members' => ['most' => null, 'now' => 0], 'branches' => ['most' => null, 'now' => 0], 'staff' => ['most' => null, 'now' => 1]],
+                'limits' => ['members' => ['most' => null, 'now' => 0], 'branches' => ['most' => null, 'now' => 0], 'staff' => ['most' => null, 'now' => 1], 'sms' => ['most' => null, 'now' => 0]],
             ],
         ]]);
 });

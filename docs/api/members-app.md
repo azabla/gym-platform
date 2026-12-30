@@ -423,6 +423,7 @@ The staff app registers its push token like the members app, with `"app": "staff
 | `staff_advance_given` | the staff member was given an advance on their salary; it never says how much | `salary_advance_id` | their own pay |
 | `staff_bill_issued`, `staff_bill_due_today`, `staff_bill_overdue`, `staff_bill_pauses_tomorrow`, `staff_bill_paused`, `staff_bill_paid`, `staff_bill_paid_reopened` | the platform's invoice to the gym, for owners only (ADR 0045) | `gym_invoice_id` | the platform bill |
 | `staff_plan_changed`, `staff_plan_changed_same_features`, `staff_plan_declined`, `staff_trial_ending` | the gym's platform plan, for owners only: it changed, their request for another was declined, or the free trial ends in three days and the plan lacks some of it (ADR 0081) | `platform_plan_id` | the platform plan, in the staff panel |
+| `staff_sms_nearly_out`, `staff_sms_out` | the gym has sent 80% of the SMS its platform plan allows this month, or all of them, for owners only, once each a month (ADR 0084) | nothing | the platform plan, in the staff panel |
 
 - **Every push** also has `notification_id` (mark it read with `POST notifications/{id}/read`) and `gym`, the gym's slug. Its title and body are in the staff member's message language.
 - **The Inbox** is `GET notifications`, as in the panel.
