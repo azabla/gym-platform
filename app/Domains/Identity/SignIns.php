@@ -10,6 +10,7 @@ use App\Domains\Identity\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\Contracts\HasAbilities;
 use Laravel\Sanctum\NewAccessToken;
 use Laravel\Sanctum\PersonalAccessToken;
 
@@ -33,12 +34,22 @@ final class SignIns
     }
 
     /**
-     * Whether the sign-in was used recently enough to still work. One from
-     * before sign-ins knew their app gets the staff app's shorter time.
+     * The app the sign-in is for. One from before sign-ins knew theirs counts
+     * as the staff app's.
+     */
+    public static function appOf(HasAbilities $token): SignInApp
+    {
+        $app = $token instanceof PersonalAccessToken ? SignInApp::tryFrom((string) $token->getAttribute('app')) : null;
+
+        return $app ?? SignInApp::Staff;
+    }
+
+    /**
+     * Whether the sign-in was used recently enough to still work.
      */
     public static function isFresh(PersonalAccessToken $token, ?CarbonImmutable $now = null): bool
     {
-        $app = SignInApp::tryFrom((string) $token->getAttribute('app')) ?? SignInApp::Staff;
+        $app = self::appOf($token);
         $lastUsed = $token->last_used_at ?? $token->created_at;
 
         return $lastUsed !== null && $lastUsed->greaterThan(($now ?? CarbonImmutable::now())->subDays($app->daysUnused()));
@@ -67,7 +78,8 @@ final class SignIns
 
     /**
      * End every sign-in the user has for the app, such as when a staff
-     * member's phone is lost.
+     * member's phone is lost or their password changes. One from before
+     * sign-ins knew their app counts as the staff app's.
      *
      * @return int how many were ended
      */
@@ -75,9 +87,11 @@ final class SignIns
     {
         $ended = 0;
 
-        foreach ($user->tokens()->where('app', $app->value)->get() as $token) {
-            self::end($token);
-            $ended++;
+        foreach (self::of($user) as $token) {
+            if (self::appOf($token) === $app) {
+                self::end($token);
+                $ended++;
+            }
         }
 
         return $ended;

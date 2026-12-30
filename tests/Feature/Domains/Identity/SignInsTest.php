@@ -7,6 +7,8 @@ use App\Domains\Attendance\Models\AccessCredential;
 use App\Domains\Identity\Enums\SignInApp;
 use App\Domains\Identity\Models\User;
 use App\Domains\Identity\SignIns;
+use App\Domains\Organizations\Models\Organization;
+use App\Domains\Organizations\Models\Staff;
 use Carbon\CarbonImmutable;
 use Laravel\Sanctum\PersonalAccessToken;
 
@@ -58,4 +60,15 @@ it('ends every sign-in a person has for one app, leaving the other', function ()
 
     expect(SignIns::endEverywhere($this->user, SignInApp::Staff))->toBe(2)
         ->and(SignIns::of($this->user)->modelKeys())->toBe([$member->accessToken->id]);
+});
+
+it('opens the staff API to a staff app sign-in only, not to the members app\'s of the same person', function () {
+    $gym = Organization::factory()->create();
+    Staff::factory()->for($gym)->for($this->user)->create();
+    $staffPhone = SignIns::start($this->user, 'Front desk tablet', SignInApp::Staff)->plainTextToken;
+    $membersPhone = SignIns::start($this->user, 'Own phone', SignInApp::Members)->plainTextToken;
+
+    fromPhone($staffPhone)->getJson("/api/v1/organizations/{$gym->slug}/branches")->assertOk();
+    fromPhone($membersPhone)->getJson("/api/v1/organizations/{$gym->slug}/branches")->assertUnauthorized();
+    fromPhone($membersPhone)->getJson('/api/v1/me')->assertOk();
 });

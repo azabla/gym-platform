@@ -2,11 +2,14 @@
 
 namespace App\Http\Middleware;
 
+use App\Domains\Identity\Enums\SignInApp;
+use App\Domains\Identity\SignIns;
 use App\Domains\Organizations\Exceptions\GymSuspended;
 use App\Domains\Organizations\Models\Staff;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
 use Closure;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -19,6 +22,9 @@ use Symfony\Component\HttpFoundation\Response;
  * organization the user doesn't work at both get the same 404, so slugs can't be
  * probed. The slug is then removed from the route parameters, so controllers
  * receive only their own.
+ *
+ * A members app sign-in, made with an SMS code and no password, doesn't open
+ * the staff API: it gets the 401 of someone not signed in (ADR 0088).
  */
 class ActAsOrganization
 {
@@ -34,6 +40,10 @@ class ActAsOrganization
      */
     public function handle(Request $request, Closure $next): Response
     {
+        if (SignIns::appOf($request->user()->currentAccessToken()) !== SignInApp::Staff) {
+            throw new AuthenticationException;
+        }
+
         $staff = Staff::query()
             ->acrossOrganizations()
             ->whereBelongsTo($request->user())
