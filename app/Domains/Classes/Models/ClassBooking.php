@@ -38,15 +38,18 @@ class ClassBooking extends Model
 
     /**
      * Give up the place: by staff, or by the member (nobody). A booked place
-     * goes to the first member waiting.
+     * goes to the first member waiting. Where the gym may charge for it,
+     * cancel through Billing's MissedFees (ADR 0087).
+     *
+     * @param  bool  $agreedToPay  whether the member pays the fee for cancelling late
      *
      * @throws ClassRefused
      */
-    public function cancel(?Staff $by, CarbonImmutable $now): void
+    public function cancel(?Staff $by, CarbonImmutable $now, bool $agreedToPay = false): void
     {
-        DB::transaction(function () use ($by, $now): void {
+        DB::transaction(function () use ($by, $now, $agreedToPay): void {
             $groupClass = GroupClass::query()->whereKey($this->group_class_id)->lockForUpdate()->firstOrFail();
-            $refusal = $this->refresh()->refusalToCancel($groupClass, $by === null, $now);
+            $refusal = $this->refresh()->refusalToCancel($groupClass, $by === null && ! $agreedToPay, $now);
 
             if ($refusal !== null) {
                 throw $refusal;
@@ -176,6 +179,16 @@ class ClassBooking extends Model
     public function markedBy(): BelongsTo
     {
         return $this->belongsTo(Staff::class, 'marked_by_staff_id')->withTrashed();
+    }
+
+    public function freeToCancelUntil(): CarbonImmutable
+    {
+        return $this->groupClass?->cancelUntil() ?? CarbonImmutable::now();
+    }
+
+    protected function isBooked(): bool
+    {
+        return $this->status === ClassBookingStatus::Booked && $this->groupClass?->starts_at->isFuture() === true;
     }
 
     protected function feesBranchId(): int

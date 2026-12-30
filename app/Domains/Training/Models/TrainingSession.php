@@ -91,14 +91,18 @@ class TrainingSession extends Model
     /**
      * Cancel the session, giving its session back to the pack. Staff cancel
      * any booked or asked-for session; the member only in time (GymRules).
+     * Where the gym may charge for it, cancel through Billing's MissedFees
+     * (ADR 0087).
+     *
+     * @param  bool  $agreedToPay  whether the member pays the fee for cancelling late
      *
      * @throws TrainingRefused
      */
-    public function cancel(?Staff $by, CarbonImmutable $now): void
+    public function cancel(?Staff $by, CarbonImmutable $now, bool $agreedToPay = false): void
     {
-        DB::transaction(function () use ($by, $now): void {
+        DB::transaction(function () use ($by, $now, $agreedToPay): void {
             $session = static::query()->whereKey($this->id)->lockForUpdate()->firstOrFail();
-            $refusal = $session->refusalToCancel($by === null, $now);
+            $refusal = $session->refusalToCancel($by === null && ! $agreedToPay, $now);
 
             if ($refusal !== null) {
                 throw $refusal;
@@ -212,6 +216,16 @@ class TrainingSession extends Model
     public function cancelUntil(): CarbonImmutable
     {
         return $this->starts_at->subHours($this->cancelHours());
+    }
+
+    public function freeToCancelUntil(): CarbonImmutable
+    {
+        return $this->cancelUntil();
+    }
+
+    protected function isBooked(): bool
+    {
+        return $this->status === TrainingSessionStatus::Booked && $this->starts_at->isFuture();
     }
 
     protected function feesBranchId(): int

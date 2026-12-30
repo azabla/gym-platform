@@ -6,6 +6,7 @@ namespace App\Domains\Organizations\Rules;
 
 use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Shared\Money\Money;
+use Carbon\CarbonImmutable;
 
 /**
  * A place in a class or a training session keeps the fees for cancelling late
@@ -26,6 +27,21 @@ trait KeepsItsFees
 
     /** The fee for not coming to it. */
     abstract protected static function noShowRule(): GymRule;
+
+    /** Until when the member may give it up free. */
+    abstract public function freeToCancelUntil(): CarbonImmutable;
+
+    /** Whether the member has it: booked, and neither marked nor cancelled. */
+    abstract protected function isBooked(): bool;
+
+    /**
+     * What cancelling it at the moment costs the member, or null when it is
+     * free, or not theirs to cancel late.
+     */
+    public function feeToCancelAt(CarbonImmutable $now): ?Money
+    {
+        return $this->isBooked() && $now->greaterThan($this->freeToCancelUntil()) ? $this->lateCancelFee() : null;
+    }
 
     /**
      * Keep the fees in force now. The caller saves it.

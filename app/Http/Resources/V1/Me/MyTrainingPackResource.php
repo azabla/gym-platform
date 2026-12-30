@@ -4,6 +4,8 @@ namespace App\Http\Resources\V1\Me;
 
 use App\Domains\Billing\Balances\MembershipBalance;
 use App\Domains\Billing\Models\Payment;
+use App\Domains\Organizations\Models\GymRules;
+use App\Domains\Organizations\Rules\GymRule;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shared\Money\Money;
 use App\Domains\Training\Enums\TrainingSessionStatus;
@@ -46,6 +48,16 @@ class MyTrainingPackResource extends JsonResource
     }
 
     /**
+     * A fee a session asked for now would keep (ADR 0087), or null for none.
+     */
+    private function feeInForce(GymRule $rule): ?Money
+    {
+        $fee = GymRules::at($this->branch_id, $this->organization_id)->fee($rule);
+
+        return $fee->isPositive() ? $fee : null;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array
@@ -71,6 +83,8 @@ class MyTrainingPackResource extends JsonResource
                 'left_to_book' => $this->sessionsLeftToBook(),
             ],
             'session_lengths' => TrainingSession::LENGTHS,
+            'late_cancel_fee' => $this->feeInForce(GymRule::SessionLateCancelFee),
+            'no_show_fee' => $this->feeInForce(GymRule::SessionNoShowFee),
             'price' => $this->price,
             'amount_paid' => $this->whenLoaded('balance', fn (MembershipBalance $balance) => $balance->amountPaid),
             'balance_due' => $this->whenLoaded('balance', fn (MembershipBalance $balance) => $balance->balanceDue),

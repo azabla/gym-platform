@@ -41,6 +41,7 @@ class TrainingSessionResource extends JsonResource
             'asked_for_in_the_app' => $this->requested_by_member,
             'note' => $this->note,
             'can_mark' => $this->refusalToMark($now) === null,
+            'cancel_fee_now' => $this->feeToCancelAt($now),
             'can_answer' => $this->refusalToAnswer($now) === null,
             'earned' => $staff->role->seesMoney() || $staff->id === $this->trainer_staff_id ? $this->earned() : null,
         ];

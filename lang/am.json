@@ -3164,5 +3164,14 @@
     "No fee": "ክፍያ የለውም",
     "0 for no fee, and at most :most.": "ክፍያ ከሌለው 0፣ ቢበዛ :most።",
     "Fees for cancelling late and not coming": "ዘግይቶ ለመሰረዝና ላለመምጣት የሚከፈል",
-    "Charged as an invoice by itself. The class or session still counts as before: cancelled late it is given back, and not coming uses it up. What is booked already never costs more than when it was booked.": "በራሱ እንደ ክፍያ መጠየቂያ ይጠየቃል። ስልጠናው ወይም ክፍለ ጊዜው እንደበፊቱ ይቆጠራል፦ ዘግይቶ ከተሰረዘ ይመለሳል፣ ካልመጡ ግን ጥቅም ላይ እንደዋለ ይቆጠራል። አስቀድሞ የተያዘው ከተያዘበት ጊዜ በላይ አያስከፍልም።"
+    "Charged as an invoice by itself. The class or session still counts as before: cancelled late it is given back, and not coming uses it up. What is booked already never costs more than when it was booked.": "በራሱ እንደ ክፍያ መጠየቂያ ይጠየቃል። ስልጠናው ወይም ክፍለ ጊዜው እንደበፊቱ ይቆጠራል፦ ዘግይቶ ከተሰረዘ ይመለሳል፣ ካልመጡ ግን ጥቅም ላይ እንደዋለ ይቆጠራል። አስቀድሞ የተያዘው ከተያዘበት ጊዜ በላይ አያስከፍልም።",
+    "It is too late to cancel free. Cancelling now costs :fee.": "በነፃ ለመሰረዝ ጊዜው አልፏል። አሁን መሰረዝ :fee ያስከፍላል።",
+    "Late cancel: :what, :when": "ዘግይቶ መሰረዝ፦ :what፣ :when",
+    "Didn't come: :what, :when": "አለመምጣት፦ :what፣ :when",
+    "Training with :trainer": "የግል ስልጠና ከ:trainer ጋር",
+    ":date, by itself": ":date፣ በራሱ",
+    "Late cancel fee left off": "ዘግይቶ የመሰረዝ ክፍያ ቀርቷል",
+    ":fee not charged to :member (:for)": ":member :fee አልተጠየቁም (:for)",
+    "Charge the late cancel fee: :fee": "ዘግይቶ የመሰረዝ ክፍያውን ጠይቅ፦ :fee",
+    "It is too late for the member to cancel free. They get an invoice for it. Leaving it off is written in the money log.": "አባሉ በነፃ ለመሰረዝ ጊዜው አልፏል። የክፍያ መጠየቂያ ይላክላቸዋል። ክፍያው ከቀረ በገንዘብ መዝገቡ ውስጥ ይጻፋል።"
 }

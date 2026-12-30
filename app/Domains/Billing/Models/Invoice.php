@@ -44,7 +44,7 @@ use Illuminate\Support\Facades\DB;
  * @property int $number
  * @property int $member_id
  * @property int $branch_id
- * @property int $issued_by_staff_id
+ * @property int|null $issued_by_staff_id null when it was raised by itself (ADR 0087)
  * @property CarbonImmutable $issued_on
  * @property CarbonImmutable|null $due_on
  * @property Money $total
@@ -66,19 +66,20 @@ class Invoice extends Model
     /**
      * Raise an invoice to the member at the branch, with its lines: each a
      * description, a quantity (1–99) and a price each, and optionally the
-     * charge it was picked from. The member is told.
+     * charge it was picked from. The member is told. A fee is raised by
+     * nobody (ADR 0087).
      *
      * @param  list<array{description: string, quantity: int, unit_price: Money, charge_id?: int|null}>  $lines
      *
      * @throws InvoiceRefused
      */
-    public static function raise(Staff $by, Member $member, Branch $branch, array $lines, ?CarbonImmutable $dueOn = null, ?string $note = null, ?RepeatingInvoice $repeat = null): self
+    public static function raise(?Staff $by, Member $member, Branch $branch, array $lines, ?CarbonImmutable $dueOn = null, ?string $note = null, ?RepeatingInvoice $repeat = null): self
     {
-        $today = Organization::query()->findOrFail($by->organization_id)->today();
+        $today = Organization::query()->findOrFail($member->organization_id)->today();
 
         $refusal = match (true) {
             $member->trashed() => InvoiceRefused::memberArchived(),
-            ! $by->worksAt($branch) => InvoiceRefused::notTheirBranch(),
+            $by !== null && ! $by->worksAt($branch) => InvoiceRefused::notTheirBranch(),
             $lines === [] => InvoiceRefused::noLines(),
             $dueOn !== null && $dueOn->lt($today) => InvoiceRefused::dueBeforeIssued(),
             default => self::refusalOfLines($lines),
@@ -93,12 +94,12 @@ class Invoice extends Model
         return DB::transaction(function () use ($by, $member, $branch, $lines, $dueOn, $note, $today, $total, $repeat): self {
             $invoice = new self;
             $invoice->forceFill([
-                'organization_id' => $by->organization_id,
-                'number' => self::nextNumber($by->organization_id),
+                'organization_id' => $member->organization_id,
+                'number' => self::nextNumber($member->organization_id),
                 'member_id' => $member->getKey(),
                 'repeating_invoice_id' => $repeat?->getKey(),
                 'branch_id' => $branch->getKey(),
-                'issued_by_staff_id' => $by->getKey(),
+                'issued_by_staff_id' => $by?->getKey(),
                 'issued_on' => $today->toDateString(),
                 'due_on' => $dueOn?->toDateString(),
                 'total' => $total,
@@ -108,7 +109,7 @@ class Invoice extends Model
             foreach ($lines as $line) {
                 $saved = new InvoiceLine;
                 $saved->forceFill([
-                    'organization_id' => $by->organization_id,
+                    'organization_id' => $member->organization_id,
                     'invoice_id' => $invoice->getKey(),
                     'charge_id' => $line['charge_id'] ?? null,
                     'description' => trim($line['description']),

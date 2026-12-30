@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Resources\TrainingSessions;
 
+use App\Domains\Billing\Fees\MissedFees;
 use App\Domains\Organizations\Enums\StaffRole;
 use App\Domains\Organizations\Models\Branch;
 use App\Domains\Organizations\Models\Staff;
@@ -12,6 +13,7 @@ use App\Domains\Organizations\Tenancy\CurrentStaff;
 use App\Domains\Training\Enums\TrainingSessionStatus;
 use App\Domains\Training\Exceptions\TrainingRefused;
 use App\Domains\Training\Models\TrainingSession;
+use App\Filament\Staff\Actions\LateFeeField;
 use App\Filament\Staff\Actions\Refusals;
 use App\Filament\Staff\NavigationGroup;
 use App\Filament\Staff\Resources\TrainingPacks\TrainingPackResource;
@@ -255,9 +257,10 @@ class TrainingSessionResource extends Resource
             ->modalIcon(Heroicon::OutlinedXCircle)
             ->modalDescription(fn (TrainingSession $record): string => __('The session on :when is cancelled and given back to the training.', ['when' => self::whenOf($record)]))
             ->visible(fn (TrainingSession $record): bool => $record->status->holdsASession() && Gate::allows('update', $record))
-            ->action(function (TrainingSession $record, Action $action): void {
+            ->schema(fn (TrainingSession $record): array => [LateFeeField::for($record)])
+            ->action(function (TrainingSession $record, array $data, Action $action): void {
                 try {
-                    $record->cancel(app(CurrentStaff::class)->get(), CarbonImmutable::now());
+                    MissedFees::cancelAsStaff($record, app(CurrentStaff::class)->get(), LateFeeField::charged($data), CarbonImmutable::now());
                 } catch (TrainingRefused $refusal) {
                     Refusals::halt($action, $refusal);
                 }

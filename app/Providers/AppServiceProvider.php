@@ -11,6 +11,7 @@ use App\Domains\Billing\Models\CashHandover;
 use App\Domains\Billing\Models\Charge;
 use App\Domains\Billing\Models\Expense;
 use App\Domains\Billing\Models\Invoice;
+use App\Domains\Billing\Models\MissedFee;
 use App\Domains\Billing\Models\Payment;
 use App\Domains\Billing\Models\PaymentAgreement;
 use App\Domains\Billing\Models\PaymentLink;
@@ -304,6 +305,7 @@ class AppServiceProvider extends ServiceProvider
             'cash_handover' => CashHandover::class,
             'charge' => Charge::class,
             'invoice' => Invoice::class,
+            'missed_fee' => MissedFee::class,
             'repeating_invoice' => RepeatingInvoice::class,
             'product' => Product::class,
             'stock_movement' => StockMovement::class,

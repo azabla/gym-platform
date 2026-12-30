@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Me;
 
+use App\Domains\Billing\Fees\MissedFees;
 use App\Domains\Billing\Models\PaymentLink;
 use App\Domains\Members\CurrentMember;
 use App\Domains\Organizations\Tenancy\CurrentOrganization;
@@ -9,6 +10,7 @@ use App\Domains\Training\Models\TrainingPack;
 use App\Domains\Training\Models\TrainingSession;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Me\AskForTrainingSessionRequest;
+use App\Http\Requests\Api\V1\Me\CancelForAFeeRequest;
 use App\Http\Requests\Api\V1\Me\PayMyTrainingRequest;
 use App\Http\Resources\V1\Me\MyPaymentLinkResource;
 use App\Http\Resources\V1\Me\MyTrainingPackResource;
@@ -121,13 +123,15 @@ class MyTrainingController extends Controller
     /**
      * Cancel a session asked for, or a booked one until its
      * `cancel_until`, which each gym sets (ADR 0082). It goes back to the
-     * training, and the trainer is told.
+     * training, and the trainer is told. Later it costs `cancel_fee_now` when
+     * the gym has a fee: send that amount as `fee`, such as "150.00", once the
+     * member agreed (`422` on `fee` otherwise, ADR 0087).
      */
-    public function cancel(CurrentMember $currentMember, int $trainingSession): MyTrainingSessionResource
+    public function cancel(CancelForAFeeRequest $request, CurrentMember $currentMember, int $trainingSession): MyTrainingSessionResource
     {
         $session = TrainingSession::query()->where('member_id', $currentMember->get()->id)->findOrFail($trainingSession);
 
-        $session->cancel(null, CarbonImmutable::now());
+        MissedFees::cancelAsTheMember($session, $request->fee(), CarbonImmutable::now());
 
         return new MyTrainingSessionResource($session->refresh());
     }

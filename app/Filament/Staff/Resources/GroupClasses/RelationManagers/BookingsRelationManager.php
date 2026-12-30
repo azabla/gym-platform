@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Filament\Staff\Resources\GroupClasses\RelationManagers;
 
+use App\Domains\Billing\Fees\MissedFees;
 use App\Domains\Classes\Enums\ClassBookingStatus;
 use App\Domains\Classes\Exceptions\ClassRefused;
 use App\Domains\Classes\Models\ClassBooking;
 use App\Domains\Classes\Models\GroupClass;
 use App\Domains\Members\Models\Member;
 use App\Domains\Organizations\Tenancy\CurrentStaff;
+use App\Filament\Staff\Actions\LateFeeField;
 use App\Filament\Staff\Actions\Refusals;
 use App\Filament\Staff\Resources\Members\MemberResource;
 use App\Filament\Staff\Support\Badges;
@@ -115,9 +117,10 @@ class BookingsRelationManager extends RelationManager
                     ->modalDescription(__('The member\'s place is given up. If the class is full, the first member waiting gets it and is told.'))
                     ->visible(fn (ClassBooking $record): bool => in_array($record->status, [ClassBookingStatus::Booked, ClassBookingStatus::Waiting], true)
                         && $this->groupClass()->starts_at->isFuture() && Gate::allows('run', $this->groupClass()))
-                    ->action(function (ClassBooking $record, Action $action): void {
+                    ->schema(fn (ClassBooking $record): array => [LateFeeField::for($record)])
+                    ->action(function (ClassBooking $record, array $data, Action $action): void {
                         try {
-                            $record->cancel(app(CurrentStaff::class)->get(), CarbonImmutable::now());
+                            MissedFees::cancelAsStaff($record, app(CurrentStaff::class)->get(), LateFeeField::charged($data), CarbonImmutable::now());
                         } catch (ClassRefused $refusal) {
                             Refusals::halt($action, $refusal);
                         }
