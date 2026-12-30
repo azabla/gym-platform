@@ -33,7 +33,7 @@ class ActivityRecordResource extends JsonResource
             'line' => MoneyLogText::of($this->resource),
             'flagged' => $this->flagged,
             'subject' => ['type' => $this->subject_type, 'id' => $this->subject_id],
-            'details' => (object) $this->details,
+            'details' => (object) $this->detailsWithMember(),
         ];
     }
 }

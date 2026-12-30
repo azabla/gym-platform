@@ -110,7 +110,7 @@ class RepeatingInvoice extends Model
                 'next_run_at' => $repetition->nextAfter(CarbonImmutable::now()->subMinute()),
             ])->save();
 
-            Activity::record(ActivityAction::RepeatingInvoiceStarted, $repeating, $by, $branch->getKey(), $repeating->logDetails());
+            Activity::record(ActivityAction::RepeatingInvoiceStarted, $repeating, $by, $branch->getKey(), $repeating->logDetails(), memberId: $repeating->member_id);
 
             return $repeating;
         });
@@ -151,7 +151,7 @@ class RepeatingInvoice extends Model
 
             $this->forceFill($values)->save();
 
-            Activity::record(ActivityAction::RepeatingInvoiceChanged, $this, $by, $this->branch_id, $this->logDetails());
+            Activity::record(ActivityAction::RepeatingInvoiceChanged, $this, $by, $this->branch_id, $this->logDetails(), memberId: $this->member_id);
         });
     }
 
@@ -168,7 +168,7 @@ class RepeatingInvoice extends Model
         DB::transaction(function () use ($by, $reason): void {
             $this->forceFill(['stopped_at' => CarbonImmutable::now(), 'next_run_at' => null, 'stop_reason' => filled($reason) ? trim((string) $reason) : null])->save();
 
-            Activity::record(ActivityAction::RepeatingInvoiceStopped, $this, $by, $this->branch_id, [...$this->logDetails(), 'reason' => (string) $this->stop_reason]);
+            Activity::record(ActivityAction::RepeatingInvoiceStopped, $this, $by, $this->branch_id, [...$this->logDetails(), 'reason' => (string) $this->stop_reason], memberId: $this->member_id);
         });
     }
 
@@ -348,7 +348,6 @@ class RepeatingInvoice extends Model
     private function logDetails(): array
     {
         return [
-            'member' => (string) Member::query()->withTrashed()->whereKey($this->member_id)->value('full_name'),
             'total' => $this->total,
             'frequency' => $this->frequency,
             'day' => $this->day,
