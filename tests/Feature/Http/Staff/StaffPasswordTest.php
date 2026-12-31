@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use App\Domains\Identity\Enums\PasswordLinkPurpose;
+use App\Domains\Identity\Enums\SignInApp;
 use App\Domains\Identity\Models\PasswordLink;
 use App\Domains\Identity\Models\User;
 use App\Domains\Identity\Notifications\PasswordLinkNotification;
 use App\Domains\Identity\Notifications\StaffAddedNotification;
+use App\Domains\Identity\SignIns;
 use App\Domains\Organizations\Models\Organization;
 use App\Domains\Organizations\Models\Staff;
 use Carbon\CarbonImmutable;
@@ -165,4 +167,18 @@ it('sends a platform admin who works at no gym a reset link too, then to the adm
         ->post(route('staff.password.update', ['token' => $token]), ['password' => 'a-new-password', 'password_confirmation' => 'a-new-password'])
         ->assertSee(route('filament.admin.auth.login'))
         ->assertDontSee(route('filament.staff.auth.login'));
+});
+
+it('signs phones out of the staff app when the password changes, and leaves the members app signed in', function () {
+    $gym = Organization::query()->where('name', 'Demo Gym')->sole();
+    $staffPhone = SignIns::start($this->dawit, 'Front desk tablet', SignInApp::Staff)->plainTextToken;
+    $ownPhone = SignIns::start($this->dawit, 'Dawit\'s phone', SignInApp::Members)->plainTextToken;
+    fromPhone($staffPhone)->getJson("/api/v1/organizations/{$gym->slug}/branches")->assertOk();
+
+    PasswordLink::sendReset($this->dawit);
+    $this->post(route('staff.password.update', ['token' => lastPasswordLinkTokenFor($this->dawit)]), ['password' => 'a-new-password', 'password_confirmation' => 'a-new-password'])
+        ->assertRedirect(route('staff.password.done'));
+
+    fromPhone($staffPhone)->getJson("/api/v1/organizations/{$gym->slug}/branches")->assertUnauthorized();
+    fromPhone($ownPhone)->getJson('/api/v1/me')->assertOk();
 });

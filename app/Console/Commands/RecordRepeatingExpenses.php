@@ -2,14 +2,16 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RunsForEachGym;
 use App\Domains\Billing\Models\RepeatingExpense;
 use App\Domains\Organizations\Models\Organization;
-use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
 class RecordRepeatingExpenses extends Command
 {
+    use RunsForEachGym;
+
     /**
      * The name and signature of the console command.
      *
@@ -29,16 +31,12 @@ class RecordRepeatingExpenses extends Command
      * due today are recorded, and any missed in the last 2 months, each once.
      * See ADR 0047.
      */
-    public function handle(CurrentOrganization $currentOrganization): int
+    public function handle(): int
     {
-        $recorded = 0;
-
-        foreach (Organization::query()->active()->orderBy('id')->get() as $gym) {
-            $recorded += (int) $currentOrganization->run($gym, fn (): int => RepeatingExpense::recordDue($gym));
-        }
+        $recorded = $this->forEachGym(Organization::query()->active()->orderBy('id')->get(), fn (Organization $gym): int => RepeatingExpense::recordDue($gym));
 
         $this->info("Recorded {$recorded} repeating ".Str::plural('expense', $recorded).'.');
 
-        return self::SUCCESS;
+        return $this->outcome();
     }
 }

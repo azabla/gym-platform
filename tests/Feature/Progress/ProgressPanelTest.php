@@ -10,6 +10,7 @@ use App\Domains\Training\Enums\Measure;
 use App\Domains\Training\Models\Measurement;
 use App\Domains\Training\Models\ProgressGoal;
 use App\Domains\Training\Models\TrainingPack;
+use App\Filament\Staff\Pages\Dashboard;
 use App\Filament\Staff\Resources\Members\Pages\ViewMember;
 use App\Filament\Staff\Resources\TrainingPacks\Pages\ViewTrainingPack;
 use App\Filament\Staff\Widgets\MeasurementChart;
@@ -91,3 +92,9 @@ it('keeps progress from receptionists, other trainers and managers at other bran
     'a trainer not theirs' => [StaffRole::Trainer, false],
     'a manager elsewhere' => [StaffRole::Manager, true],
 ]);
+
+it('draws the chart on the member\'s page only, not on the dashboard', function () {
+    actingAsStaffInPanel($this->gym, StaffRole::Owner);
+
+    expect(app(Dashboard::class)->getWidgets())->not->toBeEmpty()->not->toContain(MeasurementChart::class);
+});

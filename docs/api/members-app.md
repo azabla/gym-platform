@@ -346,6 +346,8 @@ Every push also has `notification_id` (mark it read when tapped), and `gym`, the
 
 ## At the door (staff app)
 
+These routes take a staff app sign-in only (`POST /auth/tokens`, with a password). A members app sign-in, made with an SMS code, gets `401` here even when the person works at the gym, and a staff sign-in ends when their password changes: on `401`, ask them to sign in again (ADR 0088).
+
 The scanner is the staff app, signed in as staff (ADR 0004), under `/organizations/{gym}/`:
 
 | Request | Answer |

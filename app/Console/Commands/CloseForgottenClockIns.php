@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RunsForEachGym;
 use App\Domains\Organizations\Models\Organization;
-use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Domains\Shifts\Models\ClockIn;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
@@ -15,6 +15,8 @@ use Illuminate\Console\Command;
  */
 class CloseForgottenClockIns extends Command
 {
+    use RunsForEachGym;
+
     /**
      * The name and signature of the console command.
      *
@@ -29,19 +31,15 @@ class CloseForgottenClockIns extends Command
      */
     protected $description = 'Clock out staff who forgot to, at the end of their shift, for a manager to check';
 
-    public function handle(CurrentOrganization $currentOrganization): int
+    public function handle(): int
     {
         $now = CarbonImmutable::now();
-        $closed = 0;
-
-        foreach (Organization::query()->active()->get() as $gym) {
-            $closed += $currentOrganization->run($gym, fn (): int => ClockIn::query()->counted()->whereNull('clocked_out_at')->get()
-                ->filter(fn (ClockIn $clockIn): bool => $clockIn->closeIfForgotten($now))
-                ->count());
-        }
+        $closed = $this->forEachGym(Organization::query()->active()->orderBy('id')->get(), fn (Organization $gym): int => ClockIn::query()->counted()->whereNull('clocked_out_at')->get()
+            ->filter(fn (ClockIn $clockIn): bool => $clockIn->closeIfForgotten($now))
+            ->count());
 
         $this->info("Closed {$closed} forgotten clock-ins.");
 
-        return self::SUCCESS;
+        return $this->outcome();
     }
 }

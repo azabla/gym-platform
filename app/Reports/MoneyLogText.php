@@ -48,7 +48,7 @@ final class MoneyLogText
 
     public static function of(ActivityRecord $record): string
     {
-        $details = $record->details;
+        $details = $record->detailsWithMember();
         $text = fn (string $key): string => isset($details[$key]) ? (string) $details[$key] : '';
         $date = fn (string $key): string => $text($key) === '' ? '' : ReadableDate::short(CarbonImmutable::parse($text($key)), app()->getLocale());
         $staffPay = fn (): string => __(StaffPayExpense::tryFrom($text('kind'))?->label() ?? '');

@@ -2,10 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RunsForEachGym;
 use App\Domains\Organizations\Models\BranchClosure;
 use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Models\Organization;
-use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Notifications\BranchClosureMessages;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
@@ -13,6 +13,8 @@ use Illuminate\Support\Str;
 
 class SendClosureReminders extends Command
 {
+    use RunsForEachGym;
+
     /** Members told about a closure this recently aren't reminded of it. */
     private const TOLD_RECENTLY_DAYS = 2;
 
@@ -36,21 +38,15 @@ class SendClosureReminders extends Command
      * once, unless they were told in the last 2 days (when it was added). See
      * ADR 0039.
      */
-    public function handle(CurrentOrganization $currentOrganization): int
+    public function handle(): int
     {
-        $reminded = 0;
-
-        foreach (Organization::query()->active()->orderBy('id')->get() as $organization) {
-            if (! GymRules::remindersHaveStarted($organization)) {
-                continue;
-            }
-
-            $reminded += (int) $currentOrganization->run($organization, fn (): int => $this->remindAt($organization));
-        }
+        $reminded = $this->forEachGym(Organization::query()->active()->orderBy('id')->get(), fn (Organization $organization): int => GymRules::remindersHaveStarted($organization)
+            ? $this->remindAt($organization)
+            : 0);
 
         $this->info("Reminded members of {$reminded} ".Str::plural('closure', $reminded).'.');
 
-        return self::SUCCESS;
+        return $this->outcome();
     }
 
     private function remindAt(Organization $organization): int

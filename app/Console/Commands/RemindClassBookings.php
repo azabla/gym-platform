@@ -2,9 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RunsForEachGym;
 use App\Domains\Classes\Models\ClassBooking;
 use App\Domains\Organizations\Models\Organization;
-use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Notifications\ClassSoon;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
@@ -16,6 +16,8 @@ use Illuminate\Console\Command;
  */
 class RemindClassBookings extends Command
 {
+    use RunsForEachGym;
+
     /**
      * The name and signature of the console command.
      *
@@ -30,26 +32,22 @@ class RemindClassBookings extends Command
      */
     protected $description = 'Remind members of the classes they booked, starting soon';
 
-    public function handle(CurrentOrganization $currentOrganization): int
+    public function handle(): int
     {
         $now = CarbonImmutable::now();
-        $reminded = 0;
+        $reminded = $this->forEachGym(Organization::query()->active()->orderBy('id')->get(), function (Organization $gym) use ($now): int {
+            $bookings = ClassBooking::remindersDue($gym, $now);
 
-        foreach (Organization::query()->active()->get() as $gym) {
-            $reminded += $currentOrganization->run($gym, function () use ($gym, $now): int {
-                $bookings = ClassBooking::remindersDue($gym, $now);
+            foreach ($bookings as $booking) {
+                $booking->member?->notify(ClassSoon::for($booking->groupClass()->firstOrFail()));
+                $booking->forceFill(['reminded_at' => $now->utc()])->save();
+            }
 
-                foreach ($bookings as $booking) {
-                    $booking->member?->notify(ClassSoon::for($booking->groupClass()->firstOrFail()));
-                    $booking->forceFill(['reminded_at' => $now->utc()])->save();
-                }
-
-                return $bookings->count();
-            });
-        }
+            return $bookings->count();
+        });
 
         $this->info("Reminded {$reminded} class bookings.");
 
-        return self::SUCCESS;
+        return $this->outcome();
     }
 }

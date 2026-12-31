@@ -193,10 +193,9 @@ class ShopSale extends Model
             Activity::record(ActivityAction::ShopSaleRecorded, $sale, $by, $branch->id, [
                 'sale' => $sale->label(),
                 'total' => $total,
-                'member' => (string) $member?->full_name,
                 'items' => array_sum(array_map(fn (array $line): int => $line['quantity'], $lines)),
                 'invoice' => $sale->invoice_id === null ? '' : 'INV-'.Invoice::query()->whereKey($sale->invoice_id)->value('number'),
-            ]);
+            ], memberId: $member?->id);
 
             return $sale;
         });

@@ -26,6 +26,8 @@ use LogicException;
  *
  * @property int|null $branch_id
  * @property int|null $staff_id
+ * @property int|null $member_id the member the line names (ADR 0088)
+ * @property-read string|null $member_name
  * @property ActivityAction $action
  * @property string $subject_type
  * @property int $subject_id
@@ -44,8 +46,26 @@ class ActivityRecord extends Model
 
     protected static function booted(): void
     {
+        // The member's name as it is now, for the line. In every query, so no list looks it up row by row.
+        static::addGlobalScope('member_name', function (Builder $query): void {
+            if ($query->getQuery()->columns === null) {
+                $query->select('activity_records.*');
+            }
+
+            $query->selectSub('SELECT full_name FROM members WHERE members.id = activity_records.member_id', 'member_name');
+        });
         static::updating(fn (): never => throw new LogicException('Activity records are never changed.'));
         static::deleting(fn (): never => throw new LogicException('Activity records are never deleted.'));
+    }
+
+    /**
+     * The details with the name of the member the line is about, as it is now.
+     *
+     * @return array<string, scalar|null>
+     */
+    public function detailsWithMember(): array
+    {
+        return $this->member_name === null ? $this->details : [...$this->details, 'member' => $this->member_name];
     }
 
     /**
@@ -147,6 +167,7 @@ class ActivityRecord extends Model
         return [
             'branch_id' => 'integer',
             'staff_id' => 'integer',
+            'member_id' => 'integer',
             'action' => ActivityAction::class,
             'subject_id' => 'integer',
             'details' => 'array',

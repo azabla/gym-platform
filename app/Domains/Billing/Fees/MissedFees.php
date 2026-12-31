@@ -207,10 +207,9 @@ final class MissedFees
         $missed = self::keep($booked, MissedFeeKind::LateCancel, $fee, ['left_off_by_staff_id' => $by->id]);
 
         Activity::record(ActivityAction::MissedFeeLeftOff, $missed, $by, self::branchOf($booked)->id, [
-            'member' => Member::query()->withTrashed()->findOrFail($booked->member_id)->full_name,
             'for' => self::inWords($booked, MissedFeeKind::LateCancel, 'en'),
             'fee' => $fee,
-        ]);
+        ], memberId: $booked->member_id);
     }
 
     /**

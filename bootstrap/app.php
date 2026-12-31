@@ -31,6 +31,7 @@ use App\Domains\Training\Exceptions\ProgressRefused;
 use App\Domains\Training\Exceptions\TrainingRefused;
 use App\Http\Middleware\ActAsMember;
 use App\Http\Middleware\ActAsOrganization;
+use App\Http\Middleware\AddSecurityHeaders;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -57,6 +58,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'organization' => ActAsOrganization::class,
             'member' => ActAsMember::class,
         ]);
+
+        $middleware->append(AddSecurityHeaders::class);
 
         // Pick the organization before route-model binding, so bound models are scoped to it.
         $middleware->prependToPriorityList(

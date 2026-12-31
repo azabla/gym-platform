@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Domains\Identity\Models;
 
 use App\Domains\Identity\Enums\PasswordLinkPurpose;
+use App\Domains\Identity\Enums\SignInApp;
 use App\Domains\Identity\Notifications\PasswordLinkNotification;
 use App\Domains\Identity\Notifications\PlatformAdminAddedNotification;
 use App\Domains\Identity\Notifications\StaffAddedNotification;
+use App\Domains\Identity\SignIns;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -99,7 +101,8 @@ class PasswordLink extends Model
 
     /**
      * Set the user's password and use up the link, and say whether it did:
-     * a link used or expired meanwhile does nothing.
+     * a link used or expired meanwhile does nothing. Phones signed in to the
+     * staff app with the old password have to sign in again (ADR 0088).
      */
     public function setPassword(string $password): bool
     {
@@ -111,6 +114,7 @@ class PasswordLink extends Model
             }
 
             $link->user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
+            SignIns::endEverywhere($link->user, SignInApp::Staff);
             $link->used_at = CarbonImmutable::now();
             $link->save();
 

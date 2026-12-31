@@ -2,14 +2,16 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RunsForEachGym;
 use App\Domains\Organizations\Models\BranchClosure;
 use App\Domains\Organizations\Models\Organization;
-use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
 class RepeatYearlyClosures extends Command
 {
+    use RunsForEachGym;
+
     /**
      * The name and signature of the console command.
      *
@@ -29,24 +31,20 @@ class RepeatYearlyClosures extends Command
      * (by the gym's date), next year's is added on the same Ethiopian date,
      * once. See ADR 0039.
      */
-    public function handle(CurrentOrganization $currentOrganization): int
+    public function handle(): int
     {
-        $added = 0;
+        $added = $this->forEachGym(Organization::query()->orderBy('id')->get(), function (Organization $organization): int {
+            $ended = BranchClosure::query()
+                ->where('repeats_yearly', true)
+                ->whereNull('repeated_at')
+                ->whereDate('ends_on', '<', $organization->today()->toDateString())
+                ->get();
 
-        foreach (Organization::query()->orderBy('id')->get() as $organization) {
-            $added += (int) $currentOrganization->run($organization, function () use ($organization): int {
-                $ended = BranchClosure::query()
-                    ->where('repeats_yearly', true)
-                    ->whereNull('repeated_at')
-                    ->whereDate('ends_on', '<', $organization->today()->toDateString())
-                    ->get();
-
-                return $ended->filter(fn (BranchClosure $closure): bool => $closure->repeatNextYear() !== null)->count();
-            });
-        }
+            return $ended->filter(fn (BranchClosure $closure): bool => $closure->repeatNextYear() !== null)->count();
+        });
 
         $this->info("Added {$added} ".Str::plural('closure', $added).' for next year.');
 
-        return self::SUCCESS;
+        return $this->outcome();
     }
 }

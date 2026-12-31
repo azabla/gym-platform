@@ -147,13 +147,12 @@ class PaymentAgreement extends Model
             // Flagged when it goes past what the desk may agree on its own.
             Activity::record(ActivityAction::PartsAgreed, $agreement, $by, $agreement->branchId(), [
                 'for' => $agreement->saleName(),
-                'member' => $agreement->member?->full_name,
                 'total' => self::sumOf($parts),
                 'parts' => count($parts),
                 'last_on' => $parts[count($parts) - 1]['due_on'],
                 'replaced' => $running !== null,
                 'past_the_limits' => $pastTheLimits !== null,
-            ], flagged: $pastTheLimits !== null);
+            ], flagged: $pastTheLimits !== null, memberId: $agreement->member_id);
 
             PartsAgreed::dispatch($agreement);
 
@@ -182,9 +181,8 @@ class PaymentAgreement extends Model
 
             Activity::record(ActivityAction::AgreementEnded, $this, $by, $this->branchId(), [
                 'for' => $this->saleName(),
-                'member' => $this->member?->full_name,
                 'reason' => trim($reason),
-            ]);
+            ], memberId: $this->member_id);
         });
     }
 

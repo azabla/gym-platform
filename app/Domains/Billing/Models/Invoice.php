@@ -121,11 +121,10 @@ class Invoice extends Model
 
             Activity::record(ActivityAction::InvoiceRaised, $invoice, $by, $branch->getKey(), [
                 'invoice' => $invoice->label(),
-                'member' => $member->full_name,
                 'total' => $total,
                 'lines' => count($lines),
                 'repeating' => $repeat !== null,
-            ]);
+            ], memberId: $member->id);
 
             InvoiceRaised::dispatch($invoice);
 

@@ -2,15 +2,17 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RunsForEachGym;
 use App\Domains\Billing\Fees\MissedFees;
 use App\Domains\Organizations\Models\Organization;
-use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
 class ChargeNoShows extends Command
 {
+    use RunsForEachGym;
+
     /**
      * The name and signature of the console command.
      *
@@ -29,15 +31,15 @@ class ChargeNoShows extends Command
      * Execute the console command. It runs every quarter of an hour over the
      * gyms that aren't paused, charging each no-show once (ADR 0087).
      */
-    public function handle(CurrentOrganization $currentOrganization): int
+    public function handle(): int
     {
-        $charged = 0;
         $failed = 0;
 
-        Organization::query()->active()->orderBy('id')->each(function (Organization $gym) use ($currentOrganization, &$charged, &$failed): void {
-            $done = $currentOrganization->run($gym, fn (): array => MissedFees::chargeNoShows($gym, CarbonImmutable::now()));
-            $charged += $done['charged'];
+        $charged = $this->forEachGym(Organization::query()->active()->orderBy('id')->get(), function (Organization $gym) use (&$failed): int {
+            $done = MissedFees::chargeNoShows($gym, CarbonImmutable::now());
             $failed += $done['failed'];
+
+            return $done['charged'];
         });
 
         $this->info("Charged {$charged} ".Str::plural('no-show', $charged).'.');
@@ -48,6 +50,6 @@ class ChargeNoShows extends Command
             return self::FAILURE;
         }
 
-        return self::SUCCESS;
+        return $this->outcome();
     }
 }

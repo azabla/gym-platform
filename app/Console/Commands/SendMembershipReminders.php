@@ -2,10 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\RunsForEachGym;
 use App\Domains\Memberships\Models\Membership;
 use App\Domains\Organizations\Models\GymRules;
 use App\Domains\Organizations\Models\Organization;
-use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Notifications\MemberNotification;
 use App\Notifications\MembershipExpired;
 use App\Notifications\MembershipExpiring;
@@ -16,6 +16,8 @@ use Illuminate\Support\Str;
 
 class SendMembershipReminders extends Command
 {
+    use RunsForEachGym;
+
     /**
      * The name and signature of the console command.
      *
@@ -36,21 +38,15 @@ class SendMembershipReminders extends Command
      * however often the command runs (sent_reminders). Members who already
      * have a later membership aren't reminded. See ADR 0012.
      */
-    public function handle(CurrentOrganization $currentOrganization): int
+    public function handle(): int
     {
-        $sent = 0;
-
-        foreach (Organization::query()->active()->orderBy('id')->get() as $organization) {
-            if (! GymRules::remindersHaveStarted($organization)) {
-                continue;
-            }
-
-            $sent += (int) $currentOrganization->run($organization, fn (): int => $this->remindAt($organization));
-        }
+        $sent = $this->forEachGym(Organization::query()->active()->orderBy('id')->get(), fn (Organization $organization): int => GymRules::remindersHaveStarted($organization)
+            ? $this->remindAt($organization)
+            : 0);
 
         $this->info("Sent {$sent} membership ".Str::plural('reminder', $sent).'.');
 
-        return self::SUCCESS;
+        return $this->outcome();
     }
 
     private function remindAt(Organization $organization): int

@@ -3,10 +3,10 @@
 namespace App\Console\Commands;
 
 use App\Console\Commands\Concerns\ErasesPeople;
+use App\Console\Commands\Concerns\RunsForEachGym;
 use App\Domains\Members\Models\Member;
 use App\Domains\Members\Photos\MemberPhoto;
 use App\Domains\Organizations\Models\Organization;
-use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -14,6 +14,7 @@ use Illuminate\Support\Str;
 class EraseDueMembers extends Command
 {
     use ErasesPeople;
+    use RunsForEachGym;
 
     /**
      * The name and signature of the console command.
@@ -35,9 +36,8 @@ class EraseDueMembers extends Command
      * payments, memberships and visits stay, with no name; their member
      * account goes too if they belong to no other gym.
      */
-    public function handle(CurrentOrganization $currentOrganization, MemberPhoto $photos): int
+    public function handle(MemberPhoto $photos): int
     {
-        $erased = 0;
         $gymIds = Member::query()->acrossOrganizations()->withTrashed()
             ->whereNotNull('erase_requested_at')
             ->whereNull('erased_at')
@@ -46,13 +46,11 @@ class EraseDueMembers extends Command
             ->map(fn (mixed $id): int => (int) $id)
             ->all();
 
-        foreach (Organization::query()->whereKey($gymIds)->orderBy('id')->get() as $gym) {
-            $erased += (int) $currentOrganization->run($gym, fn (): int => $this->eraseDueAt($gym, $photos));
-        }
+        $erased = $this->forEachGym(Organization::query()->whereKey($gymIds)->orderBy('id')->get(), fn (Organization $gym): int => $this->eraseDueAt($gym, $photos));
 
         $this->info("Erased {$erased} ".Str::plural('member', $erased).'.');
 
-        return self::SUCCESS;
+        return $this->outcome();
     }
 
     private function eraseDueAt(Organization $gym, MemberPhoto $photos): int
@@ -63,16 +61,23 @@ class EraseDueMembers extends Command
             ->where('erase_on', '<=', $gym->today()->toDateString())
             ->get();
 
-        foreach ($due as $member) {
-            $users = $this->usersBelongingNowhereElse((int) $gym->getKey(), [], [(string) $member->phone], wholeGym: false);
-            $photos->remove($member);
+        $erased = 0;
 
-            DB::transaction(function () use ($member, $users): void {
-                $this->eraseMembers([(int) $member->getKey()]);
-                $this->eraseUsers($users);
+        // One member who can't be erased doesn't keep the others waiting.
+        foreach ($due as $member) {
+            $erased += $this->runAt($gym, function () use ($gym, $member, $photos): int {
+                $users = $this->usersBelongingNowhereElse((int) $gym->getKey(), [], [(string) $member->phone], wholeGym: false);
+                $photos->remove($member);
+
+                DB::transaction(function () use ($member, $users): void {
+                    $this->eraseMembers([(int) $member->getKey()]);
+                    $this->eraseUsers($users);
+                });
+
+                return 1;
             });
         }
 
-        return $due->count();
+        return $erased;
     }
 }

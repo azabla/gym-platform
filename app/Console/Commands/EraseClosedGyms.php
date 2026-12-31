@@ -3,10 +3,10 @@
 namespace App\Console\Commands;
 
 use App\Console\Commands\Concerns\ErasesPeople;
+use App\Console\Commands\Concerns\RunsForEachGym;
 use App\Domains\Billing\Receipts\ExpenseReceipt;
 use App\Domains\Members\Photos\MemberPhoto;
 use App\Domains\Organizations\Models\Organization;
-use App\Domains\Organizations\Tenancy\CurrentOrganization;
 use App\Notifications\GymClosed;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
@@ -16,6 +16,7 @@ use Illuminate\Support\Str;
 class EraseClosedGyms extends Command
 {
     use ErasesPeople;
+    use RunsForEachGym;
 
     /**
      * The name and signature of the console command.
@@ -40,34 +41,35 @@ class EraseClosedGyms extends Command
      * reminded once, and on the date the gym's people are forgotten. What
      * the money was stays, as amounts, dates and plans with no one named.
      */
-    public function handle(CurrentOrganization $currentOrganization, MemberPhoto $photos, ExpenseReceipt $receipts): int
+    public function handle(MemberPhoto $photos, ExpenseReceipt $receipts): int
     {
-        $reminded = 0;
         $erased = 0;
 
-        foreach (Organization::query()->whereNotNull('closed_at')->whereNull('erased_at')->orderBy('id')->get() as $gym) {
+        $reminded = $this->forEachGym(Organization::query()->whereNotNull('closed_at')->whereNull('erased_at')->orderBy('id')->get(), function (Organization $gym) use (&$erased, $photos, $receipts): int {
             $today = $gym->today();
 
             if ($gym->erase_on !== null && ! $today->lessThan($gym->erase_on)) {
-                $currentOrganization->run($gym, fn (): bool => $this->erase($gym, $photos, $receipts));
-                $erased++;
+                $erased += $this->erase($gym, $photos, $receipts);
             } elseif ($gym->erase_on !== null && $gym->erase_reminder_sent_at === null && ! $today->lessThan($gym->erase_on->subDays(self::REMIND_DAYS_BEFORE))) {
                 GymClosed::for($gym, reminder: true)->toOwnersOf($gym);
                 $gym->markEraseReminderSent();
-                $reminded++;
+
+                return 1;
             }
-        }
+
+            return 0;
+        });
 
         $this->info("Reminded the owners of {$reminded} ".Str::plural('gym', $reminded).", erased {$erased} ".Str::plural('gym', $erased).'.');
 
-        return self::SUCCESS;
+        return $this->outcome();
     }
 
     /**
      * Forget the gym's people: members, staff who belong nowhere else, what
      * staff wrote about them, the money log, photos and receipts.
      */
-    private function erase(Organization $gym, MemberPhoto $photos, ExpenseReceipt $receipts): bool
+    private function erase(Organization $gym, MemberPhoto $photos, ExpenseReceipt $receipts): int
     {
         $gymId = (int) $gym->getKey();
         $memberIds = DB::table('members')->where('organization_id', $gymId)->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
@@ -121,6 +123,6 @@ class EraseClosedGyms extends Command
 
         $receipts->removeAllOf($gym);
 
-        return true;
+        return 1;
     }
 }

@@ -23,9 +23,10 @@ final class Activity
     /**
      * Record an action on a gym-owned record.
      *
-     * @param  array<string, scalar|Money|CarbonImmutable|null>  $details  what to show: amounts, dates, reasons, before and after
+     * @param  array<string, scalar|Money|CarbonImmutable|null>  $details  what to show: amounts, dates, reasons, before and after, never a member's name
+     * @param  int|null  $memberId  the member the line names, looked up when it is read, so erasing them reaches it (ADR 0088)
      */
-    public static function record(ActivityAction $action, Model $subject, ?Staff $by, ?int $branchId, array $details = [], bool $flagged = false): ActivityRecord
+    public static function record(ActivityAction $action, Model $subject, ?Staff $by, ?int $branchId, array $details = [], bool $flagged = false, ?int $memberId = null): ActivityRecord
     {
         $organizationId = $subject->getAttribute('organization_id');
 
@@ -33,11 +34,16 @@ final class Activity
             throw new InvalidArgumentException('Only a gym\'s own records are logged.');
         }
 
+        if (array_key_exists('member', $details)) {
+            throw new InvalidArgumentException('Members are logged by id, never by name: pass memberId.');
+        }
+
         $record = new ActivityRecord;
         $record->forceFill([
             'organization_id' => $organizationId,
             'branch_id' => $branchId,
             'staff_id' => $by?->getKey(),
+            'member_id' => $memberId,
             'action' => $action,
             'subject_type' => $subject->getMorphClass(),
             'subject_id' => $subject->getKey(),
